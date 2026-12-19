@@ -113,6 +113,7 @@ export const LOCAL_KERNEL_DECLARATIONS: readonly LocalComponentSchema[] = Object
     props: {
       name: { kind: 'string', static: true, required: true },
       key: { kind: 'string', static: true, required: true },
+      types: { kind: 'string', static: true },
     },
     structure: { rule: 'table', label: 'none' },
     rules: [{ kind: 'single-table' }],

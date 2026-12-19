@@ -107,7 +107,7 @@ export function validateExpressions(
       report('local.type', { key: 'local.type.boolean', params: { kind: typeName(kind) } }, base, undefined);
     } else if (expected === 'string' && kind !== 'string') {
       report('local.type', { key: 'local.type.string', params: { kind: typeName(kind) } }, base, undefined);
-    } else if (expected === 'text' && (kind === 'array' || kind === 'number-array')) {
+    } else if (expected === 'text' && (kind === 'array' || kind === 'number-array' || kind.startsWith('table:') || kind.startsWith('record:'))) {
       report('local.type', { key: 'local.type.array' }, base, undefined);
     }
     return kind;

@@ -1,6 +1,6 @@
 import type { LocalConfig, LocalExtensionRequirements, LocalComponentDefinition } from '../sdk/types';
 import type { LocalValue, LocalValueKind, SourceRange, LocalHostBindingSchema } from '../contracts/runtime-types';
-export type { LocalLocale, LocalValue, LocalValueKind, SourceRange, LocalHostBindingSchema } from '../contracts/runtime-types';
+export type { LocalScalar, LocalField, LocalRecord, LocalTable, LocalLocale, LocalValue, LocalValueKind, SourceRange, LocalHostBindingSchema } from '../contracts/runtime-types';
 import type { LocalRuntimeServices } from '../runtime-services/runtime';
 import type { LocalComponentStateStorage } from '../runtime-services/component-state';
 import type { ComponentNetwork, JsonPayload, NetworkConfig } from '../runtime-services/network';

@@ -128,7 +128,7 @@ export type {
   DiagramLayoutResult,
   LatexEvaluationBudget,
   LocalExpression,
-  LocalValue,
+  LocalField, LocalRecord, LocalScalar, LocalTable, LocalValue,
   PlotFormulaKind,
   PlotPoint,
   PlotSample,

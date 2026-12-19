@@ -921,6 +921,7 @@ export function createLocalRuntime(document: LocalDocument, options?: LocalRunti
           const reason = check(cloneValue(value));
           if (reason) return { ok: false, field, reason };
         }
+        if (value && typeof value === 'object' && !Array.isArray(value)) return { ok: false, field, reason: 'invalid' };
         payload[field] = Array.isArray(value) ? Object.freeze([...value]) : value;
       }
       return { ok: true, payload: Object.freeze(payload) };

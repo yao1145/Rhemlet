@@ -1,3 +1,4 @@
+import { isTable, isRecord, snapshot } from '../evaluation/structured';
 import {
   LOCAL_SYNTAX_VERSION,
   type Diagnostic,
@@ -214,7 +215,11 @@ export function loadRuntimeCore(document: LocalDocument, expressions: Map<string
         constErrors.set(name, new LocalExpressionError('expression-budget', `Constant "${name}": ${budget}`, 0));
         continue;
       }
-      constValues[name] = cloneValue(value);
+      try {
+        constValues[name] = isTable(value) || isRecord(value) ? snapshot(value) : cloneValue(value);
+      } catch (error) {
+        constErrors.set(name, normalizeComputationError(error));
+      }
       continue;
     }
     const compiled = computationExpressions.get(name);

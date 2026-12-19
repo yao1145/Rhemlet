@@ -1,3 +1,4 @@
+import { fieldsOf, isTable, isRecord, rowKind, structuredKind, summaryPlan } from '../structured';
 import type { LocalValue, LocalValueKind } from '../../types';
 import { LocalExpressionError, VALID_KINDS } from './values';
 import type { Ast } from './syntax';
@@ -11,10 +12,12 @@ function kindName(kind: LocalValueKind): string {
     case 'null': return 'null';
     case 'array': return 'array';
     case 'number-array': return 'number array';
+    default: return kind.startsWith('table:') ? 'table' : 'record';
   }
 }
 
 export function literalKind(value: LocalValue): LocalValueKind {
+  if (isTable(value) || isRecord(value)) return structuredKind(value);
   if (value === null) return 'null';
   if (Array.isArray(value)) return 'array';
   if (typeof value === 'boolean') return 'boolean';
@@ -48,7 +51,8 @@ function unifyKinds(left: LocalValueKind, right: LocalValueKind): LocalValueKind
  */
 function inferTransform(ast: Extract<Ast, { kind: 'call' }>, env: Record<string, LocalValueKind>): LocalValueKind {
   const source = inferAst(ast.args[0], env);
-  if (source !== 'array' && source !== 'number-array') {
+  const record = rowKind(source);
+  if (!record && source !== 'array' && source !== 'number-array') {
     throw new LocalExpressionError(
       'local.transform.source',
       `Function ${ast.name} requires a string or numeric array, got ${kindName(source)}.`,
@@ -57,7 +61,7 @@ function inferTransform(ast: Extract<Ast, { kind: 'call' }>, env: Record<string,
   }
   const callbackEnv: Record<string, LocalValueKind> = {
     ...env,
-    item: source === 'array' ? 'string' : 'number',
+    item: record ?? (source === 'array' ? 'string' : 'number'),
     index: 'number',
   };
   const callback = inferAst(ast.args[1], callbackEnv);
@@ -103,7 +107,7 @@ export function inferAst(ast: Ast, env: Record<string, LocalValueKind>): LocalVa
           : `Dataset "${dataset}" is not declared.`, ast.start);
       }
       const kind = env[ast.name];
-      if (typeof kind !== 'string' || !VALID_KINDS.has(kind)) {
+      if (typeof kind !== 'string' || (!VALID_KINDS.has(kind) && !fieldsOf(kind))) {
         throw new LocalExpressionError('expression-value', `Variable "${ast.name}" has an invalid type.`, ast.start);
       }
       return kind;
@@ -199,7 +203,16 @@ export function inferAst(ast: Ast, env: Record<string, LocalValueKind>): LocalVa
     }
     case 'index': {
       const target = inferAst(ast.target, env);
+      if (target.startsWith('record:')) {
+        const key = ast.index;
+        if (key.kind !== 'literal' || typeof key.value !== 'string') return typeError('Use a literal column name.', key.start);
+        const field = fieldsOf(target)?.find(field => field.name === key.value);
+        if (!field) return typeError('Unknown column "' + key.value + '".', key.start);
+        return field.type;
+      }
       requireKind(inferAst(ast.index, env), 'number', ast.start, 'Array index must be a number');
+      const record = rowKind(target);
+      if (record) return record;
       if (target === 'array') return 'string';
       if (target === 'number-array') return 'number';
       return typeError(`Index access requires an array, got ${kindName(target)}.`, ast.start);
@@ -241,6 +254,13 @@ export function inferAst(ast: Ast, env: Record<string, LocalValueKind>): LocalVa
       }
       const args = ast.args.map((arg) => inferAst(arg, env));
       switch (ast.name) {
+        case 'summarize': {
+          const fields = fieldsOf(args[0]);
+          if (!fields || !rowKind(args[0])) return typeError('Expected a table.', ast.args[0].start);
+          const [, key, measure] = ast.args;
+          const plan = summaryPlan(fields, key.kind === 'literal' && key.value, measure.kind === 'literal' && measure.value, key.start, measure.start);
+          return structuredKind({ kind: 'table', fields: plan.output, rows: [] });
+        }
         case 'lookup':
         case 'row':
         case 'column':
@@ -276,7 +296,7 @@ export function inferAst(ast: Ast, env: Record<string, LocalValueKind>): LocalVa
           for (const arg of args) requireKind(arg, 'number', ast.start, `Function ${ast.name} requires a number`);
           return 'number';
         case 'len':
-          if (args[0] !== 'string' && args[0] !== 'array' && args[0] !== 'number-array') {
+          if (args[0] !== 'string' && args[0] !== 'array' && args[0] !== 'number-array' && !rowKind(args[0])) {
             typeError(`Function len requires a string or array, got ${kindName(args[0])}.`, ast.start);
           }
           return 'number';

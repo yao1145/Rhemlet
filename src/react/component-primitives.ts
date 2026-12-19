@@ -47,6 +47,6 @@ export {
   type DiagramLayoutResult,
 } from '../components/diagram/layout';
 export { isLocalColor } from '../contracts/color-values';
-export type { Diagnostic, LocalValue } from '../local/types';
+export type { Diagnostic, LocalField, LocalRecord, LocalScalar, LocalTable, LocalValue } from '../local/types';
 export type { LocalRenderMode } from './rendering/render-types';
 export type { LocalLocale, Localize } from './localization';

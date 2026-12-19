@@ -299,6 +299,8 @@ packs 是普通预设，可为 packed React 宿主选择一个或多个。`visua
 
 ### `reactive-md/authoring`
 
+从 `reactive-md/authoring` 导入 `importLocalDataset`。调用 `importLocalDataset(bytes, { format: 'csv' })` 或传入 `format: 'json'`，返回可编辑的 `dataset` 和 `data-table` 源码。输入为字符串或 UTF-8 字节。CSV 使用首行表头，JSON 使用字段一致的对象数组。可指定 `name`、`key` 和按列排列的 `types`。默认推断列类型，选取首个非空且唯一的列作键，必要时生成行号。导入会去掉单元格首尾空白，空字符串视为缺失。多行单元格、嵌套对象和类型转换错误会抛出异常。
+
 不依赖 DOM，也不依赖 React，因此可以在 Worker 或服务端进程中运行。
 
 | 分组 | 导出 |

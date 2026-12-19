@@ -74,6 +74,7 @@ function guestValue(vm: QuickJSContext, value: LocalValue | undefined): QuickJSH
   if (typeof value === 'boolean') return value ? vm.true : vm.false;
   if (typeof value === 'number') return vm.newNumber(value);
   if (typeof value === 'string') return vm.newString(value);
+  if (!Array.isArray(value)) throw new Error('Structured values are read-only expression data.');
   const array = vm.newArray();
   for (const [index, item] of value.entries()) {
     using handle = guestValue(vm, item);

@@ -568,6 +568,14 @@ export const LOCAL_DIAGNOSTIC_MESSAGES = {
     en: 'Dataset cells must contain static text.',
     zh: '数据表的单元格必须使用静态文本。',
   },
+  'dataset.types': {
+    en: 'Specify one string, number or boolean type per column.',
+    zh: '请按表头顺序为每列指定 string、number 或 boolean 类型。',
+  },
+  'dataset.type': {
+    en: 'Column "{column}" expects a {type} value.',
+    zh: '“{column}”列需要 {type} 类型的值。',
+  },
   'dataset.budget': {
     en: 'The dataset exceeds the expression array or text budget.',
     zh: '数据表超过表达式数组或文本的大小上限。',

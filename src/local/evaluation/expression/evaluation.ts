@@ -1,3 +1,5 @@
+import type { LocalRecord } from '../../types';
+import { isRecord, isTable, records, sameStructure, selectRows, snapshot, summarize, summaryPlan } from '../structured';
 import {
   arrayValueProblem,
   isDatasetFunction,
@@ -106,6 +108,7 @@ function checkEnv(env: Record<string, LocalValue>): void {
 }
 
 function checkValue(value: unknown, name: string, offset: number): LocalValue {
+  if (isTable(value) || isRecord(value)) return snapshot(value);
   if (value === null) return null;
   if (typeof value === 'string') {
     const budget = localValueBudgetError(value);
@@ -177,6 +180,7 @@ function readVariable(
   const value = isMacroArgument(name) ? readMacroArgument(env, name, budget.stage) : env[name];
   // Reading a value costs its size before `checkValue` scans it.
   if (typeof value === 'string') chargeTransformWork(budget, value.length, offset);
+  else if (isTable(value)) chargeTransformWork(budget, value.rows.length * value.fields.length, offset);
   else if (Array.isArray(value)) chargeTransformWork(budget, value.length, offset);
   return checkValue(value, name, offset);
 }
@@ -278,6 +282,7 @@ function compareStrings(left: string, right: string, budget: Budget, offset: num
 
 function deepEqual(left: LocalValue, right: LocalValue): boolean {
   if (left === right) return true;
+  if (isTable(left) || isRecord(left)) return sameStructure(left, right);
   if (Array.isArray(left) && Array.isArray(right)) {
     if (left.length !== right.length) return false;
     for (let i = 0; i < left.length; i += 1) {
@@ -439,13 +444,13 @@ function sortIndexes(
   return order;
 }
 
-function evalSortBy(
+function sortedIndexes(
   call: TransformCall,
-  source: string[] | number[],
+  source: readonly (string | number | LocalRecord)[],
   scope: Record<string, LocalValue>,
   budget: Budget,
   depth: number,
-): LocalValue {
+): number[] {
   const orderAst = call.args[2];
   let direction: 'asc' | 'desc' = 'asc';
   if (orderAst !== undefined) {
@@ -490,12 +495,7 @@ function evalSortBy(
     keys.push(key);
   }
 
-  const order = sortIndexes(source.length, keys, direction, budget, call.start);
-  const sorted: (string | number)[] = new Array(source.length);
-  for (let index = 0; index < source.length; index += 1) {
-    sorted[index] = source[order[index]];
-  }
-  return transformResult(sorted, call.start, budget);
+  return sortIndexes(source.length, keys, direction, budget, call.start);
 }
 
 /**
@@ -513,12 +513,18 @@ function evalTransform(
   budget.active = true;
   try {
     checkEnv(env);
-    const source = transformSource(evalNode(call.args[0], env, budget, depth + 1), call, budget);
-    if (source.length === 0) return Object.freeze([]) as unknown as LocalValue;
+    const value = evalNode(call.args[0], env, budget, depth + 1);
+    const table = isTable(value) ? value : undefined;
+    if (table) chargeTransformWork(budget, table.rows.length * table.fields.length, call.start);
+    const array = table ? undefined : transformSource(value, call, budget);
+    const source = array ?? records(table!);
+    const selected = (indexes: number[]): LocalValue => array
+      ? transformResult(indexes.map(i => array[i]), call.start, budget)
+      : selectRows(table!, indexes);
     const scope = iterationScope(env);
     const callback = call.args[1];
     if (call.name === 'filter') {
-      const kept: (string | number)[] = [];
+      const kept: number[] = [];
       for (let index = 0; index < source.length; index += 1) {
         countIteration(budget, call.start);
         scope.item = source[index];
@@ -531,9 +537,9 @@ function evalTransform(
             callback.start,
           );
         }
-        if (keep) kept.push(source[index]);
+        if (keep) kept.push(index);
       }
-      return transformResult(kept, call.start, budget);
+      return selected(kept);
     }
     if (call.name === 'map') {
       let kind: 'string' | 'number' | null = null;
@@ -556,7 +562,7 @@ function evalTransform(
       }
       return transformResult(mapped, call.start, budget);
     }
-    return evalSortBy(call, source, scope, budget, depth);
+    return selected(sortedIndexes(call, source, scope, budget, depth));
   } finally {
     budget.active = previousActive;
   }
@@ -723,6 +729,16 @@ function evalNode(
     case 'index': {
       chargeTransformWork(budget, 1, ast.start);
       const target = evalNode(ast.target, env, budget, depth + 1);
+      if (isRecord(target)) {
+        const key = ast.index;
+        if (key.kind !== 'literal' || typeof key.value !== 'string') fail('Use a literal column name.', key.start, 'expression-type');
+        chargeTransformWork(budget, target.fields.length, key.start);
+        const column = target.fields.findIndex(field => field.name === key.value);
+        if (column < 0) fail('Unknown column "' + key.value + '".', key.start, 'expression-type');
+        const value = target.values[column];
+        if (typeof value === 'string') chargeTransformWork(budget, value.length, key.start);
+        return value;
+      }
       const index = requireNumber(
         evalNode(ast.index, env, budget, depth + 1),
         ast.start,
@@ -730,6 +746,10 @@ function evalNode(
       );
       if (!Number.isSafeInteger(index)) {
         fail('Array index must be a finite integer.', ast.start, 'expression-index');
+      }
+      if (isTable(target)) {
+        if (index < 0 || index >= target.rows.length) return null;
+        return snapshot({ kind: 'record', fields: target.fields, values: target.rows[index] });
       }
       if (!Array.isArray(target)) {
         fail('Index access requires an array.', ast.start, 'expression-type');
@@ -784,6 +804,20 @@ function evalNode(
       // an iteration scope and only the source uses call-site evaluation.
       if (ast.name === 'filter' || ast.name === 'map' || ast.name === 'sortBy') {
         return evalTransform(ast, env, budget, depth);
+      }
+      if (ast.name === 'summarize') {
+        const active = budget.active;
+        budget.active = true;
+        try {
+          const [source, key, measure] = ast.args;
+          const table = evalNode(source, env, budget, depth + 1);
+          if (!isTable(table)) fail('Expected a table.', source.start, 'expression-type');
+          const plan = summaryPlan(table.fields, key.kind === 'literal' && key.value, measure.kind === 'literal' && measure.value, key.start, measure.start);
+          chargeTransformWork(budget, table.rows.length * 4, ast.start);
+          return summarize(table, plan, ast.start);
+        } finally {
+          budget.active = active;
+        }
       }
       const args = ast.args.map((arg) => evalNode(arg, env, budget, depth + 1));
       switch (ast.name) {
@@ -852,6 +886,7 @@ function evalNode(
         case 'len': {
           const value = args[0];
           if (typeof value === 'string') return countLocalCodePoints(value);
+          if (isTable(value)) return value.rows.length;
           if (Array.isArray(value)) return value.length;
           fail('Function len requires a string or array.', ast.start, 'expression-type');
         }

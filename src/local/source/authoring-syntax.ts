@@ -243,7 +243,7 @@ export interface IdentifierRange {
 }
 
 /** Free references, with offsets in the original source even in Markdown table cells. */
-export function expressionIdentifiers(source: string, start: number, end: number, tablePipes = false): IdentifierRange[] {
+export function expressionIdentifiers(source: string, start: number, end: number, tablePipes = false, typedDatasets?: ReadonlySet<string>): IdentifierRange[] {
   let text = source.slice(start, end);
   const offsets = tablePipes ? [start] : undefined;
   if (offsets) {
@@ -259,7 +259,11 @@ export function expressionIdentifiers(source: string, start: number, end: number
     const offsetAt = (offset: number) => offsets?.[offset] ?? start + offset;
     try {
       new Parser(text, (name, offset, inIterationScope) => {
-        if (datasetName(name) !== undefined) return;
+        const dataset = datasetName(name);
+        if (dataset !== undefined) {
+          if (!typedDatasets?.has(dataset)) return;
+          name = dataset;
+        }
         references.push({
           name,
           range: { start: offsetAt(offset), end: offsetAt(offset + name.length) },

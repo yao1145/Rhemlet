@@ -73,6 +73,7 @@ function TextFieldView({
     textProblem(value, { required, minLength, maxLength, email }, t);
   useSubmissionField(context, (value) => {
     if (composing.current) return 'invalid';
+    if (value && typeof value === 'object' && !Array.isArray(value)) return 'invalid';
     const current = displayValue(value);
     const candidate = pendingDraft.current ?? current;
     if (required && candidate === '') return 'required';

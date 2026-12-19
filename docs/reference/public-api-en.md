@@ -299,6 +299,8 @@ This is the supported way to keep a small install: start from `minimalPreset`, a
 
 ### `reactive-md/authoring`
 
+Import `importLocalDataset` from `reactive-md/authoring`. Call `importLocalDataset(bytes, { format: 'csv' })` or pass `format: 'json'` to generate editable `dataset` and `data-table` source. Input is a string or UTF-8 bytes. CSV uses a header row. JSON uses an array of objects with matching fields. Set `name`, `key` and ordered `types` to override defaults. The importer infers types and picks the first unique nonempty column, adding row IDs if needed. It trims cells and treats blank strings as missing. Multiline cells, nested objects and failed conversions throw errors.
+
 DOM-free and React-free, so it runs in a Worker or a server process.
 
 | Group | Exports |

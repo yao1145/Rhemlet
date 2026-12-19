@@ -1,3 +1,4 @@
+import { rowKind } from '../../../local/evaluation/structured';
 import type { CompileState, LocalCompilerPlotMath } from '../semantics/compiler-services';
 import { semanticBodyKey, semanticTask } from '../semantics/compiler-services';
 import type { ReportForNode } from '../semantics/compiler-embedding';
@@ -41,9 +42,9 @@ function attributeReports(state: CompileState, owner: LocalNode, reject?: (node:
 }
 
 type ExpressionEnvironment = ReturnType<typeof expressionEnv>;
-type RowItemKind = Extract<LocalValueKind, 'string' | 'number'>;
+type RowItemKind = Extract<LocalValueKind, 'string' | 'number'> | NonNullable<ReturnType<typeof rowKind>>;
 
-/** A validation pass sees one fixed global environment and at most two row scopes. */
+/** Cache primitive scopes separately from schema-specific record scopes. */
 function rowEnvironments(state: CompileState) {
   let globalEnv: ExpressionEnvironment | undefined;
   let numberRows: ExpressionEnvironment | undefined;
@@ -53,6 +54,7 @@ function rowEnvironments(state: CompileState) {
     global,
     row(kind: RowItemKind): ExpressionEnvironment {
       // Keep row locals as own properties, shadowing globals of the same name.
+      if (kind !== 'string' && kind !== 'number') return expressionEnv(state, { item: kind, index: 'number' });
       return kind === 'number'
         ? numberRows ??= expressionEnv(state, { item: kind, index: 'number' })
         : stringRows ??= expressionEnv(state, { item: kind, index: 'number' });
@@ -132,7 +134,11 @@ export function validateGeneratedCharts(document: CompileState, reject?: (node: 
       let rowsInferred = false;
       if (rows) {
         const result = validateScopedExpression(state, rows.expression, rows.base, env.global(), true, { node: entry.node, name: 'rows' });
-        if (result?.kind === 'array') {
+        const record = result?.kind && rowKind(result.kind);
+        if (record) {
+          itemKind = record;
+          rowsInferred = true;
+        } else if (result?.kind === 'array') {
           itemKind = 'string';
           rowsInferred = true;
         } else if (result?.kind === 'number-array') {
@@ -297,7 +303,11 @@ export function validateDataTables(document: CompileState, reject?: (node: Local
       let rowsInferred = false;
       if (rows) {
         const result = validateScopedExpression(task, rows.expression, rows.base, env.global(), true, { node: entry.node, name: rule.rows });
-        if (result?.kind === 'array') {
+        const record = result?.kind && rowKind(result.kind);
+        if (record) {
+          itemKind = record;
+          rowsInferred = true;
+        } else if (result?.kind === 'array') {
           itemKind = 'string';
           rowsInferred = true;
         } else if (result?.kind === 'number-array') {
@@ -368,7 +378,7 @@ export function validateDataTables(document: CompileState, reject?: (node: Local
           && result.kind !== 'number' && result.kind !== 'null') {
           task.report('local.data-table.value', 'A sum or average summary requires a numeric column.', columnAttrs.summary.offset);
         }
-        if (result && (result.kind === 'array' || result.kind === 'number-array')) {
+        if (result && (result.kind === 'array' || result.kind === 'number-array' || result.kind?.startsWith('table:') || result.kind?.startsWith('record:'))) {
           task.report(
             'local.data-table.value',
             `<${rule.child}> ${rule.childValue} must be a scalar string, number, boolean or null, got ${typeName(result.kind)}.`,

@@ -1,3 +1,5 @@
+import { structuredKind } from './structured';
+import type { LocalTable } from '../types';
 import {
   compileExpression,
   createTransformStage,
@@ -48,7 +50,7 @@ export interface ComputationInput {
   /** Map dataset dependencies to the original attribute text for diagnostics. */
   datasetRange?: (expression: LocalExpression, dependency: string) => SourceRange | undefined;
   /** A dataset's precomputed cell index. */
-  value?: string[];
+  value?: string[] | LocalTable;
 }
 
 export type ComputationReport = (
@@ -331,7 +333,7 @@ export function resolveComputationGraph(
     try {
       const infer = () => input.documentCall ? input.documentCall.infer(typeEnv)
         : cache ? cache.infer(compiled, typeEnv) : compiled.inferType(typeEnv);
-      const kind = input.value !== undefined ? 'array' : incremental
+      const kind = input.value !== undefined ? (Array.isArray(input.value) ? 'array' : structuredKind(input.value)) : incremental
         ? incremental.run('computation-type:' + name, [input.source, input.documentCall?.key,
           ...compiled.dependencies.map(dependency => present.has(dependency))], report, () => {
           for (const dependency of compiled.dependencies) {

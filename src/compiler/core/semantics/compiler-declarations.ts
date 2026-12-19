@@ -1,3 +1,5 @@
+import { MAX_FIELD_NAME, parseCell, snapshot } from '../../../local/evaluation/structured';
+import type { LocalField, LocalScalar, LocalTable } from '../../../local/types';
 import type { CompileState } from './compiler-services';
 import type { DocumentCallPass } from './document-expressions';
 import { semanticBodyKey, semanticTask } from './compiler-services';
@@ -30,7 +32,7 @@ import { resolveComputationGraph, type ComputationInput } from '../../../local/e
 import { datasetValues } from '../../../local/evaluation/dataset';
 import { readDatasetTable } from './compiler-tables';
 import type { ReportForNode } from './compiler-embedding';
-import { MAX_LOCAL_ARRAY_LENGTH } from '../../../contracts/limits';
+import { MAX_LOCAL_ARRAY_LENGTH, MAX_LOCAL_DATA_TABLE_COLUMNS, MAX_LOCAL_DATA_TABLE_ROWS } from '../../../contracts/limits';
 
 /**
  * Resolve the independent, exclusive slot bindings of `<range-slider>` and
@@ -176,14 +178,16 @@ export function resolveComputations(state: CompileState, reportForNode?: ReportF
   const roots = new Set(state.nodes);
   const datasets = new Set<string>();
   for (const entry of state.entries) {
+    let typed: LocalTable | undefined;
     if (entry.name === 'dataset') {
       const report = reportForNode?.(entry.node) ?? state.report;
       const input = readDataset(state, entry, roots, datasets, report);
-      if (input) inputs.push(input);
-      continue;
-    }
-    if (entry.name !== 'computed' && entry.name !== 'const') continue;
-    const kind: 'computed' | 'const' = entry.name;
+      if (!input) continue;
+      inputs.push(input.raw);
+      if (!input.typed) continue;
+      typed = input.typed;
+    } else if (entry.name !== 'computed' && entry.name !== 'const') continue;
+    const kind = entry.name === 'computed' ? 'computed' : 'const';
     const node = entry.node;
     const compiledMacro = node.id.startsWith(MACRO_NODE_PREFIX);
     if (!roots.has(node) || (!compiledMacro && !standaloneDeclaration(state, node))) {
@@ -249,6 +253,10 @@ export function resolveComputations(state: CompileState, reportForNode?: ReportF
       continue;
     }
     declared.set(rawName, kind);
+    if (typed) {
+      inputs.push({ name: rawName, kind, nodeId: node.id, range: node.range, source: '', expressionOffset: node.range.start, value: typed });
+      continue;
+    }
 
     const valueInfo = attrs.value;
     if (!valueInfo) continue;
@@ -300,7 +308,7 @@ function readDataset(
   roots: ReadonlySet<LocalNode>,
   datasets: Set<string>,
   report: CompileState['report'],
-): ComputationInput | undefined {
+): { raw: ComputationInput; typed?: LocalTable } | undefined {
   const node = entry.node;
   const { start, end } = node.range;
   const attrs = state.attrs.get(node.id);
@@ -323,15 +331,15 @@ function readDataset(
   const table = state.tables.get(node.id);
   if (!table) return;
   const value = semanticTask({ ...state, report }, 'dataset', node,
-    taskReport => datasetValue(table, entry, key, attrs!.key.offset, taskReport),
+    taskReport => datasetValue(table, entry, key, attrs!.key.offset, attrs?.types, taskReport),
     state.graph ? [semanticBodyKey(state, table)] : []);
   if (!value) return;
-  return { name: datasetSymbol(name), kind: 'const', source: '', expressionOffset: start, nodeId: node.id, range: { start, end }, value };
+  return { raw: { name: datasetSymbol(name), kind: 'const', source: '', expressionOffset: start, nodeId: node.id, range: { start, end }, value: value.raw }, typed: value.typed };
 }
 
 function datasetValue(
-  table: LocalNode, entry: Entry, key: string, keyOffset: number, report: CompileState['report'],
-): string[] | undefined {
+  table: LocalNode, entry: Entry, key: string, keyOffset: number, types: AttrMap[string] | undefined, report: CompileState['report'],
+): { raw: string[]; typed?: LocalTable } | undefined {
   const { start, end } = entry.node.range;
   const shape = readDatasetTable(table, entry, report);
   if (!shape) return;
@@ -344,6 +352,21 @@ function datasetValue(
   if (value.length + shape.rows.length * shape.header.length > MAX_LOCAL_ARRAY_LENGTH) {
     report('local.budget.dataset', { key: 'dataset.budget' }, start, end);
     return;
+  }
+  const fields: LocalField[] = [];
+  const typedRows: LocalScalar[][] = [];
+  if (types) {
+    const kinds = types.raw.split(',').map(type => type.trim());
+    if (shape.header.length > MAX_LOCAL_DATA_TABLE_COLUMNS || shape.rows.length > MAX_LOCAL_DATA_TABLE_ROWS
+      || shape.header.some(name => name.length > MAX_FIELD_NAME)) {
+      report('local.budget.dataset', { key: 'dataset.budget' }, start, end);
+      return;
+    }
+    if (kinds.length !== shape.header.length || kinds.some(type => !['string', 'number', 'boolean'].includes(type))) {
+      report('local.dataset.types', { key: 'dataset.types' }, types.offset, types.offset + types.raw.length);
+      return;
+    }
+    shape.header.forEach((name, i) => fields.push({ name, type: kinds[i] as LocalField['type'] }));
   }
   const rows = new Set<string>();
   for (const row of shape.rows) {
@@ -360,6 +383,18 @@ function datasetValue(
       return;
     }
     rows.add(rowKey);
+    if (types) {
+      const values: LocalScalar[] = [];
+      for (const [i, text] of cells.entries()) {
+        const value = parseCell(text, fields[i].type);
+        if (value === undefined) {
+          report('local.dataset.type', { key: 'dataset.type', params: { type: fields[i].type, column: fields[i].name } }, row[i].range.start, row[i].range.end);
+          return;
+        }
+        values.push(value);
+      }
+      typedRows.push(values);
+    }
     for (const cell of cells) value.push(cell);
   }
   const budget = localValueBudgetError(value);
@@ -367,7 +402,7 @@ function datasetValue(
     report('local.budget.dataset', { key: 'dataset.budget' }, start, end);
     return;
   }
-  return value;
+  return { raw: value, typed: types ? snapshot({ kind: 'table', fields, rows: typedRows }) : undefined };
 }
 
 /** Declaration tags never reach the published tree; they are metadata only. */

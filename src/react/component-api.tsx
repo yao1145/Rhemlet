@@ -381,7 +381,7 @@ export function publicComponentValue(
   if (Array.isArray(value)) {
     return Object.freeze(value.slice()) as LocalComponentValue;
   }
-  return value === undefined ? null : value;
+  return value === undefined || typeof value === 'object' ? null : value;
 }
 
 /** Copy a public array before handing it to the kernel. */
@@ -770,7 +770,7 @@ export function readComponentExpressionDependency(runtime: LocalComponentRuntime
     const dataset = componentRuntimes.get(runtime)?.document?.computations?.[name];
     if (dataset?.kind === 'const' && Array.isArray(dataset.value)) return dataset.value;
   }
-  return runtime.evaluate(name) as LocalValue;
+  return (componentRuntimes.get(runtime) ?? runtime).evaluate(name) as LocalValue;
 }
 
 function contentRuntime(

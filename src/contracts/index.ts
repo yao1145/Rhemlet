@@ -1,4 +1,4 @@
-export type { LocalHostBindingSchema, LocalValue, LocalValueKind, SourceRange } from './runtime-types';
+export type { LocalHostBindingSchema, LocalField, LocalRecord, LocalScalar, LocalTable, LocalValue, LocalValueKind, SourceRange } from './runtime-types';
 export { defaultLocalize, localize } from './localization';
 export type { Localize } from './localization';
 export * from './component-kernel';

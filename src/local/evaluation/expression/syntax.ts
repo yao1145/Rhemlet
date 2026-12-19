@@ -196,12 +196,12 @@ const ARITY: Readonly<Record<BuiltinName, readonly [number, number]>> = {
   trim: [1, 1], lower: [1, 1], upper: [1, 1], startsWith: [2, 2],
   endsWith: [2, 2], replace: [3, 3], slice: [2, 3], ifBlank: [2, 2],
   dateCompare: [2, 2], dateDiff: [2, 3], dateAdd: [2, 3], formatDate: [1, 2],
-  filter: [2, 2], map: [2, 2], sortBy: [2, 3], lookup: [2, 3], row: [2, 2], column: [2, 2],
+  filter: [2, 2], map: [2, 2], sortBy: [2, 3], summarize: [3, 3], lookup: [2, 3], row: [2, 2], column: [2, 2],
 };
 
-type TransformName = 'filter' | 'map' | 'sortBy';
+type TransformName = 'filter' | 'map' | 'sortBy' | 'summarize';
 
-const TRANSFORM_NAMES: ReadonlySet<string> = new Set<TransformName>(['filter', 'map', 'sortBy']);
+const TRANSFORM_NAMES: ReadonlySet<string> = new Set<TransformName>(['filter', 'map', 'sortBy', 'summarize']);
 
 /** Iteration-scope names bound by a transform's callback argument. */
 export const ITERATION_NAMES: ReadonlySet<string> = new Set(['item', 'index']);
@@ -499,6 +499,7 @@ export class Parser {
           start,
         );
       }
+      if (name === 'summarize') return this.parseArguments(depth);
       const args: Ast[] = [];
       if (this.isPunct(')')) return args;
       args.push(this.parseConditional(depth + 1));

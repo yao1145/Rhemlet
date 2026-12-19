@@ -1,3 +1,4 @@
+import { isTable, records } from '../evaluation/structured';
 import { generatedRowKey, generatedRowLocals, normalizeDynamicSelection, optionValues } from '../evaluation/choice-values';
 import type { LocalBinding, LocalChoiceConstraint, LocalValue } from '../types';
 import type { LocalExpression } from '../evaluation/expression/compile';
@@ -19,7 +20,8 @@ export function readChoiceDomain(
     let valid = constraint.staticKeys.every(keys =>
       common && keys.length === common.length && keys.every((key, index) => key === common?.[index]));
     for (const source of constraint.sources) {
-      const rows = compile(source.rows)?.evaluate(environment, stage);
+      const value = compile(source.rows)?.evaluate(environment, stage);
+      const rows = isTable(value) ? records(value) : value;
       const key = compile(source.key);
       if (!rows || !key) return null;
       if (!Array.isArray(rows) || rows.length > source.maxRows) return [];

@@ -18,6 +18,7 @@ export {
   formatLocalSource,
   renameLocalBinding,
 } from '../local/source/authoring';
+export { importLocalDataset, type DatasetImportOptions } from './dataset-import';
 export { localSignatureAt } from '../local/source/author-functions';
 export type { AuthorFunction, AuthorFunctionCall, AuthorSignatureHelp } from '../local/source/author-functions';
 export { localQuickFixForDiagnostic, type AuthorQuickFix } from '../local/source/author-fixes';
@@ -88,7 +89,7 @@ export type {
   LocalHostPropSchema,
   LocalHtmlOptions,
   LocalHtmlPolicy,
-  LocalValue,
+  LocalField, LocalRecord, LocalScalar, LocalTable, LocalValue,
   SourceRange,
 } from '../local/types';
 

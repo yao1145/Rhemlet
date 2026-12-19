@@ -1,3 +1,4 @@
+import { plainText } from '../../compiler/core/semantics/compiler-values';
 import { isMacroCall, isMacroDefinition } from '../parsing/macro-syntax';
 import type { Diagnostic, LocalCompileOptions, LocalDocument, LocalNode, LocalValueKind, SourceRange } from '../types';
 import { scanDocumentCall } from '../evaluation/expression/document-call';
@@ -228,6 +229,8 @@ function buildAnalysisData(source: string, nodes: LocalNode[], registry: Readonl
   for (const entry of Object.values(metadata?.computations ?? {})) {
     recovered.push({type:'component',name:entry.kind,id:entry.nodeId,range:entry.range});
   }
+  const typedDatasets = new Set(nodes.filter(node => node.name === 'dataset' && node.attrs?.types !== undefined)
+    .map(node => node.attrs!.name));
   const roots = recovered.length ? nodes.concat(recovered) : nodes;
   const visitedTags = new Set<number>();
   const tokens: AuthorToken[] = [];
@@ -263,7 +266,8 @@ function buildAnalysisData(source: string, nodes: LocalNode[], registry: Readonl
       const macroUse = isMacroCall(node, registry);
       const bindAttribute = slots?.find(binding => binding.bind === attribute.name
         && (binding.requiresAttributes ?? []).every(name => tag.attrs.some(attr => attr.name === name)));
-      const namedValue = (node.name === 'computed' || node.name === 'const' || node.name === 'external') && attribute.name === 'name';
+      const namedValue = (node.name === 'computed' || node.name === 'const' || node.name === 'external'
+        || node.name === 'dataset' && node.attrs?.types !== undefined) && attribute.name === 'name';
       const rawValue = source.slice(attribute.valueRange.start, attribute.valueRange.end);
       const decoded = decodedAttribute(source, attribute.valueRange);
       if (component?.rules?.some(rule => rule.kind === 'validation-rule' && rule.fields === attribute.name)) {
@@ -301,7 +305,7 @@ function buildAnalysisData(source: string, nodes: LocalNode[], registry: Readonl
             tokens.push({ kind: 'string', range: { start: decoded.offsets[cursor], end: decoded.offsets[segment.start] } });
           }
           tokens.push({ kind: 'expression', range: { start: decoded.offsets[segment.start], end: decoded.offsets[segment.end] } });
-          for (const reference of expressionIdentifiers(decoded.text, segment.innerStart, segment.innerEnd)) {
+          for (const reference of expressionIdentifiers(decoded.text, segment.innerStart, segment.innerEnd, false, typedDatasets)) {
             if (rowScope && ITERATION_NAMES.has(reference.name)) continue;
             recordReference({
               ...reference,
@@ -337,7 +341,7 @@ function buildAnalysisData(source: string, nodes: LocalNode[], registry: Readonl
         const raw = source.slice(start, end);
         if (functions) recordAuthorCall(functions, source, start, end);
         const tablePipes = raw.includes('\\|') && raw.trim().replace(/\\\|/g, '|') === node.value;
-        for (const reference of expressionIdentifiers(source, start, end, tablePipes)) recordReference(reference);
+        for (const reference of expressionIdentifiers(source, start, end, tablePipes, typedDatasets)) recordReference(reference);
       } else if (node.type === 'math' || node.type === 'inlineMath') {
         tokens.push({ kind: 'math', range: sortedRange(node.range) });
         if (registry.get(parent ?? '')?.rules?.some(rule => rule.kind === 'inline-math-reads') && node.type === 'math') {
@@ -430,7 +434,7 @@ export function analyzeAuthoredSource(source: string, options: LocalCompileOptio
     return { tokens: [], bindings: [], diagnostics: settings.diagnostics === false ? [] : compileDiagnostics(source, options) };
   }
   const supplied = settings.document?.source === source ? settings.document : undefined;
-  const document = authored ?? (supplied && !supplied.macroConfigKey
+  const document = authored ?? (supplied && !supplied.macroConfigKey && !source.includes('<dataset')
     ? supplied : parseLocal(source, options));
   const functions = check.documentExpressions && authorFunctions(check.documentExpressions);
   const data = buildAnalysisData(source, document.nodes, check.schemaByName, document, functions);
@@ -673,6 +677,46 @@ function completionRange(source: string, start: number, offset: number, label: s
   return { start, end };
 }
 
+
+/** Resolve the row source without evaluating controls or requiring a complete expression. */
+function fieldCompletions(source: string, offset: number, start: number, roots: LocalNode[]): AuthorCompletion[] | undefined {
+  const expression = source.slice(start, offset);
+  const field = /\b([a-zA-Z_]\w*)(?:\s*\[\s*\d+\s*\])?\s*\[\s*(['"])([^'"\]\n]*)$/.exec(expression);
+  if (!field || insideExpressionString(expression, 0, field.index)) return;
+  let target = field[1];
+  if (target === 'item') {
+    const callbacks = expression.slice(0, field.index).matchAll(/\b(?:filter|map|sortBy)\s*\(\s*(\w+)\s*,/g);
+    const callback = Array.from(callbacks).at(-1);
+    if (callback) target = callback[1];
+    else {
+      const view = roots.find(node => (node.name === 'data-table' || node.name === 'chart')
+        && node.range.start <= offset && node.range.end >= offset);
+      target = /^\s*\{\{\s*(\w+)/.exec(view?.attrs?.rows ?? '')?.[1] ?? '';
+    }
+  }
+  const declarations = new Map(roots.filter(node => node.type === 'component' && node.attrs?.name)
+    .map(node => [node.attrs!.name, node]));
+  const seen = new Set<string>();
+  while (target && !seen.has(target)) {
+    seen.add(target);
+    const node = declarations.get(target);
+    if (!node) return;
+    if (node.name === 'dataset' && node.attrs?.types) {
+      const columns = node.children?.find(child => child.type === 'table')?.children?.[0]?.children ?? [];
+      const types = node.attrs.types.split(',');
+      const prefix = field[3];
+      return columns.map((cell, i) => ({ label: plainText(cell).trim(), detail: types[i]?.trim() }))
+        .filter(column => column.label.startsWith(prefix))
+        .map(column => ({
+          ...column, kind: 'value', range: completionRange(source, offset - prefix.length, offset, column.label),
+          insertText: column.label.replaceAll('\\', '\\\\').replaceAll(field[2], '\\' + field[2]),
+        }));
+    }
+    if (node.name !== 'const' && node.name !== 'computed') return;
+    target = /^\s*\{\{\s*(?:(?:filter|sortBy)\s*\(\s*)*(\w+)/.exec(node.attrs?.value ?? '')?.[1] ?? '';
+  }
+}
+
 function bindingCompletions(source: string, offset: number, context: RawInterpolation, bindings: AuthorBinding[]): AuthorCompletion[] {
   if (insideExpressionString(source, context.innerStart, offset)) return [];
   let start = offset;
@@ -836,6 +880,8 @@ export function completeLocalSource(
     ? { ...active, innerStart: active.start + 2, innerEnd: active.end - 2 }
     : interpolationContext(source, limit);
   if (interpolation && !rangeInside(inactive, interpolation.start)) {
+    const fields = fieldCompletions(source, limit, interpolation.innerStart, scope);
+    if (fields) return fields;
     if (!active) {
       const unclosed = parsed.diagnostics.find(d => d.code === 'local.interpolation'
         && d.range.start < interpolation.start && limit <= d.range.end

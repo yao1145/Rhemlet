@@ -1,3 +1,4 @@
+import { isRecord, isTable, records } from '../../local/evaluation/structured';
 import type { LocalValue } from '../../contracts/runtime-types';
 import {
   DEFAULT_LOCAL_DATA_TABLE_ROWS,
@@ -252,6 +253,7 @@ function scopedEnvironment(
 
 function rowArrayProblem(rows: readonly LocalValue[]): DataTableFailure | null {
   if (rows.length === 0) return null;
+  if (isRecord(rows[0])) return rows.every(isRecord) ? null : 'rows';
   const first = typeof rows[0];
   if (first !== 'string' && first !== 'number') return 'rows';
   for (const item of rows) {
@@ -283,6 +285,7 @@ export function evaluateDataTableRows(
   } catch {
     throw new DataTableFailureError('rows');
   }
+  if (isTable(value)) return records(value);
   if (!Array.isArray(value)) throw new DataTableFailureError('rows');
   const problem = rowArrayProblem(value);
   if (problem) throw new DataTableFailureError(problem);

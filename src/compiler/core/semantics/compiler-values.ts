@@ -87,6 +87,8 @@ export function typeName(kind: LocalValueKind): string {
       return 'array';
     case 'number-array':
       return 'number-array';
+    default:
+      return kind.startsWith('table:') ? 'table' : 'record';
   }
 }
 

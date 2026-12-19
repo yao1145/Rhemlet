@@ -457,6 +457,30 @@ Use the dataset name as the first argument. Dataset names have their own namespa
 
 `lookup` takes numeric or string literals as selectors. To use a binding such as `selected`, write `row(stations, selected)[2]` or `column(stations, 'Lead')[selectedIndex]`. A missing row or column returns an empty list when the call selects a whole row or column. An existing empty cell returns an empty string. Datasets share the expression array and character budgets.
 
+### 5.8 Typed tables
+
+List column types in header order in `types`. Choose `string`, `number` or `boolean`. Empty cells become `null`. Keys must be present, numbers must be finite and booleans use `true` or `false`. Duplicate headers, missing columns and conversion failures produce diagnostics. `lookup`, `row` and `column` keep reading the original text.
+
+```markdown
+<dataset name="samples" key="id" types="string,number">
+| id | 数值 |
+| --- | --- |
+| A | 10 |
+| B | 20 |
+| C | 30 |
+</dataset>
+
+<number bind="threshold" initial="20" label="Threshold">
+<computed name="kept" value="{{ filter(samples, item['数值'] >= threshold) }}">
+<computed name="values" value="{{ map(kept, item['数值']) }}">
+
+{{ len(kept) > 0 ? string(average(values)) : 'No valid samples' }}
+```
+
+Use `samples[0]['数值']` to read the first measurement. Field selectors are string literals. `filter` and stable `sortBy` retain the schema. `map` projects a string or numeric array. Both views can use `rows="{{ kept }}"`. Each `item` is a record and `index` starts at zero.
+
+`summarize(samples, 'id', '数值')` returns `group`, `count`, `sum` and `average` in first-seen group order. It skips null measures. A group with no measurements has zero count, zero sum and a null average. See the [structured data RFC](../development/structured-data-en.md).
+
 ## 6. Inputs and parameter panels
 
 All input components support `label`, optional `bind`, optional scalar `initial` and dynamic `disabled`. Additional attributes are listed below; unlisted attributes are not part of this revision.
@@ -649,7 +673,7 @@ Search is a case-insensitive substring match over the displayed text of all colu
 
 chart.kind defaults to bar and supports bar, line, area, scatter, donut and pie. Supports optional title, x, y, x-label and y-label. x/y are static header names; y may be a comma-separated list of column names, so column names cannot contain commas.
 
-A chart can also generate its rows from a local array. Add `rows="{{ expression }}"` and replace the Markdown table body with one or more `<column>` children:
+A chart can also generate its rows from a local array or typed table. Add `rows="{{ expression }}"` and replace the Markdown table body with one or more `<column>` children:
 
 ```markdown
 <const name="months" value="{{ range(1, 4) }}">
@@ -660,7 +684,7 @@ A chart can also generate its rows from a local array. Add `rows="{{ expression 
 </chart>
 ```
 
-`rows` must evaluate to a string or numeric array. Columns use the same `item` and `index` scope as `data-table`, see [9.5 Generated tables](#95-generated-tables). Column labels act as headers, so the existing `x`/`y` and `kind` rules below still apply. `max-rows` is a static integer from 1 to 1,000 and defaults to 100; more generated rows show the localized row-budget error; generated charts also count toward the document-wide generated row and cell budgets. `key` may name a generated column to expose selection through `bind`; rows without a key column keep stable internal identities. Generated chart hover readouts use the series column's `format`; category axis labels and axis ticks are not formatted in this version. Without `rows`, the Markdown table body and its behavior are unchanged.
+`rows` accepts a typed table or a string or numeric array. Columns use the same `item` and `index` scope as `data-table`, see [9.5 Generated tables](#95-generated-tables). Column labels act as headers, so the existing `x`/`y` and `kind` rules below still apply. `max-rows` is a static integer from 1 to 1,000 and defaults to 100; more generated rows show the localized row-budget error; generated charts also count toward the document-wide generated row and cell budgets. `key` may name a generated column to expose selection through `bind`; rows without a key column keep stable internal identities. Generated chart hover readouts use the series column's `format`; category axis labels and axis ticks are not formatted in this version. Without `rows`, the Markdown table body and its behavior are unchanged.
 
 | Type | Default column rules |
 | --- | --- |
@@ -691,7 +715,7 @@ timeline supports optional title and unit (display text, default "minutes"), and
 </data-table>
 ```
 
-`data-table` is a paired block component. It requires an accessible `label`, a complete array expression in `rows`, and a complete string or number expression in `key`. Its only children are 1 to 20 void `column` declarations. A column requires a static `label` and a complete scalar `value` expression. Cells output plain text; null or empty text gives an empty cell, including in formatted columns.
+`data-table` is a paired block component. It requires an accessible `label`, a complete array or typed table expression in `rows`, and a complete string or number expression in `key`. Its only children are 1 to 20 void `column` declarations. A column requires a static `label` and a complete scalar `value` expression. Cells output plain text; null or empty text gives an empty cell, including in formatted columns.
 
 `data-table` accepts `searchable` (default false), `sortable` (default false) and an optional positive-integer `page-size`; without `page-size` every row is shown. Search is opt-in and matches the displayed cell text, ignoring case; sorting is opt-in, compares raw values numerically when every non-empty cell in the column is numeric and otherwise compares display text by Unicode code point order; clicking a header cycles ascending, descending and source order; paging controls appear only with `page-size`. With its required `key`, `bind` exposes the selected row key as a string and `initial` sets the starting selection. Selection is preserved across search, sort and page changes. Static mode keeps the selection marker but removes interactive controls. Cells that fail to compute are omitted from search and numeric detection and sort as empty text. A static `empty` text replaces the default no-rows message for an empty data source; a search that matches no row keeps the no-matching-results message.
 
@@ -724,7 +748,7 @@ Use `summary="sum"` on a numeric column to show its sum with the column's format
 
 Generated tables and charts preserve whitespace in string keys and convert finite numeric keys to strings. A shared selection requires identical ordered keys. When the data changes, the runtime clears a selection whose key is no longer available.
 
-Each row has two local names: `item` is the current string or number, and `index` is its current zero-based position. These names shadow same-named document values inside column expressions. Other references use the normal document environment. The source `rows` expression uses ordinary document scope. A transform inside a `rows` or column expression binds its own `item` and `index` for its condition, projection or key, and those names shadow the row names there.
+Each row has two local names: `item` is the current record, string or number, and `index` is its current zero-based position. These names shadow same-named document values inside column expressions. Other references use the normal document environment. The source `rows` expression uses ordinary document scope. A transform inside a `rows` or column expression binds its own `item` and `index` for its condition, projection or key, and those names shadow the row names there.
 
 Keys depend only on `item`, including at least one reference to it. They cannot depend on `index` or other document values. The table checks that every evaluated key is a nonempty string or finite number and is unique. Numeric and string keys have distinct identities; signed numeric zeros have the same identity. React rows retain their identities when their items reorder. For records with repeated display values, use a collection of distinct local IDs as `rows` and derive the display cells from those IDs. Duplicate or invalid keys produce a whole-table error.
 
