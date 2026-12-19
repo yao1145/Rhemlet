@@ -34,10 +34,9 @@ function decodeCompilerBinary(source: string): Uint8Array<ArrayBuffer> {
   // Node 22 predates Uint8Array.fromBase64. Buffer is a Uint8Array, so the
   // native decoder avoids an intermediate string and per-byte JavaScript.
   const host = globalThis as typeof globalThis & {
-    process?: { versions?: { node?: string } };
-    Buffer?: { from(input: string, encoding: 'base64'): Uint8Array<ArrayBuffer> };
+    Buffer?: { from(input: string, encoding: 'base64'): Uint8Array<ArrayBuffer>; isBuffer(value: unknown): boolean };
   };
-  if (host.process?.versions?.node && typeof host.Buffer?.from === 'function') {
+  if (typeof host.Buffer?.from === 'function' && typeof host.Buffer?.isBuffer === 'function') {
     return host.Buffer.from(source, 'base64');
   }
   const binary = atob(source);

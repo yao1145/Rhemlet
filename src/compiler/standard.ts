@@ -4,6 +4,7 @@ import type { CompilerInvocation } from '../local/compilation/backend';
 import { createCompilerAssembly } from '../assemblies/single-pass';
 import { standardServices } from '../assemblies/standard-services';
 import { defaultPreset } from '../presets/default';
+import { STANDARD_CHECKS } from './result';
 import { singlePassCompiler } from './single-pass';
 import type { Compiler } from './types';
 
@@ -27,5 +28,5 @@ const assembly = createCompilerAssembly(standardServices, defaultPreset.componen
 
 /** @deprecated Use compileLocal from reactive-md. This adapter retains the frozen CompileResult contract. */
 export function createStandardCompiler(options?: LocalCompileOptions, selection?: CompilerInvocation): Compiler {
-  return singlePassCompiler(assembly, options, selection);
+  return singlePassCompiler(assembly, options, selection, STANDARD_CHECKS);
 }

@@ -4,6 +4,7 @@ import { createRMD, defineReactComponentPackage } from '../src/lite';
 import { createRMDCompiler } from '../src/lite-compiler';
 import { startRMDWorker } from '../src/lite-worker';
 import { renderLocalStaticDocument } from '../src/lite-server';
+import { mountAll, type ConfiguredHost } from '../src/standalone/host';
 import type { LocalCompileWorkerScope } from '../src/compiler/transport/worker-handler-core';
 import type { LocalCompileResult } from '../src/local/types';
 import { math } from '../src/plugins/math';
@@ -262,5 +263,20 @@ describe('Lite engine plugins', () => {
     } finally {
       fallback.dispose();
     }
+  });
+
+  it('rejects view-only highlight plugins in compiler and worker entries at runtime', () => {
+    const scope: LocalCompileWorkerScope = { onmessage: null, postMessage() {} };
+    expect(() => createRMDCompiler({ plugins: [highlight as any] })).toThrow(TypeError);
+    expect(() => startRMDWorker(scope, { plugins: [highlight as any] })).toThrow(TypeError);
+  });
+
+  it('rejects invalid host inputs in lite standalone mountAll', () => {
+    const app = createRMD();
+    expect(() => mountAll(undefined, undefined as unknown as ConfiguredHost)).toThrow(TypeError);
+    expect(() => mountAll(undefined, null as unknown as ConfiguredHost)).toThrow(TypeError);
+    expect(() => mountAll(undefined, {} as ConfiguredHost)).toThrow(TypeError);
+    expect(() => mountAll(undefined, { reactConfig: app.reactConfig } as ConfiguredHost)).toThrow(TypeError);
+    expect(() => mountAll(undefined, { reactConfig: app.reactConfig, views: null as unknown as ConfiguredHost['views'] })).toThrow(TypeError);
   });
 });

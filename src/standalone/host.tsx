@@ -6,6 +6,8 @@ import type { LocalReactConfig } from '../react/sdk-core';
 import type { StandaloneServices } from './services';
 import { mountAllWithView } from './session-core';
 
+export type { EngineServices };
+
 export interface ConfiguredHost {
   readonly reactConfig: LocalReactConfig;
   readonly views: EngineServices;
@@ -19,7 +21,11 @@ export function mountConfigured(root: ParentNode | undefined, reactConfig: Local
 }
 
 /** Recompile source with the installed services. Standard IR has a different language policy. */
-export function mountAll(root: ParentNode | undefined, { reactConfig, views }: ConfiguredHost) {
+export function mountAll(root: ParentNode | undefined, host: ConfiguredHost) {
+  if (!host || typeof host !== 'object' || !host.reactConfig || !host.views || typeof host.views !== 'object') {
+    throw new TypeError('mountAll requires a configured host with reactConfig and views.');
+  }
+  const { reactConfig, views } = host;
   const { config } = reactConfig;
   const { assembly, createSession } = createLiteEngine(views, config);
   return mountConfigured(root, reactConfig, {

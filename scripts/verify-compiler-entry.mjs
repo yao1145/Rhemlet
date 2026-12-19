@@ -352,7 +352,7 @@ async function verifyBrowserConsumption() {
   assert.ok(code.length > 0, 'Browser production build produced no code');
   assert.ok(!moduleSpecifiers(code).some(isBuiltin), 'Browser production bundle imports a Node builtin');
   assert.ok(!/\brequire\s*\(/.test(code), 'Browser production bundle contains require()');
-  assert.ok(!/\bprocess\s*\.\s*(?:env|platform|versions|argv)\b/.test(code), 'Browser production bundle reads process');
+  assert.ok(!/\bprocess\s*\??\.\s*(?:env|platform|versions|argv)\b/.test(code), 'Browser production bundle reads process');
 
   const context = vm.createContext({
     console,

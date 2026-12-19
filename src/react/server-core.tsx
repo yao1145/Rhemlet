@@ -25,6 +25,7 @@ export type ServerDocumentOptions = Omit<LocalDocumentViewProps, 'mode' | 'stati
 export function renderWithServices(
   options: ServerDocumentOptions, views: RMDViewServices, getBaseConfig: () => LocalReactConfig,
 ): LocalStaticRenderResult {
+  const { resources, views: _ignoredViews, ...viewOptions } = options;
   const config = (options.reactConfig ?? getBaseConfig()).config;
   const diagnostics: Diagnostic[] = validateDocumentConfig(options.document, config);
   diagnostics.push(...(options.reactConfig
@@ -39,7 +40,7 @@ export function renderWithServices(
   }));
   if (diagnostics.length) return { ok: false, diagnostics };
   if (options.reactConfig) {
-    const plan = planWithValidatedConfig({ document: options.document, config: options.reactConfig.config, target: 'ssr', resources: options.resources });
+    const plan = planWithValidatedConfig({ document: options.document, config: options.reactConfig.config, target: 'ssr', resources });
     diagnostics.push(...plan.diagnostics);
     if (!plan.ok) return { ok: false, diagnostics };
   }
@@ -47,7 +48,7 @@ export function renderWithServices(
     // Retain React's text boundaries for static-first standalone hydration.
     // The controls still render in read-only static mode.
     const markup = withTransformStage(createTransformStage(), () => renderToString(createElement(LocalDocumentViewCore, {
-      ...options, views, getBaseConfig, mode: 'static', staticFirst: false,
+      ...viewOptions, views, getBaseConfig, mode: 'static', staticFirst: false,
       onDiagnostics(items) { diagnostics.push(...items); options.onDiagnostics?.(items); },
     })));
     if (diagnostics.some(item => item.severity === 'error')) return { ok: false, diagnostics };

@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { createLiteEngine, type RMDCompiler, type RMDCompileOptions } from './lite-engine';
-import { installEnginePlugins, type RMDEnginePlugin } from './engine-plugins';
+import { installEnginePlugins, type EngineServices, type RMDEnginePlugin } from './engine-plugins';
 import { createReactHost } from './react/packed-host';
 import type { LocalReactComponent } from './react/component-api';
 import type { LocalReactHost, LocalReactHostInput, LocalReactPackage, LocalReactPresetPackage } from './react/package-core';
@@ -31,11 +31,11 @@ export type RMDDocumentProps = Omit<LocalReactiveDocumentProps,
 };
 
 export type RMDDocumentViewProps = Omit<LocalDocumentViewProps, 'reactConfig' | 'hostData' | 'hostRenderer' | 'themes'>;
-export type { RMDViewServices } from './engine-plugins';
+export type { EngineServices, RMDViewServices } from './engine-plugins';
 export type { LocalRuntime, LocalRuntimeOptions } from './local/types';
 
 export interface RMD extends LocalReactHost, RMDCompiler {
-  readonly views: import('./engine-plugins').EngineServices;
+  readonly views: EngineServices;
   readonly DocumentView: (props: RMDDocumentViewProps) => JSX.Element;
   createRuntime(document: LocalDocument, options?: LocalRuntimeOptions): LocalRuntime;
   readonly Document: (props: RMDDocumentProps) => JSX.Element;

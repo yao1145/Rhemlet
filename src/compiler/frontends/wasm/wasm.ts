@@ -11,9 +11,12 @@ type NativeBuffer = {
   from(memory: ArrayBuffer, offset: number, length: number): {
     write(text: string, encoding: 'utf16le'): number;
   };
+  isBuffer(value: unknown): boolean;
 };
-const host = globalThis as typeof globalThis & { Buffer?: NativeBuffer; process?: { versions?: { node?: string } } };
-const nativeBuffer = host.process?.versions?.node ? host.Buffer : undefined;
+const host = globalThis as typeof globalThis & { Buffer?: NativeBuffer };
+const nativeBuffer = typeof host.Buffer?.from === 'function' && typeof host.Buffer?.isBuffer === 'function'
+  ? host.Buffer
+  : undefined;
 
 interface ParserExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;

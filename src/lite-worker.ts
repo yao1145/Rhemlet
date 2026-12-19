@@ -13,6 +13,6 @@ export type RMDWorkerOptions = Omit<LocalCompileWorkerOptions, 'loadPrecompiled'
 /** The caller sends rmd.compileOptions with each full request. Functions stay in this Worker. */
 export function startRMDWorker(scope?: LocalCompileWorkerScope, options: RMDWorkerOptions = {}) {
   const { plugins = [], ...policy } = options;
-  const { assembly, createSession } = createLiteEngine(installEnginePlugins(plugins), createAssemblyConfig({}));
+  const { assembly, createSession } = createLiteEngine(installEnginePlugins(plugins, { allowViewOnly: false }), createAssemblyConfig({}));
   return startWorkerWithAssembly({ assembly }, scope, policy, () => createSession(policy));
 }

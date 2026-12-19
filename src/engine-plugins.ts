@@ -25,7 +25,10 @@ const methods = {
   'compiler-v3': ['createSession'],
 } as const;
 
-export function installEnginePlugins(plugins: readonly RMDEnginePlugin[]): EngineServices {
+export function installEnginePlugins(
+  plugins: readonly RMDEnginePlugin[],
+  { allowViewOnly = true }: { readonly allowViewOnly?: boolean } = {},
+): EngineServices {
   const installed: EngineServices = {};
   for (const plugin of plugins) {
     const name = plugin.engine;
@@ -34,6 +37,9 @@ export function installEnginePlugins(plugins: readonly RMDEnginePlugin[]): Engin
       || !Object.hasOwn(methods, name) || methods[name].some(key => typeof Reflect.get(plugin, key) !== 'function')
       || (name === 'html' && !plugin.parser)) {
       throw new TypeError('Invalid RMD engine plugin: ' + name);
+    }
+    if (!allowViewOnly && name === 'highlight') {
+      throw new TypeError('View-only RMD engine plugin is not supported here: ' + name);
     }
     if (Object.hasOwn(installed, name)) throw new TypeError('Duplicate RMD engine plugin: ' + name);
     const value = Object.freeze({

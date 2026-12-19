@@ -1,8 +1,8 @@
 import type { SessionAssembly } from '../assemblies/session-assembly';
 import type { LocalCompileOptions } from '../local/types';
 import { compileLocalCore } from './core/semantics/compiler-core';
-import { MINIMAL_CHECKS, STANDARD_CHECKS, toCompileResult } from './result';
-import { CompilerConfigurationError, type Compiler } from './types';
+import { MINIMAL_CHECKS, toCompileResult } from './result';
+import { CompilerConfigurationError, type CheckCoverage, type Compiler } from './types';
 import { WasmParser } from './frontends/wasm/wasm';
 import { compilerModule, reportBackend, type CompilerInvocation, type CompilerReport } from '../local/compilation/backend';
 
@@ -42,7 +42,10 @@ function singlePassIndex(selection?: CompilerInvocation) {
 
 
 export function singlePassCompiler(
-  assembly: SessionAssembly, options?: LocalCompileOptions, selection?: CompilerInvocation,
+  assembly: SessionAssembly,
+  options?: LocalCompileOptions,
+  selection?: CompilerInvocation,
+  coverage: CheckCoverage = MINIMAL_CHECKS,
 ): Compiler {
   const check = assembly.readOptions(options);
   if (!check.ok) {
@@ -53,7 +56,6 @@ export function singlePassCompiler(
   }
   const snapshot = options === undefined ? undefined : Object.freeze({ ...options });
   const services = { ...assembly.semantics, sourceIndex: singlePassIndex(selection) };
-  const coverage = services.display ? STANDARD_CHECKS : MINIMAL_CHECKS;
   return {
     compile(source) {
       return toCompileResult(compileLocalCore(source, snapshot, check, services), coverage);

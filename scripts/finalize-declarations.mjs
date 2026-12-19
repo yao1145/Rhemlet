@@ -44,7 +44,7 @@ for (const file of files) {
   const updated = source.replace(pattern, (_match, prefix, specifier, suffix) => `${prefix}${replacements.get(specifier)}${suffix}`);
   if (updated !== source) await writeFile(file, updated);
   // Only the legacy specifiers point at the annotated declarations.
-  const alias = relative(root, file).replaceAll('\\', '/').match(/^components\/(packs|entries)\/([a-z-]+)\.d\.ts$/);
+  const alias = relative(root, file).replaceAll('\\', '/').match(/^components\/(packs|entries)\/([a-z0-9-]+)\.d\.ts$/);
   if (alias && !alias[2].startsWith('deprecated-') && updated.includes('export default ')) {
     const tag = alias[1] === 'entries' ? 'component/' + alias[2] : alias[2];
     const note = '/** @deprecated Use reactive-md/plugins/standard/' + tag + '. */\n';

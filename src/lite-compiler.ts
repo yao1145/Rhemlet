@@ -13,6 +13,6 @@ export interface RMDCompilerOptions {
 
 /** A React-free compiler with the same sessions as the Lite document host. */
 export function createRMDCompiler({ plugins = [], config }: RMDCompilerOptions = {}): RMDCompiler {
-  const installed = installEnginePlugins(plugins);
+  const installed = installEnginePlugins(plugins, { allowViewOnly: false });
   return createLiteEngine(installed, config === undefined ? createAssemblyConfig({}) : readAssemblyConfig(config)).compiler;
 }
