@@ -1,3 +1,4 @@
+import { standardViews } from '../standard-views';
 import { createReactHost } from './packed-host';
 import { LocalDocumentViewCore, type LocalDocumentViewProps } from './rendering/document/LocalDocumentViewCore';
 import { StandardDocument } from './rendering/document/StandardDocument';
@@ -20,7 +21,7 @@ let baseConfig: LocalReactConfig | undefined;
 const getBaseConfig = () => baseConfig ??= createReactHost().reactConfig;
 
 export function LocalDocumentView(props: LocalDocumentViewProps) {
-  return <LocalDocumentViewCore {...props} getBaseConfig={getBaseConfig} />;
+  return <LocalDocumentViewCore {...props} views={standardViews} getBaseConfig={getBaseConfig} />;
 }
 
 export function LocalReactiveDocument(props: LocalReactiveDocumentProps) {

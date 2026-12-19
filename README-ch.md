@@ -366,13 +366,14 @@ export function Article({ source }: { source: string }) {
 
 ### RMD Lite
 
-根入口和 React 入口默认使用 Standard。从 `reactive-md/lite` 导入的 `createRMD()` 以空注册表启动，支持 Markdown、声明、表达式和增量编译。应用按需安装组件，下面的实例只注册卡片。
+根入口和 React 入口默认使用 Standard。从 `reactive-md/lite` 导入的 `createRMD()` 以空注册表启动，支持 CommonMark、声明、表达式和 JS 增量编译。应用可按需安装引擎能力和组件。下面的实例启用 GFM 表格与卡片组件。只需编译时可使用 `reactive-md/lite/compiler`。
 
 ```tsx
 import { createRMD } from 'reactive-md/lite';
+import { gfm } from 'reactive-md/plugins/gfm';
 import card from 'reactive-md/plugins/standard/component/card';
 
-const rmd = createRMD({ plugins: [card] });
+const rmd = createRMD({ plugins: [gfm, card] });
 
 export function Article({ source }: { source: string }) {
   return <><style>{rmd.css}</style><rmd.Document source={source} /></>;

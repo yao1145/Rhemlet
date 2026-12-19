@@ -30,11 +30,11 @@ import { presentationRevision } from '../../../local/compilation/presentation-re
 import { footnoteLabelText, type LocalFootnoteEntry } from '../../../local/parsing/footnotes';
 import type { LocalHostComponentContext, LocalHostPropValue } from '../render-types';
 import { LocalReactExtensionMissingError } from '../../sdk-core';
-import { CodeBlockView } from '../code/code-block';
+import { CodeBlockCore } from '../code/code-block-core';
 import { ZoomableImage } from '../image/image-view';
-import { LatexView } from '../math-view';
+import { DocumentMath } from '../math-view-core';
 import type { Localize } from '../../localization';
-import { ExtendedHtmlFragment } from './ExtendedHtmlFragment';
+import { ExtendedHtmlFragmentCore } from './ExtendedHtmlFragmentCore';
 import { StaticExternalSlot } from './StaticExternalSlot';
 import { StaticHostData } from './StaticHostData';
 import { splitHtmlDetailsChildren } from '../../../local/html/html-details';
@@ -1014,7 +1014,7 @@ function renderNode(
       );
 
     case 'code':
-      return <CodeBlockView key={key} value={node.value ?? ''} language={node.lang ?? undefined} mode={env.mode} htmlProps={safeHtmlProps(env, node)} />;
+      return <CodeBlockCore key={key} highlighter={env.views.highlight?.code} value={node.value ?? ''} language={node.lang ?? undefined} mode={env.mode} htmlProps={safeHtmlProps(env, node)} />;
 
     case 'blockquote':
       return <blockquote key={key} {...safeHtmlProps(env, node)} {...sourceProps(env, node)}>{renderNodes(env,node.children, visible)}</blockquote>;
@@ -1197,7 +1197,7 @@ function renderNode(
           {...sourceProps(env, node)}
         >
           <LocalErrorBoundary revision={'runtime' in env ? runtimeRevision(env.runtime) : 0}>
-            <LatexView source={node.value ?? ''} display={display} />
+            <DocumentMath source={node.value ?? ''} display={display} />
           </LocalErrorBoundary>
         </span>
       );
@@ -1211,8 +1211,8 @@ function renderNode(
       );
 
     case 'extendedHtml':
-      if (env.capabilityPolicy?.enableExtendedHtml) {
-        return <ExtendedHtmlFragment
+      if (env.capabilityPolicy?.enableExtendedHtml && env.views.html) {
+        return <ExtendedHtmlFragmentCore html={env.views.html}
           key={key}
           inline={!block}
           source={fallbackSource(env, node)}

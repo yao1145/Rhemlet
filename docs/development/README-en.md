@@ -6,6 +6,7 @@ These documents describe the engine internals, the compiler architecture and the
 
 | Topic | Contents |
 | --- | --- |
+| [Engine architecture map](architecture-map-en.md) | Standard and Lite assembly, compilation, rendering, components, themes, Workers, export and size boundaries. |
 | [Local module layout](local-module-layout-en.md) | Module placement under `src/local/`, shared contracts and import rules. |
 | [Compiler V3: architecture, dispatch and acceptance](compiler-v3-en.md) | Backend selection, routes, the Rust/Wasm data contract, consumer paths, the 2026-12-13 acceptance record and measurements. |
 | [Performance overview](performance-overview-en.md) | Optimization history and the full 2026-12-17 matrix on 0.11.2. |

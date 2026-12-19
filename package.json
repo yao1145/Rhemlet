@@ -60,7 +60,7 @@
     "build:standalone": "vite build --config vite.standalone.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts --maxWorkers=4",
-    "check": "npm run check:styles && npm run check:boundaries && npm run check:docs && npm run build && npm test && npm run test:boundary && npm run test:compiler-entry && npm run check:versions",
+    "check": "npm run check:styles && npm run check:boundaries && npm run check:docs && npm run build && npm run test:lite-size && npm test && npm run test:boundary && npm run test:compiler-entry && npm run check:versions",
     "check:styles": "node scripts/verify-style-boundaries.mjs",
     "check:boundaries": "node scripts/verify-architecture-boundaries.mjs",
     "check:docs": "node scripts/check-docs.mjs",
@@ -69,6 +69,7 @@
     "test:streaming:browser": "node scripts/verify-streaming-browser.mjs",
     "test:v2-hydration:browser": "node scripts/verify-v2-hydration-browser.mjs",
     "test:static-embed:browser": "node scripts/verify-static-embed-browser.mjs",
+    "test:lite-size": "node scripts/verify-lite.mjs",
     "test:boundary": "node scripts/verify-public-package.mjs",
     "test:compiler-entry": "node scripts/verify-compiler-entry.mjs",
     "test:pdf": "node scripts/verify-pdf.mjs",
@@ -200,6 +201,38 @@
     "./lite": {
       "types": "./dist-library/types/lite.d.ts",
       "import": "./dist-library/reactive-md-lite.js"
+    },
+    "./lite/compiler": {
+      "types": "./dist-library/types/lite-compiler.d.ts",
+      "import": "./dist-library/reactive-md-lite-compiler.js"
+    },
+    "./plugins/math": {
+      "types": "./dist-library/types/plugins/math.d.ts",
+      "import": "./dist-library/reactive-md-plugin-math.js"
+    },
+    "./plugins/highlight": {
+      "types": "./dist-library/types/plugins/highlight.d.ts",
+      "import": "./dist-library/reactive-md-plugin-highlight.js"
+    },
+    "./plugins/html": {
+      "types": "./dist-library/types/plugins/html.d.ts",
+      "import": "./dist-library/reactive-md-plugin-html.js"
+    },
+    "./plugins/gfm": {
+      "types": "./dist-library/types/plugins/gfm.d.ts",
+      "import": "./dist-library/reactive-md-plugin-gfm.js"
+    },
+    "./plugins/planner": {
+      "types": "./dist-library/types/plugins/planner.d.ts",
+      "import": "./dist-library/reactive-md-plugin-planner.js"
+    },
+    "./plugins/compiler-v3": {
+      "types": "./dist-library/types/plugins/compiler-v3.d.ts",
+      "import": "./dist-library/reactive-md-plugin-compiler-v3.js"
+    },
+    "./plugins/compiler-v3-external": {
+      "types": "./dist-library/types/plugins/compiler-v3-external.d.ts",
+      "import": "./dist-library/reactive-md-plugin-compiler-v3-external.js"
     },
     "./plugins/standard": {
       "types": "./dist-library/types/components/plugins/standard.d.ts",

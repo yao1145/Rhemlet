@@ -27,7 +27,7 @@ import {
   MAX_LOCAL_PLOT_POINTS,
   MAX_LOCAL_PLOT_STEPS,
   LatexError,
-  LatexView,
+  DocumentMath,
   compileLatex,
   compilePlotFormula,
   implicitGridSize,
@@ -490,12 +490,12 @@ export function PlotView(context: LocalComponentContext) {
               onClick={() => setFocusedCurve((current) => (current === index ? null : index))}
             >
               <span className="local-visual-plot-legend-text">
-                <span className="local-visual-plot-formula"><LatexView source={curve.source} /></span>
+                <span className="local-visual-plot-formula"><DocumentMath source={curve.source} /></span>
               </span>
             </button>
           ) : (
             <span className="local-visual-plot-legend-text">
-              <span className="local-visual-plot-formula"><LatexView source={curve.source} /></span>
+              <span className="local-visual-plot-formula"><DocumentMath source={curve.source} /></span>
             </span>
           )}
         </div>

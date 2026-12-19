@@ -36,7 +36,7 @@ export {
   type PlotSample,
 } from '../local/evaluation/math/latex';
 export { sampleImplicit, sampleParametric, samplePlot, samplePolar } from '../local/evaluation/math/sample';
-export { LatexView } from './rendering/math-view';
+export { DocumentMath } from './rendering/math-view-core';
 export { TableSurface } from '../components/shared/table-surface';
 export {
   createDiagramLayoutFallback,

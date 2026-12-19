@@ -53,6 +53,7 @@ export interface SharedCompileSession {
 export function LocalReactiveDocumentCore({
   source,
   assembly,
+  views,
   createSession,
   compilerBackend,
   stableComponentKeys,
@@ -582,6 +583,7 @@ export function LocalReactiveDocumentCore({
       hostData={hostData}
       hostRenderer={hostRenderer}
       reactConfig={reactConfig}
+      views={views}
       getBaseConfig={getBaseConfig}
       externalValues={externalValues}
       onSourceNavigate={onSourceNavigate}

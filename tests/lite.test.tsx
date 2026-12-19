@@ -1,6 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createRMD, defineReactComponentPackage } from '../src/lite';
+import { createRMDCompiler } from '../src/lite-compiler';
+import { math } from '../src/plugins/math';
+import { highlight } from '../src/plugins/highlight';
+import { html } from '../src/plugins/html';
+import { planner } from '../src/plugins/planner';
+import { gfm } from '../src/plugins/gfm';
+import { compilerV3 } from '../src/plugins/compiler-v3';
+import { compilerV3WithModule } from '../src/plugins/compiler-v3-external';
 import { compileLocal } from '../src/local/compilation/compiler';
 import { createReactHost } from '../src/react/package';
 import controls from '../src/components/packs/controls';
@@ -90,5 +98,94 @@ describe('RMD Lite', () => {
       session.dispose();
     }
     expect(() => session.compile(slider)).toThrow(/disposed/);
+  });
+});
+
+describe('Lite engine plugins', () => {
+  const table = '| A | B |\n| --- | --- |\n| x | y |';
+  const rich = [math, html, highlight, planner, gfm, compilerV3] as const;
+  const code = '```js\nconst answer = "<script>";\n```';
+
+  it('snapshots capabilities per host and rejects ambiguous installations', () => {
+    const plugins = [highlight];
+    const app = createRMD({ plugins });
+    plugins.length = 0;
+    const bare = createRMD();
+    const plain = renderToStaticMarkup(<bare.Document source={code} />);
+    expect(plain).toContain('&lt;script&gt;');
+    expect(plain).not.toContain('hljs-keyword');
+    expect(renderToStaticMarkup(<app.Document source={code} />)).toContain('hljs-keyword');
+    expect(() => createRMD({ plugins: [math, math] })).toThrow(/Duplicate.*math/);
+    expect(() => createRMD({ plugins: [compilerV3, compilerV3WithModule(null)] })).toThrow(/Duplicate/);
+    expect(() => createRMD({ plugins: [{ engine: 'math' } as typeof math] })).toThrow(/Invalid/);
+  });
+
+  it('couples math inspection to typesetting and keeps literal formulas readable', () => {
+    const plain = createRMD();
+    const typeset = createRMD({ plugins: [math] });
+    const invalid = '$\\unknowncommand$';
+    expect(plain.compile(invalid).diagnostics).toEqual([]);
+    expect(typeset.compile(invalid).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'local.math.display', range: { start: 1, end: invalid.length - 1 },
+    }));
+    expect(renderToStaticMarkup(<plain.Document source="$x^2$" />)).toContain('data-local-math="fallback"');
+    expect(renderToStaticMarkup(<typeset.Document source="$x^2$" />)).toContain('data-local-math="katex"');
+    expect(renderToStaticMarkup(<plain.Document source="{{ 2 + 3 }}" />)).toContain('5');
+  });
+
+  it.each(['v2', 'v3'] as const)('keeps optional syntax isolated in edits and recovery on %s', backend => {
+    const plugins = backend === 'v2' ? [] : [compilerV3];
+    const bare = createRMD({ plugins });
+    const enabled = createRMD({ plugins: [...plugins, gfm, html] });
+    const session = bare.createSession();
+    try {
+      for (const [source, marker] of [
+        [table, '<table'], [table + '\n\n~~gone~~', '<del>'], ['- [x] done', 'type="checkbox"'],
+        ['<div>raw</div>', '<div><p>'], ['Text <mark>raw</mark>', '<mark>'],
+      ]) {
+        const edited = session.compile(source);
+        expect(edited).toEqual(bare.compile(source));
+        expect(session.stats.backend).toBe(backend);
+        const literal = renderToStaticMarkup(<bare.Document source={source} />);
+        expect(literal).not.toContain(marker);
+        expect(renderToStaticMarkup(<enabled.Document source={source} />)).toContain(marker);
+      }
+      for (const strict of [true, false]) {
+        expect(session.compile(table, { strict }, 'final')).toMatchObject({ document: { nodes: [{ type: 'paragraph' }] } });
+        expect(enabled.compile(table, { strict })).toMatchObject({ document: { nodes: [{ type: 'table' }] } });
+      }
+      expect(session.compile('Text <mark>', undefined, 'streaming').ok).toBe(true);
+      expect(session.compile('Text <mark>raw</mark>', undefined, 'final').diagnostics[0]?.code).toBe('local.html.fallback');
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it('enforces HTML grants independently of the installed parser', () => {
+    const source = '<dl><dt>Term</dt><dd>Definition</dd></dl>';
+    const app = createRMD({ plugins: [html] });
+    const bare = createRMD();
+    const allow = { enableExtendedHtml: true };
+    expect(renderToStaticMarkup(<bare.Document source={source} compileOptions={allow} />)).toContain('&lt;dl&gt;');
+    expect(renderToStaticMarkup(<app.Document source={source} compileOptions={allow} />)).toContain('data-extended-html="direct"');
+    expect(renderToStaticMarkup(<app.Document source={source} compileOptions={allow}
+      capabilityGrants={{ enableExtendedHtml: false }} />)).toContain('&lt;dl&gt;');
+  });
+
+  it('uses the same compiler in the React-free entry and matches Standard with all plugins', () => {
+    const app = createRMD({ plugins: [standard, ...rich] });
+    const compiler = createRMDCompiler({ config: app.config, plugins: [math, html, gfm, planner, compilerV3] });
+    for (const source of [slider, table, 'Hello ~~world~~ $x^2$', 'A <mark>word</mark>']) {
+      const result = app.compile(source);
+      expect(compiler.compile(source)).toEqual(result);
+      expect(result).toEqual(compileLocal(source));
+    }
+    const fallback = createRMDCompiler({ plugins: [compilerV3WithModule(null)] }).createSession();
+    try {
+      expect(fallback.compile('hello').ok).toBe(true);
+      expect(fallback.stats).toMatchObject({ backend: 'v2', fallbackReason: 'wasm-load' });
+    } finally {
+      fallback.dispose();
+    }
   });
 });

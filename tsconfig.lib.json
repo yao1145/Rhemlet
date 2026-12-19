@@ -10,6 +10,8 @@
   "include": [
     "src/index.ts",
     "src/lite.tsx",
+    "src/lite-compiler.ts",
+    "src/plugins/*.ts",
     "src/observability.ts",
     "src/local/transport/worker-pool.ts",
     "src/react/index.ts",

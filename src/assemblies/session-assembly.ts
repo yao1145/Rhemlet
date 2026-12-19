@@ -10,7 +10,13 @@ import type { LocalConfig, LocalComponentDefinition } from '../sdk/types';
 import { invalidConfigKey } from './config-core';
 
 /** All configuration-dependent session services travel together, including on fallback. */
+export interface SemanticCapabilities {
+  readonly display?: typeof import('../local/evaluation/math/display').inspectLocalMathDisplay;
+  readonly htmlFragment?: typeof import('../local/html/html').sanitizeLocalHtmlFragment;
+}
+
 export interface SessionAssembly {
+  readonly semantics: SemanticCapabilities;
   readConfig(value: unknown): LocalConfig;
   readOptions(options?: LocalCompileOptions): LocalOptionCheck;
   stockDefinition(name: string): LocalComponentDefinition | undefined;
@@ -22,9 +28,10 @@ export function createSessionAssembly(
   readConfig: SessionAssembly['readConfig'],
   readOptions: SessionAssembly['readOptions'],
   stockDefinition: SessionAssembly['stockDefinition'],
+  semantics: SemanticCapabilities,
 ): SessionAssembly {
   return Object.freeze({
-    readConfig, readOptions, stockDefinition,
+    readConfig, readOptions, stockDefinition, semantics: Object.freeze(semantics),
     compileKey: (options?: LocalCompileOptions) => compileOptionsKey(options, true, readConfig),
     runtimeKey: (options?: LocalCompileOptions) => compileOptionsKey(options, false, readConfig),
   });

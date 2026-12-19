@@ -1,3 +1,5 @@
+import { inspectLocalMathDisplay } from '../local/evaluation/math/display';
+import { sanitizeLocalHtmlFragment } from '../local/html/html';
 import { readLocalConfig } from './default-config';
 import { getLocalComponentDefinition } from './default-registry';
 import { createSessionAssembly } from './session-assembly';
@@ -13,6 +15,9 @@ export function readLocalCompileOptions(options: LocalCompileOptions | undefined
   return readLocalCompileOptionsWithCapabilities(options, STANDARD_PARSER_CAPABILITIES);
 }
 
-export const standardAssembly = createSessionAssembly(readLocalConfig, readLocalCompileOptions, getLocalComponentDefinition);
+export const standardAssembly = createSessionAssembly(readLocalConfig, readLocalCompileOptions, getLocalComponentDefinition, {
+  display: inspectLocalMathDisplay,
+  htmlFragment: sanitizeLocalHtmlFragment,
+});
 export const localCompileOptionsKey = standardAssembly.compileKey;
 export const localRuntimeOptionsKey = standardAssembly.runtimeKey;

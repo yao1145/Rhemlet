@@ -1,6 +1,5 @@
 import {compileExpression,type LocalExpression} from '../../../local/evaluation/expression/compile';
 import {compileLatex,type LatexExpression} from '../../../local/evaluation/math/latex';
-import {inspectLocalMathDisplay} from '../../../local/evaluation/math/display';
 import type {LocalValueKind,LocalMathDisplayIssue} from '../../../local/types';
 
 import type { LocalTrackedSemanticService, SemanticCacheStats } from './compiler-services';
@@ -12,7 +11,11 @@ export class LocalSemanticCache implements LocalTrackedSemanticService {
   private values=new Map<string,unknown>();
   private weight=0;
   private counts=counters();
-  constructor(private readonly capacity=16384,private readonly maxWeight=8_000_000){}
+  constructor(
+    private readonly inspectDisplay: typeof import('../../../local/evaluation/math/display').inspectLocalMathDisplay | undefined,
+    private readonly capacity = 16384,
+    private readonly maxWeight = 8_000_000,
+  ) {}
   begin(key:string):void {if(this.key!==key){this.clear();this.key=key;}this.counts=counters();}
   get stats():SemanticCacheStats{return {...this.counts,entries:this.values.size};}
   clear():void {this.values.clear();this.weight=0;this.key=undefined;this.counts=counters();}
@@ -63,8 +66,9 @@ export class LocalSemanticCache implements LocalTrackedSemanticService {
     const value=compileLatex(source);this.counts.formulasCompiled++;this.put(key,value);return value;
   }
   display(source:string,block:boolean):LocalMathDisplayIssue[] {
+    if (!this.inspectDisplay) return [];
     const key='display:'+JSON.stringify([source,block]),cached=this.get<LocalMathDisplayIssue[]>(key);
     if(cached){this.counts.displaysReused++;return cached;}
-    const value=inspectLocalMathDisplay(source,block);this.counts.displaysInspected++;this.put(key,value);return value;
+    const value=this.inspectDisplay(source,block);this.counts.displaysInspected++;this.put(key,value);return value;
   }
 }

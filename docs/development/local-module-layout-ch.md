@@ -8,9 +8,9 @@
 
 - 源码偏移和编辑器工具归 `source/`。CommonMark 和 RMD 扫描归 `parsing/`，原生 HTML 语法、清理和恢复归 `html/`。
 - 组件 schema、归一化、共享规则、资源限制和诊断归 `configuration/`。解析、编译和 SDK 共用这里的组件模型。
-- 单次编译归 `compilation/`，跨修订复用归 `compilation/session/`。会话管理缓存，并向编译器提供服务。Worker 消息、序列化和补丁归 `transport/`，文档运行状态和更新归 `runtime/`。
+- `compilation/` 提供本地编译 API 和后端策略。`src/compiler/core/` 管理语法、语义、增量复用和会话。Worker 消息、序列化和补丁归 `src/compiler/transport/`，Worker 池归 `transport/`，文档运行状态和更新归 `runtime/`。
 - 表达式解析、推断和内建函数归 `evaluation/expression/`。LaTeX、采样和 KaTeX 显示归 `evaluation/math/`。最小编译器使用 LaTeX 跟踪公式依赖，standard 装配额外启用显示和绘图检查。
-- React 文档视图、投影和文档样式归 `rendering/document/`。代码、图片和表格的视图与辅助函数按功能放置。图解布局归 `src/components/diagram/`。文档主题解析和 CSS 级联层契约归 `src/themes/`，React 语言环境归 `src/react/localization.tsx`。
+- React 文档视图、投影和文档样式归 `src/react/rendering/document/`。代码、图片和表格的视图与辅助函数按功能放置。图解布局归 `src/components/diagram/`。文档主题解析和 CSS 级联层契约归 `src/themes/`，React 语言环境归 `src/react/localization.tsx`。
 
 ## 契约与导入
 

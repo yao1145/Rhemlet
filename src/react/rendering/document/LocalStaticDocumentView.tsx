@@ -1,3 +1,5 @@
+import { MathDisplayContext } from '../math-view-core';
+import { standardViews } from '../../../standard-views';
 import { useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import { getLocalComponentRegistry } from '../../../assemblies/default-registry';
 import { localReactExtensionRenderer, validateLocalReactExtensions } from '../../sdk-core';
@@ -59,7 +61,9 @@ export function LocalStaticDocumentView(props: LocalStaticDocumentViewProps) {
     if (diagnostic) onDiagnostics?.([diagnostic]);
   }, [diagnostic?.code, diagnostic?.message, onDiagnostics]);
   if (diagnostic) return <p role="alert" className="local-extension-error">{diagnostic.message}</p>;
-  return <StaticProjection {...props} />;
+  return <MathDisplayContext.Provider value={standardViews.math}>
+    <StaticProjection {...props} />
+  </MathDisplayContext.Provider>;
 }
 
 function StaticProjection({ document, reactConfig, themes, colorScheme = 'auto', locale = 'en', urlPolicy,
@@ -82,6 +86,7 @@ function StaticProjection({ document, reactConfig, themes, colorScheme = 'auto',
   const componentRenderer = useMemo(() => reactConfig ? localReactExtensionRenderer(reactConfig) : undefined, [reactConfig]);
   const sdkHostNames = useMemo(() => new Set(document.extensions?.components.map(requirement => requirement.name)), [document.extensions]);
   const env: StaticRenderEnv = {
+    views: standardViews,
     source: document.source, mode: 'static', locale, t, rootRef, urlPolicy, imageResolver, allowedFrameOrigins,
     renderExternalSlot, resolveExternalSlot, hostData, hostRenderer, resolveHostData, trace,
     capabilityPolicy: { ...policy, enableJavaScript: false }, report: onDiagnostics,

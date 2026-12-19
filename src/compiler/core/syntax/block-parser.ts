@@ -21,6 +21,7 @@ const MAX_MATH_SOURCE = Math.min(50_000, MAX_LOCAL_STRING_LENGTH);
 export interface BlockOptions {
   readonly markdownBreaks: boolean;
   readonly gfm: boolean;
+  readonly nativeHtml?: boolean;
   readonly maxMarkdownDepth: number;
   readonly components: ReadonlyMap<string, NormalizedComponent>;
   readonly externalNames: ReadonlySet<string>;
@@ -104,7 +105,7 @@ export class BlockParser {
           const schema = this.options.components.get(tag.name);
           const host = this.options.externalNames.has(tag.name);
           const trailing = line.text.slice(tag.end);
-          const nativeDiv = tag.name === 'div' && !schema && Object.keys(tag.attrs).length === 0;
+          const nativeDiv = this.options.nativeHtml !== false && tag.name === 'div' && !schema && Object.keys(tag.attrs).length === 0;
           const paired = !tag.selfClosing && (nativeDiv || schema?.form === 'container' && schema.structure.rule !== 'raw-body');
           if (paired && !BLANK.test(trailing)) {
             node = this.inlineContainer(line, tag, base, nativeDiv, host);
@@ -127,7 +128,7 @@ export class BlockParser {
             });
             this.take();
             continue;
-          } else if (tag.name === 'hr' && !schema && BLANK.test(trailing) && Object.keys(tag.attrs).length === 0) {
+          } else if (this.options.nativeHtml !== false && tag.name === 'hr' && !schema && BLANK.test(trailing) && Object.keys(tag.attrs).length === 0) {
             this.take();
             node = { type: 'thematicBreak', from: line.from - base, to: line.from + tag.end - base, attrs: tag.attrs, lexical: true };
           } else {

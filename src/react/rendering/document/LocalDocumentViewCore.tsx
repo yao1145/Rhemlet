@@ -11,6 +11,7 @@ import type {
   LocalValue,
 } from '../../../local/types';
 import { activeLocalFontAliases, LOCAL_TEXT_COMPONENT_ID, localTextFontChoices } from '../../../contracts/font-aliases';
+import { MathDisplayContext } from '../math-view-core';
 import { LocalFontAliasesContext } from '../../font-aliases';
 import {
   createNetworkSession,
@@ -54,7 +55,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
-import { localHtmlSandbox, sanitizeLocalHtmlDocument } from '../../../local/html/html';
+import type { RMDViewServices } from '../../../engine-plugins';
 import { intersectCapabilityPolicy } from '../../../local/configuration/capability-policy';
 import { DEFAULT_MAX_LOCAL_SYNTAX_NODES, MAX_LOCAL_DIAGNOSTICS } from '../../../contracts/limits';
 import { assertExtensionProps } from './view-render-context';
@@ -278,7 +279,10 @@ export interface LocalReactiveDocumentProps {
 }
 
 /* --------------------------------------------------------------- contexts */
-export type BaseConfigProps = { readonly getBaseConfig: () => LocalReactConfig };
+export type BaseConfigProps = {
+  readonly getBaseConfig: () => LocalReactConfig;
+  readonly views: RMDViewServices;
+};
 
 type LocalDocumentViewCoreProps = LocalDocumentViewProps & BaseConfigProps & {
   readonly networkScope?: string | symbol;
@@ -300,7 +304,7 @@ export function LocalHtmlSourceFallback({source, mode}: {source: string; mode: L
   </article>;
 }
 
-function LocalDocumentViewHtml({ document, capabilityGrants, mode = 'interactive', staticFirst = false, locale = 'en', onDiagnostics }: LocalDocumentViewProps) {
+function LocalDocumentViewHtml({ views, document, capabilityGrants, mode = 'interactive', staticFirst = false, locale = 'en', onDiagnostics }: LocalDocumentViewCoreProps) {
   const [settled, setSettled] = useState(!staticFirst);
   useEffect(() => { if (staticFirst) setSettled(true); }, [staticFirst]);
   const renderedMode = mode === 'interactive' && staticFirst && !settled ? 'static' : mode;
@@ -309,11 +313,11 @@ function LocalDocumentViewHtml({ document, capabilityGrants, mode = 'interactive
   const enableJavaScript = renderedMode === 'interactive' && effective.enableJavaScript;
   const enableExtendedHtml = effective.enableExtendedHtml;
   const policy = useMemo(() => ({ enableCss, enableJavaScript, enableExtendedHtml }), [enableCss, enableJavaScript, enableExtendedHtml]);
-  const sourceFallback = document.nodes.length === 1 && document.nodes[0].type === 'fallback';
+  const sourceFallback = !views.html || document.nodes.length === 1 && document.nodes[0].type === 'fallback';
   // Compilation already validated the host budget. A second pass applies the
   // effective render policy (notably script-free static output) to the source.
-  const result = useMemo(() => sourceFallback ? {markup: '', diagnostics: []} : sanitizeLocalHtmlDocument(document.source, policy,
-    Math.max(DEFAULT_MAX_LOCAL_SYNTAX_NODES, document.source.length * 2 + 10)), [document.source, policy, sourceFallback]);
+  const result = useMemo(() => sourceFallback || !views.html ? {markup: '', diagnostics: []} : views.html.document(document.source, policy,
+    Math.max(DEFAULT_MAX_LOCAL_SYNTAX_NODES, document.source.length * 2 + 10)), [document.source, policy, sourceFallback, views.html]);
   const report = useRef(onDiagnostics);
   report.current = onDiagnostics;
   useEffect(() => { if (!sourceFallback) report.current?.(result.diagnostics); }, [result, sourceFallback]);
@@ -326,7 +330,7 @@ function LocalDocumentViewHtml({ document, capabilityGrants, mode = 'interactive
       key={`${Number(enableCss)}${Number(enableJavaScript)}${Number(enableExtendedHtml)}:${document.source}`}
       className="reactive-md-native-frame"
       title={localize(locale, 'HTML document', 'HTML 文档')}
-      sandbox={localHtmlSandbox(policy)}
+      sandbox={views.html?.sandbox(policy)}
       referrerPolicy="no-referrer"
       srcDoc={result.markup}
       style={{ display: 'block', width: '100%', minHeight: '60vh', border: 0, background: '#fff', colorScheme: 'light' }}
@@ -343,10 +347,13 @@ export function LocalDocumentViewCore(props: LocalDocumentViewCoreProps) {
   return props.document.html && props.document.nodes.length === 1
     && ['htmlDocument', 'fallback'].includes(props.document.nodes[0].type)
     ? <LocalDocumentViewHtml {...props} />
-    : <LocalDocumentViewLocal {...props} />;
+    : <MathDisplayContext.Provider value={props.views.math}>
+        <LocalDocumentViewLocal {...props} />
+      </MathDisplayContext.Provider>;
 }
 
 function LocalDocumentViewLocal({
+  views,
   document,
   runtime,
   stableComponentKeys,
@@ -764,6 +771,7 @@ function LocalDocumentViewLocal({
       stableComponentKeys,
       trace,
       network: viewNetwork,
+      views,
       capabilityPolicy: policy,
       allowedFrameOrigins,
       componentStyles,
@@ -790,7 +798,7 @@ function LocalDocumentViewLocal({
       report,
       registerRenderIssue: recoverRenderErrors ? registerRenderIssue : undefined,
     }),
-    [runtime, stableComponentKeys, trace, viewNetwork, policy, allowedFrameOrigins, componentStyles, dispatchAuthorAction, rootRef, urlPolicy, imageResolver, hostData, hostRenderer, extensionContractsValid, extensionRenderer, componentRenderer, definitions, t, locale, renderedMode, dependencyIndex, subscriptions, blockSubscriptions, footnotes, sourceNavigation, readSourceNode, reuseTranslated, validation, report, recoverRenderErrors, registerRenderIssue],
+    [runtime, stableComponentKeys, trace, viewNetwork, views, policy, allowedFrameOrigins, componentStyles, dispatchAuthorAction, rootRef, urlPolicy, imageResolver, hostData, hostRenderer, extensionContractsValid, extensionRenderer, componentRenderer, definitions, t, locale, renderedMode, dependencyIndex, subscriptions, blockSubscriptions, footnotes, sourceNavigation, readSourceNode, reuseTranslated, validation, report, recoverRenderErrors, registerRenderIssue],
   );
 
   // A new heading slug invalidates link targets, not every stationary
@@ -808,6 +816,7 @@ function LocalDocumentViewLocal({
   );
   const contextValue = useMemo<LocalViewContext>(
     () => ({
+      views,
       runtime,
       render,
       definitions,
@@ -825,7 +834,7 @@ function LocalDocumentViewLocal({
       footnotes,
       sourceNavigation,
     }),
-    [runtime, render, definitions, locale, report, urlPolicy, imageResolver, renderedMode, anchors, rootRef, t, validation, dependencyIndex, footnotes, sourceNavigation],
+    [views, runtime, render, definitions, locale, report, urlPolicy, imageResolver, renderedMode, anchors, rootRef, t, validation, dependencyIndex, footnotes, sourceNavigation],
   );
   const deferred = useProgressiveRoots(env, document,
     progressive === true && renderedMode === 'interactive' && !staticFirst);

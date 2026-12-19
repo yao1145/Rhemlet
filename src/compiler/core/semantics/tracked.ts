@@ -3,9 +3,7 @@ import type { LocalCompileOptions, LocalCompileResult, SourceRange } from '../..
 import { compileLocalCore, invalidOptionsResult } from './compiler-core';
 import { compileTraceStatus } from '../diagnostics/compile-status';
 import { createLocalTraceId, emitLocalDiagnostic, emitLocalTrace } from '../../../local/observability-core';
-import { inspectLocalMathDisplay } from '../../../local/evaluation/math/display';
 import { compilePlotFormula, implicitGridSize, plotFormulaKind } from '../../../local/evaluation/math/latex';
-import { sanitizeLocalHtmlFragment } from '../../../local/html/html';
 import type { SessionAssembly } from '../../../assemblies/session-assembly';
 import type { ParsedLocal } from '../syntax/document-parser';
 import type { LocalCompilerCoreServices, LocalTrackedSemanticService, SemanticCacheStats } from './compiler-services';
@@ -54,16 +52,16 @@ export function compileTracked(
   return { result, parsed, ...(services?.semantic?{semantic:services.semantic.stats}:{}),timings };
 }
 
-/** Install the full compiler capabilities and reuse display checks when a session supplies a cache. */
-function coreServices(services?: LocalCompilerServices): LocalCompilerCoreServices {
+/** Bind the host's compiler capabilities and reuse session display checks. */
+function coreServices(assembly: SessionAssembly, services?: LocalCompilerServices): LocalCompilerCoreServices {
   return {
     ...(services?.parser ? { parser: services.parser } : {}),
     ...(services?.semantic ? { semantic: services.semantic } : {}),
     ...(services?.rowPlans ? { rowPlans: services.rowPlans } : {}),
-    display: services?.semantic
+    display: assembly.semantics.display && services?.semantic
       ? (source, block) => services.semantic!.display(source, block)
-      : inspectLocalMathDisplay,
-    htmlFragment: sanitizeLocalHtmlFragment,
+      : assembly.semantics.display,
+    htmlFragment: assembly.semantics.htmlFragment,
     plotMath: { kind: plotFormulaKind, gridSize: implicitGridSize, compile: compilePlotFormula },
   };
 }
@@ -79,7 +77,7 @@ export function compileLocalInternal(
 ): LocalCompileResult {
   const optionCheck = assembly.readOptions(options);
   if (!optionCheck.ok) return invalidOptionsResult(optionCheck);
-  return compileLocalCore(source, options, optionCheck, coreServices(services), capture, mark, literalRanges);
+  return compileLocalCore(source, options, optionCheck, coreServices(assembly, services), capture, mark, literalRanges);
 }
 
 /** Shared observed-compilation envelope without owning a parser or a cache. */

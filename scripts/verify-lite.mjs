@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { basename, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { build, normalizePath } from 'vite';
+import { moduleDependencies } from './module-specifiers.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const peer = /^react(?:-dom)?(?:\/|$)/;
+const kib = bytes => (bytes / 1024).toFixed(2) + ' KiB';
+const optional = {
+  math: /node_modules\/katex\//,
+  html: /node_modules\/parse5\//,
+  highlight: /node_modules\/highlight\.js\//,
+  gfm: /node_modules\/micromark-extension-gfm-/,
+  planner: /node_modules\/@lezer\//,
+  'compiler-v3': /src\/compiler\/frontends\/wasm\//,
+};
+
+// Library chunks can share code that a downstream application would eliminate.
+// Inspect the complete static graph first, including each plugin in isolation.
+function verifyStaticGraph(entry, selected = []) {
+  const components = entry === 'reactive-md/plugins/standard';
+  const files = new Set([fileURLToPath(import.meta.resolve(entry))]);
+  const found = new Set();
+  let gzip = 0;
+  let embedded = false;
+  for (const path of files) {
+    const source = readFileSync(path, 'utf8');
+    gzip += gzipSync(source).length;
+    embedded ||= source.includes('AGFzbQEAAA');
+    for (const [name, pattern] of Object.entries(optional)) {
+      if (pattern.test(source)) found.add(name);
+    }
+    if (!components) assert.doesNotMatch(source, /^\/\/ src\/(?:components\/|assemblies\/default-|presets\/default)/m, entry);
+    for (const { specifier, dynamic } of moduleDependencies(source, basename(path))) {
+      if (dynamic) continue;
+      if (specifier.startsWith('.') && specifier.endsWith('.js')) files.add(resolve(dirname(path), specifier));
+      else assert.ok((components || entry === 'reactive-md/lite') && peer.test(specifier), entry + ' imports ' + specifier);
+    }
+  }
+  assert.deepEqual(found, new Set(selected), entry + ' optional dependencies');
+  assert.equal(embedded, entry === 'reactive-md/plugins/compiler-v3', entry + ' embedded Wasm');
+  return gzip;
+}
+
+// Preserve the whole factory result, including Document and edit sessions.
+async function measureApplication(entry, factory) {
+  const input = normalizePath(resolve(root, 'scripts/lite-consumer.mjs'));
+  const library = normalizePath(fileURLToPath(import.meta.resolve(entry)));
+  const result = await build({
+    configFile: false, root, logLevel: 'error',
+    plugins: [{
+      name: 'lite-consumer',
+      resolveId(id) { if (id === input) return id; },
+      load(id) {
+        if (id === input) return 'import { ' + factory + ' } from ' + JSON.stringify(library)
+          + '; globalThis.rmd = ' + factory + '();';
+      },
+    }],
+    build: {
+      write: false, minify: true, modulePreload: false, reportCompressedSize: false,
+      rolldownOptions: { input, external: id => peer.test(id) },
+    },
+  });
+  const chunks = result.output.filter(chunk => chunk.type === 'chunk');
+  const initial = new Set(chunks.filter(chunk => chunk.isEntry));
+  assert.equal(initial.size, 1);
+  let gzip = 0;
+  for (const chunk of initial) {
+    gzip += gzipSync(chunk.code).length;
+    for (const path of chunk.imports) {
+      const imported = chunks.find(candidate => candidate.fileName === path);
+      if (imported) initial.add(imported);
+      else assert.ok(peer.test(path), 'Unexpected external ' + path);
+    }
+  }
+  return gzip;
+}
+
+for (const name of Object.keys(optional)) verifyStaticGraph('reactive-md/plugins/' + name, [name]);
+verifyStaticGraph('reactive-md/plugins/compiler-v3-external', ['compiler-v3']);
+verifyStaticGraph('reactive-md/plugins/standard');
+for (const [entry, factory] of [['reactive-md/lite', 'createRMD'], ['reactive-md/lite/compiler', 'createRMDCompiler']]) {
+  const published = verifyStaticGraph(entry);
+  const bundled = await measureApplication(entry, factory);
+  console.log(entry + ' gzip — published ESM ' + kib(published) + ', production bundle ' + kib(bundled));
+  assert.ok(bundled <= 280 * 1024, entry + ' exceeded the 280 KiB gzip production budget');
+}

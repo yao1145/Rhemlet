@@ -125,12 +125,19 @@ const rules = [
     allow: ['contracts', 'sdk', 'local', 'presets', 'react', 'runtime-services'],
   },
   {
+    root: 'src/plugins',
+    label: 'engine plugins',
+    allow: ['local', 'compiler', 'assemblies', 'react'],
+    files: { react: ['src/plugins/highlight.ts'] },
+  },
+  {
     root: 'src/react',
     label: 'React layer',
     allow: [
       'contracts', 'sdk', 'local', 'assemblies', 'presets',
-      'components', 'runtime-services', 'themes', 'export', '(root)',
+      'components', 'runtime-services', 'themes', 'export', '(root)', 'plugins',
     ],
+    files: { plugins: ['src/react/rendering/math-view.tsx', 'src/react/rendering/document/ExtendedHtmlFragment.tsx'] },
   },
 ];
 

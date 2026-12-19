@@ -1,3 +1,5 @@
+import { MathDisplayContext } from './math-view-core';
+import { standardViews } from '../../standard-views';
 import type { ReactNode } from 'react';
 import type { LocalVisualProps } from './render-types';
 import { renderLegacyComponent } from './legacy-component-adapter';
@@ -21,11 +23,12 @@ export { tableNumericColumns } from './table/table-numeric-columns';
  * context and resolves the actual implementation from the default preset.
  */
 export function LocalVisual(props: LocalVisualProps): ReactNode {
-  return renderLegacyComponent(props.node.name ?? '', {
+  const content = renderLegacyComponent(props.node.name ?? '', {
     node: props.node,
     runtime: props.runtime,
     mode: props.mode ?? 'interactive',
     visible: props.visible,
     render: props.render,
   });
+  return <MathDisplayContext.Provider value={standardViews.math}>{content}</MathDisplayContext.Provider>;
 }

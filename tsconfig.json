@@ -15,6 +15,14 @@
       "reactive-md/lite": [
         "./src/lite.tsx"
       ],
+      "reactive-md/lite/compiler": ["./src/lite-compiler.ts"],
+      "reactive-md/plugins/math": ["./src/plugins/math.ts"],
+      "reactive-md/plugins/highlight": ["./src/plugins/highlight.ts"],
+      "reactive-md/plugins/html": ["./src/plugins/html.ts"],
+      "reactive-md/plugins/gfm": ["./src/plugins/gfm.ts"],
+      "reactive-md/plugins/planner": ["./src/plugins/planner.ts"],
+      "reactive-md/plugins/compiler-v3": ["./src/plugins/compiler-v3.ts"],
+      "reactive-md/plugins/compiler-v3-external": ["./src/plugins/compiler-v3-external.ts"],
       "reactive-md/compiler": [
         "./src/compiler/index.ts"
       ],

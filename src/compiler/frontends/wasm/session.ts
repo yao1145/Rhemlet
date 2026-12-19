@@ -92,6 +92,10 @@ export class CompilerV3Session extends SharedCompileSession {
   }
 
   private readonly initial: InitialParser = (source, options, singlePass, parseRegion, maxParseWork) => {
+    // Rust recognizes native tags and GFM syntax. Let the configured grammar
+    // interpret ambiguous documents when the corresponding service is absent.
+    if (options.nativeHtml === false && source.includes('<')) return;
+    if (!options.gfm && /[|~]|\[[ xX]\]/.test(source)) return;
     const stages = this.parserTimings;
     const start = stages ? performance.now() : 0;
     let records = this.parser!.parse(source, stages);

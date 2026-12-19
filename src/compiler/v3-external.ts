@@ -1,3 +1,4 @@
+import { loadCompilerV3Module } from './load-wasm';
 import {
   startLocalCompileWorkerWithSession, type LocalCompileWorkerScope,
   type LocalCompileWorkerControl, type LocalCompileWorkerOptions,
@@ -8,24 +9,7 @@ import { createCompilerV3SessionWithModule, type CompilerV3CompileSession } from
 export { createCompilerV3SessionWithModule };
 export type { CompilerV3CompileSession, CompilerV3Stats } from './v3-session';
 
-declare const __RMD_V3_INTEGRITY__: string;
-
-/** Only fetch host-selected assets. A mismatched or unavailable build selects JS. */
-export async function loadCompilerV3Module(
-  url: URL | string, signal?: AbortSignal,
-): Promise<WebAssembly.Module | null> {
-  try {
-    const response = await fetch(url, { integrity: __RMD_V3_INTEGRITY__, signal });
-    if (!response.ok) return null;
-    const type = response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase();
-    if (type === 'application/wasm' && typeof WebAssembly.compileStreaming === 'function') {
-      return await WebAssembly.compileStreaming(response);
-    }
-    return await WebAssembly.compile(await response.arrayBuffer());
-  } catch {
-    return null;
-  }
-}
+export { loadCompilerV3Module };
 
 function deferredSession(module: Promise<WebAssembly.Module | null>): LocalWorkerCompileSession {
   let selected: CompilerV3CompileSession | undefined;

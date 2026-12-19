@@ -1,3 +1,4 @@
+import { standardViews } from '../standard-views';
 import { LocalDocumentViewCore, type LocalDocumentViewProps } from '../react/rendering/document/LocalDocumentViewCore';
 import type { LocalReactConfig } from '../react/sdk-core';
 import { mountAllWithView } from './session-core';
@@ -5,7 +6,7 @@ import { mountAllWithView } from './session-core';
 function ConfiguredDocumentView(props: LocalDocumentViewProps) {
   const { reactConfig } = props;
   if (!reactConfig) throw new TypeError('A standalone host requires an installed React configuration.');
-  return <LocalDocumentViewCore {...props} getBaseConfig={() => reactConfig} />;
+  return <LocalDocumentViewCore {...props} views={standardViews} getBaseConfig={() => reactConfig} />;
 }
 
 /** Mount with the bundle's own implementations. */

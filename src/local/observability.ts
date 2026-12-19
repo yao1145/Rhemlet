@@ -1,4 +1,4 @@
-import manifest from '../../package.json';
+import { version as engineVersion } from '../../package.json';
 import { LOCAL_COMPONENT_PROTOCOL, LOCAL_SDK_VERSION } from '../sdk/version';
 import { LOCAL_THEME_PROTOCOL } from '../themes/document-theme';
 import { LOCAL_SYNTAX_VERSION, type Diagnostic } from './types';
@@ -171,7 +171,7 @@ export function createDiagnosticReport(source: string, options: DiagnosticReport
     generatedAt: new Date().toISOString(),
     ...(safeTraceId ? { traceId: safeTraceId } : {}),
     package: {
-      engine: manifest.version,
+      engine: engineVersion,
       sdk: LOCAL_SDK_VERSION,
       syntax: LOCAL_SYNTAX_VERSION,
       component: LOCAL_COMPONENT_PROTOCOL,

@@ -19,7 +19,7 @@
 
 `src/contracts/component-kernel.ts` defines the component vocabulary and normalization rules used by parsing, compilation and the SDK. `configuration/component-kernel.ts` and `configuration/kernel-value-rules.ts` keep the local implementation imports stable.
 
-`compilation/compiler-core.ts` runs one compilation. Its phases decode and validate attributes, resolve bindings and declarations, check expressions and lower component metadata. `compilation/compiler.ts` assembles the full `compileLocal` entry and supplies the tracked compile adapter. `compilation/session/` owns cross-revision block reuse, row reuse and the semantic cache. The compiler accepts cache operations through `compiler-services.ts`; the session creates the cache.
+`compilation/compiler.ts` exposes `compileLocal` through the dispatcher. Under `src/compiler/core/`, `semantics/compiler-core.ts` validates attributes, resolves bindings and declarations, checks expressions and lowers component metadata. `session/` coordinates revisions, `incremental/` handles block and row edits, and `semantics/semantic-cache.ts` implements the cache supplied to the compiler through `semantics/compiler-services.ts`.
 
 The minimal compiler uses LaTeX to collect formula dependencies. The standard compiler also installs GFM, Lezer block planning, native HTML handling, the KaTeX display precheck and plot formula validation. Load those capabilities through the assembly or feature that uses them.
 

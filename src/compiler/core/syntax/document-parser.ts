@@ -256,12 +256,11 @@ export function parseDocumentSyntax(
   if (!known.has('use')) known.set('use', USE_STRUCTURE);
   const unmountedLeafNames = optionCheck.unmountedLeafNames;
   const suggestionNames = [...schemaByName.keys()];
-  // Assembly capabilities: core Markdown always works; GFM, native HTML and
-  // Lezer planning are installed only by the full assembly.
+  // GFM, HTML and block planning are independent host capabilities.
   const capabilities = optionCheck.capabilities;
   const htmlSupport = capabilities?.html;
   const scanStructure = capabilities?.markdownStructure;
-  const nativeHtmlNames: ReadonlySet<string> = htmlSupport?.nativeTagNames ?? new Set<string>();
+  const nativeHtmlNames: ReadonlySet<string> = htmlSupport?.nativeTagNames ?? HTML_NAMES;
   const decodeEntities = htmlSupport?.decodeEntities ?? ((value: string): string => value);
   const decodeAttribute = htmlSupport?.decodeAttribute ?? decodeEntities;
   const markdown = markdownFor(capabilities);
@@ -337,7 +336,8 @@ export function parseDocumentSyntax(
     // document fits the work budget never depends on session state.
     budget.charge(text.length + 1, 0, Math.max(1, text.length));
     ensureDepth(text);
-    if(!tryFast) {
+    // The fast table planner recognizes GFM pipe syntax.
+    if (!tryFast || (!capabilities.markdownPlugins?.length && text.includes('|'))) {
       const tree=generalParse(text);
       work.markdownCalls++;work.generalBlocks+=tree.children.length;work.generalCharacters+=text.length;
       return tree;

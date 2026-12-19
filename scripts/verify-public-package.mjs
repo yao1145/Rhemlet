@@ -15,7 +15,8 @@ const consumer = mkdtempSync(join(process.env.REACTIVE_MD_BOUNDARY_TEMP ?? tmpdi
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 // Keep existing specifiers in the same minor series, including compatibility aliases.
 const stableEntries = [
-  '.', './lite', './plugins/standard', './plugins/standard/component/*',
+  '.', './lite', './lite/compiler',
+  ...['math', 'html', 'highlight', 'gfm', 'planner', 'compiler-v3', 'compiler-v3-external'].map(name => `./plugins/${name}`), './plugins/standard', './plugins/standard/component/*',
   ...['controls', 'layout', 'data', 'visuals'].map(name => `./plugins/standard/${name}`),
   './compiler', './compiler/standard', './compiler/session', './compiler/v2',
   './compiler/v3', './compiler/v3-external', './compiler/v3.wasm', './scan', './authoring', './sdk',
@@ -247,6 +248,14 @@ import { createDiagnosticReport, createLocalPerformanceReport } from 'reactive-m
 import { createLocalCompilePool } from 'reactive-md/worker-pool';
 import { createElement } from 'react';
 import { createRMD } from 'reactive-md/lite';
+import { createRMDCompiler } from 'reactive-md/lite/compiler';
+import { math } from 'reactive-md/plugins/math';
+import { highlight } from 'reactive-md/plugins/highlight';
+import { html as htmlPlugin } from 'reactive-md/plugins/html';
+import { planner } from 'reactive-md/plugins/planner';
+import { gfm } from 'reactive-md/plugins/gfm';
+import { compilerV3 } from 'reactive-md/plugins/compiler-v3';
+import { compilerV3WithModule } from 'reactive-md/plugins/compiler-v3-external';
 import standardPlugin from 'reactive-md/plugins/standard';
 import sliderPlugin from 'reactive-md/plugins/standard/component/slider';
 import { createReactHost as createPackedHost, deriveLocalReactPreset } from 'reactive-md/react/packed';
@@ -275,6 +284,11 @@ assert.equal(createStandardCompiler().compile('# Package boundary').status, 'val
 assert.equal(createCompiler().compile('plain text').status, 'valid');
 assert.equal(compileLocal('plain text').ok, true);
 const lite = createRMD();
+const richLite = createRMD({ plugins: [math, highlight, htmlPlugin, gfm, planner, compilerV3] });
+assert.equal(richLite.compile('~~Gone~~').document.nodes[0].children[0].type, 'delete');
+assert.equal(lite.compile('~~Gone~~').document.nodes[0].children[0].type, 'text');
+const liteCompiler = createRMDCompiler({ plugins: [gfm, compilerV3WithModule(null)] });
+assert.deepEqual(liteCompiler.compile('~~Gone~~'), richLite.compile('~~Gone~~'));
 const one = createRMD({ plugins: [sliderPlugin] });
 const sliderSource = '<slider label="Count" bind="n" initial="2">';
 assert.deepEqual(lite.config.registry, []);
@@ -286,8 +300,12 @@ assert.match(renderToStaticMarkup(createElement(one.Document, { source: sliderSo
 const edit = one.createSession();
 assert.equal(edit.compile(sliderSource).ok, true);
 assert.equal(edit.compile(sliderSource + '\\n\\nEdited').ok, true);
-assert.equal(edit.stats.backend, 'v3');
+assert.equal(edit.stats.backend, 'v2');
 edit.dispose();
+const richEdit = richLite.createSession();
+assert.equal(richEdit.compile('~~Enabled~~').ok, true);
+assert.equal(richEdit.stats.backend, 'v3');
+richEdit.dispose();
 const packedHost = createPackedHost({ presets: [layoutReact] });
 const cardOnly = createPackedHost({ presets: [card] });
 assert.deepEqual(cardOnly.config.registry.map(definition => definition.name), ['card']);
@@ -630,7 +648,16 @@ import type {LocalEmbeddingOptions, LocalRuntimePool} from 'reactive-md';
 import type {LocalCompilePoolRequest} from 'reactive-md/worker-pool';
 import {createRMD, type RMD, type RMDSession} from 'reactive-md/lite';
 import controlsPlugin from 'reactive-md/plugins/standard/controls';
-const lite: RMD = createRMD({ plugins: [controlsPlugin] });
+import { createRMDCompiler } from 'reactive-md/lite/compiler';
+import { math } from 'reactive-md/plugins/math';
+import { highlight } from 'reactive-md/plugins/highlight';
+import { html as htmlPlugin } from 'reactive-md/plugins/html';
+import { gfm } from 'reactive-md/plugins/gfm';
+import { planner } from 'reactive-md/plugins/planner';
+import { compilerV3 } from 'reactive-md/plugins/compiler-v3';
+import { compilerV3WithModule } from 'reactive-md/plugins/compiler-v3-external';
+const lite: RMD = createRMD({ plugins: [controlsPlugin, math, highlight, htmlPlugin, gfm, planner, compilerV3] });
+createRMDCompiler({ config: lite.config, plugins: [math, htmlPlugin, gfm, planner, compilerV3WithModule(null)] }).compile('Test');
 const editing: RMDSession = lite.createSession();
 editing.compile('hello');
 editing.dispose();

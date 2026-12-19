@@ -29,6 +29,9 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/react/unstyled` | ESM | Yes | No | The same renderer without the stylesheet side effect |
 | `reactive-md/react/minimal` | ESM | Yes | No | Renderer built on the 19-component minimal preset |
 | `reactive-md/lite` | ESM | Yes | No | Compile and render with a per-instance plugin registry that starts empty |
+| `reactive-md/lite/compiler` | ESM | No | No | Create an independent Lite compiler and edit sessions |
+| `reactive-md/plugins/{math,html,highlight,gfm,planner}` | ESM | No | No | Install typesetting, HTML, highlighting, GFM or block planning |
+| `reactive-md/plugins/{compiler-v3,compiler-v3-external}` | ESM | No | No | Select bundled Wasm or supply a preloaded module |
 | `reactive-md/plugins/standard` | ESM | Yes | No | Install all 49 Standard components |
 | `reactive-md/plugins/standard/<pack>` | ESM | Yes | No | Install a component group and its style resources |
 | `reactive-md/plugins/standard/component/<name>` | ESM | Yes | No | Install one component by tag name |
@@ -223,10 +226,12 @@ Hooks for component implementations: `useTicker`, `useFrame`, `useSwipe` with `c
 
 ## RMD Lite
 
-Standard installs the official plugins by default. Lite starts with an empty registry and uses the same language, compiler sessions and React renderer. `createRMD({ plugins })` accepts React preset packages, component packages and individual implementations from `defineReactComponent`. Each instance keeps a fixed registry. Creation reports missing dependencies and incompatible registrations.
+Standard installs the official plugins by default. Lite starts with an empty component registry. `createRMD({ plugins })` accepts engine capabilities, React preset packages, component packages and individual implementations from `defineReactComponent`. Each instance keeps a fixed registry. Creation reports missing dependencies and incompatible registrations.
 
 ```tsx
 import { createRMD, defineReactComponentPackage } from 'reactive-md/lite';
+import { math } from 'reactive-md/plugins/math';
+import { highlight } from 'reactive-md/plugins/highlight';
 import layout from 'reactive-md/plugins/standard/layout';
 
 const note = defineReactComponentPackage({
@@ -236,7 +241,7 @@ const note = defineReactComponentPackage({
   render: () => <strong className="demo-note">Preview</strong>,
 });
 
-const rmd = createRMD({ plugins: [layout, note] });
+const rmd = createRMD({ plugins: [math, highlight, layout, note] });
 const session = rmd.createSession();
 try {
   session.compile('# Draft');
@@ -250,6 +255,35 @@ try {
 - `rmd.compile(source, options?, selection?)` returns a `LocalCompileResult`. Use `rmd.createSession({ backend: 'auto' })` per document. It exposes `compile(source, options?, phase?)`, `stats`, `clear()` and `dispose()`. Check `diagnostics` for unregistered tags and syntax fallback.
 - The compiler and renderer share `rmd.config`. Pass `rmd.compileOptions` to a Worker and `rmd.reactConfig` to an existing view. Supply themes, fonts and resources during creation. Load `rmd.css` alongside the application's document styles. Official controls use CSS modules supplied by `reactive-md/styles/minimal.css`. Use `reactive-md/styles.css` for the full Standard design.
 - The groups are `controls`, `layout`, `data` and `visuals`. Install `data` alongside `visuals`. Individual plugins also need their child tags, such as `option` for `select`. The full `reactive-md/plugins/standard` plugin preserves the default configuration fingerprint. Add `reactive-md/plugins/network` for submissions.
+
+### Installing engine capabilities
+
+`createRMD()` provides CommonMark, RMD declarations, expressions, macros, incremental JS compilation, a reactive runtime and a React document. Import each capability by name. Each instance accepts one plugin per capability.
+
+| Subpath under `reactive-md/plugins/` | Export | Behavior |
+| --- | --- | --- |
+| `math` | `math` | Adds KaTeX, chemistry notation and compile-time display checks. Formulas default to text. Expression evaluation works independently |
+| `highlight` | `highlight` | Adds syntax highlighting. Code blocks default to escaped text with a copy action |
+| `html` | `html` | Adds native tags, entities, tables, fragment repair and sanitization. Lite defaults to text fallback or diagnostics. Host grants still govern extended HTML, CSS and scripts |
+| `gfm` | `gfm` | Adds pipe tables, strikethrough, task lists, footnotes and autolinks |
+| `planner` | `planner` | Adds Lezer block planning to the shared Markdown parser |
+| `compiler-v3` | `compilerV3` | Bundles Wasm with JS fallback. Lite defaults to JS. Select `backend: 'v2'` to force JS |
+
+To migrate from the previous Lite assembly, add `math, highlight, html, gfm, planner, compilerV3` to the existing component list for full syntax and rendering. `plugins/standard` installs the official components. The default `reactive-md` and `reactive-md/react` entries supply the complete Standard assembly. Load KaTeX styles and fonts in your application for typeset formulas.
+
+For compilation alone, `createRMDCompiler({ plugins, config })` exposes the same `compile` and `createSession` methods. Pass `rmd.config` to reuse the component manifests. Capability plugins contain functions, so import and install matching plugins inside a Worker. Highlighting is renderer-only.
+
+For independent Wasm caching, serve the package asset `reactive-md/compiler/v3.wasm` at the URL below. Choose `compilerV3WithModule` in place of the embedded `compilerV3`. The loader verifies integrity and returns `null` on failure, selecting JS for the session.
+
+```ts
+import { createRMDCompiler } from 'reactive-md/lite/compiler';
+import { gfm } from 'reactive-md/plugins/gfm';
+import { compilerV3WithModule, loadCompilerV3Module } from 'reactive-md/plugins/compiler-v3-external';
+
+const wasm = await loadCompilerV3Module('/assets/reactive-md-compiler-v3.wasm');
+const compiler = createRMDCompiler({ plugins: [gfm, compilerV3WithModule(wasm)] });
+const result = compiler.compile('~~Draft~~');
+```
 
 ## Component SDK and presets
 

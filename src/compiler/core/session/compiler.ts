@@ -14,7 +14,6 @@ import type { LocalParseCache } from '../../../local/parsing/parse-cache';
 import { LocalSemanticCache } from '../semantics/semantic-cache';
 import { SemanticGraph, type SemanticTaskStats } from '../semantics/semantic-graph';
 import { compilePlotFormula, implicitGridSize, plotFormulaKind } from '../../../local/evaluation/math/latex';
-import { sanitizeLocalHtmlFragment } from '../../../local/html/html';
 import { sourceChange } from '../../../local/source/source-change';
 import { plainCompiledData } from '../publication/compiled-data';
 import type { LocalCompileOptions, LocalCompileResult, LocalNode, LocalSourcePhase } from '../../../local/types';
@@ -185,7 +184,8 @@ function createSession(
     || checked.maxParseWork !== DEFAULT_MAX_LOCAL_PARSE_WORK || options?.embedding !== undefined
     || options?.observer !== undefined || (preview && !checked.strict) ? undefined : {
     markdownBreaks: checked.markdownBreaks,
-    gfm: true,
+    gfm: !!checked.capabilities.markdownPlugins?.length,
+    nativeHtml: !!checked.capabilities.html,
     maxMarkdownDepth: checked.maxMarkdownDepth,
     components: checked.schemaByName,
     externalNames: checked.externalComponentNames,
@@ -263,14 +263,14 @@ function createSession(
   }
 
   function semanticServices() {
-    const semantic = retain ? retainedSemantics ??= new LocalSemanticCache() : new LocalSemanticCache();
+    const semantic = retain ? retainedSemantics ??= new LocalSemanticCache(assembly.semantics.display) : new LocalSemanticCache(assembly.semantics.display);
     if (checked.ok) semantic.begin(checked.componentConfigKey);
     return {
       graph,
       semantic,
       publishDependencies: projection !== undefined,
-      display: (value: string, block: boolean) => semantic.display(value, block),
-      htmlFragment: sanitizeLocalHtmlFragment,
+      display: assembly.semantics.display && ((value: string, block: boolean) => semantic.display(value, block)),
+      htmlFragment: assembly.semantics.htmlFragment,
       plotMath: { kind: plotFormulaKind, gridSize: implicitGridSize, compile: compilePlotFormula },
     };
   }
@@ -300,7 +300,7 @@ function createSession(
           return args[4]?.length ? parser.parse(...args) : patch.parsed;
         },
       } : parser,
-      semantic: retainedSemantics ??= new LocalSemanticCache(),
+      semantic: retainedSemantics ??= new LocalSemanticCache(assembly.semantics.display),
     } : undefined;
     const collectPerformance = profile || options?.observer?.onTrace !== undefined;
     const recovered = preview === 'streaming'

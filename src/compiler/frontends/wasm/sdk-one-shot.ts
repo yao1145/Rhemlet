@@ -1,3 +1,4 @@
+import { inspectLocalMathDisplay } from '../../../local/evaluation/math/display';
 import { sanitizeLocalHtmlFragment } from '../../../local/html/html';
 import { LocalSemanticCache } from '../../core/semantics/semantic-cache';
 import type { SinglePassDefaults, SinglePassPublication } from '../../core/session/compiler';
@@ -32,7 +33,7 @@ export function compileSdkOneShot(
     semantics: product.strategy === 'static' ? 'static' : 'evaluated',
   };
 
-  const semantic = new LocalSemanticCache();
+  const semantic = new LocalSemanticCache(inspectLocalMathDisplay);
   semantic.begin(options.componentConfigKey);
   const publication = evaluateOneShot(source, candidate.revision, options, candidate.cold, {
     semantic, publishDependencies: true,

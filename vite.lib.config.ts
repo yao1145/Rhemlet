@@ -43,6 +43,9 @@ export default defineConfig({
     outDir: 'dist-library',
     lib: {
       entry: {
+        'reactive-md-lite-compiler': fileURLToPath(new URL('./src/lite-compiler.ts', import.meta.url)),
+        ...Object.fromEntries(['math', 'highlight', 'html', 'gfm', 'planner', 'compiler-v3', 'compiler-v3-external']
+          .map(name => ['reactive-md-plugin-' + name, fileURLToPath(new URL('./src/plugins/' + name + '.ts', import.meta.url))])),
         'reactive-md-lite': fileURLToPath(new URL('./src/lite.tsx', import.meta.url)),
         'reactive-md': fileURLToPath(new URL('./src/index.ts', import.meta.url)),
         'reactive-md-observability': fileURLToPath(new URL('./src/observability.ts', import.meta.url)),
@@ -85,6 +88,11 @@ export default defineConfig({
       formats: ['es'], fileName: (_format, name) => `${name}.js`, cssFileName: 'reactive-md',
     },
     rolldownOptions: {
+      // Mafs imports KaTeX for its unused LaTeX component. Keep the typesetter
+      // only where its exports are consumed. The mhchem registration still runs.
+      treeshake: {
+        moduleSideEffects: id => id.replaceAll('\\', '/').endsWith('/katex/dist/katex.mjs') ? false : undefined,
+      },
       output: { codeSplitting: { groups: sdkChunkGroups } },
       external: ['react', 'react-dom', 'react-dom/client', 'react-dom/server', 'react/jsx-runtime'],
     },

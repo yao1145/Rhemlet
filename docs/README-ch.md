@@ -82,6 +82,7 @@
 | 主题 | 中文 |
 | --- | --- |
 | 开发文档索引 | [中文](development/README-ch.md) |
+| 引擎架构图谱 | [中文](development/architecture-map-ch.md) |
 | 本地模块布局 | [中文](development/local-module-layout-ch.md) |
 | Compiler V3：架构、调度与验收 | [中文](development/compiler-v3-ch.md) |
 | 结构化数据 RFC | [中文](development/structured-data-ch.md) |

@@ -364,13 +364,14 @@ export function Article({ source }: { source: string }) {
 
 ### RMD Lite
 
-The root and React entries default to Standard. Import `reactive-md/lite` to start with an empty registry. `createRMD()` supports Markdown, declarations, expressions and incremental compilation. Register the components your application uses.
+The root and React entries default to Standard. Import `reactive-md/lite` to start with an empty registry. `createRMD()` supports CommonMark, declarations, expressions and incremental JS compilation. Install engine capabilities and components together. This example enables GFM tables and cards. For compilation alone, use `reactive-md/lite/compiler`.
 
 ```tsx
 import { createRMD } from 'reactive-md/lite';
+import { gfm } from 'reactive-md/plugins/gfm';
 import card from 'reactive-md/plugins/standard/component/card';
 
-const rmd = createRMD({ plugins: [card] });
+const rmd = createRMD({ plugins: [gfm, card] });
 
 export function Article({ source }: { source: string }) {
   return <><style>{rmd.css}</style><rmd.Document source={source} /></>;

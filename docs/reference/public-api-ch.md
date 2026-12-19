@@ -29,6 +29,9 @@
 | `reactive-md/react/unstyled` | ESM | 是 | 否 | 同一渲染器，但不产生样式表副作用 |
 | `reactive-md/react/minimal` | ESM | 是 | 否 | 基于 19 个组件精简预设的渲染器 |
 | `reactive-md/lite` | ESM | 是 | 否 | 创建空注册表，按实例安装插件并编译和渲染文档 |
+| `reactive-md/lite/compiler` | ESM | 否 | 否 | 创建独立的 Lite 编译器和编辑会话 |
+| `reactive-md/plugins/{math,html,highlight,gfm,planner}` | ESM | 否 | 否 | 分别提供公式、HTML、代码高亮、GFM 和分块规划 |
+| `reactive-md/plugins/{compiler-v3,compiler-v3-external}` | ESM | 否 | 否 | 选择内嵌 Wasm 或传入已加载的模块 |
 | `reactive-md/plugins/standard` | ESM | 是 | 否 | 安装 Standard 全部 49 个组件 |
 | `reactive-md/plugins/standard/<pack>` | ESM | 是 | 否 | 安装一组组件及其样式资源 |
 | `reactive-md/plugins/standard/component/<name>` | ESM | 是 | 否 | 按标签名安装单个组件 |
@@ -223,10 +226,12 @@ React 接口完全相同，但不导入 `styles.css`。宿主自行注入样式�
 
 ## RMD Lite
 
-默认的 Standard 由官方插件组成。Lite 使用同一套语言、编译会话和 React 渲染器，起始注册表为空。`createRMD({ plugins })` 接受 React 预设包、组件包或 `defineReactComponent` 返回的实现。每个实例固定一份注册表，组件冲突或缺少依赖会在创建时报告。
+默认的 Standard 由官方插件组成。Lite 从空组件注册表启动。`createRMD({ plugins })` 接受引擎能力、React 预设包、组件包或 `defineReactComponent` 返回的实现。每个实例固定一份注册表，组件冲突或缺少依赖会在创建时报告。
 
 ```tsx
 import { createRMD, defineReactComponentPackage } from 'reactive-md/lite';
+import { math } from 'reactive-md/plugins/math';
+import { highlight } from 'reactive-md/plugins/highlight';
 import layout from 'reactive-md/plugins/standard/layout';
 
 const note = defineReactComponentPackage({
@@ -236,7 +241,7 @@ const note = defineReactComponentPackage({
   render: () => <strong className="demo-note">Preview</strong>,
 });
 
-const rmd = createRMD({ plugins: [layout, note] });
+const rmd = createRMD({ plugins: [math, highlight, layout, note] });
 const session = rmd.createSession();
 try {
   session.compile('# Draft');
@@ -250,6 +255,35 @@ try {
 - `rmd.compile(source, options?, selection?)` 返回 `LocalCompileResult`。`rmd.createSession({ backend: 'auto' })` 为单篇文档复用编译结果，支持 `compile(source, options?, phase?)`、`stats`、`clear()` 和 `dispose()`。未注册标签遵循现有诊断与回退规则，可检查 `diagnostics`。
 - 编译和视图共用 `rmd.config`。向 Worker 传递 `rmd.compileOptions`，向已有视图传递 `rmd.reactConfig`。在创建实例时配置主题、字体和资源。把 `rmd.css` 与应用的文档样式一起加载。官方控件依赖的 CSS 模块包含在 `reactive-md/styles/minimal.css`，完整 Standard 外观使用 `reactive-md/styles.css`。
 - 组件组为 `controls`、`layout`、`data` 和 `visuals`。使用 `visuals` 时一并安装 `data`。按标签安装时也要选择所需子标签，例如 `select` 和 `option`。完整插件 `reactive-md/plugins/standard` 保留默认配置指纹，网络提交另选 `reactive-md/plugins/network`。
+
+### 按需安装引擎能力
+
+`createRMD()` 默认包含 CommonMark、RMD 声明、表达式、宏、JS 增量编译、响应式运行时和 React 文档。每个能力独立导入，使用下表中的具名导出。每种能力在同一实例中只能安装一次。
+
+| 子路径（相对 `reactive-md/plugins/`） | 导出 | 用途与默认行为 |
+| --- | --- | --- |
+| `math` | `math` | 启用 KaTeX、化学式和编译期排版检查。默认按文本展示公式。表达式计算独立运行 |
+| `highlight` | `highlight` | 启用代码语法高亮。默认显示转义后的代码，保留复制功能 |
+| `html` | `html` | 启用原生标签、实体、表格、片段修复和净化。默认使用文本回退或诊断。扩展 HTML、CSS、脚本仍受宿主授权控制 |
+| `gfm` | `gfm` | 启用管道表格、删除线、任务列表、脚注和自动链接 |
+| `planner` | `planner` | 使用 Lezer 提供分块建议。默认走共享 Markdown 解析器 |
+| `compiler-v3` | `compilerV3` | 包含 Wasm 后端。默认和加载失败时均可使用 JS。`backend: 'v2'` 显式选择 JS |
+
+从上一版 Lite 迁移时，在原组件列表中加入 `math, highlight, html, gfm, planner, compilerV3` 可恢复完整语言和渲染能力。`plugins/standard` 安装官方组件。默认入口 `reactive-md` 和 `reactive-md/react` 由 Standard 负责完整装配。公式外观使用应用加载的 KaTeX 样式和字体。
+
+只需编译时，`createRMDCompiler({ plugins, config })` 提供同样的 `compile` 和 `createSession`。可传入 `rmd.config` 复用组件清单。能力插件包含函数，需要在 Worker 内单独导入并安装。高亮只适用于渲染端。
+
+如需独立缓存 Wasm，把包中的 `reactive-md/compiler/v3.wasm` 部署到下例的 URL。选择 `compilerV3WithModule` 代替内嵌的 `compilerV3`。加载器校验文件完整性，失败时返回 `null`，会话自动使用 JS。
+
+```ts
+import { createRMDCompiler } from 'reactive-md/lite/compiler';
+import { gfm } from 'reactive-md/plugins/gfm';
+import { compilerV3WithModule, loadCompilerV3Module } from 'reactive-md/plugins/compiler-v3-external';
+
+const wasm = await loadCompilerV3Module('/assets/reactive-md-compiler-v3.wasm');
+const compiler = createRMDCompiler({ plugins: [gfm, compilerV3WithModule(wasm)] });
+const result = compiler.compile('~~Draft~~');
+```
 
 ## 组件 SDK 与预设
 

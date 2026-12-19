@@ -6,6 +6,7 @@
 
 | 主题 | 内容 |
 | --- | --- |
+| [引擎架构图谱](architecture-map-ch.md) | Standard 与 Lite 装配、编译与渲染、组件与主题挂载、Worker、导出和体积边界。 |
 | [本地模块布局](local-module-layout-ch.md) | `src/local/` 下的模块落点、共享契约与导入规则。 |
 | [Compiler V3：架构、调度与验收](compiler-v3-ch.md) | 后端选择、路由、Rust/Wasm 数据契约、消费路径、2026-12-13 验收记录与测量。 |
 | [性能测试总览](performance-overview-ch.md) | 优化历史和 0.11.2 上 2026-12-17 的完整矩阵。 |

@@ -88,11 +88,12 @@ export type {
 } from '../runtime-services/component-state';
 export type { LocalRuntimeServices } from '../runtime-services/runtime';
 
+export { LatexView } from './rendering/math-view';
+
 /* Public adapter primitives shared by builtin and external components. */
 export {
   DEFAULT_LOCAL_DATA_TABLE_ROWS,
   LatexError,
-  LatexView,
   MAX_LOCAL_ARRAY_LENGTH,
   MAX_LOCAL_DATA_TABLE_COLUMNS,
   MAX_LOCAL_DATA_TABLE_ROWS,

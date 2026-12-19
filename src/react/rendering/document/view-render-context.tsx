@@ -35,6 +35,7 @@ import type { LocalReactTraceContext } from '../../component-loader';
 import { LocalRenderIssue, type RegisterRenderIssue } from './render-issue';
 
 export interface LocalViewContext extends LocalRenderContext {
+  views: RenderEnv['views'];
   definitions: ReadonlyMap<string, LocalComponentDefinition>;
   locale: LocalLocale;
   report: (diagnostics: Diagnostic[]) => void;
@@ -202,6 +203,7 @@ export function safeUrl(
 }
 
 export interface RenderEnv {
+  views: import('../../../engine-plugins').RMDViewServices;
   stableComponentKeys?: boolean;
   trace?: LocalReactTraceContext;
   network?: ComponentNetwork;
@@ -261,7 +263,7 @@ export interface LocalStaticExternalSlot {
   readonly range: SourceRange;
 }
 
-export type StaticRenderEnv = Pick<RenderEnv, 'rootRef' | 'urlPolicy' | 'imageResolver' | 'anchors' | 't' | 'locale'
+export type StaticRenderEnv = Pick<RenderEnv, 'views' | 'rootRef' | 'urlPolicy' | 'imageResolver' | 'anchors' | 't' | 'locale'
   | 'footnotes' | 'capabilityPolicy' | 'allowedFrameOrigins' | 'report' | 'trace' | 'componentStyles' | 'hostData' | 'hostRenderer'> & {
   mode: 'static'; source: string; renderExternalSlot?: (slot: LocalStaticExternalSlot) => ReactNode;
   resolveExternalSlot?: LocalStaticExternalResolver;

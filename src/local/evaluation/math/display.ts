@@ -16,8 +16,7 @@ import type { LocalMathDisplayIssue, LocalDiagnosticParams } from '../../types';
 export type { LocalMathDisplayIssue } from '../../types';
 import { renderLocalDiagnostic } from '../../configuration/diagnostics';
 import { localCodeUnitPrefix } from '../../source/source-context';
-import katex from 'katex';
-import 'katex/contrib/mhchem';
+import katex from './typesetter';
 
 /* ------------------------------------------------------------------ */
 /* Public types                                                        */

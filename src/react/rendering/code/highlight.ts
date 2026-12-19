@@ -1,3 +1,5 @@
+import { normalizeLanguage } from './language-name';
+export { normalizeLanguage };
 import { common, createLowlight } from 'lowlight';
 import latex from 'highlight.js/lib/languages/latex';
 import django from 'highlight.js/lib/languages/django';
@@ -68,13 +70,6 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   nohighlight: 'plaintext',
 };
 
-export function normalizeLanguage(language: string | undefined): string | null {
-  if (language === undefined) return null;
-  let name = language.trim().toLowerCase();
-  if (name.startsWith('language-')) name = name.slice('language-'.length);
-  return name === '' ? null : name;
-}
-
 function resolveLanguage(name: string): string | null {
   const alias = Object.hasOwn(LANGUAGE_ALIASES, name) ? LANGUAGE_ALIASES[name] : undefined;
   if (alias !== undefined && lowlight.registered(alias)) return alias;
@@ -139,7 +134,7 @@ function renderTokens(children: readonly RootContent[], depth = 0): string {
   return html;
 }
 
-interface CodeHighlight {
+export interface CodeHighlight {
   /** Escaped point-in-time markup that can be reused across independent mounts. */
   markup?: { __html: string };
   /** Resolved grammar, including the detected language for unlabeled blocks. */
