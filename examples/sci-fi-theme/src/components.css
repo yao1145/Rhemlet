@@ -2098,13 +2098,6 @@
   cursor: not-allowed;
 }
 
-[data-rmd-theme="sci-fi"] .rmd-diagram-hint {
-  color: var(--ink-muted);
-  font-family: var(--font-mono);
-  font-size: var(--sf-type-micro);
-  letter-spacing: calc(var(--sf-track-aux) * var(--sf-track-scale));
-}
-
 [data-rmd-theme="sci-fi"] .rmd-diagram-tooltip {
   border: 1px solid var(--line-strong);
   border-radius: 0;

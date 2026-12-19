@@ -313,7 +313,8 @@ describe('coordinate', () => {
     expect(html).toContain('local-coordinate-grid');
     expect(html).toContain('local-coordinate-projection');
     expect(html).toContain('(1, -0.5)');
-    expect(html).toContain('Draggable coordinate plane');
+    expect(html).not.toContain('local-coordinate-caption');
+    expect(html).not.toContain('md-hint local-hint');
     expect(html).toMatch(/<label[^>]*for="[^"]*coordinate-x"[^>]*>Point X<\/label>/);
     expect(html).toMatch(/<label[^>]*for="[^"]*coordinate-y"[^>]*>Point Y<\/label>/);
     expect(html).toMatch(/id="[^"]*coordinate-x"[^>]*value="1"/);
@@ -324,7 +325,7 @@ describe('coordinate', () => {
   it('localizes the pad label and keyboard help', () => {
     const { html } = mount("<coordinate label='Point' initial-x='0' initial-y='0'>", 'zh');
     expect(html).toContain('aria-label="Point 拖拽区"');
-    expect(html).toContain('方向键调整坐标');
+    expect(html).toContain('aria-description="方向键调整坐标');
   });
 });
 

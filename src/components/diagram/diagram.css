@@ -73,7 +73,6 @@
 .md-document .rmd-diagram :is(.local-visual-edge, .local-visual-edge-label-group) { transition: opacity 150ms var(--ease-standard); }
 .md-document .rmd-diagram .local-visual-edge path { transition: stroke 150ms var(--ease-standard); }
 .md-document .rmd-diagram .is-muted { opacity: .25; }
-.md-document .rmd-diagram-hint { margin: 12px 0 0; color: var(--ink-muted); font-size: 11px; }
 
 .md-document .rmd-diagram-tooltip {
   --diagram-tone: var(--accent);
@@ -99,6 +98,6 @@
 .md-document .rmd-diagram-tooltip-body p { margin-block: 8px; }
 .md-document .rmd-diagram-tooltip-body :is(h1,h2,h3,h4) { font-size: 15px; margin-block: 12px 6px; }
 .md-document .rmd-diagram-tooltip-body :is(ul,ol) { padding-inline-start: 20px; margin-block: 8px; }
-@media print { .md-document :is(.rmd-diagram-tooltip,.rmd-diagram-toolbar,.rmd-diagram-hint) { display: none !important; } }
+@media print { .md-document :is(.rmd-diagram-tooltip,.rmd-diagram-toolbar) { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .md-document .rmd-diagram *, .md-document .rmd-diagram-tooltip * { transition: none !important; } }
 }

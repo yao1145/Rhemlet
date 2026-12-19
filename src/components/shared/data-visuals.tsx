@@ -537,19 +537,11 @@ export function TimelineView(context: LocalComponentContext) {
           })}
         </ol>
         {interactive ? (
-          <div className="local-visual-timeline-detail" aria-live="polite">
-            {active ? (
-              <>
-                <strong>{active.title}</strong>
-                {active.description ? (
-                  active.description.render()
-                ) : (
-                  <span>{t('No notes.', '没有说明。')}</span>
-                )}
-              </>
-            ) : (
-              <span>{t('Focus or point at an item to view its notes.', '聚焦或指向事项查看说明。')}</span>
-            )}
+          <div className={active ? 'local-visual-timeline-detail' : 'local-visual-sr-only'} aria-live="polite">
+            {active && <>
+              <strong>{active.title}</strong>
+              {active.description ? active.description.render() : <span>{t('No notes.', '没有说明。')}</span>}
+            </>}
           </div>
         ) : null}
         <Notes notes={notes} />

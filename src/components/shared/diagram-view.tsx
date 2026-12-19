@@ -381,7 +381,7 @@ export function DiagramView(context: LocalComponentContext) {
             role="group"
             aria-label={
               interactive
-                ? t(`${title}, with ${nodes.length} nodes and ${edges.length} edges; focus a node to inspect and press Enter to select`, `${title}，共 ${nodes.length} 个节点、${edges.length} 条连线；聚焦查看说明，回车选择节点`)
+                ? t(`${title}, with ${nodes.length} nodes and ${edges.length} edges. Focus a node for details, Enter to select, Escape to close.`, `${title}，共 ${nodes.length} 个节点、${edges.length} 条连线。聚焦查看说明，回车选择节点，Esc 关闭。`)
                 : t(
                     `${title}, with ${nodes.length} nodes and ${edges.length} edges`,
                     `${title}，共 ${nodes.length} 个节点、${edges.length} 条连线`,
@@ -473,12 +473,11 @@ export function DiagramView(context: LocalComponentContext) {
             {edgeLabels}
           </svg>
         </div>
-        {interactive ? <>
-          <p className="rmd-diagram-hint">{t('Hover or focus to inspect · Click to select · Esc to close', '悬浮或聚焦查看说明 · 点击选择 · Esc 关闭')}</p>
-          {inspectedNode ? <DiagramInspector inspector={inspector} id={tooltipId} title={inspectedNode.label} tone={inspectedNode.tone} closeLabel={t('Close node details', '关闭节点说明')}>
+        {interactive ? (
+          inspectedNode ? <DiagramInspector inspector={inspector} id={tooltipId} title={inspectedNode.label} tone={inspectedNode.tone} closeLabel={t('Close node details', '关闭节点说明')}>
             {inspectedNode.children.length ? view.render(inspectedNode.children) : <p>{t('This node has no description.', '此节点没有说明。')}</p>}
-          </DiagramInspector> : null}
-        </> : (
+          </DiagramInspector> : null
+        ) : (
           <div className="local-visual-diagram-detail local-static-diagram-detail">
             <dl className="local-static-diagram-nodes">
               {nodes.map((entry) => (

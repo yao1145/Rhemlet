@@ -623,10 +623,7 @@ export function PlotView(context: LocalComponentContext) {
     `${label}，区间 ${formatNumber(min)} 到 ${formatNumber(max)}，${samples} 个采样点`,
   );
   const readout = readX === null
-    ? t(
-        `Range [${formatNumber(min)}, ${formatNumber(max)}] · ${samples} samples; use arrow keys or pointer to read values`,
-        `区间 [${formatNumber(min)}, ${formatNumber(max)}] · ${samples} 个采样点；用方向键或指针读取数值`,
-      )
+    ? t('Use the left and right arrows to read values.', '用左右方向键读取数值。')
     : `${t(`x = ${formatNumber(readX)}; `, `x = ${formatNumber(readX)}；`)}${curves
         .map((curve, index) => {
           const explicitValue = valueAt(curve, readX);
@@ -670,7 +667,7 @@ export function PlotView(context: LocalComponentContext) {
       <VisualFrame className="local-visual-plot" label={label} component="plot">
         {staticMode ? null : (
           <div
-            className={useMafs ? 'local-visual-readout local-visual-sr-only' : 'local-visual-readout'}
+            className={useMafs || readX === null ? 'local-visual-sr-only' : 'local-visual-readout'}
             id={readoutId}
             aria-live="polite"
             data-rmd-part="readout"

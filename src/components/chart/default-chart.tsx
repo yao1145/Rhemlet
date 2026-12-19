@@ -431,7 +431,7 @@ export function DefaultChart(props: DefaultChartProps) {
     </div>
   );
 
-  const renderShell = (stage: ReactNode, emptyMessage: string | null, readoutText: string) => (
+  const renderShell = (stage: ReactNode, emptyMessage: string | null, readoutText?: string) => (
     <div
       ref={rootRef}
       className={`rmd-chart rmd-chart-${kind}`}
@@ -460,12 +460,12 @@ export function DefaultChart(props: DefaultChartProps) {
       )}
       <div
         id={readoutId}
-        className="rmd-chart-readout"
+        className={readoutText ? 'rmd-chart-readout' : 'local-visual-sr-only'}
         aria-live={active?.source === 'keyboard' ? 'polite' : 'off'}
         aria-atomic="true"
         data-rmd-part="readout"
       >
-        {readoutText}
+        {readoutText || (emptyMessage ? null : t('Use the arrow keys to move between data points.', '用方向键切换数据点。'))}
       </div>
     </div>
   );
@@ -538,7 +538,7 @@ export function DefaultChart(props: DefaultChartProps) {
       return null;
     })();
     if (emptyMessage) {
-      return renderShell(null, emptyMessage, emptyMessage);
+      return renderShell(null, emptyMessage);
     }
 
     let angle = -Math.PI / 2;
@@ -594,10 +594,6 @@ export function DefaultChart(props: DefaultChartProps) {
       );
     }
 
-    const idleReadout = t(
-      'Hover or focus a slice to read its share; use arrow keys to move between slices.',
-      '悬浮或聚焦扇区查看占比；方向键切换扇区。',
-    );
     const ariaLabel = t(
       `${title}, ${KIND_LABELS[kind][0]}, ${rows.length} items`,
       `${title}，${KIND_LABELS[kind][1]}，共 ${rows.length} 项`,
@@ -699,7 +695,7 @@ export function DefaultChart(props: DefaultChartProps) {
       </>
     );
 
-    return renderShell(stage, null, activeReadout || idleReadout);
+    return renderShell(stage, null, activeReadout);
   }
 
   /* ---------------------------------------------------------------- */
@@ -713,11 +709,11 @@ export function DefaultChart(props: DefaultChartProps) {
     const message = seriesNames.length === 0
       ? t('No values to read', '没有可读取的数值')
       : t('All series are hidden. Use the legend to show them again.', '所有系列已隐藏，可在图例中重新显示。');
-    return renderShell(null, message, message);
+    return renderShell(null, message);
   }
   if (rows.length === 0) {
     const message = t('No data rows to plot', '没有可绘制的数据行');
-    return renderShell(null, message, message);
+    return renderShell(null, message);
   }
 
   const useNumericX = kind === 'scatter' ? true : kind !== 'bar' && numericX;
@@ -726,7 +722,7 @@ export function DefaultChart(props: DefaultChartProps) {
     : rows;
   if (plottableRows.length === 0) {
     const message = t('No data rows to plot', '没有可绘制的数据行');
-    return renderShell(null, message, message);
+    return renderShell(null, message);
   }
 
   // Numeric coordinates retain source order, including intentional reversals.
@@ -742,7 +738,7 @@ export function DefaultChart(props: DefaultChartProps) {
   }
   if (allValues.length === 0) {
     const message = t('No values to read', '没有可读取的数值');
-    return renderShell(null, message, message);
+    return renderShell(null, message);
   }
 
   const includeZero = kind === 'bar' || kind === 'area';
@@ -1278,11 +1274,6 @@ export function DefaultChart(props: DefaultChartProps) {
     </g>
   ) : null;
 
-  const idleReadout = kind === 'bar'
-    ? t('Hover or focus a single bar to read it; arrow keys move between bars.', '悬浮或聚焦单根柱读取该数据；方向键切换柱。')
-    : kind === 'scatter'
-      ? t('Point at the nearest dot or use arrow keys to read values.', '指向最近的数据点或用方向键读数。')
-      : t('Move anywhere in the plot to read every series at the nearest x; use arrow keys to move between marks.', '在绘图区移动读取最近横坐标处各系列数值；方向键切换标记。');
   const ariaLabel = t(
     `${title}, ${KIND_LABELS[kind][0]}, ${rows.length} items, ${visibleSeries.length} series`,
     `${title}，${KIND_LABELS[kind][1]}，共 ${rows.length} 项，${visibleSeries.length} 个系列`,
@@ -1380,5 +1371,5 @@ export function DefaultChart(props: DefaultChartProps) {
     </>
   );
 
-  return renderShell(stage, null, activeInfo?.readout || idleReadout);
+  return renderShell(stage, null, activeInfo?.readout);
 }

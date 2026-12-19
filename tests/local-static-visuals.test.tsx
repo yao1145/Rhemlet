@@ -252,7 +252,7 @@ describe('interactive visuals', () => {
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('data-chart-selectable');
     expect(html).toContain('data-chart-mark');
-    expect(html).toContain('Hover or focus a single bar');
+    expect(html).not.toContain('Hover or focus a single bar');
     expect(html).toContain('tabindex="0"');
     expect(html).not.toContain('local-static-legend-item');
   });

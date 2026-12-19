@@ -589,7 +589,6 @@
 .local-coordinate-projection:where(.md-document, .md-document *) { stroke: var(--local-accent, var(--coordinate-point)); stroke-width: 2; stroke-dasharray: 5 5; }
 .local-coordinate-dot:where(.md-document, .md-document *) { fill: var(--local-accent, var(--coordinate-point)); stroke: var(--surface); stroke-width: 3.5; }
 .local-coordinate-value:where(.md-document, .md-document *) { fill: var(--local-accent, var(--coordinate-point)); font-family: var(--font-sans); font-size: 17px; font-variant-numeric: tabular-nums; }
-.local-coordinate-caption:where(.md-document, .md-document *) { display: block; text-align: center; color: var(--ink-muted); font-size: var(--text-sm); }
 
 @container (max-width: 320px) {
   .local-coordinate-axis-label:where(.md-document, .md-document *), .local-coordinate-value:where(.md-document, .md-document *) { font-size: 24px; }

@@ -222,6 +222,7 @@ export function CoordinateView(context: LocalComponentContext) {
           className={`local-coordinate-pad${useMafs ? ' local-mafs-coordinate' : ''}`}
           role="group"
           aria-label={t(`${label} drag area`, `${label} 拖拽区`)}
+          aria-description={t('Move with arrow keys. Home and End move to the limits.', '方向键调整坐标，Home 和 End 跳到边界。')}
           aria-disabled={disabled || undefined}
           tabIndex={disabled ? -1 : 0}
           onKeyDownCapture={onKeyDown}
@@ -296,14 +297,7 @@ export function CoordinateView(context: LocalComponentContext) {
             </svg>
           )}
         </div>
-        <span className="local-coordinate-caption">{t('Draggable coordinate plane', '可拖动的坐标平面')}</span>
       </div>
-      <span className="md-hint local-hint">
-        {t(
-          'Arrow keys adjust the point; Home and End jump to the lower or upper bounds.',
-          '方向键调整坐标；Home 和 End 跳到最小或最大边界。',
-        )}
-      </span>
       <div className="local-coordinate-fields">
         <NumberDraftField
           id={`${domId}-coordinate-x`}

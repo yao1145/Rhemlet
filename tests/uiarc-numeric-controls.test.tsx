@@ -39,6 +39,12 @@ function manifest(name: string): LocalThemeDefinition {
   return { name, protocol: LOCAL_THEME_PROTOCOL, colorSchemes: ['light', 'dark'] };
 }
 
+it.each(['interactive', 'static'] as const)('joins only present number constraints in %s mode', mode => {
+  const html = render('<number bind="threshold" initial="20" label="阈值">', { mode });
+  expect(html).toContain('>Step 1<');
+  expect(html).not.toContain('· Step 1');
+});
+
 describe('default theme UIArc slider', () => {
   it('renders the adapted slider with its accessibility state and legacy readout', () => {
     const html = render('<slider bind="n" label="Level" initial="8" min="0" max="10" step="2">');

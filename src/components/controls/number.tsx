@@ -83,14 +83,11 @@ export function NumberView(context: LocalComponentContext) {
     }
   });
 
-  const hint = (
-    <>
-      {min !== undefined ? t(`Min ${min}`, `最小 ${min}`) : ''}
-      {min !== undefined && max !== undefined ? ' · ' : ''}
-      {max !== undefined ? t(`Max ${max}`, `最大 ${max}`) : ''}
-      {step !== undefined ? t(` · Step ${step}`, ` · 步长 ${step}`) : ''}
-    </>
-  );
+  const hint = [
+    min !== undefined && t(`Min ${min}`, `最小 ${min}`),
+    max !== undefined && t(`Max ${max}`, `最大 ${max}`),
+    step !== undefined && t(`Step ${step}`, `步长 ${step}`),
+  ].filter(Boolean).join(' · ');
 
   if (mode === 'static') {
     return (
@@ -160,9 +157,7 @@ export function NumberView(context: LocalComponentContext) {
         }}
       />
       <PrintValue value={staticText(display)} />
-      {min !== undefined || max !== undefined || step !== undefined ? (
-        <span className="md-hint">{hint}</span>
-      ) : null}
+      {hint && <span className="md-hint">{hint}</span>}
       <FieldError message={disabledInvalid || constraintError ? t('Cannot compute', '无法计算') : (draftError ?? error ?? (!focused ? storedProblem : null))} />
     </div>
   );

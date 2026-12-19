@@ -147,7 +147,8 @@ it('renders bar charts with series legend and keyboard marks', () => {
   expect(html).toContain('费用与预算');
   expect(html).toContain('实际');
   expect(html).toContain('预算');
-  expect(html).toContain('Hover or focus a single bar to read it; arrow keys move between bars.');
+  expect(html).not.toContain('rmd-chart-readout');
+  expect(html).toContain('aria-describedby=');
   expect(html).toContain('data-chart-mark');
   expect(html).not.toContain('View data table');
 });
@@ -184,7 +185,7 @@ it('sorts timeline items by start time and shows the configured unit', () => {
   expect(markup(html).indexOf('前段')).toBeLessThan(markup(html).indexOf('后段'));
   expect(markup(html)).toContain('Started 0 min');
   expect(markup(html)).toContain('Ended 20 min');
-  expect(html).toContain('Focus or point at an item to view its notes.');
+  expect(html).not.toContain('local-visual-timeline-detail');
 });
 
 it('reads diagram selection from the runtime and exposes node inspection', () => {
@@ -201,7 +202,7 @@ it('reads diagram selection from the runtime and exposes node inspection', () =>
   expect(html).toContain('<svg');
   expect(html).toMatch(/class="local-visual-node[^\"]*is-selected"[^>]*aria-pressed="true"[^>]*aria-label="计算"/);
   expect(html).toContain('aria-haspopup="dialog"');
-  expect(html).toContain('Hover or focus to inspect');
+  expect(html).not.toContain('rmd-diagram-hint');
   expect(html).toContain('状态变化');
   expect(html).toContain('data-diagram-node');
 });
@@ -274,6 +275,7 @@ it('renders plots with a lightweight curve legend and no endpoint readout', () =
   expect(html).toContain('local-visual-plot-formula');
   expect(html).toContain('<math');
   expect(html).toContain('y = x^2');
+  expect(html).not.toContain('local-visual-readout');
   expect(html).not.toContain('Endpoint x = ');
   expect(html).not.toContain('local-visual-endpoint');
   expect(html).not.toContain('View data table');
