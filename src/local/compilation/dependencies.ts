@@ -1,4 +1,4 @@
-import { publishDependencyIndex } from '../../compiler/core/publication/dependency-index';
+import { publishDependencyIndex } from '../../contracts/dependency-index';
 import type { LocalDocument, LocalNode, LocalRuntime } from '../types';
 import { MAX_LOCAL_STRING_LENGTH } from '../../contracts/limits';
 import { localKey } from '../types';
@@ -13,9 +13,10 @@ import {
 import { kernelDocumentMetadata } from '../configuration/kernel-value-rules';
 import {walkLocalNodes} from '../source/source-context';
 import type { LocalComponentDefinition } from '../../sdk/types';
-import type { LocalCompilerSemanticService } from '../../compiler/core/semantics/compiler-services';
-
-type DependencySemanticReaders = Pick<LocalCompilerSemanticService, 'expression' | 'latex'>;
+interface DependencySemanticReaders {
+  expression(source: string): ReturnType<typeof compileExpression>;
+  latex(source: string): ReturnType<typeof compileLatex>;
+}
 
 /**
  * Binding keys a node subtree reads. `null` marks nodes whose reads cannot be

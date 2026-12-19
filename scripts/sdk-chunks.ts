@@ -8,7 +8,8 @@ const domains: Record<string, readonly string[]> = {
   backend: ['local/compilation/backend'],
   base: ['contracts/limits', 'sdk/version', 'local/types', 'local/observability-core', 'local/source/source-change'],
   contracts: [
-    'contracts/component-kernel', 'contracts/html-names', 'contracts/color-values',
+    'contracts/component-kernel', 'contracts/data-equal', 'contracts/dependency-index',
+    'contracts/html-names', 'contracts/color-values',
     'contracts/expression-vocabulary', 'contracts/schema-core',
   ],
   manifest: ['sdk/manifest', 'sdk/preset-core', 'sdk/default-identity'],

@@ -3,26 +3,11 @@ import { declaresExpressions, readDocumentExpressionOption } from '../sdk/docume
 import { localFontAvailabilityKey } from '../contracts/font-aliases';
 import { embeddingKey } from '../local/configuration/embedding';
 import { LOCAL_HTML_FLAGS, LOCAL_RECOVERY_STRATEGY_VERSION } from '../local/configuration/options-core';
-import type { LocalOptionCheck } from '../local/configuration/options-core';
 import type { LocalCompileOptions } from '../local/types';
 import { DEFAULT_CAPABILITY_POLICY } from '../local/configuration/capability-policy';
-import type { LocalConfig, LocalComponentDefinition } from '../sdk/types';
+import type { SemanticCapabilities, SessionAssembly } from '../local/configuration/session-assembly';
+export type { SemanticCapabilities, SessionAssembly } from '../local/configuration/session-assembly';
 import { invalidConfigKey } from './config-core';
-
-/** All configuration-dependent session services travel together, including on fallback. */
-export interface SemanticCapabilities {
-  readonly display?: typeof import('../local/evaluation/math/display').inspectLocalMathDisplay;
-  readonly htmlFragment?: typeof import('../local/html/html').sanitizeLocalHtmlFragment;
-}
-
-export interface SessionAssembly {
-  readonly semantics: SemanticCapabilities;
-  readConfig(value: unknown): LocalConfig;
-  readOptions(options?: LocalCompileOptions): LocalOptionCheck;
-  stockDefinition(name: string): LocalComponentDefinition | undefined;
-  compileKey(options?: LocalCompileOptions): string;
-  runtimeKey(options?: LocalCompileOptions): string;
-}
 
 export function createSessionAssembly(
   readConfig: SessionAssembly['readConfig'],

@@ -1,4 +1,4 @@
-import type { SessionAssembly } from '../../assemblies/session-assembly';
+import type { SessionAssembly } from '../../local/configuration/session-assembly';
 import { JavaScriptSession } from '../frontends/javascript/frontend';
 import type { LocalIncrementalStats, LocalWorkerCompileSession } from '../core/session/worker-session';
 import { CompilerV3Session } from '../frontends/wasm/session';

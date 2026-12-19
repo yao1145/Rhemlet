@@ -16,6 +16,7 @@ import { countLocalCodePoints } from '../../../local/source/source-context';
 import { isLocalEmail, MAX_LOCAL_EMAIL_LENGTH } from '../../../contracts/limits';
 import { localValueBudgetIssue } from '../../../local/evaluation/expression/compile';
 
+export { plainText } from '../../../local/source/source-context';
 export { parseNumberLiteral as parseNumberText } from '../../../contracts/number-literal';
 
 function isWhitespaceNode(node: LocalNode): boolean {
@@ -59,13 +60,6 @@ export function staticAttributeString(
   if (info) return !info.dynamic && typeof info.value === 'string' ? info.value : undefined;
   const fallback = entry.kernel.props[name]?.default;
   return typeof fallback === 'string' ? fallback : undefined;
-}
-
-export function plainText(node: LocalNode): string {
-  if (node.type === 'text' || node.type === 'inlineCode' || node.type === 'fallback') return node.value ?? '';
-  if (node.type === 'interpolation') return '\u0000';
-  if (node.type === 'break') return ' ';
-  return (node.children ?? []).map(plainText).join('');
 }
 
 export function hasInterpolation(node: LocalNode): boolean {

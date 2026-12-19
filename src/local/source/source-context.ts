@@ -286,3 +286,10 @@ export function* walkLocalNodes(nodes:readonly LocalNode[],postorder=false):Gene
     else if(postorder)yield node;
   }
 }
+
+export function plainText(node: LocalNode): string {
+  if (node.type === 'text' || node.type === 'inlineCode' || node.type === 'fallback') return node.value ?? '';
+  if (node.type === 'interpolation') return '\u0000';
+  if (node.type === 'break') return ' ';
+  return (node.children ?? []).map(plainText).join('');
+}

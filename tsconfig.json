@@ -23,11 +23,42 @@
       "reactive-md/plugins/planner": ["./src/plugins/planner.ts"],
       "reactive-md/plugins/compiler-v3": ["./src/plugins/compiler-v3.ts"],
       "reactive-md/plugins/compiler-v3-external": ["./src/plugins/compiler-v3-external.ts"],
+      "reactive-md/plugins/standard": ["./src/components/plugins/standard.ts"],
+      "reactive-md/plugins/standard/controls": ["./src/components/packs/controls.ts"],
+      "reactive-md/plugins/standard/layout": ["./src/components/packs/layout.ts"],
+      "reactive-md/plugins/standard/data": ["./src/components/packs/data.ts"],
+      "reactive-md/plugins/standard/visuals": ["./src/components/packs/visuals.ts"],
+      "reactive-md/plugins/forms": ["./src/components/plugins/forms.ts"],
+      "reactive-md/plugins/network": ["./src/components/plugins/network.ts"],
+      "reactive-md/plugins/navigation": ["./src/components/plugins/navigation.ts"],
+      "reactive-md/plugins/data": ["./src/components/plugins/data.ts"],
+      "reactive-md/plugins/chart": ["./src/components/plugins/chart.ts"],
+      "reactive-md/plugins/plot": ["./src/components/plugins/plot.ts"],
+      "reactive-md/plugins/diagram": ["./src/components/plugins/diagram.ts"],
+      "reactive-md/plugins/gallery": ["./src/components/plugins/gallery.ts"],
       "reactive-md/compiler": [
         "./src/compiler/index.ts"
       ],
       "reactive-md/compiler/standard": [
         "./src/compiler/standard.ts"
+      ],
+      "reactive-md/compiler/session": [
+        "./src/compiler/session.ts"
+      ],
+      "reactive-md/compiler/v2": [
+        "./src/compiler/v2.ts"
+      ],
+      "reactive-md/compiler/v3": [
+        "./src/compiler/v3.ts"
+      ],
+      "reactive-md/compiler/v3-external": [
+        "./src/compiler/v3-external.ts"
+      ],
+      "reactive-md/worker-pool": [
+        "./src/local/transport/worker-pool.ts"
+      ],
+      "reactive-md/scan": [
+        "./src/scan/index.ts"
       ],
       "reactive-md/react": [
         "./src/react/index.ts"
@@ -35,8 +66,29 @@
       "reactive-md/react/runtime": [
         "./src/react/runtime/index.ts"
       ],
+      "reactive-md/react/static": [
+        "./src/react/rendering/document/LocalStaticDocumentView.tsx"
+      ],
+      "reactive-md/react/static/server": [
+        "./src/react/static-server.tsx"
+      ],
+      "reactive-md/react/packed": [
+        "./src/react/packed.tsx"
+      ],
+      "reactive-md/react/minimal": [
+        "./src/react/minimal.tsx"
+      ],
+      "reactive-md/react/code-highlights": [
+        "./src/react/rendering/code/code-preparation.ts"
+      ],
       "reactive-md/runtime": [
         "./src/runtime-services/index.ts"
+      ],
+      "reactive-md/runtime/browser": [
+        "./src/runtime-services/browser/index.ts"
+      ],
+      "reactive-md/observability": [
+        "./src/observability.ts"
       ],
       "reactive-md/react/server": [
         "./src/react/server.tsx"
@@ -53,6 +105,27 @@
       "reactive-md/presets/default": [
         "./src/presets/default.ts"
       ],
+      "reactive-md/presets/default/packs": [
+        "./src/presets/packs.ts"
+      ],
+      "reactive-md/presets/default/packs/react/controls": [
+        "./src/components/packs/controls.ts"
+      ],
+      "reactive-md/presets/default/packs/react/layout": [
+        "./src/components/packs/layout.ts"
+      ],
+      "reactive-md/presets/default/packs/react/data": [
+        "./src/components/packs/data.ts"
+      ],
+      "reactive-md/presets/default/packs/react/visuals": [
+        "./src/components/packs/visuals.ts"
+      ],
+      "reactive-md/presets/minimal": [
+        "./src/presets/minimal.ts"
+      ],
+      "reactive-md/presets/minimal/react": [
+        "./src/components/minimal-preset.ts"
+      ],
       "reactive-md/build": [
         "./src/build/index.ts"
       ],
@@ -68,14 +141,26 @@
       "reactive-md/export": [
         "./src/export/index.ts"
       ],
+      "reactive-md/export-assets": [
+        "./src/export-assets/index.ts"
+      ],
+      "reactive-md/pdf": [
+        "./src/pdf.ts"
+      ],
       "reactive-md/standalone": [
-        "./src/standalone/index.tsx"
+        "./src/standalone/library.ts"
+      ],
+      "reactive-md/standalone/host": [
+        "./src/standalone/host.tsx"
       ],
       "reactive-md/authoring": [
         "./src/authoring/index.ts"
       ],
       "reactive-md/vite": [
         "./src/vite/index.ts"
+      ],
+      "reactive-md/vite/client": [
+        "./src/vite/client.d.ts"
       ]
     },
     "jsx": "react-jsx",

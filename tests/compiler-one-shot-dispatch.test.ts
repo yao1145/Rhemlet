@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getDefaultLocalConfig, localComponentConfigKey } from '../src/assemblies/default-config';
 import { compileLocal, createLocalCompileSession, type CompilerReport } from '../src/local';
+import * as oneShot from '../src/compiler/frontends/wasm/one-shot';
 import * as sdk from '../src/compiler/frontends/wasm/sdk-one-shot';
+
+declare const __RMD_DEFAULT_COMPONENT_KEY__: string | undefined;
 
 const control = '<slider label="Volume" bind="n" initial="2">';
 const planned = Array.from({ length: 160 }, (_, i) =>
@@ -48,5 +52,33 @@ describe('synchronous one-shot frontend', () => {
     }
     expect(compileLocal(control, undefined, { backend: 'v2' }).ok).toBe(true);
     expect(project).not.toHaveBeenCalled();
+  });
+
+  it('activates the direct compiler with the build-time component key and matches V2', () => {
+    const liveKey = getDefaultLocalConfig().key;
+    expect(typeof __RMD_DEFAULT_COMPONENT_KEY__).toBe('string');
+    expect(__RMD_DEFAULT_COMPONENT_KEY__).toBe(liveKey);
+    expect(localComponentConfigKey()).toBe(liveKey);
+
+    const publish = vi.spyOn(oneShot, 'publishOneShot');
+    const sample = [
+      '<panel title="Inputs">',
+      '<slider bind="rate" label="Rate" initial="2" min="0" max="8">',
+      '<input label="Place" bind="place" initial="Vienna">',
+      '<toggle label="Enabled" initial="true" bind="enabled">',
+      '<badge tone="success">Done</badge>',
+      '</panel>',
+      '',
+      'Reading: {{ rate + 1 }}',
+    ].join('\n\n');
+    const actual = compileLocal(sample);
+    const expected = compileLocal(sample, undefined, { backend: 'v2' });
+    expect(publish).toHaveBeenCalledTimes(1);
+    const product = publish.mock.results[0].value;
+    expect(product).toBeDefined();
+    expect(product?.strategy).toBe('direct');
+    expect(product?.result.ok).toBe(true);
+    expect(product?.result).toStrictEqual(expected);
+    expect(actual).toStrictEqual(expected);
   });
 });

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { localComponentConfigKey } from './src/assemblies/default-config';
 import { bundleAuthorWorker } from './scripts/bundle-author-worker';
 
 export default defineConfig({
@@ -10,6 +11,7 @@ export default defineConfig({
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
     __RMD_V3_WASM__: JSON.stringify(readFileSync(new URL('./compiler-v3/prebuilt.wasm', import.meta.url)).toString('base64')),
+    __RMD_DEFAULT_COMPONENT_KEY__: JSON.stringify(localComponentConfigKey()),
   },
   build: {
     outDir: 'dist-standalone',

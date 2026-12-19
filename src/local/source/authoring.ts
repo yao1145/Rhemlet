@@ -1,4 +1,4 @@
-import { plainText } from '../../compiler/core/semantics/compiler-values';
+import { plainText } from './source-context';
 import { isMacroCall, isMacroDefinition } from '../parsing/macro-syntax';
 import type { Diagnostic, LocalCompileOptions, LocalDocument, LocalNode, LocalValueKind, SourceRange } from '../types';
 import { scanDocumentCall } from '../evaluation/expression/document-call';
@@ -7,7 +7,7 @@ import { ITERATION_NAMES } from '../evaluation/expression/syntax';
 import { activeLocalFontAliases, LOCAL_TEXT_COMPONENT_ID, localTextFontChoices } from '../../contracts/font-aliases';
 import { compileDocumentForAnalysis } from '../../compiler/core/semantics/document-compile';
 import { readLocalCompileOptions } from '../../assemblies/default-options';
-import type { LocalComponentSchema, LocalPropSchema } from '../../assemblies/default-schema';
+import type { LocalComponentSchema, LocalPropSchema } from '../../contracts/schema-core';
 import { requiresSourceAttribute } from './authoring-requirements';
 import {
   closingTagOf,

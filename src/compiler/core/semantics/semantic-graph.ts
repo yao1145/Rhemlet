@@ -1,3 +1,4 @@
+import type { SemanticGraphPort } from '../../../contracts/semantic-graph';
 import type { ReportDiagnostic } from './compiler-structure';
 import { sourceChange } from '../../../local/source/source-change';
 import type { SourceRange } from '../../../local/types';
@@ -19,7 +20,7 @@ export interface SemanticTaskStats {
  * read them. Publishing a changed or removed fact invalidates its readers.
  * Tasks run in pipeline order so derived facts can invalidate later stages.
  */
-export class SemanticGraph {
+export class SemanticGraph implements SemanticGraphPort<ReportDiagnostic> {
   private readonly tasks = new Map<string, Task>();
   private readonly readers = new Map<string, Set<string>>();
   private readonly facts = new Map<string, ReadonlyMap<string, unknown>>();
