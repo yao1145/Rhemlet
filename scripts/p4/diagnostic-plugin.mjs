@@ -5,7 +5,7 @@ import { parseAst } from 'vite';
 import { fileURLToPath } from 'node:url';
 
 const instrument = {
-  'compiler/transport/worker-handler': { compileWithSession: '@compile', startCompileContext: '@context' },
+  'compiler/transport/worker-handler-core': { compileWithSession: '@compile', startCompileContext: '@context' },
   'compiler/core/session/compile-session': { 'SharedCompileSession.compileShared': 'session' },
   'compiler/frontends/wasm/wasm': {
     'WasmParser.write': 'wasm.write', 'WasmParser.parse': 'recordAdapter', 'WasmParser.index': 'indexAdapter',
@@ -82,7 +82,7 @@ export function diagnosticPlugin() {
           "__p4.rebuild(!snapshot ? 'no-snapshot' : snapshot.key !== key ? 'options' : " +
           "snapshot.observer !== observer ? 'observer' : 'source-policy');" + anchor);
       }
-      if (file === 'compiler/transport/worker-handler') {
+      if (file === 'compiler/transport/worker-handler-core') {
         code = replaceOnce(code, 'state.source.slice(0, edit.from) + edit.insert + state.source.slice(edit.to)',
           '__p4.reconstruct(session, state.source, edit)');
         code = replaceOnce(code, 'session.clear();', '__p4.clear(session); session.clear();');

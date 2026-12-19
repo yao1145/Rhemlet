@@ -10,16 +10,17 @@ import { validateLocalExtensionRequirements } from './export/requirements';
 import { validateLocalRestorationRequirements, type LocalRestorationRequirements } from './export/restoration';
 import type { LocalStyleResource } from './sdk/theme';
 import { sha256Utf16 } from './contracts/sha256-utf16';
-import { MACRO_SYMBOL_PREFIX } from './local/evaluation/expression/internal-names';
+import { createLocalRuntime } from './local/runtime/runtime';
+import { resolveStateBaseline, type LocalStateBaselineOutcome } from './local/runtime/state-baseline';
+export type { LocalStateBaselineOutcome, LocalStateBaselineResult } from './local/runtime/state-baseline';
 import {
   localSourceDigest,
   parseLocalMacroState,
-  resolveLocalState,
   type LocalMacroStateFile,
   type LocalStateFile,
   type LocalStateGenerator,
 } from './local/runtime/state';
-import type { Diagnostic, LocalCompileOptions, LocalCompileResult, LocalDocument, LocalHtmlPolicy, LocalValue } from './local/types';
+import type { LocalCompileOptions, LocalCompileResult, LocalDocument, LocalHtmlPolicy } from './local/types';
 import {
   parseLocalComponentStateDocument,
   type LocalComponentStateDocument,
@@ -107,15 +108,6 @@ export interface ShareableHtmlOptions {
   resources?: readonly LocalStyleResource[];
 }
 
-export interface LocalStateBaselineResult {
-  document: LocalDocument;
-  state: Readonly<Record<string, LocalValue>>;
-}
-
-export type LocalStateBaselineOutcome =
-  | { ok: true; baseline: LocalStateBaselineResult }
-  | { ok: false; diagnostics: Diagnostic[] };
-
 const TARGET_ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const LANG_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -176,10 +168,6 @@ export function serializeForScript(value: unknown): string {
         return '\\u2029';
     }
   });
-}
-
-function cloneValue(value: LocalValue): LocalValue {
-  return Array.isArray(value) ? value.slice() : value;
 }
 
 /**
@@ -249,59 +237,10 @@ function embeddedImages(images: Readonly<Record<string, string>> | undefined): R
   return Object.fromEntries(entries);
 }
 
-/**
- * Rebase public binding defaults onto a validated exported state. The exported
- * document then has one baseline for first render, refresh and Reset instead of
- * silently resetting a shared export to values the author did not select.
- */
 export function resolveLocalStateBaseline(
-  document: LocalDocument,
-  state: LocalStateFile,
-  macroState?: unknown,
+  document: LocalDocument, state: LocalStateFile, macroState?: unknown,
 ): LocalStateBaselineOutcome {
-  const resolved = resolveLocalState(document, state, { macroState });
-  if (!resolved.ok) return resolved;
-
-  // Related slots reset together. Keep their authored values if one slot
-  // already resets to an authored value because it is private.
-  const authoredResetKeys = new Set(Object.keys(resolved.state).filter(key => key.startsWith(MACRO_SYMBOL_PREFIX)));
-  const related = new Map<string, string[]>();
-  if (authoredResetKeys.size) {
-    for (const { nodeId, lower, upper } of document.kernel?.slotRelations ?? []) {
-      const slots = document.bindingSlots?.[nodeId];
-      const lowerKey = slots?.[lower];
-      const upperKey = slots?.[upper];
-      if (!lowerKey || !upperKey) continue;
-      const lowerPeers = related.get(lowerKey) ?? [];
-      lowerPeers.push(upperKey);
-      related.set(lowerKey, lowerPeers);
-      const upperPeers = related.get(upperKey) ?? [];
-      upperPeers.push(lowerKey);
-      related.set(upperKey, upperPeers);
-    }
-    for (const key of authoredResetKeys) {
-      for (const peer of related.get(key) ?? []) authoredResetKeys.add(peer);
-    }
-  }
-
-  const bindings: LocalDocument['bindings'] = {};
-  const initialState: Record<string, LocalValue> = { ...document.initialState };
-  for (const [key, binding] of Object.entries(document.bindings)) {
-    if (authoredResetKeys.has(key) || !Object.hasOwn(resolved.state, key)) {
-      bindings[key] = binding;
-      continue;
-    }
-    bindings[key] = { ...binding, initial: cloneValue(resolved.state[key]) };
-    initialState[key] = cloneValue(resolved.state[key]);
-  }
-
-  return {
-    ok: true,
-    baseline: {
-      document: { ...document, bindings, initialState },
-      state: resolved.state,
-    },
-  };
+  return resolveStateBaseline(createLocalRuntime, document, state, macroState);
 }
 
 const EXPORT_SHELL_CSS = `

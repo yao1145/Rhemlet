@@ -23,3 +23,11 @@ export function localHash(text: string): string {
   second = Math.imul(second, 0xc2b2ae35) >>> 0;
   return `rmd-${first.toString(16).padStart(8, '0')}${second.toString(16).padStart(8, '0')}`;
 }
+
+export function invalidConfigKey(value: unknown): string {
+  try {
+    return 'invalid:' + localHash(JSON.stringify(value));
+  } catch {
+    return 'invalid';
+  }
+}

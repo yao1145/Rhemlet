@@ -15,6 +15,9 @@
       "reactive-md/lite": [
         "./src/lite.tsx"
       ],
+      "reactive-md/lite/worker": ["./src/lite-worker.ts"],
+      "reactive-md/lite/server": ["./src/lite-server.ts"],
+      "reactive-md/lite/standalone": ["./src/standalone/host.tsx"],
       "reactive-md/lite/compiler": ["./src/lite-compiler.ts"],
       "reactive-md/plugins/math": ["./src/plugins/math.ts"],
       "reactive-md/plugins/highlight": ["./src/plugins/highlight.ts"],

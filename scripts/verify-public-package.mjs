@@ -15,7 +15,7 @@ const consumer = mkdtempSync(join(process.env.REACTIVE_MD_BOUNDARY_TEMP ?? tmpdi
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 // Keep existing specifiers in the same minor series, including compatibility aliases.
 const stableEntries = [
-  '.', './lite', './lite/compiler',
+  '.', './lite', './lite/compiler', './lite/worker', './lite/server', './lite/standalone',
   ...['math', 'html', 'highlight', 'gfm', 'planner', 'compiler-v3', 'compiler-v3-external'].map(name => `./plugins/${name}`), './plugins/standard', './plugins/standard/component/*',
   ...['controls', 'layout', 'data', 'visuals'].map(name => `./plugins/standard/${name}`),
   './compiler', './compiler/standard', './compiler/session', './compiler/v2',
@@ -147,6 +147,25 @@ try {
   const exportTargets = (target) => typeof target === 'string' ? [target]
     : target && typeof target === 'object' ? Object.values(target).flatMap(exportTargets) : [];
   const packedFiles = new Set(packed.files.map(file => file.path));
+  // Keep legacy runtime identities, and confine IDE migration hints to legacy imports.
+  const typesText = path => readFileSync(join(root, path), 'utf8');
+  for (const short of ['./compiler', './compiler/standard', './react/packed']) {
+    assert.match(typesText(pkg.exports[short].types), /@deprecated/, short);
+  }
+  for (const name of [...['controls', 'layout', 'data', 'visuals'], ...readdirSync(join(root, 'dist-library/types/components/entries'))
+    .filter(name => !name.startsWith('deprecated-') && name.endsWith('.d.ts')).map(name => 'component/' + name.slice(0, -5))]) {
+    const resolveAlias = prefix => {
+      const id = prefix + name;
+      return pkg.exports[id] ?? Object.fromEntries(Object.entries(pkg.exports[prefix + 'component/*'])
+        .map(([key, value]) => [key, value.replace('*', name.slice('component/'.length))]));
+    };
+    const old = resolveAlias('./presets/default/packs/react/');
+    const next = resolveAlias('./plugins/standard/');
+    assert.equal(old.import, next.import, name);
+    assert.ok(packedFiles.has(old.types.slice(2)) && packedFiles.has(next.types.slice(2)), name);
+    assert.ok(typesText(old.types).includes('@deprecated Use reactive-md/plugins/standard/' + name), name);
+    assert.doesNotMatch(typesText(next.types), /@deprecated/, name);
+  }
   assert.ok(![...packedFiles].some(path => /\/compilation\/session\/(?:incremental|row-reuse)\.d\.ts$/.test(path)),
     'The published package contains declarations for the retired block-index compiler');
   assert.ok(!packedFiles.has('docs/compatibility/compatibility-manifest.json'),

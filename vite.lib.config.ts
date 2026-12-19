@@ -43,6 +43,9 @@ export default defineConfig({
     outDir: 'dist-library',
     lib: {
       entry: {
+        'reactive-md-lite-worker': fileURLToPath(new URL('./src/lite-worker.ts', import.meta.url)),
+        'reactive-md-lite-server': fileURLToPath(new URL('./src/lite-server.ts', import.meta.url)),
+        'reactive-md-lite-standalone': fileURLToPath(new URL('./src/standalone/host.tsx', import.meta.url)),
         'reactive-md-lite-compiler': fileURLToPath(new URL('./src/lite-compiler.ts', import.meta.url)),
         ...Object.fromEntries(['math', 'highlight', 'html', 'gfm', 'planner', 'compiler-v3', 'compiler-v3-external']
           .map(name => ['reactive-md-plugin-' + name, fileURLToPath(new URL('./src/plugins/' + name + '.ts', import.meta.url))])),
@@ -76,7 +79,7 @@ export default defineConfig({
         'reactive-md-react-static': fileURLToPath(new URL('./src/react/rendering/document/LocalStaticDocumentView.tsx', import.meta.url)),
         'reactive-md-react-static-server': fileURLToPath(new URL('./src/react/static-server.tsx', import.meta.url)),
         'reactive-md-standalone-host': fileURLToPath(new URL('./src/standalone/library.ts', import.meta.url)),
-        'reactive-md-standalone-configured': fileURLToPath(new URL('./src/standalone/host.tsx', import.meta.url)),
+        'reactive-md-standalone-configured': fileURLToPath(new URL('./src/standalone/standard-host.ts', import.meta.url)),
         'reactive-md-compiler': fileURLToPath(new URL('./src/compiler/index.ts', import.meta.url)),
         'reactive-md-compiler-standard': fileURLToPath(new URL('./src/compiler/standard.ts', import.meta.url)),
         'reactive-md-compiler-session': fileURLToPath(new URL('./src/compiler/session.ts', import.meta.url)),

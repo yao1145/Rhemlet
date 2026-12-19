@@ -43,6 +43,10 @@ The engine owns the language, compiler, runtime, SDK, React views and export. Ed
 
 ## Instances and engine plugins
 
+`createSessionAssembly` maps `EngineServices` to parser and semantic services. Lite starts with empty services and presets. Standard and Minimal share `standardServices` with their respective presets. The legacy single-pass factories use this same pipeline. `compileLocal` retains the synchronous V3 one-shot projection path.
+
+**Entry migration** — `reactive-md/compiler` and `reactive-md/compiler/standard` are deprecated. For new code use `createRMDCompiler` from `reactive-md/lite/compiler` or `compileLocal` from the root for Standard. The legacy factories retain frozen `CompileResult` values. Read `result.ok`, `result.document` and `result.diagnostics` on the new `LocalCompileResult`. Replace `reactive-md/react/packed` with `reactive-md/lite` and `presets/default/packs/react/*` with `plugins/standard/*`.
+
 ```mermaid
 flowchart TD
   P["createRMD input"] --> E["Plugins with engine"]
@@ -96,7 +100,7 @@ flowchart TD
   A -->|Invalid options| X
 ```
 
-1. `src/assemblies/session-assembly.ts` supplies configuration readers, option checks, component lookup, semantic services and cache keys. `src/compiler/core/session/` coordinates revisions. `rmd.compile` uses one session and releases it in `finally`. `rmd.createSession` retains work across edits to a single document.
+1. `src/assemblies/create-session-assembly.ts` binds the `SessionAssembly` contract to configuration readers, option checks, component lookup, semantic services and cache keys. `src/compiler/core/session/` coordinates revisions. `rmd.compile` uses one session and releases it in `finally`. `rmd.createSession` retains work across edits to a single document.
 2. Lite starts in JS. Standard selects the backend automatically. With V3 installed, `backend: 'v2'` explicitly selects JS. For external Wasm, `loadCompilerV3Module(url, signal)` verifies and compiles a host-served copy of `reactive-md/compiler/v3.wasm`. Pass the result to `compilerV3WithModule`. Loading failures return `null`. On backend failure, the dispatcher replays the current full source in JS with the same assembly. Rejecting a projection changes only the parsing route for that revision.
 3. `core/syntax/` and `core/incremental/` manage source, checkpoints, table rows and local edits. `core/semantics/` lowers syntax to bindings, computations and dependencies, then reuses semantic results according to dependency changes. A declaration edit elsewhere can require new expression checks in a reused block.
 4. `core/publication/` manages snapshot ownership. Public `LocalCompileResult` values distinguish success and failure with `ok`. On success, `document` carries portable source, nodes, bindings and extension requirements. Source offsets use UTF-16 units. React can use the internal read-only `compileShared` path to preserve unchanged node identity.
@@ -230,6 +234,8 @@ This example mounts `Report` once. For multiple documents using the same instanc
 
 ## Workers, incremental transport and editors
 
+Install compiler plugins inside the Worker with `startRMDWorker` from `reactive-md/lite/worker`. Send `rmd.compileOptions` on full requests. Create a runtime with `rmd.createRuntime(document)`, pass both to `rmd.DocumentView`, and call `runtime.dispose()` on close. Pass the same `reactConfig`, `views` and `resources` to `await renderLocalStaticDocument(...)` from `reactive-md/lite/server`. For offline pages, `mountAll(root, rmd)` from `reactive-md/lite/standalone` recompiles the source with the installed plugins. The `math` plugin supplies plot formula validation.
+
 ```mermaid
 sequenceDiagram
   participant H as Editor or host
@@ -275,7 +281,7 @@ flowchart TD
 
 This diagram covers export with extensions. Ordinary React SSR can render `rmd.Document` directly. Use `mode="static"` to present read-only content with current runtime values. The standalone `reactive-md/react/static` entry also checks `requiresRuntime === false` and actual runtime requirements.
 
-`src/export/index.ts` checks component capabilities, config keys, extension digests and resources for each target. Offline delivery requires static, interactive and offline support plus a matching implementation bundle. `createLocalShareableHtml` validates source and state, then writes markup, styles and restoration data to HTML. `src/standalone/session-core.tsx` validates and restores the document on reopening. `reactive-md/export-assets` provides access to build outputs including styles, print resources and standalone scripts.
+`src/export/plan.ts` checks component capabilities, config keys, extension digests and resources for each target. Offline delivery requires static, interactive and offline support plus a matching implementation bundle. `createLocalShareableHtml` validates source and state, then writes markup, styles and restoration data to HTML. `src/standalone/session-core.tsx` validates and restores the document on reopening. `reactive-md/export-assets` provides access to build outputs including styles, print resources and standalone scripts.
 
 ## Size boundaries and maintenance
 

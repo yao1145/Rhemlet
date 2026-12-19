@@ -2,26 +2,27 @@ import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import type { ComponentType } from 'react';
 import type { LocalDocumentViewProps, LocalImageResolver, LocalUrlPolicy } from '../react/rendering/document/LocalDocumentViewCore';
 import type { LocalLocale } from '../local/types';
-import { createLocalRuntime, restoreLocalRuntimeValues } from '../local/runtime/runtime';
+import { restoreLocalRuntimeValues } from '../local/runtime/runtime-core';
 import {
   captureLocalMacroState,
   exportLocalState,
   type LocalMacroStateFile,
   type LocalStateFile,
   type LocalStateGenerator,
-} from '../local/runtime/state';
+} from '../local/runtime/state-core';
 import type { LocalColorScheme, LocalThemeDefinition } from '../themes/document-theme';
 import type { Diagnostic, LocalCompileOptions, LocalRuntime } from '../local/types';
 import { diagnosticsFromError, errorText, ReactiveMDMountError, standaloneDiagnostic } from './diagnostics';
 import { REACTIVE_MD_DIAGNOSTICS_EVENT } from './events';
-import { parseMountPayload } from './payload';
-import { prepareStandaloneDocument } from './prepare';
+import { parsePayload } from './payload-core';
+import { prepareWithServices } from './prepare-core';
 import { REACTIVE_MD_STANDALONE_GENERATOR } from './version';
-import type { LocalReactConfig } from '../react/sdk';
+import type { LocalReactConfig } from '../react/sdk-core';
 import type { LocalExtensionRequirements } from '../sdk/types';
-import { readLocalConfig } from '../assemblies/default-config';
-import { validateLocalExtensionRequirements } from '../export/requirements';
-import { validateLocalRestorationRequirements, type LocalRestorationRequirements } from '../export/restoration';
+import type { StandaloneServices } from './services';
+import { validateLocalExtensionRequirements } from '../export/contract-check';
+import type { LocalRestorationRequirements } from '../export/restoration';
+import { checkRestorationRequirements } from '../export/restoration-core';
 import type { LocalStyleResource } from '../sdk/theme';
 import { LOCAL_STYLE_LAYER_ORDER } from '../themes/contract';
 import { readLocalExportResources } from '../export/resources';
@@ -166,6 +167,7 @@ function clearStaticFirstMarkers(element: HTMLElement): () => void {
  * Used by the public API and by `<reactive-md-doc>`, which supplies host hooks.
  */
 export function createStandaloneMountWithView(
+  services: StandaloneServices,
   element: HTMLElement,
   options: ReactiveMDMountOptions,
   DocumentView: ComponentType<LocalDocumentViewProps>,
@@ -195,28 +197,29 @@ export function createStandaloneMountWithView(
     if (compileOptions?.hostComponents !== undefined || options.themes !== undefined) {
       throw new ReactiveMDMountError('Conflicting extension registration.', [standaloneDiagnostic('local.extension.config', 'reactConfig cannot be combined with hostComponents or themes.')]);
     }
-    if (compileOptions?.config && readLocalConfig(compileOptions.config).key !== options.reactConfig.config.key) {
+    if (compileOptions?.config && services.readConfig(compileOptions.config).key !== options.reactConfig.config.key) {
       throw new ReactiveMDMountError('The export configuration differs from the installed bundle.', [standaloneDiagnostic('local.extension.config', 'Compile configuration does not match installed implementations.')]);
     }
     compileOptions = { ...compileOptions, config: options.reactConfig.config };
   }
-  const requirementErrors = validateLocalExtensionRequirements(options.extensions, options.reactConfig?.config);
+  const requirementErrors = validateLocalExtensionRequirements(options.extensions, options.reactConfig?.config, services.assembly.readConfig);
   if (requirementErrors.length) throw new ReactiveMDMountError('Extension requirements are not satisfied.', requirementErrors);
-  const restorationErrors = validateLocalRestorationRequirements(options.restoration, {
+  const restorationErrors = checkRestorationRequirements(services.readConfig, options.restoration, {
     config: options.reactConfig?.config ?? compileOptions?.config,
     source: options.source, resources: options.resources,
   });
   if (restorationErrors.length) throw new ReactiveMDMountError('Restoration requirements are not satisfied.', restorationErrors);
   const styleResources = readLocalExportResources(options.resources ?? []);
   if (styleResources.diagnostics.length) throw new ReactiveMDMountError('Style resources are invalid.', styleResources.diagnostics);
-  const prepared = prepareStandaloneDocument(
+  const prepared = prepareWithServices(
+    services,
     options.source,
     options.state,
     hooks.theme,
     compileOptions,
     document => {
-      const errors = validateLocalExtensionRequirements(document.extensions, options.reactConfig?.config);
-      errors.push(...validateLocalRestorationRequirements(options.restoration, {
+      const errors = validateLocalExtensionRequirements(document.extensions, options.reactConfig?.config, services.assembly.readConfig);
+      errors.push(...checkRestorationRequirements(services.readConfig, options.restoration, {
         config: options.reactConfig?.config ?? compileOptions?.config, source: options.source,
         resources: options.resources, document,
       }));
@@ -226,7 +229,7 @@ export function createStandaloneMountWithView(
     options.macroState,
     hooks.offlineIr,
   );
-  const compiledRequirements = validateLocalExtensionRequirements(prepared.document.extensions, options.reactConfig?.config);
+  const compiledRequirements = validateLocalExtensionRequirements(prepared.document.extensions, options.reactConfig?.config, services.assembly.readConfig);
   if (compiledRequirements.length) throw new ReactiveMDMountError('Installed extension implementations are required.', compiledRequirements);
 
   const mountedConfig = compileOptions?.config;
@@ -235,7 +238,7 @@ export function createStandaloneMountWithView(
 
   let runtime: LocalRuntime;
   try {
-    runtime = createLocalRuntime(prepared.document, {
+    runtime = services.createRuntime(prepared.document, {
       documentId: options.documentId,
       randomSeed: options.randomSeed,
       componentState: options.componentState,
@@ -439,6 +442,7 @@ function isHtmlElement(target: Element, doc: Document): target is HTMLElement {
  * are isolated per payload. No MutationObserver is installed.
  */
 export function mountAllWithView(
+  services: StandaloneServices,
   DocumentView: ComponentType<LocalDocumentViewProps>,
   root?: ParentNode,
   host: Pick<ReactiveMDMountOptions, 'reactConfig'> = {},
@@ -457,9 +461,9 @@ export function mountAllWithView(
   }
 
   for (const script of scripts) {
-    let parsed: ReturnType<typeof parseMountPayload>;
+    let parsed: ReturnType<typeof parsePayload>;
     try {
-      parsed = parseMountPayload(JSON.parse(script.textContent ?? ''));
+      parsed = parsePayload(services, JSON.parse(script.textContent ?? ''));
     } catch (error) {
       reportAutoDiagnostics(doc, script, [standaloneDiagnostic(
         'standalone.payload.json',
@@ -504,7 +508,7 @@ export function mountAllWithView(
     if (isReactiveMDMounted(target)) continue;
 
     try {
-      handles.push(createStandaloneMountWithView(target, {
+      handles.push(createStandaloneMountWithView(services, target, {
         source: payload.source,
         state: payload.state,
         macroState: payload.macroState,

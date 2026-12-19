@@ -19,8 +19,8 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | Entry | Kind | React | Node-only | One-line purpose |
 | --- | --- | --- | --- | --- |
 | `reactive-md` | ESM | No | No | Full core surface: one-shot and streaming compile, incremental sessions, runtime, state, Worker, shareable HTML |
-| `reactive-md/compiler` | ESM | No | No | One-shot semantic compiler without the default preset |
-| `reactive-md/compiler/standard` | ESM | No | No | One-shot compiler with GFM, native HTML, KaTeX and the default preset |
+| `reactive-md/compiler` | ESM | No | No | One-shot semantic compiler without the default preset (deprecated) |
+| `reactive-md/compiler/standard` | ESM | No | No | One-shot compiler with GFM, native HTML, KaTeX and the default preset (deprecated) |
 | `reactive-md/compiler/session` | ESM | No | No | Stateful per-document compile session with block reuse and disposal |
 | `reactive-md/scan` | ESM | No | No | Read-only source analysis returning tokens, bindings and UTF-16 ranges |
 | `reactive-md/worker-pool` | ESM | No | No | Compile multiple documents with a bounded Worker queue |
@@ -35,7 +35,7 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/plugins/standard` | ESM | Yes | No | Install all 49 Standard components |
 | `reactive-md/plugins/standard/<pack>` | ESM | Yes | No | Install a component group and its style resources |
 | `reactive-md/plugins/standard/component/<name>` | ESM | Yes | No | Install one component by tag name |
-| `reactive-md/react/packed` | ESM | Yes | No | Compose and render explicitly selected React presets |
+| `reactive-md/react/packed` | ESM | Yes | No | Compose and render explicitly selected React presets (deprecated) |
 | `reactive-md/react/static` | ESM | Yes | No | Render a compiler-proven static document without a runtime or compile session |
 | `reactive-md/react/static/server` | ESM | Yes | Yes | Render the same static view to hydratable server markup |
 | `reactive-md/react/server` | ESM | Yes | Yes | Strict SSR adapter returning markup or diagnostics |
@@ -44,7 +44,7 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/contracts` | ESM | No | No | Pure cross-stage types and helpers: limits, component kernel, schema, colors and HTML names |
 | `reactive-md/presets/default` | ESM | No | No | The 49-component default preset as plain data |
 | `reactive-md/presets/default/packs` | ESM | No | No | Four named subsets of the default preset |
-| `reactive-md/presets/default/packs/react/<pack>` | ESM | Yes | No | React implementation and CSS resources for `controls`, `layout`, `data` or `visuals` |
+| `reactive-md/presets/default/packs/react/<pack>` | ESM | Yes | No | React implementation and CSS resources for `controls`, `layout`, `data` or `visuals` (deprecated) |
 | `reactive-md/presets/minimal` | ESM | No | No | The 19-component minimal preset |
 | `reactive-md/presets/minimal/react` | ESM | Yes | No | React implementations for the minimal preset |
 | `reactive-md/plugins/*` | ESM | Yes | No | Eight optional official component packages |
@@ -131,6 +131,8 @@ Use this entry when a host compiles, runs and persists documents in memory. `com
 Use `captureLocalMacroState(runtime)` to save a macro document's private controls, or pass a compiled document and snapshot to `createLocalMacroStateFile(document, snapshot.state)`. Both produce a `reactive-md-macro-state/v1` file. Call `applyLocalState(runtime, state, { macroState })` to restore public parameters and private controls in one transaction. Restoration requires the exact UTF-16LE source digest, compilation configuration, and complete private binding set.
 
 ### `reactive-md/compiler`
+
+**Entry migration** — `reactive-md/compiler` and `reactive-md/compiler/standard` are deprecated. For new code use `createRMDCompiler` from `reactive-md/lite/compiler` or `compileLocal` from the root for Standard. The legacy factories retain frozen `CompileResult` values. Read `result.ok`, `result.document` and `result.diagnostics` on the new `LocalCompileResult`. Replace `reactive-md/react/packed` with `reactive-md/lite` and `presets/default/packs/react/*` with `plugins/standard/*`.
 
 A single-pass compiler with no component preset. It keeps CommonMark, ReactiveMD structure, expressions, bindings, semantic checks and budgets. It creates no session, Worker, timer or cache, and loads no React, CSS, theme implementation or preset.
 
@@ -285,19 +287,55 @@ const compiler = createRMDCompiler({ plugins: [gfm, compilerV3WithModule(wasm)] 
 const result = compiler.compile('~~Draft~~');
 ```
 
+### Worker and stateless view
+
+Install compiler plugins inside the Worker with `startRMDWorker` from `reactive-md/lite/worker`. Send `rmd.compileOptions` on full requests. Create a runtime with `rmd.createRuntime(document)`, pass both to `rmd.DocumentView`, and call `runtime.dispose()` on close. Pass the same `reactConfig`, `views` and `resources` to `await renderLocalStaticDocument(...)` from `reactive-md/lite/server`. The Lite adapter loads the strict HTML checker only if the rendered markup contains a possible error marker; Standard SSR remains synchronous. For offline pages, `mountAll(root, rmd)` from `reactive-md/lite/standalone` recompiles the source with the installed plugins. The `math` plugin supplies plot formula validation.
+
+```ts
+// worker.ts
+import { startRMDWorker } from 'reactive-md/lite/worker';
+import { gfm } from 'reactive-md/plugins/gfm';
+
+startRMDWorker(undefined, { plugins: [gfm] });
+```
+
+```tsx
+// App.tsx
+import { createRoot } from 'react-dom/client';
+import { createRMD } from 'reactive-md/lite';
+import { gfm } from 'reactive-md/plugins/gfm';
+
+const root = createRoot(document.getElementById('root')!);
+const rmd = createRMD({ plugins: [gfm] });
+const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+worker.postMessage({ id: 1, source: '~~Draft~~', options: rmd.compileOptions });
+
+worker.onmessage = ({ data }) => {
+  if (data.id !== 1 || !data.ok || !data.result?.ok) return;
+  const { document } = data.result;
+  const runtime = rmd.createRuntime(document);
+  root.render(<rmd.DocumentView document={document} runtime={runtime} />);
+  window.addEventListener('pagehide', () => {
+    root.unmount();
+    runtime.dispose();
+    worker.terminate();
+  }, { once: true });
+};
+```
+
 ## Component SDK and presets
 
-For a smaller host, pass React pack packages to `createReactHost({ presets })` from `reactive-md/react/packed`. Compile with `host.compileOptions`, render with `host.reactConfig` and load `host.css` alongside the document base styles. `deriveLocalReactPreset(pack, { include })` or `{ exclude }` selects semantic manifests and React implementations together, retaining the styles those manifests reference. `deriveLocalPreset` selects the semantic manifests for compiler-only use. Both preserve declared preset dependencies. Use the individual pack imports to control the bundle graph.
+Use `createRMD({ plugins })` from `reactive-md/lite` to compose React packs. Compile with `host.compileOptions`, render with `host.reactConfig` and load `host.css` alongside the document base styles. `deriveLocalReactPreset(pack, { include })` or `{ exclude }` selects semantic manifests and React implementations together, retaining the styles those manifests reference. `deriveLocalPreset` selects the semantic manifests for compiler-only use. Both preserve declared preset dependencies. Use the individual pack imports to control the bundle graph.
 
 To omit unselected implementations within a pack, import the components individually:
 
 ```ts
-import { createReactHost } from 'reactive-md/react/packed';
-import card from 'reactive-md/presets/default/packs/react/component/card';
-import badge from 'reactive-md/presets/default/packs/react/component/badge';
+import { createRMD } from 'reactive-md/lite';
+import card from 'reactive-md/plugins/standard/component/card';
+import badge from 'reactive-md/plugins/standard/component/badge';
 import 'reactive-md/presets/default/packs/css/resources/layout.css';
 
-const host = createReactHost({ presets: [card, badge] });
+const host = createRMD({ plugins: [card, badge] });
 ```
 
 Each entry provides one manifest and its React implementation. Include any structural components used by the document, such as `column` for a `data-table` with explicit columns. Components outside the selected schema follow the compiler's unknown component or embedding fallback rules. Filtering an imported aggregate pack selects the registry; direct imports let the bundler omit sibling views.

@@ -43,5 +43,13 @@ for (const file of files) {
   }
   const updated = source.replace(pattern, (_match, prefix, specifier, suffix) => `${prefix}${replacements.get(specifier)}${suffix}`);
   if (updated !== source) await writeFile(file, updated);
+  // Only the legacy specifiers point at the annotated declarations.
+  const alias = relative(root, file).replaceAll('\\', '/').match(/^components\/(packs|entries)\/([a-z-]+)\.d\.ts$/);
+  if (alias && !alias[2].startsWith('deprecated-') && updated.includes('export default ')) {
+    const tag = alias[1] === 'entries' ? 'component/' + alias[2] : alias[2];
+    const note = '/** @deprecated Use reactive-md/plugins/standard/' + tag + '. */\n';
+    const annotated = updated.replace(/^(?:export )?declare const /gm, line => note + line);
+    await writeFile(join(dirname(file), 'deprecated-' + alias[2] + '.d.ts'), annotated);
+  }
 }
 console.log(`Finalized ${files.length} ESM declaration files for NodeNext and bundler consumers.`);

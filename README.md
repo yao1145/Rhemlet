@@ -269,6 +269,8 @@ Every subpath is an ESM entry with its own declarations. Pick the one that match
 | Ship third-party notices | `reactive-md/notices` | the generated `THIRD_PARTY_NOTICES.md` text | code | — |
 | Drop in a prebuilt runtime | `reactive-md/assets/standalone.js` | the IIFE build with `ReactiveMD.mount`, `mountAll` and auto-mount for exported payloads | ESM imports, tree shaking, the compiler | a script tag, plus `reactive-md/styles.css` |
 
+**Entry migration** — `reactive-md/compiler` and `reactive-md/compiler/standard` are deprecated. For new code use `createRMDCompiler` from `reactive-md/lite/compiler` or `compileLocal` from the root for Standard. The legacy factories retain frozen `CompileResult` values. Read `result.ok`, `result.document` and `result.diagnostics` on the new `LocalCompileResult`. Replace `reactive-md/react/packed` with `reactive-md/lite` and `presets/default/packs/react/*` with `plugins/standard/*`.
+
 `reactive-md` (root) is the full core surface: default preset, incremental session, state and retention tools, the Worker protocol and the shareable HTML envelope. `reactive-md/compiler` is the light entry, with no React, CSS, Worker, session or default preset. `reactive-md/compiler/standard` adds GFM, native HTML, Lezer block planning, the KaTeX display check, plot sampling and the default preset, and keeps React, CSS, Worker and session out. `npm run test:compiler-entry` enforces that split on every build: it walks the root, compiler and standard graphs, records file count and byte size per entry, and fails when a compiler graph reaches a worker, session, retention, shareable, export, React, standalone or preset module, a stylesheet or the theme protocol.
 
 ### Smallest useful code

@@ -86,7 +86,8 @@
     "sci-fi:test": "vitest run tests/sci-fi-theme.test.ts --maxWorkers=1",
     "sci-fi:screenshot": "node examples/sci-fi-theme/scripts/screenshot.mjs",
     "notices": "node scripts/generate-notices.mjs",
-    "prepack": "npm run build && npm run notices"
+    "prepack": "npm run build && npm run notices",
+    "test:lite:browser": "node scripts/verify-lite-adapters-browser.mjs"
   },
   "exports": {
     "./vite": {
@@ -162,23 +163,23 @@
       "import": "./dist-library/reactive-md-default-packs.js"
     },
     "./presets/default/packs/react/controls": {
-      "types": "./dist-library/types/components/packs/controls.d.ts",
+      "types": "./dist-library/types/components/packs/deprecated-controls.d.ts",
       "import": "./dist-library/reactive-md-react-pack-controls.js"
     },
     "./presets/default/packs/react/layout": {
-      "types": "./dist-library/types/components/packs/layout.d.ts",
+      "types": "./dist-library/types/components/packs/deprecated-layout.d.ts",
       "import": "./dist-library/reactive-md-react-pack-layout.js"
     },
     "./presets/default/packs/react/data": {
-      "types": "./dist-library/types/components/packs/data.d.ts",
+      "types": "./dist-library/types/components/packs/deprecated-data.d.ts",
       "import": "./dist-library/reactive-md-react-pack-data.js"
     },
     "./presets/default/packs/react/visuals": {
-      "types": "./dist-library/types/components/packs/visuals.d.ts",
+      "types": "./dist-library/types/components/packs/deprecated-visuals.d.ts",
       "import": "./dist-library/reactive-md-react-pack-visuals.js"
     },
     "./presets/default/packs/react/component/*": {
-      "types": "./dist-library/types/components/entries/*.d.ts",
+      "types": "./dist-library/types/components/entries/deprecated-*.d.ts",
       "import": "./dist-library/reactive-md-react-component-*.js"
     },
     "./presets/default/packs/styles": {
@@ -201,6 +202,18 @@
     "./lite": {
       "types": "./dist-library/types/lite.d.ts",
       "import": "./dist-library/reactive-md-lite.js"
+    },
+    "./lite/worker": {
+      "types": "./dist-library/types/lite-worker.d.ts",
+      "import": "./dist-library/reactive-md-lite-worker.js"
+    },
+    "./lite/server": {
+      "types": "./dist-library/types/lite-server.d.ts",
+      "import": "./dist-library/reactive-md-lite-server.js"
+    },
+    "./lite/standalone": {
+      "types": "./dist-library/types/standalone/host.d.ts",
+      "import": "./dist-library/reactive-md-lite-standalone.js"
     },
     "./lite/compiler": {
       "types": "./dist-library/types/lite-compiler.d.ts",
@@ -307,7 +320,7 @@
       "import": "./dist-library/reactive-md-standalone-host.js"
     },
     "./standalone/host": {
-      "types": "./dist-library/types/standalone/host.d.ts",
+      "types": "./dist-library/types/standalone/standard-host.d.ts",
       "import": "./dist-library/reactive-md-standalone-configured.js"
     },
     "./react/server": {

@@ -3,7 +3,6 @@ import type { LocalCompileOptions, LocalCompileResult, SourceRange } from '../..
 import { compileLocalCore, invalidOptionsResult } from './compiler-core';
 import { compileTraceStatus } from '../diagnostics/compile-status';
 import { createLocalTraceId, emitLocalDiagnostic, emitLocalTrace } from '../../../local/observability-core';
-import { compilePlotFormula, implicitGridSize, plotFormulaKind } from '../../../local/evaluation/math/latex';
 import type { SessionAssembly } from '../../../assemblies/session-assembly';
 import type { ParsedLocal } from '../syntax/document-parser';
 import type { LocalCompilerCoreServices, LocalTrackedSemanticService, SemanticCacheStats } from './compiler-services';
@@ -62,7 +61,7 @@ function coreServices(assembly: SessionAssembly, services?: LocalCompilerService
       ? (source, block) => services.semantic!.display(source, block)
       : assembly.semantics.display,
     htmlFragment: assembly.semantics.htmlFragment,
-    plotMath: { kind: plotFormulaKind, gridSize: implicitGridSize, compile: compilePlotFormula },
+    plotMath: assembly.semantics.plotMath,
   };
 }
 

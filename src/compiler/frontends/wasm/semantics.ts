@@ -1,3 +1,4 @@
+import { plotMath } from '../../../local/evaluation/math/plot-service';
 import { validationEpoch, deferredRetry, needsSession } from './deferred';
 import type { SinglePassDefaults } from '../../core/session/compiler';
 import { readEmbedding } from '../../../local/configuration/embedding';
@@ -35,7 +36,7 @@ export function createAssembly(preset: SinglePassDefaults) {
     const timings: Record<string, number> = {};
     let previous = ready;
     let evaluated = ready;
-    const result = evaluateOneShot(source, parsed, options, cold, { parserCapabilities, display }, {
+    const result = evaluateOneShot(source, parsed, options, cold, { parserCapabilities, display, plotMath }, {
       registerMacroFacts,
       mark(stage) {
         const now = performance.now();

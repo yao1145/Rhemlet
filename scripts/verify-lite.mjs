@@ -37,7 +37,7 @@ function verifyStaticGraph(entry, selected = []) {
     for (const { specifier, dynamic } of moduleDependencies(source, basename(path))) {
       if (dynamic) continue;
       if (specifier.startsWith('.') && specifier.endsWith('.js')) files.add(resolve(dirname(path), specifier));
-      else assert.ok((components || entry === 'reactive-md/lite') && peer.test(specifier), entry + ' imports ' + specifier);
+      else assert.ok((components || ['reactive-md/lite', 'reactive-md/lite/server', 'reactive-md/lite/standalone'].includes(entry)) && peer.test(specifier), entry + ' imports ' + specifier);
     }
   }
   assert.deepEqual(found, new Set(selected), entry + ' optional dependencies');
@@ -82,6 +82,7 @@ async function measureApplication(entry, factory) {
 for (const name of Object.keys(optional)) verifyStaticGraph('reactive-md/plugins/' + name, [name]);
 verifyStaticGraph('reactive-md/plugins/compiler-v3-external', ['compiler-v3']);
 verifyStaticGraph('reactive-md/plugins/standard');
+for (const adapter of ['worker', 'server', 'standalone']) verifyStaticGraph('reactive-md/lite/' + adapter);
 for (const [entry, factory] of [['reactive-md/lite', 'createRMD'], ['reactive-md/lite/compiler', 'createRMDCompiler']]) {
   const published = verifyStaticGraph(entry);
   const bundled = await measureApplication(entry, factory);

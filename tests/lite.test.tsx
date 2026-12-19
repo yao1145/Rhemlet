@@ -2,6 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createRMD, defineReactComponentPackage } from '../src/lite';
 import { createRMDCompiler } from '../src/lite-compiler';
+import { startRMDWorker } from '../src/lite-worker';
+import { renderLocalStaticDocument } from '../src/lite-server';
+import type { LocalCompileWorkerScope } from '../src/compiler/transport/worker-handler-core';
+import type { LocalCompileResult } from '../src/local/types';
 import { math } from '../src/plugins/math';
 import { highlight } from '../src/plugins/highlight';
 import { html } from '../src/plugins/html';
@@ -28,6 +32,77 @@ const note = defineReactComponentPackage({
 });
 
 describe('RMD Lite', () => {
+  it('renders a Worker snapshot with the installed components and view services', async () => {
+    const host = createRMD({ plugins: [note, gfm, math] });
+    const replies: LocalCompileResult[] = [];
+    const scope: LocalCompileWorkerScope = {
+      onmessage: null,
+      postMessage(frame) {
+        if (frame.ok && 'result' in frame) replies.push(structuredClone(frame.result));
+      },
+    };
+    const worker = startRMDWorker(scope, { plugins: [gfm, math] });
+    try {
+      scope.onmessage!({ data: {
+        id: 1, source: '<note>\n\n~~old~~ $x$', options: structuredClone(host.compileOptions),
+        includeAuthorAnalysis: true,
+      } });
+      const result = replies[0];
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const { document } = result;
+      const runtime = host.createRuntime(document);
+      try {
+        const markup = renderToStaticMarkup(<host.DocumentView document={document} runtime={runtime} />);
+        expect(markup).toContain('From plugin');
+        expect(markup).toContain('<del>');
+        expect(markup).toContain('data-local-math="katex"');
+        const ssr = await renderLocalStaticDocument({
+          document, runtime, reactConfig: host.reactConfig, resources: host.resources, views: {},
+        });
+        expect(ssr).toMatchObject({ ok: true, markup: expect.stringContaining('data-local-math="fallback"') });
+      } finally { runtime.dispose(); }
+    } finally { worker.dispose(); }
+  });
+
+  it('distinguishes a real SSR placeholder from text quoting its class', async () => {
+    const marker = defineReactComponentPackage({
+      id: 'test/marker', name: 'marker', version: '1.0.0',
+      capabilities: { interactive: true, static: true, ssr: true, offline: true },
+      render: () => <span className="local-sdk-unavailable" data-local-host-component="marker" />,
+    });
+    const host = createRMD({ plugins: [marker] });
+    for (const [source, valid] of [['The class is `local-sdk-unavailable`.', true], ['<marker>', false]] as const) {
+      const compiled = host.compile(source);
+      expect(compiled.ok).toBe(true);
+      if (!compiled.ok) continue;
+      const runtime = host.createRuntime(compiled.document);
+      try {
+        const output = await renderLocalStaticDocument({ document: compiled.document, runtime,
+          reactConfig: host.reactConfig, views: host.views, resources: host.resources });
+        expect(output.ok).toBe(valid);
+        if (!valid) expect(output.diagnostics).toContainEqual(expect.objectContaining({ code: 'local.extension.ssr-render' }));
+      } finally { runtime.dispose(); }
+    }
+  });
+
+  it('keeps existing display-only math plugins valid without implicitly granting plot semantics', () => {
+    const { plotMath: _plot, ...displayOnly } = math;
+    const host = createRMD({ plugins: [displayOnly] });
+    expect(host.views.math?.plotMath).toBeUndefined();
+    expect(renderToStaticMarkup(<host.Document source="$x$" />)).toContain('data-local-math="katex"');
+  });
+
+  it('requires math for plot semantics in both normal and recovery compilation', () => {
+    const source = '<plot min="-6" max="6" label="Curve">\n$$ y = x^2 $$\n</plot>';
+    for (const strict of [true, false]) {
+      const plain = createRMD({ plugins: [standard] }).compile(source, { strict });
+      expect(plain.diagnostics.map(item => item.code)).toContain('local.capability.plot');
+      const enabled = createRMD({ plugins: [standard, math] }).compile(source, { strict });
+      expect(enabled).toMatchObject({ ok: true, diagnostics: [] });
+    }
+  });
+
   it('starts empty alongside Standard and preserves the kernel language', () => {
     const lite = createRMD();
     expect(lite.config.registry).toEqual([]);

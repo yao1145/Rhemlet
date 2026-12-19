@@ -13,7 +13,7 @@ import { localCodeUnitPrefix, type SourceContext } from '../../../local/source/s
 import type { InlinePlanLookup } from '../../../local/parsing/fast-markdown';
 import type { ParsedLocal } from '../syntax/document-parser';
 import type { LocalExpression } from '../../../local/evaluation/expression/compile';
-import type { CompiledPlotFormula, LatexExpression, PlotFormulaKind } from '../../../local/evaluation/math/latex';
+import type { LatexExpression } from '../../../local/evaluation/math/latex';
 import type { Entry, ReportDiagnostic, StructureState } from './compiler-structure';
 import type { LocalComponentDefinition } from '../../../sdk/types';
 import type { TableShape } from './compiler-tables';
@@ -88,11 +88,7 @@ export type LocalHtmlFragmentSanitizer = (
 ) => { markup?: string; diagnostics: Diagnostic[] };
 
 /** Optional plot-formula compiler; omitted assemblies reject plot formulas. */
-export interface LocalCompilerPlotMath {
-  kind(source: string): PlotFormulaKind | null;
-  gridSize(samples: number): number;
-  compile(source: string): CompiledPlotFormula;
-}
+export type LocalCompilerPlotMath = import('../../../local/evaluation/math/plot-service').PlotMath;
 
 /** Optional execution goods for one compile; all fields are independent. */
 export interface LocalCompilerCoreServices {

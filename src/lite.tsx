@@ -4,7 +4,9 @@ import { installEnginePlugins, type RMDEnginePlugin } from './engine-plugins';
 import { createReactHost } from './react/packed-host';
 import type { LocalReactComponent } from './react/component-api';
 import type { LocalReactHost, LocalReactHostInput, LocalReactPackage, LocalReactPresetPackage } from './react/package-core';
-import type { LocalReactiveDocumentProps } from './react/rendering/document/LocalDocumentViewCore';
+import { createRuntimeWithRegistry } from './local/runtime/runtime-core';
+import type { LocalDocument, LocalRuntime, LocalRuntimeOptions } from './local/types';
+import { LocalDocumentViewCore, type LocalDocumentViewProps, type LocalReactiveDocumentProps } from './react/rendering/document/LocalDocumentViewCore';
 import { LocalReactiveDocumentCore } from './react/rendering/document/LocalReactiveDocumentCore';
 
 export { defineReactComponentPackage, defineReactPreset, deriveLocalReactPreset } from './react/package-core';
@@ -28,7 +30,14 @@ export type RMDDocumentProps = Omit<LocalReactiveDocumentProps,
   compileOptions?: RMDCompileOptions;
 };
 
+export type RMDDocumentViewProps = Omit<LocalDocumentViewProps, 'reactConfig' | 'hostData' | 'hostRenderer' | 'themes'>;
+export type { RMDViewServices } from './engine-plugins';
+export type { LocalRuntime, LocalRuntimeOptions } from './local/types';
+
 export interface RMD extends LocalReactHost, RMDCompiler {
+  readonly views: import('./engine-plugins').EngineServices;
+  readonly DocumentView: (props: RMDDocumentViewProps) => JSX.Element;
+  createRuntime(document: LocalDocument, options?: LocalRuntimeOptions): LocalRuntime;
   readonly Document: (props: RMDDocumentProps) => JSX.Element;
 }
 
@@ -50,11 +59,21 @@ export function createRMD({ plugins = [], ...options }: RMDOptions = {}): RMD {
   const views = installEnginePlugins(engines);
   const { bind, assembly, createSession, compiler } = createLiteEngine(views, host.config);
 
+  function createRuntime(document: LocalDocument, input?: LocalRuntimeOptions) {
+    return createRuntimeWithRegistry(assembly.stockDefinition, document, {
+      ...input, configKey: host.config.key, legacyConfigKeys: host.config.legacyKeys.map(entry => entry.key),
+    });
+  }
+
+  function DocumentView(props: RMDDocumentViewProps) {
+    return <LocalDocumentViewCore {...props} reactConfig={host.reactConfig} getBaseConfig={getBaseConfig} views={views} />;
+  }
+
   function Document(props: RMDDocumentProps) {
     return <LocalReactiveDocumentCore {...props} compileOptions={bind(props.compileOptions)}
       reactConfig={host.reactConfig} getBaseConfig={getBaseConfig} views={views}
       assembly={assembly} createSession={createSession} />;
   }
 
-  return Object.freeze({ ...host, ...compiler, Document });
+  return Object.freeze({ ...host, ...compiler, views, createRuntime, DocumentView, Document });
 }

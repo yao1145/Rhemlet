@@ -13,7 +13,6 @@ import { compilerComponentConfigKey } from '../../../local/configuration/options
 import type { LocalParseCache } from '../../../local/parsing/parse-cache';
 import { LocalSemanticCache } from '../semantics/semantic-cache';
 import { SemanticGraph, type SemanticTaskStats } from '../semantics/semantic-graph';
-import { compilePlotFormula, implicitGridSize, plotFormulaKind } from '../../../local/evaluation/math/latex';
 import { sourceChange } from '../../../local/source/source-change';
 import { plainCompiledData } from '../publication/compiled-data';
 import type { LocalCompileOptions, LocalCompileResult, LocalNode, LocalSourcePhase } from '../../../local/types';
@@ -271,7 +270,7 @@ function createSession(
       publishDependencies: projection !== undefined,
       display: assembly.semantics.display && ((value: string, block: boolean) => semantic.display(value, block)),
       htmlFragment: assembly.semantics.htmlFragment,
-      plotMath: { kind: plotFormulaKind, gridSize: implicitGridSize, compile: compilePlotFormula },
+      plotMath: assembly.semantics.plotMath,
     };
   }
 

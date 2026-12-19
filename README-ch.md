@@ -271,6 +271,8 @@ if (result.ok) {
 | 随包分发第三方声明 | `reactive-md/notices` | 生成的 `THIRD_PARTY_NOTICES.md` 文本 | 代码 | — |
 | 直接放入预构建运行时 | `reactive-md/assets/standalone.js` | 带 `ReactiveMD.mount`、`mountAll` 和导出载荷自动挂载的 IIFE 构建 | ESM 导入、tree shaking、编译器 | 一个 script 标签与 `reactive-md/styles.css` |
 
+**入口迁移**　`reactive-md/compiler` 与 `reactive-md/compiler/standard` 已弃用。新项目按需编译用 `createRMDCompiler`（`reactive-md/lite/compiler`），完整语言用根入口 `compileLocal`。原工厂继续返回冻结的 `CompileResult`。迁移时用 `result.ok`、`result.document` 和 `result.diagnostics` 读取 `LocalCompileResult`。`reactive-md/react/packed` 改用 `reactive-md/lite`，`presets/default/packs/react/*` 改用 `plugins/standard/*`。
+
 `reactive-md`（根入口）是完整核心面：默认预设、增量会话、状态与保留工具、Worker 协议和共享 HTML 封装。`reactive-md/compiler` 是轻入口，不含 React、CSS、Worker、会话和默认预设。`reactive-md/compiler/standard` 在此基础上加入 GFM、原生 HTML、Lezer 块规划、KaTeX 显示检查、曲线采样和默认预设，仍然不含 React、CSS、Worker 和会话。`npm run test:compiler-entry` 每次构建都检查这条分界：遍历根、compiler 与 standard 三个依赖图，记录各自文件数和字节数；编译入口一旦触及 Worker、会话、保留、共享、导出、React、standalone 或预设模块、样式表或主题协议，检查即失败。
 
 ### 最小可用代码

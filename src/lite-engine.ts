@@ -22,12 +22,7 @@ export interface RMDCompiler {
 }
 
 export function createLiteEngine(services: EngineServices, config: LocalConfig) {
-  const { gfm, html, math, planner } = services;
-  const assembly = createLiteAssembly(Object.freeze({
-    ...(gfm && { markdownPlugins: Object.freeze([gfm.syntax]) }),
-    ...(html && { html: html.parser }),
-    ...(planner && { markdownStructure: planner.scan }),
-  }), { display: math?.inspect, htmlFragment: html?.inspect });
+  const assembly = createLiteAssembly(services, config);
   const defaults = Object.freeze({ config });
   const backend = services['compiler-v3'];
 

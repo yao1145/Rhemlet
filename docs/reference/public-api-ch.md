@@ -19,8 +19,8 @@
 | 入口 | 类型 | 需要 React | 仅 Node | 一句话用途 |
 | --- | --- | --- | --- | --- |
 | `reactive-md` | ESM | 否 | 否 | 完整核心面：单次与流式编译、增量会话、运行时、状态、Worker、可分享 HTML |
-| `reactive-md/compiler` | ESM | 否 | 否 | 单次语义编译，不带默认预设 |
-| `reactive-md/compiler/standard` | ESM | 否 | 否 | 单次编译，带 GFM、原生 HTML、KaTeX 与默认预设 |
+| `reactive-md/compiler` | ESM | 否 | 否 | 单次语义编译，不带默认预设（已弃用） |
+| `reactive-md/compiler/standard` | ESM | 否 | 否 | 单次编译，带 GFM、原生 HTML、KaTeX 与默认预设（已弃用） |
 | `reactive-md/compiler/session` | ESM | 否 | 否 | 有状态的逐文档编译会话，复用未变块并可销毁 |
 | `reactive-md/scan` | ESM | 否 | 否 | 只读源码分析，返回标记、绑定与 UTF-16 范围 |
 | `reactive-md/worker-pool` | ESM | 否 | 否 | 通过有界 Worker 队列编译多份文档 |
@@ -35,7 +35,7 @@
 | `reactive-md/plugins/standard` | ESM | 是 | 否 | 安装 Standard 全部 49 个组件 |
 | `reactive-md/plugins/standard/<pack>` | ESM | 是 | 否 | 安装一组组件及其样式资源 |
 | `reactive-md/plugins/standard/component/<name>` | ESM | 是 | 否 | 按标签名安装单个组件 |
-| `reactive-md/react/packed` | ESM | 是 | 否 | 组合和渲染宿主选定的 React 预设 |
+| `reactive-md/react/packed` | ESM | 是 | 否 | 组合和渲染宿主选定的 React 预设（已弃用） |
 | `reactive-md/react/static` | ESM | 是 | 否 | 渲染编译器判定可静态输出的文档，无需运行时或编译会话 |
 | `reactive-md/react/static/server` | ESM | 是 | 是 | 将同一静态视图渲染为可水合的服务端标记 |
 | `reactive-md/react/server` | ESM | 是 | 是 | 严格 SSR 适配器，返回标记或诊断 |
@@ -44,7 +44,7 @@
 | `reactive-md/contracts` | ESM | 否 | 否 | 纯跨阶段类型与辅助函数：资源上限、组件内核、schema、颜色与 HTML 名称 |
 | `reactive-md/presets/default` | ESM | 否 | 否 | 49 个组件的默认预设（纯数据） |
 | `reactive-md/presets/default/packs` | ESM | 否 | 否 | 默认预设的四个命名子集 |
-| `reactive-md/presets/default/packs/react/<pack>` | ESM | 是 | 否 | `controls`、`layout`、`data` 或 `visuals` 的 React 实现与 CSS 资源 |
+| `reactive-md/presets/default/packs/react/<pack>` | ESM | 是 | 否 | `controls`、`layout`、`data` 或 `visuals` 的 React 实现与 CSS 资源（已弃用） |
 | `reactive-md/presets/minimal` | ESM | 否 | 否 | 19 个组件的精简预设 |
 | `reactive-md/presets/minimal/react` | ESM | 是 | 否 | 精简预设的 React 实现 |
 | `reactive-md/plugins/*` | ESM | 是 | 否 | 八个可选官方组件包 |
@@ -131,6 +131,8 @@
 宏文档可用 `captureLocalMacroState(runtime)` 保存私有控件值。有编译文档与快照时，可调用 `createLocalMacroStateFile(document, snapshot.state)`。这两种方式都生成 `reactive-md-macro-state/v1` 文件。调用 `applyLocalState(runtime, state, { macroState })` 可在同一事务中恢复普通参数与宏私有状态。恢复要求源码的 UTF-16LE SHA-256 摘要、编译配置和全部宏私有绑定匹配。
 
 ### `reactive-md/compiler`
+
+**入口迁移**　`reactive-md/compiler` 与 `reactive-md/compiler/standard` 已弃用。新项目按需编译用 `createRMDCompiler`（`reactive-md/lite/compiler`），完整语言用根入口 `compileLocal`。原工厂继续返回冻结的 `CompileResult`。迁移时用 `result.ok`、`result.document` 和 `result.diagnostics` 读取 `LocalCompileResult`。`reactive-md/react/packed` 改用 `reactive-md/lite`，`presets/default/packs/react/*` 改用 `plugins/standard/*`。
 
 单次编译器，不安装任何组件预设。保留 CommonMark、ReactiveMD 结构、表达式、绑定、语义检查与资源预算。它不创建会话、Worker、定时器或缓存，也不加载 React、CSS、主题实现或预设。
 
@@ -285,19 +287,55 @@ const compiler = createRMDCompiler({ plugins: [gfm, compilerV3WithModule(wasm)] 
 const result = compiler.compile('~~Draft~~');
 ```
 
+### Worker 与无状态视图
+
+`reactive-md/lite/worker` 的 `startRMDWorker` 在 Worker 内安装编译插件。完整请求传递 `rmd.compileOptions`。主线程用 `rmd.createRuntime(document)` 创建运行时，把两者交给 `rmd.DocumentView`，关闭文档时调用 `runtime.dispose()`。把同一组 `reactConfig`、`views` 与 `resources` 传给 `reactive-md/lite/server` 的 `await renderLocalStaticDocument(...)`。Lite 的输出包含疑似错误占位符时才加载 HTML 结构校验器；Standard SSR 保持同步。离线页面用 `reactive-md/lite/standalone` 的 `mountAll(root, rmd)` 按当前插件重新编译源文。绘图公式校验由 `math` 插件提供。
+
+```ts
+// worker.ts
+import { startRMDWorker } from 'reactive-md/lite/worker';
+import { gfm } from 'reactive-md/plugins/gfm';
+
+startRMDWorker(undefined, { plugins: [gfm] });
+```
+
+```tsx
+// App.tsx
+import { createRoot } from 'react-dom/client';
+import { createRMD } from 'reactive-md/lite';
+import { gfm } from 'reactive-md/plugins/gfm';
+
+const root = createRoot(document.getElementById('root')!);
+const rmd = createRMD({ plugins: [gfm] });
+const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+worker.postMessage({ id: 1, source: '~~Draft~~', options: rmd.compileOptions });
+
+worker.onmessage = ({ data }) => {
+  if (data.id !== 1 || !data.ok || !data.result?.ok) return;
+  const { document } = data.result;
+  const runtime = rmd.createRuntime(document);
+  root.render(<rmd.DocumentView document={document} runtime={runtime} />);
+  window.addEventListener('pagehide', () => {
+    root.unmount();
+    runtime.dispose();
+    worker.terminate();
+  }, { once: true });
+};
+```
+
 ## 组件 SDK 与预设
 
-通过 `reactive-md/react/packed` 的 `createReactHost({ presets })` 组合所选 React pack。编译传入 `host.compileOptions`，渲染传入 `host.reactConfig`，并将 `host.css` 与文档基础样式一起加载。`deriveLocalReactPreset(pack, { include })` 或 `{ exclude }` 同时选取语义清单和 React 实现，保留清单引用的样式。仅编译时可用 `deriveLocalPreset` 选择语义清单。两者均保留预设声明的依赖。按需导入各 pack 以控制打包依赖。
+通过 `reactive-md/lite` 的 `createRMD({ plugins })` 组合所选 React 包。编译传入 `host.compileOptions`，渲染传入 `host.reactConfig`，并将 `host.css` 与文档基础样式一起加载。`deriveLocalReactPreset(pack, { include })` 或 `{ exclude }` 同时选取语义清单和 React 实现，保留清单引用的样式。仅编译时可用 `deriveLocalPreset` 选择语义清单。两者均保留预设声明的依赖。按需导入各 pack 以控制打包依赖。
 
 要让构建工具裁掉同一 pack 中未选的组件，直接导入单组件入口：
 
 ```ts
-import { createReactHost } from 'reactive-md/react/packed';
-import card from 'reactive-md/presets/default/packs/react/component/card';
-import badge from 'reactive-md/presets/default/packs/react/component/badge';
+import { createRMD } from 'reactive-md/lite';
+import card from 'reactive-md/plugins/standard/component/card';
+import badge from 'reactive-md/plugins/standard/component/badge';
 import 'reactive-md/presets/default/packs/css/resources/layout.css';
 
-const host = createReactHost({ presets: [card, badge] });
+const host = createRMD({ plugins: [card, badge] });
 ```
 
 每个入口提供一个组件的语义清单和 React 实现。文档用到的结构组件也要纳入，例如带显式列定义的 `data-table` 需要 `column`。未选组件走编译器的未知组件或嵌入降级规则。筛选已导入的整个 pack 只改变注册集合；直接导入单组件入口才会缩小构建依赖。

@@ -1,3 +1,4 @@
+import { standardStandalone } from './standard-services';
 import { LocalDocumentView } from '../react/rendering/document/LocalDocumentView';
 import {
   createStandaloneMountWithView,
@@ -10,7 +11,7 @@ export { isReactiveMDMounted, REACTIVE_MD_MOUNTED_ATTRIBUTE } from './session-co
 export type { ReactiveMDMountOptions, ReactiveMDHandle, StandaloneHostHooks } from './session-core';
 
 export function createStandaloneMount(element: HTMLElement, options: ReactiveMDMountOptions, hooks?: StandaloneHostHooks) {
-  return createStandaloneMountWithView(element, options, LocalDocumentView, hooks);
+  return createStandaloneMountWithView(standardStandalone, element, options, LocalDocumentView, hooks);
 }
 
 export function mount(element: HTMLElement, options: ReactiveMDMountOptions) {
@@ -18,5 +19,5 @@ export function mount(element: HTMLElement, options: ReactiveMDMountOptions) {
 }
 
 export function mountAll(root?: ParentNode, host: Pick<ReactiveMDMountOptions, 'reactConfig'> = {}) {
-  return mountAllWithView(LocalDocumentView, root, host);
+  return mountAllWithView(standardStandalone, LocalDocumentView, root, host);
 }

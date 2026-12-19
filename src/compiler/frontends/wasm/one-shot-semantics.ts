@@ -3,7 +3,6 @@ import type { LocalCompilerCoreServices } from '../../core/semantics/compiler-se
 import type { SinglePassDefaults } from '../../core/session/compiler';
 import type { ParsedLocal } from '../../core/syntax/document-parser';
 import { plainCompiledData } from '../../core/publication/compiled-data';
-import { compilePlotFormula, implicitGridSize, plotFormulaKind } from '../../../local/evaluation/math/latex';
 import type { LocalNode } from '../../../local/types';
 import type { ColdSyntaxFacts } from './lower';
 import { staticRuns } from './static-runs';
@@ -40,7 +39,6 @@ export function evaluateOneShot(
   if (cold.hasMacroSyntax && !cold.plan) hooks?.registerMacroFacts(active, cold);
   const result = compileLocalWithParser(source, undefined, options, () => active, {
     ...services, ownedCheckpointNodes: ownsNodes,
-    plotMath: { kind: plotFormulaKind, gridSize: implicitGridSize, compile: compilePlotFormula },
   }, undefined, hooks?.mark);
   if (runs && result.ok && !runs.publish(result.document)) return;
   hooks?.beforePublish();

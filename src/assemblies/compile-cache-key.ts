@@ -1,9 +1,12 @@
 import { LOCAL_COMPILE_CACHE_VERSION } from '../local/compilation/cache-version';
-import { readCompilerOptions } from '../local/configuration/options-core';
-import { STANDARD_PARSER_CAPABILITIES } from '../local/parsing/parser-standard';
+import { createCompilerAssembly } from './single-pass';
+import { standardServices } from './standard-services';
 import type { LocalCompileOptions, LocalSourcePhase } from '../local/types';
 import defaultPreset from '../presets/default';
 import { localCompileOptionsKey, readLocalCompileOptions } from './default-options';
+
+const minimal = createCompilerAssembly({});
+const standard = createCompilerAssembly(standardServices, defaultPreset.components);
 
 export interface LocalCompileCacheKeyOptions {
   /** The compiler entry that produces the cached result. Defaults to the session compiler. */
@@ -25,8 +28,8 @@ export function localCompileCacheKey(
   if (sourcePhase !== undefined && sourcePhase !== 'final' && sourcePhase !== 'streaming') {
     throw new TypeError('sourcePhase must be "streaming" or "final".');
   }
-  const check = entry === 'minimal' ? readCompilerOptions(options)
-    : entry === 'standard' ? readCompilerOptions(options, defaultPreset.components, STANDARD_PARSER_CAPABILITIES)
+  const check = entry === 'minimal' ? minimal.readOptions(options)
+    : entry === 'standard' ? standard.readOptions(options)
     : readLocalCompileOptions(options);
   if (!check.ok) throw new TypeError(check.message);
   const phase = sourcePhase ?? check.sourcePhase ?? (entry === 'session' ? 'legacy' : 'final');

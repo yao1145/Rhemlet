@@ -7,10 +7,11 @@ import type { LocalOptionCheck } from '../local/configuration/options-core';
 import type { LocalCompileOptions } from '../local/types';
 import { DEFAULT_CAPABILITY_POLICY } from '../local/configuration/capability-policy';
 import type { LocalConfig, LocalComponentDefinition } from '../sdk/types';
-import { invalidConfigKey } from './config-core';
+import { invalidConfigKey } from '../sdk/hash';
 
 /** All configuration-dependent session services travel together, including on fallback. */
 export interface SemanticCapabilities {
+  readonly plotMath?: import('../local/evaluation/math/plot-service').PlotMath;
   readonly display?: typeof import('../local/evaluation/math/display').inspectLocalMathDisplay;
   readonly htmlFragment?: typeof import('../local/html/html').sanitizeLocalHtmlFragment;
 }
@@ -22,19 +23,6 @@ export interface SessionAssembly {
   stockDefinition(name: string): LocalComponentDefinition | undefined;
   compileKey(options?: LocalCompileOptions): string;
   runtimeKey(options?: LocalCompileOptions): string;
-}
-
-export function createSessionAssembly(
-  readConfig: SessionAssembly['readConfig'],
-  readOptions: SessionAssembly['readOptions'],
-  stockDefinition: SessionAssembly['stockDefinition'],
-  semantics: SemanticCapabilities,
-): SessionAssembly {
-  return Object.freeze({
-    readConfig, readOptions, stockDefinition, semantics: Object.freeze(semantics),
-    compileKey: (options?: LocalCompileOptions) => compileOptionsKey(options, true, readConfig),
-    runtimeKey: (options?: LocalCompileOptions) => compileOptionsKey(options, false, readConfig),
-  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -142,7 +130,7 @@ function hostComponentsSignature(value: unknown): string {
   }
 }
 
-function compileOptionsKey(options: LocalCompileOptions | undefined, includeCapabilities: boolean, readLocalConfig: SessionAssembly['readConfig']): string {
+export function compileOptionsKey(options: LocalCompileOptions | undefined, includeCapabilities: boolean, readLocalConfig: SessionAssembly['readConfig']): string {
   if (options === undefined) options = {};
   if (!isRecord(options)) return 'invalid';
   const flags = includeCapabilities ? LOCAL_HTML_FLAGS.map((flag) => {

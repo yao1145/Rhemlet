@@ -5,7 +5,7 @@ import {
   readLocalAssemblySnapshot,
   resolveLocalAssembly,
 } from '../sdk/assembly';
-import { localHash } from '../sdk/hash';
+export { invalidConfigKey } from '../sdk/hash';
 import { localJsonByteLength, readLocalComponentManifest } from '../sdk/manifest';
 import { readLocalPresetPackage } from '../sdk/preset';
 import { defineLocalTheme } from '../sdk/theme';
@@ -213,12 +213,4 @@ export function readAssemblyConfig(value: unknown, legacy?: (value: Record<strin
     fail('config.protocol', expected);
   }
   return buildConfigFromAssembly(readLocalAssemblySnapshot(value.assembly));
-}
-
-export function invalidConfigKey(value: unknown): string {
-  try {
-    return 'invalid:' + localHash(JSON.stringify(value));
-  } catch {
-    return 'invalid';
-  }
 }

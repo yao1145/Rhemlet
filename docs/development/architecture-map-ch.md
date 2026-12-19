@@ -43,6 +43,10 @@ flowchart TD
 
 ## 实例与引擎插件
 
+`createSessionAssembly` 统一将 `EngineServices` 转成解析与语义服务。Lite 从空服务和空预设开始，Standard 与 Minimal 共用 `standardServices`，分别绑定默认与精简预设。兼容单遍工厂共用同一管线。`compileLocal` 保留同步 V3 单次投影快路径。
+
+**入口迁移**　`reactive-md/compiler` 与 `reactive-md/compiler/standard` 已弃用。新项目按需编译用 `createRMDCompiler`（`reactive-md/lite/compiler`），完整语言用根入口 `compileLocal`。原工厂继续返回冻结的 `CompileResult`。迁移时用 `result.ok`、`result.document` 和 `result.diagnostics` 读取 `LocalCompileResult`。`reactive-md/react/packed` 改用 `reactive-md/lite`，`presets/default/packs/react/*` 改用 `plugins/standard/*`。
+
 ```mermaid
 flowchart TD
   P["createRMD 输入"] --> E["含 engine 的插件"]
@@ -230,6 +234,8 @@ export function Report() {
 
 ## Worker、增量传输与编辑器
 
+`reactive-md/lite/worker` 的 `startRMDWorker` 在 Worker 内安装编译插件。完整请求传递 `rmd.compileOptions`。主线程用 `rmd.createRuntime(document)` 创建运行时，把两者交给 `rmd.DocumentView`，关闭文档时调用 `runtime.dispose()`。把同一组 `reactConfig`、`views` 与 `resources` 传给 `reactive-md/lite/server` 的 `await renderLocalStaticDocument(...)`。离线页面用 `reactive-md/lite/standalone` 的 `mountAll(root, rmd)` 按当前插件重新编译源文。绘图公式校验由 `math` 插件提供。
+
 ```mermaid
 sequenceDiagram
   participant H as 编辑器或宿主
@@ -275,7 +281,7 @@ flowchart TD
 
 图中是带扩展的导出流程。普通 React SSR 可直接渲染 `rmd.Document`。`mode="static"` 可以用当前运行时值渲染只读内容。独立的 `reactive-md/react/static` 入口还会检查 `requiresRuntime === false` 和实际运行需求。
 
-`src/export/index.ts` 按目标检查组件能力、配置键、扩展摘要和资源。离线交付要求组件同时支持静态、交互、离线模式，并提供匹配的实现包。`createLocalShareableHtml` 校验源文与状态，把标记、样式和恢复信息写入 HTML。`src/standalone/session-core.tsx` 在打开离线文件时校验并恢复文档。`reactive-md/export-assets` 提供样式、打印资源和独立脚本等构建产物的访问入口。
+`src/export/plan.ts` 按目标检查组件能力、配置键、扩展摘要和资源。离线交付要求组件同时支持静态、交互、离线模式，并提供匹配的实现包。`createLocalShareableHtml` 校验源文与状态，把标记、样式和恢复信息写入 HTML。`src/standalone/session-core.tsx` 在打开离线文件时校验并恢复文档。`reactive-md/export-assets` 提供样式、打印资源和独立脚本等构建产物的访问入口。
 
 ## 体积边界与维护入口
 

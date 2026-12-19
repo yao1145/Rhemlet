@@ -6,7 +6,7 @@ import { normalizePath } from 'vite';
 // out of the minimal compiler. Every module still has one ESM identity.
 const domains: Record<string, readonly string[]> = {
   backend: ['local/compilation/backend'],
-  base: ['contracts/limits', 'sdk/version', 'local/types', 'local/observability-core', 'local/source/source-change'],
+  base: ['contracts/limits', 'sdk/version', 'local/types', 'local/observability-core', 'local/source/source-change', 'runtime-services/identity'],
   contracts: [
     'contracts/component-kernel', 'contracts/html-names', 'contracts/color-values',
     'contracts/expression-vocabulary', 'contracts/schema-core',
@@ -17,7 +17,7 @@ const domains: Record<string, readonly string[]> = {
   diagnostics: [
     'local/source/source-context', 'local/observability-messages', 'local/configuration/diagnostic-messages',
     'themes/document-theme', 'local/evaluation/choice-values', 'local/evaluation/expression/internal-names',
-    'local/parsing/conditional-branches',
+    'local/parsing/conditional-branches', 'runtime-services/component-identity',
   ],
   configuration: ['assemblies/config-core'],
   assembly: ['assemblies/default-config', 'assemblies/default-registry'],
@@ -29,14 +29,13 @@ const domains: Record<string, readonly string[]> = {
     'local/parsing/footnotes', 'local/parsing/heading-anchors', 'local/evaluation/expression/compile',
     'local/evaluation/math/latex', 'local/evaluation/computations', 'local/evaluation/validation',
   ],
-  html: ['local/html/html', 'local/html/extended-fragment', 'local/parsing/parser-html'],
-  math: ['local/evaluation/math/display'],
-  planner: ['local/parsing/parser-planner'],
+  html: ['plugins/html', 'local/html/html', 'local/html/extended-fragment', 'local/parsing/parser-html'],
+  math: ['plugins/math', 'local/evaluation/math/display', 'local/evaluation/math/plot-service'],
+  planner: ['plugins/planner', 'local/parsing/parser-planner'],
   commonmark: ['compiler/core/semantics/compiler-core'],
   gfm: ['plugins/gfm'],
-  planning: ['local/parsing/parser-standard'],
-  options: ['assemblies/session-assembly'],
-  tracking: ['compiler/core/semantics/tracked', 'local/parsing/parse-cache'],
+  planning: ['assemblies/standard-services'],
+  tracking: ['assemblies/session-assembly', 'assemblies/create-session-assembly', 'assemblies/single-pass', 'compiler/core/semantics/tracked', 'local/parsing/parse-cache'],
   parser: ['local/parsing/parser', 'compiler/core/semantics/document-compile'],
   wasm: ['compiler/frontends/wasm/wasm'],
   incremental: ['compiler/frontends/javascript/frontend'],
@@ -44,10 +43,14 @@ const domains: Record<string, readonly string[]> = {
   projection: ['compiler/dispatch/session'],
   frontend: ['compiler/dispatch/wasm-session'],
   dispatch: ['local/compilation/dispatch', 'assemblies/compile-cache-key'],
-  digest: ['runtime-services/identity'],
   host: ['runtime-services/runtime', 'runtime-services/network'],
-  identity: ['runtime-services/component-identity'],
   runtime: ['local/runtime/runtime-core', 'local/evaluation/math/sample'],
+  // Share the data-only validators between SSR, the Worker and offline restoration.
+  validation: ['export/resources', 'export/contract-check'],
+  restoration: [
+    'local/runtime/state-baseline', 'local/runtime/state-core', 'local/configuration/portable-options-core',
+    'export/restoration-core', 'export/document-expressions',
+  ],
 };
 
 export const sdkChunkGroups = Object.entries(domains).map(([name, modules], i) => {

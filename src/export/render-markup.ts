@@ -1,3 +1,4 @@
+import { mayContainUnavailableExtension } from './render-markers';
 import { defaultTreeAdapter, parseFragment } from 'parse5';
 import type { DefaultTreeAdapterTypes } from 'parse5';
 
@@ -23,13 +24,6 @@ const ERROR_FLAG_ATTRIBUTE = 'data-local-extension-error';
 const HOST_COMPONENT_ATTRIBUTE = 'data-local-host-component';
 const SDK_UNAVAILABLE_CLASS = 'local-sdk-unavailable';
 const MAX_DETAIL_LENGTH = 300;
-
-/**
- * A real marker always serializes one of these literals. The cheap check keeps
- * the common case (no unavailable component) from paying for a parse5 pass over
- * every static export. HTML tag and attribute names are case-insensitive.
- */
-const MARKER_TOKENS = /(?:data-rmd-extension-error|data-local-extension-error|local-sdk-unavailable)/i;
 
 function attributeValue(
   element: DefaultTreeAdapterTypes.Element,
@@ -80,7 +74,7 @@ function inspectElement(element: DefaultTreeAdapterTypes.Element): UnavailableEx
  */
 export function findUnavailableExtensionMarkup(markup: string): UnavailableExtensionMarkup | null {
   if (typeof markup !== 'string' || markup.trim() === '') return null;
-  if (!MARKER_TOKENS.test(markup)) return null;
+  if (!mayContainUnavailableExtension(markup)) return null;
   let fragment: DefaultTreeAdapterTypes.DocumentFragment;
   try {
     fragment = parseFragment(markup, { scriptingEnabled: false });

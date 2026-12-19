@@ -6,7 +6,7 @@ import type { LocalNode, LocalRecovery } from '../types';
  *
  * The Markdown body, RMD structure, expressions and budgets are core. GFM
  * syntax, native HTML support and the Lezer block planner are capabilities:
- * Lite selects them per host. Standard uses `STANDARD_PARSER_CAPABILITIES`.
+ * Lite selects them per host. Standard supplies its own services.
  */
 
 /** Structural signature of the raw HTML table reader. */

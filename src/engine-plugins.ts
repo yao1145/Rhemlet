@@ -1,5 +1,9 @@
+import type { PlotMath } from './local/evaluation/math/plot-service';
+
+type MathService = Omit<typeof import('./plugins/math').math, 'plotMath'> & { readonly plotMath?: PlotMath };
+
 export interface RMDViewServices {
-  readonly math?: typeof import('./plugins/math').math;
+  readonly math?: MathService;
   readonly html?: typeof import('./plugins/html').html;
   readonly highlight?: typeof import('./plugins/highlight').highlight;
 }
@@ -25,12 +29,18 @@ export function installEnginePlugins(plugins: readonly RMDEnginePlugin[]): Engin
   const installed: EngineServices = {};
   for (const plugin of plugins) {
     const name = plugin.engine;
-    if (!Object.hasOwn(methods, name) || methods[name].some(key => typeof Reflect.get(plugin, key) !== 'function')
+    const plot = name === 'math' ? plugin.plotMath : undefined;
+    if ((plot !== undefined && (!plot || [plot.kind, plot.compile, plot.gridSize].some(method => typeof method !== 'function')))
+      || !Object.hasOwn(methods, name) || methods[name].some(key => typeof Reflect.get(plugin, key) !== 'function')
       || (name === 'html' && !plugin.parser)) {
       throw new TypeError('Invalid RMD engine plugin: ' + name);
     }
     if (Object.hasOwn(installed, name)) throw new TypeError('Duplicate RMD engine plugin: ' + name);
-    Object.defineProperty(installed, name, { value: Object.freeze({ ...plugin }), enumerable: true });
+    const value = Object.freeze({
+      ...plugin,
+      ...(plot && { plotMath: Object.freeze({ kind: plot.kind, compile: plot.compile, gridSize: plot.gridSize }) }),
+    });
+    Object.defineProperty(installed, name, { value, enumerable: true });
   }
   return Object.freeze(installed);
 }
