@@ -28,6 +28,10 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/react/code-highlights` | ESM | No | No | Optional, renderer-only Worker hints for fenced code |
 | `reactive-md/react/unstyled` | ESM | Yes | No | The same renderer without the stylesheet side effect |
 | `reactive-md/react/minimal` | ESM | Yes | No | Renderer built on the 19-component minimal preset |
+| `reactive-md/lite` | ESM | Yes | No | Compile and render with a per-instance plugin registry that starts empty |
+| `reactive-md/plugins/standard` | ESM | Yes | No | Install all 49 Standard components |
+| `reactive-md/plugins/standard/<pack>` | ESM | Yes | No | Install a component group and its style resources |
+| `reactive-md/plugins/standard/component/<name>` | ESM | Yes | No | Install one component by tag name |
 | `reactive-md/react/packed` | ESM | Yes | No | Compose and render explicitly selected React presets |
 | `reactive-md/react/static` | ESM | Yes | No | Render a compiler-proven static document without a runtime or compile session |
 | `reactive-md/react/static/server` | ESM | Yes | Yes | Render the same static view to hydratable server markup |
@@ -216,6 +220,36 @@ The same two components and helpers, built on the 19-component minimal preset. `
 ### `reactive-md/react/runtime`
 
 Hooks for component implementations: `useTicker`, `useFrame`, `useSwipe` with `classifySwipe`, `useKeys` with `isEditableTarget`, and `useComponentState`. The entry imports no renderer and no compiler.
+
+## RMD Lite
+
+Standard installs the official plugins by default. Lite starts with an empty registry and uses the same language, compiler sessions and React renderer. `createRMD({ plugins })` accepts React preset packages, component packages and individual implementations from `defineReactComponent`. Each instance keeps a fixed registry. Creation reports missing dependencies and incompatible registrations.
+
+```tsx
+import { createRMD, defineReactComponentPackage } from 'reactive-md/lite';
+import layout from 'reactive-md/plugins/standard/layout';
+
+const note = defineReactComponentPackage({
+  id: 'demo/note', name: 'note', version: '1.0.0',
+  capabilities: { interactive: true, static: true, ssr: true, offline: true },
+  css: '.demo-note { color: teal }',
+  render: () => <strong className="demo-note">Preview</strong>,
+});
+
+const rmd = createRMD({ plugins: [layout, note] });
+const session = rmd.createSession();
+try {
+  session.compile('# Draft');
+  session.compile('# Draft\n\n<note>');
+} finally {
+  session.dispose();
+}
+```
+
+- `rmd.Document` accepts `source`, `mode`, `sourcePhase` and `compileOptions`. Create the instance outside the render function to reuse the session. Set `mode="static"` for static output.
+- `rmd.compile(source, options?, selection?)` returns a `LocalCompileResult`. Use `rmd.createSession({ backend: 'auto' })` per document. It exposes `compile(source, options?, phase?)`, `stats`, `clear()` and `dispose()`. Check `diagnostics` for unregistered tags and syntax fallback.
+- The compiler and renderer share `rmd.config`. Pass `rmd.compileOptions` to a Worker and `rmd.reactConfig` to an existing view. Supply themes, fonts and resources during creation. Load `rmd.css` alongside the application's document styles. Official controls use CSS modules supplied by `reactive-md/styles/minimal.css`. Use `reactive-md/styles.css` for the full Standard design.
+- The groups are `controls`, `layout`, `data` and `visuals`. Install `data` alongside `visuals`. Individual plugins also need their child tags, such as `option` for `select`. The full `reactive-md/plugins/standard` plugin preserves the default configuration fingerprint. Add `reactive-md/plugins/network` for submissions.
 
 ## Component SDK and presets
 

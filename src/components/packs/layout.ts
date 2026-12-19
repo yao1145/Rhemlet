@@ -1,19 +1,10 @@
 import { layoutPack } from '../../presets/packs';
-import { AccordionView, AlertView, AnchorView, BadgeView, CardView, DisclosureView,
-  ElseView, GridView, IfView, JumpView, PanelView, SectionView, StepsView, StepView, TabsView, TabView,
-  TextView, TooltipView, ValidationView } from '../layout/layout';
-import { GalleryView, GalleryItemView } from '../gallery/gallery';
+import { layoutViews } from './layout-views';
 import { mountOfficialPreset } from '../mount-preset';
 import galleryCss from '../gallery/gallery.css?inline';
 import layoutCss from './layout.css?inline';
 
-export const layoutReactPack = mountOfficialPreset(layoutPack, {
-  jump: JumpView, anchor: AnchorView, text: TextView, section: SectionView, panel: PanelView,
-  card: CardView, grid: GridView, tabs: TabsView, tab: TabView,
-  steps: StepsView, step: StepView, accordion: AccordionView, disclosure: DisclosureView,
-  if: IfView, else: ElseView, alert: AlertView, badge: BadgeView, tooltip: TooltipView, validation: ValidationView,
-  gallery: GalleryView, 'gallery-item': GalleryItemView,
-}, [
+export const layoutReactPack = mountOfficialPreset(layoutPack, layoutViews, [
   { id: 'reactive-md/gallery.css', css: galleryCss },
   { id: 'reactive-md/layout.css', css: layoutCss },
 ]);

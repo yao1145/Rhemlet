@@ -28,6 +28,10 @@
 | `reactive-md/react/code-highlights` | ESM | 否 | 否 | 可选的 Worker 代码块高亮预处理，仅供渲染器使用 |
 | `reactive-md/react/unstyled` | ESM | 是 | 否 | 同一渲染器，但不产生样式表副作用 |
 | `reactive-md/react/minimal` | ESM | 是 | 否 | 基于 19 个组件精简预设的渲染器 |
+| `reactive-md/lite` | ESM | 是 | 否 | 创建空注册表，按实例安装插件并编译和渲染文档 |
+| `reactive-md/plugins/standard` | ESM | 是 | 否 | 安装 Standard 全部 49 个组件 |
+| `reactive-md/plugins/standard/<pack>` | ESM | 是 | 否 | 安装一组组件及其样式资源 |
+| `reactive-md/plugins/standard/component/<name>` | ESM | 是 | 否 | 按标签名安装单个组件 |
 | `reactive-md/react/packed` | ESM | 是 | 否 | 组合和渲染宿主选定的 React 预设 |
 | `reactive-md/react/static` | ESM | 是 | 否 | 渲染编译器判定可静态输出的文档，无需运行时或编译会话 |
 | `reactive-md/react/static/server` | ESM | 是 | 是 | 将同一静态视图渲染为可水合的服务端标记 |
@@ -216,6 +220,36 @@ React 接口完全相同，但不导入 `styles.css`。宿主自行注入样式�
 ### `reactive-md/react/runtime`
 
 面向组件实现的 hooks：`useTicker`、`useFrame`、`useSwipe`（含 `classifySwipe`）、`useKeys`（含 `isEditableTarget`）、`useComponentState`。该入口不引入渲染器，也不引入编译器。
+
+## RMD Lite
+
+默认的 Standard 由官方插件组成。Lite 使用同一套语言、编译会话和 React 渲染器，起始注册表为空。`createRMD({ plugins })` 接受 React 预设包、组件包或 `defineReactComponent` 返回的实现。每个实例固定一份注册表，组件冲突或缺少依赖会在创建时报告。
+
+```tsx
+import { createRMD, defineReactComponentPackage } from 'reactive-md/lite';
+import layout from 'reactive-md/plugins/standard/layout';
+
+const note = defineReactComponentPackage({
+  id: 'demo/note', name: 'note', version: '1.0.0',
+  capabilities: { interactive: true, static: true, ssr: true, offline: true },
+  css: '.demo-note { color: teal }',
+  render: () => <strong className="demo-note">Preview</strong>,
+});
+
+const rmd = createRMD({ plugins: [layout, note] });
+const session = rmd.createSession();
+try {
+  session.compile('# Draft');
+  session.compile('# Draft\n\n<note>');
+} finally {
+  session.dispose();
+}
+```
+
+- `rmd.Document` 接收 `source`、`mode`、`sourcePhase` 和 `compileOptions`。在组件外创建实例，避免每次渲染重建会话。用 `mode="static"` 输出静态内容。
+- `rmd.compile(source, options?, selection?)` 返回 `LocalCompileResult`。`rmd.createSession({ backend: 'auto' })` 为单篇文档复用编译结果，支持 `compile(source, options?, phase?)`、`stats`、`clear()` 和 `dispose()`。未注册标签遵循现有诊断与回退规则，可检查 `diagnostics`。
+- 编译和视图共用 `rmd.config`。向 Worker 传递 `rmd.compileOptions`，向已有视图传递 `rmd.reactConfig`。在创建实例时配置主题、字体和资源。把 `rmd.css` 与应用的文档样式一起加载。官方控件依赖的 CSS 模块包含在 `reactive-md/styles/minimal.css`，完整 Standard 外观使用 `reactive-md/styles.css`。
+- 组件组为 `controls`、`layout`、`data` 和 `visuals`。使用 `visuals` 时一并安装 `data`。按标签安装时也要选择所需子标签，例如 `select` 和 `option`。完整插件 `reactive-md/plugins/standard` 保留默认配置指纹，网络提交另选 `reactive-md/plugins/network`。
 
 ## 组件 SDK 与预设
 

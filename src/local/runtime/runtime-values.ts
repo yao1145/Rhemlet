@@ -12,10 +12,9 @@ import {
   localDiagnosticDetails,
   type LocalDiagnosticDetails,
 } from '../configuration/diagnostics';
-import { isKernelDate, type KernelComponentSchema } from '../../contracts/component-kernel';
-import { kernelValueRules, type KernelValueRule } from '../configuration/kernel-value-rules';
+import { isKernelDate } from '../../contracts/component-kernel';
+import type { KernelValueRule } from '../configuration/kernel-value-rules';
 import { isLocalEmail, MAX_LOCAL_EMAIL_LENGTH } from '../../contracts/limits';
-import { getLocalComponentDefinition } from '../../assemblies/default-registry';
 import { LocalExpressionError, localValueBudgetIssue } from '../evaluation/expression/compile';
 
 function rawAttr(node: LocalNode, name: string): string | undefined {
@@ -118,25 +117,6 @@ function validateKernelStringControl(
   return { ok: true, value };
 }
 
-const defaultDefinitionCache = new Map<string, readonly KernelValueRule[] | null>();
-
-/**
- * Phase-one documents built by hand carry no kernel metadata. Resolve their
- * value rules from the public default preset instead of maintaining a second
- * built-in semantic list here.
- */
-function legacyValueRules(node: LocalNode): readonly KernelValueRule[] {
-  if (!node.name) return EMPTY_VALUE_RULES;
-  const cached = defaultDefinitionCache.get(node.name);
-  if (cached !== undefined) return cached ?? EMPTY_VALUE_RULES;
-  const definition = getLocalComponentDefinition(node.name);
-  const rules = definition
-    ? kernelValueRules(definition as unknown as KernelComponentSchema)
-    : EMPTY_VALUE_RULES;
-  defaultDefinitionCache.set(node.name, definition ? rules : null);
-  return rules;
-}
-
 export type DynamicRead =
   | { present: false }
   | { present: true; ok: true; value: LocalValue }
@@ -150,7 +130,6 @@ export function validateValue(
   value: LocalValue,
   readDynamic: (node: LocalNode, attribute: 'min' | 'max' | 'required') => DynamicRead,
   valueRules?: ReadonlyMap<string, readonly KernelValueRule[]>,
-  legacyMode = false,
 ): ValidationResult {
   switch (binding.type) {
     case 'number': {
@@ -203,7 +182,7 @@ export function validateValue(
         return invalid('local.runtime.value.budget', { name: binding.name, detail: diagnosticEnglish(budget), detailKey: budget.key, ...budget.params });
       }
       for (const node of nodes) {
-        const rules = valueRules?.get(node.id) ?? (legacyMode ? legacyValueRules(node) : EMPTY_VALUE_RULES);
+        const rules = valueRules?.get(node.id) ?? EMPTY_VALUE_RULES;
         if (!rules.length) continue;
         const dynamic: StringDynamic = {};
         for (const rule of rules) {

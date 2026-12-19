@@ -12,6 +12,9 @@
       "reactive-md": [
         "./src/index.ts"
       ],
+      "reactive-md/lite": [
+        "./src/lite.tsx"
+      ],
       "reactive-md/compiler": [
         "./src/compiler/index.ts"
       ],

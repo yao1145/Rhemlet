@@ -84,6 +84,7 @@ Documents are grouped by purpose. Each topic has an English version (`-en.md`); 
 | Development index | [English](development/README-en.md) |
 | Local module layout | [English](development/local-module-layout-en.md) |
 | Compiler V3: architecture, dispatch and acceptance | [English](development/compiler-v3-en.md) |
+| Structured data RFC | [English](development/structured-data-en.md) |
 | Performance overview | [English](development/performance-overview-en.md) |
 | Cross-repository candidate checks | [English](development/release-matrix-en.md) |
 

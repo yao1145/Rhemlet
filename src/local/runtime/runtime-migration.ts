@@ -8,7 +8,7 @@ import {
 import type { Diagnostic, LocalDocument, LocalValue } from '../types';
 import { MACRO_SYMBOL_PREFIX } from '../evaluation/expression/internal-names';
 import { cloneValue, validateValue } from './runtime-values';
-import { planLocalStateRetention, type LocalStateRetentionDrop } from './retention';
+import { planRetention, type DefinitionLookup, type LocalStateRetentionDrop } from './retention-core';
 
 /**
  * Migrate control state onto a new document. The retention plan decides what
@@ -24,6 +24,7 @@ export function migrateRuntimeState(
   state: Record<string, LocalValue>,
   next: LocalDocument,
   nextCore: RuntimeCore,
+  lookup: DefinitionLookup,
   prospectiveReader: (overrides: Readonly<Record<string, LocalValue>>, loaded: RuntimeCore, values: Record<string, LocalValue>) => Parameters<typeof validateValue>[3],
 ): {
   values: Record<string, LocalValue>;
@@ -31,7 +32,7 @@ export function migrateRuntimeState(
   dropped: LocalStateRetentionDrop[];
   diagnostics: Diagnostic[];
 } {
-  const plan = planLocalStateRetention({ previous: core.document, state, next });
+  const plan = planRetention({ previous: core.document, state, next }, lookup);
   const values: Record<string, LocalValue> = {};
   const sameMacroSource = next.macroConfigKey !== undefined && next.macroConfigKey === core.document.macroConfigKey
     && next.source === core.document.source;
@@ -54,7 +55,7 @@ export function migrateRuntimeState(
     const controls = core.controls.get(name) ?? [];
     if (!previous || !controls.some((node) => core.document.dynamicConstraints?.[node.id])) return false;
     previousRead ??= prospectiveReader({}, core, state);
-    if (validateValue(previous, controls, plan.values[name], previousRead, core.valueRules, core.legacyValueRules).ok) return false;
+    if (validateValue(previous, controls, plan.values[name], previousRead, core.valueRules).ok) return false;
     return constraintDefinition(core, name) === constraintDefinition(nextCore, name);
   };
 
@@ -67,7 +68,7 @@ export function migrateRuntimeState(
       acceptedNames.push(name);
       continue;
     }
-    const result = validateValue(binding, nextCore.controls.get(name) ?? [], plan.values[name], prospectiveReader(plan.values, nextCore, values), nextCore.valueRules, nextCore.legacyValueRules);
+    const result = validateValue(binding, nextCore.controls.get(name) ?? [], plan.values[name], prospectiveReader(plan.values, nextCore, values), nextCore.valueRules);
     if (!result.ok) {
       diagnostics.push(valueDiagnosticFor(nextCore, binding, result.detail));
       droppedByName.set(name, Object.freeze({ name, reason: 'invalid' }));
@@ -148,7 +149,7 @@ export function migrateRuntimeState(
     for (const name of retained) {
       if (narrowed.has(name)) continue;
       const binding = next.bindings[name];
-      const checked = validateValue(binding, nextCore.controls.get(name) ?? [], values[name], read, nextCore.valueRules, nextCore.legacyValueRules);
+      const checked = validateValue(binding, nextCore.controls.get(name) ?? [], values[name], read, nextCore.valueRules);
       if (!checked.ok) {
         diagnostics.push(valueDiagnosticFor(nextCore, binding, checked.detail));
         rejected.push(name);

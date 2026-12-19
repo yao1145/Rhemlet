@@ -1,4 +1,3 @@
-import { localCompileOptionsKey, readLocalCompileOptions } from '../../../assemblies/default-options';
 import { invalidSourcePhaseResult, optionSourcePhase, readSourcePhase, withFinalStatus } from './source-phase';
 import type { LocalIncrementalStats, LocalWorkerCompileSession } from './worker-session';
 import { sourceChange } from '../../../local/source/source-change';
@@ -137,14 +136,15 @@ export abstract class SharedCompileSession implements LocalWorkerCompileSession 
     }
     // Validate before checking a semantic cache key. For example, unknown
     // limit names are absent from that key but still produce diagnostics.
-    const cacheable = typeof source === 'string' && (adjusted === undefined || readLocalCompileOptions(adjusted).ok);
-    const key = cacheable ? localCompileOptionsKey(adjusted) : '';
+    const { readOptions, compileKey } = this.frontend.assembly;
+    const cacheable = typeof source === 'string' && (adjusted === undefined || readOptions(adjusted).ok);
+    const key = cacheable ? compileKey(adjusted) : '';
     const observer = adjusted?.observer;
     let snapshot = cacheable ? (isStreaming ? this.streaming : this.final) : undefined;
     let sessionReason: LocalIncrementalStats['sessionReason'];
     if (!snapshot || snapshot.key !== key || snapshot.observer !== observer) {
       const declarationBase = cacheable && (adjusted?.documentExpressions || adjusted?.documentExpressionsV2)
-        ? localCompileOptionsKey({ ...adjusted, documentExpressions: undefined, documentExpressionsV2: undefined }) : undefined;
+        ? compileKey({ ...adjusted, documentExpressions: undefined, documentExpressionsV2: undefined }) : undefined;
       const replay = declarationBase && snapshot && snapshot.declarationBase === declarationBase
         && snapshot.source === source && snapshot.parserSource === undefined && snapshot.observer === observer
         ? snapshot.parser.withDocumentExpressions?.(adjusted!) : undefined;

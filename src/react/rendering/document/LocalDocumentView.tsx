@@ -5,7 +5,7 @@ import {
   type LocalDocumentViewProps,
   type LocalReactiveDocumentProps,
 } from './LocalDocumentViewCore';
-import { LocalReactiveDocumentCore } from './LocalReactiveDocumentCore';
+import { StandardDocument } from './StandardDocument';
 
 export { textProblem } from './LocalDocumentViewCore';
 export type { LocalDocumentViewProps, LocalReactiveDocumentProps, LocalUrlPolicy, LocalImageResolver } from './LocalDocumentViewCore';
@@ -18,5 +18,5 @@ export function LocalDocumentView(props: LocalDocumentViewProps) {
 }
 
 export function LocalReactiveDocument(props: LocalReactiveDocumentProps) {
-  return <LocalReactiveDocumentCore {...props} getBaseConfig={getBaseConfig} />;
+  return <StandardDocument {...props} getBaseConfig={getBaseConfig} />;
 }

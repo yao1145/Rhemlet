@@ -43,9 +43,7 @@ boundary script pins the list:
 | `index.ts` | Public re-export of `localCompileOptionsKey`. |
 | `configuration/portable-options.ts` | Copies validated config into portable payloads. |
 | `parsing/parse-session.ts`, `parsing/parser.ts` | Option key and option validation for parsing. |
-| `runtime/retention.ts`, `runtime/runtime-values.ts` | Resolve binding and value rules for hand-built documents from the public default manifests. |
+| `runtime/retention.ts`, `runtime/runtime.ts` | Resolve binding and value rules for hand-built documents from the public default manifests. |
 | `source/authoring.ts` | Editor analysis validates options the same way a compile does. |
 
-The minimal compiler and the minimal preset reach no assembly at all; use
-`reactive-md/compiler` or `reactive-md/presets/minimal` when the default preset
-must stay out of the bundle.
+The Lite entry supplies its own session assembly to the shared parser cache, JavaScript and Wasm frontends, and React document view. The runtime reads compiled binding metadata. For hand-built documents the Standard wrappers supply a fallback registry lookup. The Lite entry imports no default component manifests or views.

@@ -23,14 +23,14 @@ import type { LocalLocale } from './localization';
 import type { LocalThemePackage } from '../sdk/theme';
 import type { LocalRuntimeServices } from '../runtime-services/runtime';
 import type { ComponentNetwork } from '../runtime-services/network';
-import { readLocalConfig } from '../assemblies/default-config';
+import { readAssemblyConfig } from '../assemblies/config-core';
 import { localComponentDigest } from '../sdk/manifest';
 import type {
   LocalComponentDefinition,
   LocalConfig,
   LocalExtensionRequirements,
 } from '../sdk/types';
-import { validateLocalExtensionRequirements } from '../export/requirements';
+import { validateLocalExtensionRequirements } from '../export/contract-check';
 import {
   createLocalComponentContext,
   type LenientPropRead,
@@ -204,7 +204,7 @@ export function createReactConfigWithDefaults(
   defaults: readonly LocalReactComponent[],
   deferred?: Pick<CreateDeferredLocalReactConfigOptions, 'resolver' | 'resolveSync'>,
 ): LocalReactConfig {
-  const config = readLocalConfig(input);
+  const config = readAssemblyConfig(input);
   const supplied = options?.components;
   if (!Array.isArray(supplied)) {
     throw new TypeError('createReactConfig requires a components array.');

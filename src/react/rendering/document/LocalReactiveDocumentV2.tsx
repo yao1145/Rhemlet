@@ -2,7 +2,7 @@ import { getDefaultLocalConfig } from '../../../assemblies/default-config';
 import { createReactConfig } from '../../sdk';
 import type { LocalReactConfig } from '../../sdk-core';
 import type { LocalReactiveDocumentProps } from './LocalDocumentViewCore';
-import { LocalReactiveDocumentCore } from './LocalReactiveDocumentCore';
+import { StandardDocument } from './StandardDocument';
 
 type DefaultLocalConfig = ReturnType<typeof getDefaultLocalConfig>;
 export type LocalReactiveDocumentV2Props = LocalReactiveDocumentProps & { config?: DefaultLocalConfig };
@@ -25,6 +25,6 @@ function getBaseConfig(config: DefaultLocalConfig = getDefaultLocalConfig()): Lo
  */
 export function LocalReactiveDocumentV2({ config, ...props }: LocalReactiveDocumentV2Props) {
   const reactConfig = props.reactConfig ?? (config ? getBaseConfig(config) : undefined);
-  return <LocalReactiveDocumentCore {...props} reactConfig={reactConfig}
+  return <StandardDocument {...props} reactConfig={reactConfig}
     getBaseConfig={getBaseConfig} />;
 }

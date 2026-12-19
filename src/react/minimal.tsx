@@ -4,7 +4,7 @@ import {
   type LocalDocumentViewProps,
   type LocalReactiveDocumentProps,
 } from './rendering/document/LocalDocumentViewCore';
-import { LocalReactiveDocumentCore } from './rendering/document/LocalReactiveDocumentCore';
+import { StandardDocument } from './rendering/document/StandardDocument';
 import { createReactHostWithBase, type LocalReactHostInput } from './package-core';
 import { createReactConfigWithDefaults, type CreateLocalReactConfigOptions, type LocalReactConfig } from './sdk-core';
 import type { LocalConfig } from '../sdk/types';
@@ -31,5 +31,5 @@ export function LocalDocumentView(props: LocalDocumentViewProps) {
 }
 
 export function LocalReactiveDocument(props: LocalReactiveDocumentProps) {
-  return <LocalReactiveDocumentCore {...props} useBaseCompileConfig getBaseConfig={getBaseConfig} />;
+  return <StandardDocument {...props} useBaseCompileConfig getBaseConfig={getBaseConfig} />;
 }

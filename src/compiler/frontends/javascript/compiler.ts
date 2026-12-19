@@ -1,7 +1,8 @@
-import { LocalParseSession } from '../../../local/parsing/parse-session';
+import { standardAssembly } from '../../../assemblies/default-options';
+import { createJavaScriptFrontend } from './frontend';
 import type { LocalCompileOptions, LocalSourcePhase } from '../../../local/types';
 import {
-  compileRevision, createRevisionSession, createSharedRevisionSession, type CompilerFrontend,
+  compileRevision, createRevisionSession, createSharedRevisionSession,
 } from '../../core/session/compiler';
 
 export type {
@@ -9,10 +10,7 @@ export type {
 } from '../../core/session/compiler';
 
 /** Explicit JS builds never import the Wasm loader or its projection strategy. */
-export const javascriptFrontend: CompilerFrontend = {
-  backend: 'v2',
-  document: () => new LocalParseSession(),
-};
+export const javascriptFrontend = createJavaScriptFrontend(standardAssembly);
 
 export function compileV2(source: string, options?: LocalCompileOptions, mark?: (stage: string) => void) {
   return compileRevision(javascriptFrontend, source, options, mark);

@@ -19,6 +19,7 @@ const domains: Record<string, readonly string[]> = {
     'themes/document-theme', 'local/evaluation/choice-values', 'local/evaluation/expression/internal-names',
     'local/parsing/conditional-branches',
   ],
+  configuration: ['assemblies/config-core'],
   assembly: ['assemblies/default-config', 'assemblies/default-registry'],
   publication: [
     'compiler/core/publication/compiled-data', 'local/compilation/dependencies', 'local/compilation/runtime-requirement',
@@ -30,15 +31,19 @@ const domains: Record<string, readonly string[]> = {
   rich: ['local/html/html', 'local/evaluation/math/display'],
   commonmark: ['compiler/core/semantics/compiler-core'],
   planning: ['local/parsing/parser-standard'],
+  options: ['assemblies/session-assembly'],
+  tracking: ['compiler/core/semantics/tracked', 'local/parsing/parse-cache'],
   parser: ['local/parsing/parser', 'compiler/core/semantics/document-compile'],
   wasm: ['compiler/frontends/wasm/wasm'],
+  incremental: ['compiler/frontends/javascript/frontend'],
   session: ['compiler/frontends/javascript/compile-session'],
+  projection: ['compiler/dispatch/session'],
   frontend: ['compiler/dispatch/wasm-session'],
   dispatch: ['local/compilation/dispatch', 'assemblies/compile-cache-key'],
   digest: ['runtime-services/identity'],
   host: ['runtime-services/runtime', 'runtime-services/network'],
   identity: ['runtime-services/component-identity'],
-  runtime: ['local/runtime/runtime', 'local/evaluation/math/sample'],
+  runtime: ['local/runtime/runtime-core', 'local/evaluation/math/sample'],
 };
 
 export const sdkChunkGroups = Object.entries(domains).map(([name, modules], i) => {

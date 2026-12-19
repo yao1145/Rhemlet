@@ -59,7 +59,6 @@ import { intersectCapabilityPolicy } from '../../../local/configuration/capabili
 import { DEFAULT_MAX_LOCAL_SYNTAX_NODES, MAX_LOCAL_DIAGNOSTICS } from '../../../contracts/limits';
 import { assertExtensionProps } from './view-render-context';
 import { beginLocalComponentRender, isConditionalBranch } from '../../component-api';
-import { getLocalComponentRegistry } from '../../../assemblies/default-registry';
 import {
   diagnosticsSignature,
   themesSignature,
@@ -79,10 +78,10 @@ import { useHeadingLookup } from './heading-lookup';
 import { createRangeReuse, refreshTranslatedLocations } from './range-reuse';
 import { hasRangeShift, sameRangeIdentity } from '../../../local/compilation/range-identity';
 import { collectLocalFootnotes, type LocalFootnoteIndex } from '../../../local/parsing/footnotes';
-import { bindLocalNetworkExternals, localRuntimeNode, localRuntimeResetRevision } from '../../../local/runtime/runtime';
+import { bindLocalNetworkExternals, localRuntimeNode, localRuntimeResetRevision } from '../../../local/runtime/runtime-core';
 import type { LocalComponentDefinition } from '../../../sdk/types';
-import { validateLocalDocumentConfig } from '../../../assemblies/default-config';
-import { validateLocalComponentContracts } from '../../../export/requirements';
+import { readAssemblyConfig, validateDocumentConfig } from '../../../assemblies/config-core';
+import { validateLocalComponentContracts } from '../../../export/contract-check';
 import { useResolvedColorScheme } from './use-color-scheme';
 import { useStableValidation } from './validation-state';
 import { LocalViewContext, type RenderEnv } from './view-render-context';
@@ -426,7 +425,7 @@ function LocalDocumentViewLocal({
     [reactConfig, getBaseConfig],
   );
   const registry = useMemo(() => {
-    try { return getLocalComponentRegistry(effectiveReactConfig.config); }
+    try { return readAssemblyConfig(effectiveReactConfig.config).registry; }
     catch { return []; }
   }, [effectiveReactConfig]);
   // Built-in blocks without source callbacks can retain their render nodes
@@ -545,7 +544,7 @@ function LocalDocumentViewLocal({
   }, [effectiveReactConfig, document.extensions]);
   const extensionCheck = useMemo(() => {
     const diagnostics = validateLocalReactExtensions(effectiveReactConfig, document.extensions);
-    diagnostics.push(...validateLocalDocumentConfig(document, effectiveReactConfig.config));
+    diagnostics.push(...validateDocumentConfig(document, effectiveReactConfig.config));
     return { valid: diagnostics.length === 0, diagnostics };
   }, [effectiveReactConfig, extensionKey, document.componentConfigKey]);
   // Carried contracts are validated against the installed manifests. The

@@ -1,5 +1,5 @@
-import { readLocalCompileOptions } from '../../../assemblies/default-options';
-import { getLocalComponentDefinition } from '../../../assemblies/default-registry';
+import type { SessionAssembly } from '../../../assemblies/session-assembly';
+import type { LocalOptionCheck } from '../../../local/configuration/options-core';
 import { DEFAULT_MAX_LOCAL_PARSE_WORK, MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
 import { inheritControlRevision, markControlRevision } from '../../../local/compilation/control-revision';
 import { markStaticBlock, staticBlockIdentity } from '../../../local/compilation/static-block-identity';
@@ -7,10 +7,10 @@ import { inheritDocumentPresentation, inheritPresentationRevision, markPresentat
 import { editControlLabel } from '../incremental/control-label-edit';
 import { compileLocalWithParser } from '../semantics/compiler-pipeline';
 import { compileLocalCore, invalidOptionsResult } from '../semantics/compiler-core';
-import { compileLocalRecoveringTracked, compileLocalStreamingTracked } from './streaming';
+import { compileRecovering, compileStreaming } from './recovery';
 import { readEmbedding } from '../../../local/configuration/embedding';
 import { compilerComponentConfigKey } from '../../../local/configuration/options-core';
-import type { LocalParseSession } from '../../../local/parsing/parse-session';
+import type { LocalParseCache } from '../../../local/parsing/parse-cache';
 import { LocalSemanticCache } from '../semantics/semantic-cache';
 import { SemanticGraph, type SemanticTaskStats } from '../semantics/semantic-graph';
 import { compilePlotFormula, implicitGridSize, plotFormulaKind } from '../../../local/evaluation/math/latex';
@@ -46,7 +46,7 @@ export interface RevisionSession {
   /** Reuse only authored syntax and dependency-tracked semantics. */
   withDocumentExpressions?(options: LocalCompileOptions): RevisionSession;
   /** Read the retained caches only for opt-in performance instrumentation. */
-  cacheStats(): { parse?: LocalParseSession['stats']; semantic?: LocalSemanticCache['stats'] };
+  cacheStats(): { parse?: LocalParseCache['stats']; semantic?: LocalSemanticCache['stats'] };
   advancePresentation?(text: string, leaf: LocalNode): boolean;
   compile(collectPerformance?: boolean): RevisionResult;
   edit(from: number, to: number, insert: string, collectPerformance?: boolean, publication?: LocalCompileResult): RevisionResult;
@@ -104,7 +104,16 @@ function onlyStrippedDeclarations(input: LocalNode[], output: LocalNode[]): bool
   return at === output.length;
 }
 
-let defaultOptions: ReturnType<typeof readLocalCompileOptions> | undefined;
+const defaultOptions = new WeakMap<SessionAssembly, LocalOptionCheck>();
+
+function defaultCheck(assembly: SessionAssembly): LocalOptionCheck {
+  let checked = defaultOptions.get(assembly);
+  if (!checked) {
+    checked = assembly.readOptions();
+    defaultOptions.set(assembly, checked);
+  }
+  return checked;
+}
 
 /** Single-pass compilation: do not retain parser state or public snapshots. */
 export function compileRevision(
@@ -119,7 +128,7 @@ export function createRevisionSession(frontend: CompilerFrontend, source: string
 
 /** Only the unconfigured one-shot API can accept a proven final product.
  * Custom options and edit sessions must take the normal semantic path. */
-export type SinglePassDefaults = Extract<ReturnType<typeof readLocalCompileOptions>, { ok: true }>;
+export type SinglePassDefaults = Extract<LocalOptionCheck, { ok: true }>;
 export interface SinglePassPublication {
   readonly publication: LocalCompileResult;
   readonly syntaxNodes: number;
@@ -132,8 +141,9 @@ export type InitialParser = (
 
 /** Frontends own parser construction. Both use the same edit and publication pipeline. */
 export interface CompilerFrontend {
+  readonly assembly: SessionAssembly;
   readonly backend: NonNullable<import('./worker-session').LocalIncrementalStats['backend']>;
-  document(): LocalParseSession;
+  document(): LocalParseCache;
   /** Optional projected syntax; rejection uses the shared checkpoint grammar. */
   readonly projection?: SyntaxProjection;
 }
@@ -166,10 +176,10 @@ function createSession(
   mark?: (stage: string) => void,
   replay?: DeclarationReplay,
 ): RevisionSession {
-  const projection = frontend.projection;
+  const { assembly, projection } = frontend;
   const checked = input === undefined
-    ? defaultOptions ??= readLocalCompileOptions(undefined)
-    : readLocalCompileOptions(input);
+    ? defaultCheck(assembly)
+    : assembly.readOptions(input);
   const options = checked.ok && input ? Object.freeze({ ...input }) : input;
   const blockOptions: BlockOptions | undefined = !checked.ok || checked.sourcePhase === 'streaming' || preview === 'streaming'
     || checked.maxParseWork !== DEFAULT_MAX_LOCAL_PARSE_WORK || options?.embedding !== undefined
@@ -191,7 +201,7 @@ function createSession(
   let documentEditWork: number | undefined;
   let documentSyntax: DocumentSyntax | undefined;
   let lastGood: { syntax: DocumentSyntax; result: RevisionResult; work: number } | undefined;
-  let documentParser: LocalParseSession | undefined;
+  let documentParser: LocalParseCache | undefined;
   let documentPublisher: DocumentNodePublisher | undefined;
   let retainedSemantics = replay?.semantic;
   const graph = replay?.graph ?? (retain && options?.embedding === undefined ? new SemanticGraph() : undefined);
@@ -201,11 +211,12 @@ function createSession(
   let retainedControls: Extract<LocalCompileResult, { ok: true }> | undefined;
   let retainedNested: typeof retainedControls;
   const canReuseControls = retain && checked.ok && options?.observer === undefined && options?.embedding === undefined
-    && checked.componentByName.get('slider') === getLocalComponentDefinition('slider')
-    && checked.componentByName.get('number') === getLocalComponentDefinition('number');
+    && checked.componentByName.has('slider') && checked.componentByName.has('number')
+    && checked.componentByName.get('slider') === assembly.stockDefinition('slider')
+    && checked.componentByName.get('number') === assembly.stockDefinition('number');
   const recovering = preview === 'streaming' || !!preview && checked.ok && !checked.strict;
   const editFeatures = projection ? { append: true, references: checked.ok && checked.strict && !recovering } : undefined;
-  const fragmentOptions = preview === 'streaming' ? readLocalCompileOptions({ ...options, sourcePhase: 'streaming' }) : checked;
+  const fragmentOptions = preview === 'streaming' ? assembly.readOptions({ ...options, sourcePhase: 'streaming' }) : checked;
   const canProjectDocument = (retain || !!projection) && checked.ok && fragmentOptions.ok
     && options?.observer === undefined && options?.embedding === undefined
     && options?.hostComponents === undefined && options?.limits === undefined;
@@ -221,7 +232,7 @@ function createSession(
     for (const match of text.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9_.:-]*)/g)) {
       const name = match[1];
       if (name === 'theme' || name === 'const' || name === 'computed') continue;
-      const stock = getLocalComponentDefinition(name);
+      const stock = assembly.stockDefinition(name);
       const active = checked.componentByName.get(name);
       if (!stock || !active || checked.externalComponentNames.has(name)
         || active.id !== stock.id || active.version !== stock.version || active.protocol !== stock.protocol) return false;
@@ -234,7 +245,7 @@ function createSession(
     return { supported: true, result: shared ? result : publishFlatControls(result), work: { ...work, semantics } };
   }
 
-  function compileOptionsCheckedDocument(text: string, parser?: LocalParseSession): {
+  function compileOptionsCheckedDocument(text: string, parser?: LocalParseCache): {
     result: LocalCompileResult;
     parsed?: ParsedLocal;
   } {
@@ -285,7 +296,7 @@ function createSession(
     const parser = retain && checked.ok ? documentParser ??= frontend.document() : undefined;
     const services = parser ? {
       parser: patch ? {
-        parse(...args: Parameters<LocalParseSession['parse']>) {
+        parse(...args: Parameters<LocalParseCache['parse']>) {
           return args[4]?.length ? parser.parse(...args) : patch.parsed;
         },
       } : parser,
@@ -293,9 +304,9 @@ function createSession(
     } : undefined;
     const collectPerformance = profile || options?.observer?.onTrace !== undefined;
     const recovered = preview === 'streaming'
-      ? compileLocalStreamingTracked(text, options, services, collectPerformance)
+      ? compileStreaming(assembly, text, options, services, collectPerformance)
       : preview && checked.ok && !checked.strict
-        ? compileLocalRecoveringTracked(text, options, services, collectPerformance)
+        ? compileRecovering(assembly, text, options, services, collectPerformance)
         : undefined;
     let parsed: ParsedLocal | undefined;
     const compiled = recovered ?? runSemantics(text, () => {
@@ -515,7 +526,7 @@ function createSession(
         const doc = retainedProse.result.document;
         if (!doc.bindingSlots && !doc.choiceConstraints && !doc.kernel?.retentionExclusions.length
           && !Object.keys(doc.bindings).some(name => name.startsWith('@'))) {
-          const nested = canReuseControls && checked.componentByName.get('panel') === getLocalComponentDefinition('panel')
+          const nested = canReuseControls && checked.componentByName.has('panel') && checked.componentByName.get('panel') === assembly.stockDefinition('panel')
             && doc.usedComponents?.includes('panel') === true && nestedNumericControls(doc);
           markPresentationRevision(doc, nested);
           if (!nested) for (const node of doc.nodes) markStaticBlock(node, {});

@@ -17,7 +17,9 @@ import {
   localValueBudgetIssue,
   type LocalExpression,
 } from '../evaluation/expression/compile';
-import { kernelDocumentMetadata, type KernelValueRule } from '../configuration/kernel-value-rules';
+import type { DefinitionLookup } from './retention-core';
+import type { KernelComponentSchema } from '../../contracts/component-kernel';
+import { kernelDocumentMetadata, kernelValueRules, type KernelValueRule } from '../configuration/kernel-value-rules';
 import { cloneValue, diagnosticFor, normalizeComputationError, parameterDiagnostic } from './runtime-values';
 import { walkLocalNodes } from '../source/source-context';
 import {
@@ -47,7 +49,7 @@ export interface RuntimeCore {
   publicNames: readonly string[];
   publicSlotOwners: Map<string, Set<string>>;
   initial: Record<string, LocalValue>;
-  /** Compiled per-node string value rules; empty for hand-built documents. */
+  /** Compiled string rules, with registry fallback for hand-built documents. */
   valueRules: ReadonlyMap<string, readonly KernelValueRule[]>;
   /** True when the document has no kernel metadata (phase-one fixture). */
   legacyValueRules: boolean;
@@ -114,7 +116,7 @@ export function compileMetadataExpression(
   }
 }
 
-export function loadRuntimeCore(document: LocalDocument, expressions: Map<string, LocalExpression>): RuntimeCore {
+export function loadRuntimeCore(document: LocalDocument, expressions: Map<string, LocalExpression>, lookup: DefinitionLookup): RuntimeCore {
   const nodeIndex = new Map<string, LocalNode>();
     for (const node of walkLocalNodes(document.nodes)) {
       nodeIndex.set(node.id, node);
@@ -157,6 +159,14 @@ export function loadRuntimeCore(document: LocalDocument, expressions: Map<string
     Object.entries(metadata?.valueRules ?? {}),
   );
   const legacyValueRules = metadata === undefined;
+  if (legacyValueRules) {
+    for (const nodes of controls.values()) {
+      for (const node of nodes) {
+        const definition = node.name && lookup(node.name);
+        if (definition) valueRules.set(node.id, kernelValueRules(definition as unknown as KernelComponentSchema));
+      }
+    }
+  }
   const slotRelations = new Map<string, { lower: string; upper: string }[]>();
   if (metadata) {
     for (const relation of metadata.slotRelations) {

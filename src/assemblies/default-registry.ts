@@ -4,7 +4,7 @@ import type { LocalComponentDefinition, LocalConfig } from '../sdk/types';
 import { readLocalConfig } from './default-config';
 import { componentSchemaFromDefinition } from '../sdk/registry-core';
 
-/** The 46 rendered/structural default manifests. */
+/** Rendered and structural manifests installed by Standard. */
 export { DEFAULT_COMPONENT_DEFINITIONS, DEFAULT_COMPONENT_NAMES };
 export { componentSchemaFromDefinition, localComponentSchema } from '../sdk/registry-core';
 

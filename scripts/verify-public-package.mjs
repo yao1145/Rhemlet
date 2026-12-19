@@ -15,7 +15,9 @@ const consumer = mkdtempSync(join(process.env.REACTIVE_MD_BOUNDARY_TEMP ?? tmpdi
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 // Keep existing specifiers in the same minor series, including compatibility aliases.
 const stableEntries = [
-  '.', './compiler', './compiler/standard', './compiler/session', './compiler/v2',
+  '.', './lite', './plugins/standard', './plugins/standard/component/*',
+  ...['controls', 'layout', 'data', 'visuals'].map(name => `./plugins/standard/${name}`),
+  './compiler', './compiler/standard', './compiler/session', './compiler/v2',
   './compiler/v3', './compiler/v3-external', './compiler/v3.wasm', './scan', './authoring', './sdk',
   './presets/default', './presets/default/packs', './presets/minimal', './presets/minimal/react',
   './plugins/forms', './plugins/network', './plugins/navigation', './plugins/data',
@@ -157,6 +159,10 @@ try {
   }
   verifyPackGraph('reactive-md-react-pack-layout.js', /^src\/components\/(?:controls|chart|plot|diagram|table)\//);
   verifyPackGraph('reactive-md-react-pack-data.js', /^src\/components\/(?:controls|chart|plot|diagram|gallery)\/|\/shared\/visuals\.tsx$/);
+  const liteModules = verifyPackGraph('reactive-md-lite.js',
+    /^src\/(?:components\/|presets\/(?:default|packs|plugin-packs|minimal)|assemblies\/default-)|\.css(?:\?|$)/);
+  assert.ok(liteModules.has('src/lite.tsx') && liteModules.has('src/compiler/core/session/compile-session.ts'),
+    'Lite must include the shared compiler session and module provenance');
   verifyPackGraph('reactive-md-react-packed.js', /\/default-preset\.ts$/);
   verifyDeferredChunks(['reactive-md.js', 'reactive-md-react.js', 'reactive-md-react-packed.js', 'reactive-md-react-pack-visuals.js', 'reactive-md-plugin-diagram.js']);
   console.log('ELK and the author interpreter load on demand from the main and React entries.');
@@ -239,6 +245,10 @@ import { analyzeLocalSource as scanLocalSource } from 'reactive-md/scan';
 import { compileLocal, createLocalCompileSession, createLocalRuntime, LocalCompileScheduler, startLocalCompileWorker, localCompileOptionsKey } from 'reactive-md';
 import { createDiagnosticReport, createLocalPerformanceReport } from 'reactive-md/observability';
 import { createLocalCompilePool } from 'reactive-md/worker-pool';
+import { createElement } from 'react';
+import { createRMD } from 'reactive-md/lite';
+import standardPlugin from 'reactive-md/plugins/standard';
+import sliderPlugin from 'reactive-md/plugins/standard/component/slider';
 import { createReactHost as createPackedHost, deriveLocalReactPreset } from 'reactive-md/react/packed';
 import { LocalStaticDocumentView } from 'reactive-md/react/static';
 import { renderLocalStaticMarkup } from 'reactive-md/react/static/server';
@@ -264,6 +274,20 @@ import * as server from 'reactive-md/react/server';
 assert.equal(createStandardCompiler().compile('# Package boundary').status, 'valid');
 assert.equal(createCompiler().compile('plain text').status, 'valid');
 assert.equal(compileLocal('plain text').ok, true);
+const lite = createRMD();
+const one = createRMD({ plugins: [sliderPlugin] });
+const sliderSource = '<slider label="Count" bind="n" initial="2">';
+assert.deepEqual(lite.config.registry, []);
+assert.deepEqual(one.config.registry.map(item => item.name), ['slider']);
+assert.equal(lite.compile(sliderSource).ok, false);
+assert.equal(createRMD({ plugins: [standardPlugin] }).config.key, createReactHost().config.key);
+assert.equal(compileLocal(sliderSource).ok, true);
+assert.match(renderToStaticMarkup(createElement(one.Document, { source: sliderSource })), /Count/);
+const edit = one.createSession();
+assert.equal(edit.compile(sliderSource).ok, true);
+assert.equal(edit.compile(sliderSource + '\\n\\nEdited').ok, true);
+assert.equal(edit.stats.backend, 'v3');
+edit.dispose();
 const packedHost = createPackedHost({ presets: [layoutReact] });
 const cardOnly = createPackedHost({ presets: [card] });
 assert.deepEqual(cardOnly.config.registry.map(definition => definition.name), ['card']);
@@ -604,6 +628,12 @@ import {analyzeLocalSource, insertTemplate} from 'reactive-md/authoring';
 import {startLocalCompileWorker} from 'reactive-md';
 import type {LocalEmbeddingOptions, LocalRuntimePool} from 'reactive-md';
 import type {LocalCompilePoolRequest} from 'reactive-md/worker-pool';
+import {createRMD, type RMD, type RMDSession} from 'reactive-md/lite';
+import controlsPlugin from 'reactive-md/plugins/standard/controls';
+const lite: RMD = createRMD({ plugins: [controlsPlugin] });
+const editing: RMDSession = lite.createSession();
+editing.compile('hello');
+editing.dispose();
 import {createReactHost as createPackedHost, type LocalReactSynchronousComponentResolver} from 'reactive-md/react/packed';
 import layoutReact from 'reactive-md/presets/default/packs/react/layout';
 import card from 'reactive-md/presets/default/packs/react/component/card';

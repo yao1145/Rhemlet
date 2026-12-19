@@ -1,6 +1,6 @@
 import type { LocalNode, LocalRuntime } from '../../../local/types';
 import { isTranslated, rangeIdentity, sameRangeIdentity } from '../../../local/compilation/range-identity';
-import { localRuntimeNode } from '../../../local/runtime/runtime';
+import { localRuntimeNode } from '../../../local/runtime/runtime-core';
 import type { LocalReactConfig } from '../../sdk-core';
 import { isStockView } from '../../stock-view';
 

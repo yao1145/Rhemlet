@@ -20,8 +20,8 @@ import { localHtmlAlign, localHtmlLinkRel } from '../../../contracts/html-names'
 import { createElement, Fragment, memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { tableNumericColumns } from '../table/table-numeric-columns';
 import { HTML_TABLE_NAMES } from '../../../local/html/html-table';
-import { VisualFrame } from '../../../components/shared/visual-frame';
-import { TableSurface } from '../table/data-table';
+import { VisualFrame } from '../visual-frame';
+import { TableSurface } from '../table/table-surface';
 import { blockInputsEqual, runtimeRevision } from './view-revision';
 import { collectSubtreeResetTokens, type NodeDependencies } from '../../../local/compilation/dependencies';
 import { controlRevisionIdentity, isControlRevision } from '../../../local/compilation/control-revision';

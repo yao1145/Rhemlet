@@ -12,7 +12,7 @@ import { renderLegacyComponent } from './legacy-component-adapter';
  * renderer; it contains no builtin view implementation or tag dispatch.
  */
 
-export { VisualFrame } from '../../components/shared/visual-frame';
+export { VisualFrame } from './visual-frame';
 export { tableNumericColumns } from './table/table-numeric-columns';
 
 /**

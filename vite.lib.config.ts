@@ -9,7 +9,7 @@ import { packVisualStyles } from './scripts/pack-visual-styles';
 import { packComponentEntries, packedComponentInputs } from './scripts/pack-component-entries';
 
 const pluginEntries = Object.fromEntries(
-  ['forms', 'network', 'navigation', 'data', 'chart', 'plot', 'diagram', 'gallery'].map((name) => [
+  ['standard', 'forms', 'network', 'navigation', 'data', 'chart', 'plot', 'diagram', 'gallery'].map((name) => [
     `reactive-md-plugin-${name}`, fileURLToPath(new URL(`./src/components/plugins/${name}.ts`, import.meta.url)),
   ]),
 );
@@ -43,6 +43,7 @@ export default defineConfig({
     outDir: 'dist-library',
     lib: {
       entry: {
+        'reactive-md-lite': fileURLToPath(new URL('./src/lite.tsx', import.meta.url)),
         'reactive-md': fileURLToPath(new URL('./src/index.ts', import.meta.url)),
         'reactive-md-observability': fileURLToPath(new URL('./src/observability.ts', import.meta.url)),
         'reactive-md-worker-pool': fileURLToPath(new URL('./src/local/transport/worker-pool.ts', import.meta.url)),

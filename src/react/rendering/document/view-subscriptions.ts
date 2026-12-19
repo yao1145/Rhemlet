@@ -1,5 +1,5 @@
 import { collectSubtreeResetTokens, type NodeDependencies } from '../../../local/compilation/dependencies';
-import { localRuntimeResetRevision } from '../../../local/runtime/runtime';
+import { localRuntimeResetRevision } from '../../../local/runtime/runtime-core';
 import type { LocalDocument, LocalRuntime, LocalSnapshot } from '../../../local/types';
 import { sameControlRevision } from '../../../local/compilation/control-revision';
 import { samePresentationRevision } from '../../../local/compilation/presentation-revision';

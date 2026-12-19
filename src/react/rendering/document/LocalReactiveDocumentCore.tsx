@@ -14,10 +14,9 @@ import type {
   LocalValue,
 } from '../../../local/types';
 import { assertExtensionProps } from './view-render-context';
-import { readLocalConfig } from '../../../assemblies/default-config';
-import { localCompileOptionsKey, localRuntimeOptionsKey, readLocalCompileOptions } from '../../../assemblies/default-options';
+import type { SessionAssembly } from '../../../assemblies/session-assembly';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { createLocalRuntime, notifyLocalRuntime, updateLocalRuntime } from '../../../local/runtime/runtime';
+import { createRuntimeWithRegistry, notifyLocalRuntime, updateLocalRuntime } from '../../../local/runtime/runtime-core';
 import {
   cloneParameterValues,
   composeDiagnostics,
@@ -25,7 +24,7 @@ import {
   parameterRecordsEqual,
   themesSignature,
 } from './view-revision';
-import { createLocalCompileSession } from '../../../local/compilation/dispatch';
+import type { CompilerSelection } from '../../../local/compilation/backend';
 import { resolveLocalTheme } from '../../../themes/document-theme';
 import { localize } from '../../localization';
 import { formatLocalDiagnostic } from '../../../local/configuration/diagnostics';
@@ -35,6 +34,8 @@ const DEFAULT_NETWORK_SCOPE = Symbol('implicit document identity');
 
 type LocalReactiveDocumentCoreProps = LocalReactiveDocumentProps & BaseConfigProps & {
   readonly useBaseCompileConfig?: boolean;
+  readonly assembly: SessionAssembly;
+  readonly createSession: (selection?: CompilerSelection) => SharedCompileSession;
 };
 
 /**
@@ -51,6 +52,8 @@ export interface SharedCompileSession {
 
 export function LocalReactiveDocumentCore({
   source,
+  assembly,
+  createSession,
   compilerBackend,
   stableComponentKeys,
   progressive,
@@ -91,7 +94,7 @@ export function LocalReactiveDocumentCore({
     if (optionConfig !== undefined && optionConfig !== reactConfig.config) {
       let same = false;
       try {
-        same = readLocalConfig(optionConfig).key === reactConfig.config.key;
+        same = assembly.readConfig(optionConfig).key === reactConfig.config.key;
       } catch {
         same = false;
       }
@@ -120,8 +123,8 @@ export function LocalReactiveDocumentCore({
   // An explicit SDK config owns themes; otherwise the host theme manifest
   // wins and the implicit default only fills an omitted prop.
   const effectiveThemes = reactConfig?.themes ?? themes ?? implicitConfig?.themes;
-  const optionsKey = (compilerBackend ?? 'auto') + ':' + localCompileOptionsKey(effectiveCompileOptions);
-  const runtimeKey = `${localRuntimeOptionsKey(effectiveCompileOptions)}|${documentId ?? ''}|${randomSeed ?? ''}`;
+  const optionsKey = (compilerBackend ?? 'auto') + ':' + assembly.compileKey(effectiveCompileOptions);
+  const runtimeKey = `${assembly.runtimeKey(effectiveCompileOptions)}|${documentId ?? ''}|${randomSeed ?? ''}`;
   // The phase travels beside the options, so a streaming snapshot reuses the
   // same session and runtime. It never enters the compile identity below. A
   // host may put it on compileOptions instead of the prop; the prop wins.
@@ -160,7 +163,7 @@ export function LocalReactiveDocumentCore({
   const runtimeConfigKey = runtimeConfig?.key;
   const runtimeLegacyConfigKeys = runtimeConfig?.legacyKeys.map((entry) => entry.key) ?? [];
   const initializeRuntime = (document: LocalDocument): LocalRuntime => {
-    const created = createLocalRuntime(document, {
+    const created = createRuntimeWithRegistry(assembly.stockDefinition, document, {
       externalValues: externalRef.current,
       documentId: documentIdRef.current,
       randomSeed: randomSeedRef.current,
@@ -190,7 +193,7 @@ export function LocalReactiveDocumentCore({
     // the compiler can keep its block cache and structural sharing.
     if (!compileSession.current || sessionOptionsKey.current !== optionsKey) {
       compileSession.current?.dispose();
-      compileSession.current = createLocalCompileSession({ backend: compilerBackend });
+      compileSession.current = createSession({ backend: compilerBackend });
       sessionOptionsKey.current = optionsKey;
     }
     const session = compileSession.current;
@@ -542,7 +545,7 @@ export function LocalReactiveDocumentCore({
     );
   }
 
-  const options = readLocalCompileOptions(effectiveCompileOptions);
+  const options = assembly.readOptions(effectiveCompileOptions);
   const grants = options.ok ? {
     enableCss: options.html.enableCss && (capabilityGrants?.enableCss ?? true) === true,
     enableJavaScript: options.html.enableJavaScript && (capabilityGrants?.enableJavaScript ?? true) === true,

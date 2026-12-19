@@ -364,6 +364,23 @@ export function Article({ source }: { source: string }) {
 
 `LocalReactiveDocument` 会代为编译并管理运行时。若需要自行控制编译、生命周期或 URL 策略，可使用 `LocalDocumentView`，详见[本地模式集成](docs/integration/local-integration-ch.md)。
 
+### RMD Lite
+
+根入口和 React 入口默认使用 Standard。从 `reactive-md/lite` 导入的 `createRMD()` 以空注册表启动，支持 Markdown、声明、表达式和增量编译。应用按需安装组件，下面的实例只注册卡片。
+
+```tsx
+import { createRMD } from 'reactive-md/lite';
+import card from 'reactive-md/plugins/standard/component/card';
+
+const rmd = createRMD({ plugins: [card] });
+
+export function Article({ source }: { source: string }) {
+  return <><style>{rmd.css}</style><rmd.Document source={source} /></>;
+}
+```
+
+在 React 渲染函数外创建实例，每页加载一次实例样式。组件组、自定义插件和编辑会话见[插件接口](docs/reference/public-api-ch.md#rmd-lite)。
+
 ## 用 React 编辑源码
 
 可复用的源码编辑器位于独立包 `reactive-md-editor`（`0.4.2`，要求 `reactive-md@^0.11.3` 引擎 peer），使用独立样式表，与引擎一起安装。0.7 中它以 `reactive-md/editor` 提供；自 0.8 起独立为单独的包。组件是受控的，需要 React 19：

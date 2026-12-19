@@ -1,4 +1,4 @@
-import { createLocalConfig } from '../assemblies/default-config';
+import { createAssemblyConfig } from '../assemblies/config-core';
 import type { LocalFontAliases } from '../contracts/font-aliases';
 import { defineLocalComponent, localComponentDigest } from '../sdk/manifest';
 import { readLocalPresetPackage } from '../sdk/preset';
@@ -228,7 +228,7 @@ export function createReactHostWithBase(input: LocalReactHostInput, base: LocalR
     : presetInputs.flatMap((preset) => preset === 'default' ? [] : preset.resources ?? []);
   const packages = input.packages ?? [];
   const components = [...packages.flatMap(item => item.components), ...(input.components ?? [])];
-  const config = createLocalConfig({
+  const config = createAssemblyConfig({
     presets: semanticPresets,
     components: components.map(item => item.definition),
     ...(input.replacements === undefined ? {} : { replacements: input.replacements }),

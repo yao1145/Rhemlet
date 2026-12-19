@@ -9,7 +9,7 @@ import { loadDefaultComponentView } from '../../../components/default-lazy-views
 import { defineReactComponent } from '../../component-api';
 import { createDeferredReactConfigWithDefaults, type LocalReactConfig } from '../../sdk-core';
 import type { LocalReactiveDocumentV2Props } from './LocalReactiveDocumentV2';
-import { LocalReactiveDocumentCore } from './LocalReactiveDocumentCore';
+import { StandardDocument } from './StandardDocument';
 
 type DefaultLocalConfig = NonNullable<LocalReactiveDocumentV2Props['config']>;
 
@@ -44,6 +44,6 @@ function getBaseConfig(config: DefaultLocalConfig = getDefaultLocalConfig()): Lo
 /** Client-only entry that loads stock component views on demand. */
 export function LocalReactiveDocumentV2Lazy({ config, ...props }: LocalReactiveDocumentV2Props) {
   const reactConfig = props.reactConfig ?? (config ? getBaseConfig(config) : undefined);
-  return <LocalReactiveDocumentCore {...props} reactConfig={reactConfig}
+  return <StandardDocument {...props} reactConfig={reactConfig}
     getBaseConfig={getBaseConfig} />;
 }

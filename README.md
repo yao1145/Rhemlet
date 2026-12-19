@@ -362,6 +362,23 @@ export function Article({ source }: { source: string }) {
 
 `LocalReactiveDocument` compiles and manages the runtime for you. To control compilation, lifecycle or URL policy yourself, use `LocalDocumentView` as described in [Local mode integration](docs/integration/local-integration-en.md).
 
+### RMD Lite
+
+The root and React entries default to Standard. Import `reactive-md/lite` to start with an empty registry. `createRMD()` supports Markdown, declarations, expressions and incremental compilation. Register the components your application uses.
+
+```tsx
+import { createRMD } from 'reactive-md/lite';
+import card from 'reactive-md/plugins/standard/component/card';
+
+const rmd = createRMD({ plugins: [card] });
+
+export function Article({ source }: { source: string }) {
+  return <><style>{rmd.css}</style><rmd.Document source={source} /></>;
+}
+```
+
+Create the instance outside the React render function and load its CSS once per page. See the [plugin API](docs/reference/public-api-en.md#rmd-lite) for groups, custom components and edit sessions.
+
 ## Edit source with React
 
 The reusable source editor lives in the separate `reactive-md-editor` package (`0.4.2`, requiring the `reactive-md@^0.11.3` engine peer), with its own stylesheet. Install it alongside the engine. In 0.7 it shipped as `reactive-md/editor`; it has been a separate package since 0.8. The component is controlled and requires React 19:

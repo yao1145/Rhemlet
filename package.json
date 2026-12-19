@@ -197,6 +197,34 @@
       "types": "./dist-library/types/components/minimal-preset.d.ts",
       "import": "./dist-library/reactive-md-minimal-react-preset.js"
     },
+    "./lite": {
+      "types": "./dist-library/types/lite.d.ts",
+      "import": "./dist-library/reactive-md-lite.js"
+    },
+    "./plugins/standard": {
+      "types": "./dist-library/types/components/plugins/standard.d.ts",
+      "import": "./dist-library/reactive-md-plugin-standard.js"
+    },
+    "./plugins/standard/controls": {
+      "types": "./dist-library/types/components/packs/controls.d.ts",
+      "import": "./dist-library/reactive-md-react-pack-controls.js"
+    },
+    "./plugins/standard/layout": {
+      "types": "./dist-library/types/components/packs/layout.d.ts",
+      "import": "./dist-library/reactive-md-react-pack-layout.js"
+    },
+    "./plugins/standard/data": {
+      "types": "./dist-library/types/components/packs/data.d.ts",
+      "import": "./dist-library/reactive-md-react-pack-data.js"
+    },
+    "./plugins/standard/visuals": {
+      "types": "./dist-library/types/components/packs/visuals.d.ts",
+      "import": "./dist-library/reactive-md-react-pack-visuals.js"
+    },
+    "./plugins/standard/component/*": {
+      "types": "./dist-library/types/components/entries/*.d.ts",
+      "import": "./dist-library/reactive-md-react-component-*.js"
+    },
     "./plugins/forms": {
       "types": "./dist-library/types/components/plugins/forms.d.ts",
       "import": "./dist-library/reactive-md-plugin-forms.js"
