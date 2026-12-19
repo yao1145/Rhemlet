@@ -14,7 +14,7 @@ export function createAssembly(preset: SinglePassDefaults) {
   const options = { ...preset, embedding: readEmbedding(undefined)! };
   async function evaluate(source: string, parsed: ParsedLocal, parserCapabilities: readonly string[],
     cold: ColdSyntaxFacts) {
-    const hasMath = parsed.checkpointFacts?.hasDisplayMath || parsed.versionDeclaration?.features?.includes('macros');
+    const hasMath = parsed.checkpointFacts?.hasDisplayMath || cold.hasMacroSyntax;
     const inspect = hasMath && !cold.displayFormulas.every(certifiedDisplay)
       ? (await import('../../../local/evaluation/math/display')).inspectLocalMathDisplay : undefined;
     // Repeated valid formulas have the same display diagnostics. Keep this

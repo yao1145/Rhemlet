@@ -388,6 +388,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
     '> ' + use, '<macro name="empty">\n\n</macro>', '<if test="{{ true }}">\n\n' + use + '\n\n</if>']) {
     await compare([head, gap, use, gap, entity, gap, definition, gap, use, gap].join('\n\n'));
     await compare([head, entity, gap, definition, gap, use].join('\n\n'));
+    await compare([entity, gap, definition, gap, use].join('\n\n'));
   }
 }
 

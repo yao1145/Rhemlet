@@ -66,7 +66,6 @@ describe('LocalCompileScheduler', () => {
 
   it.each(['v2', 'v3'] as const)('publishes %s previews before macro spans without reparsing', backend => {
     const source = [
-      '<!-- reactive-md: local-draft-4 + macros -->',
       '<macro name="seat-card" params="limit">',
       'Seats {{ limit }}',
       '</macro>',

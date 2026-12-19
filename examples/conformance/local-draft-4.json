@@ -329,7 +329,7 @@
     },
     {
       "id": "interaction-macro-output",
-      "source": "<!-- reactive-md: local-draft-4 + macros -->\n<use macro=\"counter\" start=\"{{ 2 }}\" bind-count=\"total\">\n<macro name=\"counter\" params=\"start\" outputs=\"count\">\n<number bind=\"count\" label=\"Count\" initial=\"{{ start }}\">\n</macro>",
+      "source": "<use macro=\"counter\" start=\"{{ 2 }}\" bind-count=\"total\">\n<macro name=\"counter\" params=\"start\" outputs=\"count\">\n<number bind=\"count\" label=\"Count\" initial=\"{{ start }}\">\n</macro>",
       "ok": true,
       "bindingNames": ["total"],
       "initial": {"total": 2},

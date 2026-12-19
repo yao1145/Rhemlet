@@ -438,7 +438,7 @@ This is the jump target.
 
 ### Reuse a group of controls with a macro
 
-Enable macros with `<!-- reactive-md: local-draft-4 + macros -->`. Define a group with `<macro name="room" params="title" outputs="count">` and create an instance with `<use macro="room" title="West room" bind-count="west">`. Each call owns its control values. The output mapping makes the internal `count` available as `{{ west }}` in the rest of the document. Use the editor to complete the call or fold the definition. See the [interaction macro example](../reference/local-interaction-syntax-en.md#45-interaction-macros).
+Define a group with `<macro name="room" params="title" outputs="count">` and create an instance with `<use macro="room" title="West room" bind-count="west">`. Each call owns its control values. The output mapping makes the internal `count` available as `{{ west }}` in the rest of the document. Use the editor to complete the call or fold the definition. See the [interaction macro example](../reference/local-interaction-syntax-en.md#45-interaction-macros).
 
 ## 9. Other features
 

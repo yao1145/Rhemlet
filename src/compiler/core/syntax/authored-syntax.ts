@@ -6,7 +6,7 @@ import type { ParsedLocal } from './document-parser';
 const snapshots = new WeakMap<LocalDocument, ParsedLocal>();
 
 export function retainMacroSyntax(document: LocalDocument, parsed: ParsedLocal): void {
-  if (parsed.versionDeclaration?.features?.includes('macros')
+  if (document.macroConfigKey
     && !parsed.diagnostics.length && !parsed.recoveries?.length) {
     snapshots.set(document, parsed);
   }

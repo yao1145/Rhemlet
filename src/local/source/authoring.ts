@@ -1,3 +1,4 @@
+import { isMacroCall, isMacroDefinition } from '../parsing/macro-syntax';
 import type { Diagnostic, LocalCompileOptions, LocalDocument, LocalNode, LocalValueKind, SourceRange } from '../types';
 import { scanDocumentCall } from '../evaluation/expression/document-call';
 import { RESERVED_NAMES } from '../evaluation/expression/compile';
@@ -101,12 +102,12 @@ const MAX_NAME_LENGTH = 128;
 const MACRO_AUTHOR_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const MACRO_AUTHOR_ARGUMENT = /^[a-z][a-z0-9]*$/;
 
-function macroDefinitions(source: string, nodes: readonly LocalNode[]): AuthorMacroDefinition[] {
+function macroDefinitions(source: string, nodes: readonly LocalNode[], registry: ReadonlyMap<string, LocalComponentSchema>): AuthorMacroDefinition[] {
   const definitions = new Map<string, AuthorMacroDefinition>();
   const signature = (raw = '') => [...new Set(raw.split(',').map(name => name.trim())
     .filter(name => MACRO_AUTHOR_ARGUMENT.test(name) && name.length <= MAX_NAME_LENGTH && !RESERVED_NAMES.has(name)))].slice(0, 20);
   for (const node of nodes) {
-    if (node.type !== 'component' || node.name !== 'macro') continue;
+    if (!isMacroDefinition(node, registry)) continue;
     const name = node.attrs?.name ?? '';
     if (name.length > MAX_NAME_LENGTH || !MACRO_AUTHOR_NAME.test(name) || definitions.has(name)) continue;
     const opening = readTagAt(source, node.range.start);
@@ -218,7 +219,7 @@ function authoringProps(name: string, hostComponents: readonly LocalComponentSch
   return hostComponents.find(component => component.name === name)?.props;
 }
 
-function buildAnalysisData(source: string, nodes: LocalNode[], hostComponents: readonly LocalComponentSchema[],
+function buildAnalysisData(source: string, nodes: LocalNode[], registry: ReadonlyMap<string, LocalComponentSchema>,
   metadata?: Pick<LocalDocument, 'computations' | 'themeRange'>, functions?: AuthorFunction[]): AnalysisData {
   // Rendering removes declarations from nodes. Their source ranges let author
   // tools recover the original tags without parsing the document again.
@@ -253,13 +254,13 @@ function buildAnalysisData(source: string, nodes: LocalNode[], hostComponents: r
     if (!tag || tag.closing) return;
     visitedTags.add(node.range.start);
     tokens.push({ kind: 'tag', range: sortedRange(tag.nameRange) });
-    const component = hostComponents.find(entry => entry.name === node.name);
+    const component = registry.get(node.name!);
     const slots = component?.bindings && Object.values(component.bindings);
     for (const attribute of tag.attrs) {
       tokens.push({ kind: 'attribute', range: sortedRange(attribute.nameRange) });
       if (!attribute.valueRange) continue;
       const prop = component?.props[attribute.name];
-      const macroUse = node.type === 'component' && node.name === 'use';
+      const macroUse = isMacroCall(node, registry);
       const bindAttribute = slots?.find(binding => binding.bind === attribute.name
         && (binding.requiresAttributes ?? []).every(name => tag.attrs.some(attr => attr.name === name)));
       const namedValue = (node.name === 'computed' || node.name === 'const' || node.name === 'external') && attribute.name === 'name';
@@ -339,7 +340,7 @@ function buildAnalysisData(source: string, nodes: LocalNode[], hostComponents: r
         for (const reference of expressionIdentifiers(source, start, end, tablePipes)) recordReference(reference);
       } else if (node.type === 'math' || node.type === 'inlineMath') {
         tokens.push({ kind: 'math', range: sortedRange(node.range) });
-        if (hostComponents.find(component => component.name === parent)?.rules?.some(rule => rule.kind === 'inline-math-reads') && node.type === 'math') {
+        if (registry.get(parent ?? '')?.rules?.some(rule => rule.kind === 'inline-math-reads') && node.type === 'math') {
           const start = node.range.start + 2;
           try {
             for (const reference of localLatexReferences(source.slice(start, node.range.end - 2))) {
@@ -366,7 +367,7 @@ function buildAnalysisData(source: string, nodes: LocalNode[], hostComponents: r
       }
       if (node.type !== 'fallback' && node.children) {
         const outer = macroBody;
-        macroBody ||= node.type === 'component' && node.name === 'macro';
+        macroBody ||= isMacroDefinition(node, registry);
         walk(node.children, node.name);
         macroBody = outer;
       }
@@ -429,10 +430,10 @@ export function analyzeAuthoredSource(source: string, options: LocalCompileOptio
     return { tokens: [], bindings: [], diagnostics: settings.diagnostics === false ? [] : compileDiagnostics(source, options) };
   }
   const supplied = settings.document?.source === source ? settings.document : undefined;
-  const document = authored ?? (supplied && !supplied.versionDeclaration?.features?.includes('macros')
+  const document = authored ?? (supplied && !supplied.macroConfigKey
     ? supplied : parseLocal(source, options));
   const functions = check.documentExpressions && authorFunctions(check.documentExpressions);
-  const data = buildAnalysisData(source, document.nodes, [...check.schemaByName.values()], document, functions);
+  const data = buildAnalysisData(source, document.nodes, check.schemaByName, document, functions);
   if (functions) {
     // Parse recovery reports only active openings. A raw search here would
     // accidentally turn fenced code, opaque containers or prose into calls.
@@ -445,7 +446,7 @@ export function analyzeAuthoredSource(source: string, options: LocalCompileOptio
     }
     for (const fn of functions) fn.calls.sort((a, b) => a.range.start - b.range.start);
   }
-  const macros = macroDefinitions(source, document.nodes);
+  const macros = macroDefinitions(source, document.nodes, check.schemaByName);
   return {
     tokens: data.tokens,
     bindings: data.bindings,
@@ -816,13 +817,13 @@ export function completeLocalSource(
   const limit = Math.max(0, Math.min(source.length, Math.floor(offset)));
   const hostComponents = [...check.schemaByName.values()];
   const parsed = parseLocal(source, options);
-  const macrosEnabled = parsed.versionDeclaration?.features?.includes('macros') && !['macro', 'use'].some(name => check.schemaByName.has(name));
-  const macros = macrosEnabled ? macroDefinitions(source, parsed.nodes) : [];
+  const macroCalls = !check.schemaByName.has('use');
+  const macros = macroDefinitions(source, parsed.nodes, check.schemaByName);
   const inactive = [...collectInactive(parsed.nodes), ...commentRanges(source, parsed.nodes)].sort((a, b) => a.start - b.start);
   if (rangeInside(inactive, limit) || (limit === source.length && inactive.some(range => range.end === limit && range.start < limit))) return [];
   const definition = macros.find(macro => macro.bodyRange.start <= limit && limit < macro.bodyRange.end);
   const scope = definition ? parsed.nodes.find(node => node.range.start === definition.range.start)?.children ?? [] : parsed.nodes;
-  const data = buildAnalysisData(source, scope, hostComponents);
+  const data = buildAnalysisData(source, scope, check.schemaByName);
   const bindings = definition
     ? [...data.bindings, ...definition.params.map(name => ({ name, declarations: [], references: [] }))]
     : data.bindings;
@@ -890,7 +891,7 @@ export function completeLocalSource(
   if (tagStart >= 0) {
     const prefix = readTagPrefix(source, tagStart, limit);
     if (prefix?.inValue) {
-      if (macrosEnabled && prefix.name === 'use') return macroUseCompletions(source, limit, prefix, macros);
+      if (macroCalls && prefix.name === 'use') return macroUseCompletions(source, limit, prefix, macros);
       const text = check.schemaByName.get('text');
       const font = text?.props.font;
       const textFonts = prefix.name === 'text' && font?.kind === 'enum'
@@ -900,16 +901,16 @@ export function completeLocalSource(
     }
   }
   const tags = tagCompletions(source, limit, hostComponents);
-  if (macrosEnabled) {
+  if (macroCalls || !check.schemaByName.has('macro')) {
     const match = /<(\/?)([a-z-]*)$/.exec(source.slice(Math.max(0, limit - 256), limit));
     if (match && source[limit - match[0].length - 1] !== '\\') {
       const closing = match[1] === '/';
       const partial = match[2];
       const start = limit - partial.length;
-      if ('macro'.startsWith(partial)) {
+      if (!check.schemaByName.has('macro') && 'macro'.startsWith(partial)) {
         tags.push({ label: 'macro', kind: 'tag', insertText: 'macro', range: completionRange(source, start, limit, 'macro') });
       }
-      if (!closing && 'use'.startsWith(partial)) for (const macro of macros) {
+      if (macroCalls && !closing && 'use'.startsWith(partial)) for (const macro of macros) {
         const replace = completionRange(source, start, limit, 'use');
         if (source[replace.end] === '>') continue;
         const args = macro.params.map(name => ' ' + name + '=""').join('');
@@ -924,7 +925,7 @@ export function completeLocalSource(
   if (tagStart >= 0) {
     const prefix = readTagPrefix(source, tagStart, limit);
     if (prefix) {
-      if (macrosEnabled && prefix.name === 'use') return macroUseCompletions(source, limit, prefix, macros);
+      if (macroCalls && prefix.name === 'use') return macroUseCompletions(source, limit, prefix, macros);
       return attributeCompletions(source, limit, prefix, hostComponents);
     }
   }
@@ -965,7 +966,7 @@ export function renameLocalBinding(
     throw new Error(`"${newName}" is not a valid binding name. Use [A-Za-z_][A-Za-z0-9_]* and avoid reserved names.`);
   }
   const parsed = parseLocal(source, options);
-  const data = buildAnalysisData(source, parsed.nodes, [...check.schemaByName.values()]);
+  const data = buildAnalysisData(source, parsed.nodes, check.schemaByName);
   const binding = data.bindings.find((item) => item.name === oldName);
   if (!binding || binding.declarations.length === 0) {
     throw new Error(`Binding "${oldName}" is not declared in this document.`);

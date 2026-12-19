@@ -4,6 +4,7 @@ import type { LocalNode } from '../../../local/types';
 export interface ColdSyntaxFacts {
   plan?: Uint32Array;
   hasAuthorContent?: boolean;
+  hasMacroSyntax?: boolean;
   hasAuthorOrDeclarations: boolean;
   displayFormulas: string[];
   ownedAttrs: Record<string, string>[];
@@ -46,8 +47,8 @@ export function coldLowering(cold: ColdSyntaxFacts, header: { reserved: number }
     const id = lexical ? next() : '';
     const attrs = node.attrs;
     if (attrs) cold.ownedAttrs.push(attrs);
-    if (header.reserved && (type === 'authorCss' || type === 'authorJavaScript' || type === 'extendedHtmlRaw'
-      || (attrs && (Object.hasOwn(attrs, 'css') || Object.hasOwn(attrs, 'action-id'))))) cold.hasAuthorContent = true;
+    if (type === 'authorCss' || type === 'authorJavaScript' || type === 'extendedHtmlRaw'
+      || (attrs && (Object.hasOwn(attrs, 'css') || Object.hasOwn(attrs, 'action-id')))) cold.hasAuthorContent = true;
     let output: LocalNode;
     if (type === 'component') {
       const name = node.name!;

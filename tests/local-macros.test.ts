@@ -13,14 +13,14 @@ import {
 const header = '<!-- reactive-md: local-draft-4 + macros -->';
 
 function compile(...lines: string[]) {
-  const result = compileLocal([header, ...lines].join('\n'));
+  const result = compileLocal(lines.join('\n'));
   expect(result.diagnostics).toEqual([]);
   if (!result.ok) throw new Error('Expected a valid macro document');
   return result.document;
 }
 
 describe('interaction macros', () => {
-  it('reads and preserves the opt-in declaration', () => {
+  it('reads and preserves the optional declaration', () => {
     const source = `\uFEFF<!-- note -->\r\n${header}\r\n\r\nBody`;
     expect(inspectLocalSourceVersion(source)).toMatchObject({
       supported: true, declaredVersion: 'local-draft-4', features: ['macros'],
@@ -28,7 +28,7 @@ describe('interaction macros', () => {
     expect(migrateLocalSource(source)).toMatchObject({ ok: true, changed: false, source });
   });
 
-  it('preserves registered tag names without opt-in and reports a conflict with opt-in', () => {
+  it('preserves registered tag names and reports an explicit macro conflict', () => {
     const options = { hostComponents: [{ name: 'use', form: 'leaf' as const, props: {} }] };
     expect(compileLocal('<use>', options)).toMatchObject({
       ok: true, document: { nodes: [expect.objectContaining({ type: 'hostComponent', name: 'use' })] },
@@ -38,11 +38,19 @@ describe('interaction macros', () => {
     });
   });
 
-  it('expands forward references and leaves definitions hidden', () => {
-    const document = compile('<use macro="greeting">', '<macro name="greeting">', '**Hi**', '</macro>');
+  it.each(['', '<!-- reactive-md: local-draft-4 -->', header])('expands forward references with prologue %j', prologue => {
+    const document = compile(...(prologue ? [prologue] : []), '<use macro="greeting">', '<macro name="greeting">', '**Hi**', '</macro>');
+    expect(document.macroConfigKey).toBeTruthy();
+    if (!prologue) expect(document.versionDeclaration).toBeUndefined();
     expect(document.nodes).toEqual([
       expect.objectContaining({ type: 'paragraph', children: [expect.objectContaining({ type: 'strong' })] }),
     ]);
+  });
+
+  it('keeps macro examples in code and comments inert', () => {
+    const document = compile('`<use macro="unknown">`', '', '~~~', '<macro name="sample">', '</macro>', '~~~',
+      '', '<!-- <use macro="unknown"> -->');
+    expect(document.macroConfigKey).toBeUndefined();
   });
 
   it('isolates private state and connects an explicitly exposed output', () => {
@@ -80,11 +88,11 @@ describe('interaction macros', () => {
     expect(result).toMatchObject({ ok: false, diagnostics: [expect.objectContaining({ code: 'local.macro.recursion' })] });
   });
 
-  it('reports the authored argument and its definition for a dynamic static value', () => {
+  it.each([true, false])('reports authored macro ranges with strict=%s', strict => {
     const definition = '<macro name="counter" params="start">\n<number bind="n" initial="{{ start }}" label="N">\n</macro>';
     const call = '<use macro="counter" start="{{ initial }}">';
-    const source = [header, '<number bind="initial" label="Initial">', definition, call].join('\n');
-    const result = compileLocal(source);
+    const source = ['<number bind="initial" label="Initial">', definition, call].join('\n');
+    const result = compileLocal(source, { strict });
     expect(result.ok).toBe(false);
     const diagnostic = result.diagnostics.find(item => item.code === 'local.macro.static')!;
     expect(source.slice(diagnostic.range.start, diagnostic.range.end)).toBe('start="{{ initial }}"');
@@ -271,7 +279,7 @@ describe('interaction macros', () => {
 
   it('allows a forward definition to arrive while streaming and stops at an expansion budget', () => {
     const call = '<use macro="greeting">';
-    const partial = [header, call].join('\n');
+    const partial = call;
     expect(compileLocalStreamingTracked(partial)).toMatchObject({
       result: { ok: true, status: 'partial', diagnostics: [] },
       transientDiagnostics: [expect.objectContaining({ code: 'local.macro.use' })],
@@ -286,14 +294,15 @@ describe('interaction macros', () => {
 
   it('keeps local names out of document renames and completes macro calls', () => {
     const definition = '<macro name="seat-card" params="title, capacity" outputs="seats">\n<number bind="seats" label="{{ title }}" max="{{ capacity }}">\n</macro>';
-    const source = [header, '<number bind="seats" label="Document seats">', definition, '<use macro="seat-card" title="Room" capacity="{{ seats }}" bind-seats="reserved">'].join('\n');
-    const analysis = analyzeLocalSource(source);
+    const source = ['<number bind="seats" label="Document seats">', definition, '<use macro="seat-card" title="Room" capacity="{{ seats }}" bind-seats="reserved">'].join('\n');
+    const document = compile(source);
+    const analysis = analyzeLocalSource(source, undefined, { document });
     expect(analysis.macros).toEqual([expect.objectContaining({ name: 'seat-card', params: ['title', 'capacity'], outputs: ['seats'] })]);
     expect(analysis.bindings).toEqual([
       expect.objectContaining({ name: 'seats', declarations: [expect.any(Object)], references: [expect.any(Object)] }),
       expect.objectContaining({ name: 'reserved' }),
     ]);
-    const body = [header, definition, ''].join('\n');
+    const body = [definition, ''].join('\n');
     const completions = (suffix: string) => completeLocalSource(body + suffix, body.length + suffix.length);
     expect(completions('<use macro="se')).toContainEqual(expect.objectContaining({ label: 'seat-card', kind: 'value' }));
     expect(completions('<use macro="seat-card" title="Room" ')).toEqual([
@@ -305,8 +314,8 @@ describe('interaction macros', () => {
 
   it('recomputes macro scopes after inserting a call in a compile session', () => {
     const create = '<use macro="seat">';
-    const first = [header, '<macro name="seat">', '<number bind="n" label="N">', '</macro>', create].join('\n');
-    const second = first.replace(header, header + '\n' + create);
+    const first = ['<macro name="seat">', '<number bind="n" label="N">', '</macro>', create].join('\n');
+    const second = create + '\n' + first;
     const session = createLocalCompileSession();
     try {
       expect(session.compile(first)).toEqual(compileLocal(first));
@@ -340,7 +349,7 @@ describe('interaction macros', () => {
       expect(applyLocalState(restored, state, { macroState: { ...macroState, state: { [key]: 3 } } })).not.toEqual([]);
       expect(restored.snapshot()).toBe(before);
 
-      const edit = document.source.replace(header, header + '\n<use macro="estimate">');
+      const edit = '<use macro="estimate">\n' + document.source;
       for (const result of [compileLocal(edit), compileLocal(document.source, { markdownBreaks: true })]) {
         if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
         const changed = createLocalRuntime(result.document);

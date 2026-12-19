@@ -1,3 +1,4 @@
+import { containsMacros } from '../../../local/parsing/macro-syntax';
 import { declarationIdentity } from '../../../sdk/document-expressions';
 import type { ParsedLocal } from '../syntax/document-parser';
 import { lowerDocumentExpressions } from './document-expressions';
@@ -136,6 +137,7 @@ interface ParsedCompile {
   optionCheck: Extract<LocalOptionCheck, { ok: true }>;
   services?: LocalCompilerCoreServices;
   parsed: PipelineSyntax;
+  macroExpansion: boolean;
   sourceContext: SourceContext;
   diagnostics: Diagnostic[];
   report: ReportDiagnostic;
@@ -283,6 +285,8 @@ export function compileLocalWithParser(
       report('local.macro.conflict', { key: 'local.macro.conflict', params: { name: conflict } }, revision.range.start, revision.range.end);
       return withRecoveries({ ok: false, diagnostics }, recoveries);
     }
+  }
+  if (revision?.features?.includes('macros') || containsMacros(source, parsed.nodes, optionCheck.schemaByName)) {
     const expanded = expandLocalMacros(parsed.nodes, source, optionCheck.schemaByName,
       parsed.syntaxNodes ?? 0, optionCheck.maxSyntaxNodes, report);
     if (!expanded) return withRecoveries({ ok: false, diagnostics }, recoveries);
@@ -305,7 +309,8 @@ export function compileLocalWithParser(
 
   const graph = optionCheck.embedding === readEmbedding(undefined) ? services?.graph : undefined;
   graph?.configure(JSON.stringify([parsed.theme ?? 'default', !!macroExpansion]));
-  const context: ParsedCompile = { source, options, optionCheck, services: services && { ...services, graph }, parsed, sourceContext, diagnostics, report, recoveries, mark };
+  const context: ParsedCompile = { source, options, optionCheck, services: services && { ...services, graph }, parsed,
+    macroExpansion: !!macroExpansion, sourceContext, diagnostics, report, recoveries, mark };
   if (optionCheck.embedding.onUnsupported !== 'fallback') return compileParsedLocal(context)!;
 
   const baseDiagnostics = diagnostics.slice();
@@ -330,14 +335,14 @@ export function compileLocalWithParser(
 
 /** Return undefined when this pass found nodes to replace before compiling again. */
 function compileParsedLocal(
-  { source, options, optionCheck, services, parsed, sourceContext, diagnostics, report, recoveries, mark }: ParsedCompile,
+  { source, options, optionCheck, services, parsed, macroExpansion, sourceContext, diagnostics, report, recoveries, mark }: ParsedCompile,
   fallbacks?: ReadonlyMap<string, EmbeddingRejection>,
   rejected?: Map<string, EmbeddingRejection>,
 ): LocalCompileResult | undefined {
   const state: CompileState = {
     semantic: services?.semantic,
     graph: services?.graph,
-    macroExpansion: parsed.versionDeclaration?.features?.includes('macros'),
+    macroExpansion,
     display: services?.display,
     htmlFragment: services?.htmlFragment,
     plotMath: services?.plotMath,
@@ -488,7 +493,7 @@ function compileParsedLocal(
   const kernelMetadata = compileKernelMetadata(state, bindings);
   const usedDefinitions = componentDefinitionsFor(state);
   const nodes = processAuthorNodes ? stripDeclarationNodes(state.nodes) : state.nodes;
-  const macroConfigKey = parsed.versionDeclaration?.features?.includes('macros') ? sha256Utf16(JSON.stringify({
+  const macroConfigKey = macroExpansion ? sha256Utf16(JSON.stringify({
     registry: compilerComponentConfigKey(optionCheck),
     host: optionCheck.hostComponents,
     html: optionCheck.html,

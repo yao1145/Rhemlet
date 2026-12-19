@@ -186,11 +186,9 @@ Reactive MD 用于本地交互文档：作者写 Markdown、放置输入控件�
 
 ### 4.5 交互宏
 
-在文首写 `<!-- reactive-md: local-draft-4 + macros -->` 启用宏。宏定义写在文档顶层，调用可以写在定义之前。
+交互宏默认可用。在文档顶层用 `<macro>` 定义宏，用 `<use>` 调用。调用可以写在定义之前。
 
 ```markdown
-<!-- reactive-md: local-draft-4 + macros -->
-
 <use macro="count-card" title="西教室" start="{{ 2 }}" bind-count="west">
 <use macro="count-card" title="东教室" start="{{ 1 }}">
 

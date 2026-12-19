@@ -16,13 +16,15 @@
 
 行内代码、代码围栏、数学区域和按原文显示的未知标签示例都不是指令。在文档里展示这一行，不会为周围文档声明版本。
 
+当前修订默认支持 `<macro>` 和 `<use>`，可省略版本指令。未显式指定 `+ macros` 时，同名注册组件优先。
+
 编译行为：
 
 | 源码 | 结果 |
 | --- | --- |
 | 没有指令 | 按当前修订 `local-draft-4` 解析；不新增警告 |
 | `local-draft-4` | 正常解析 |
-| `local-draft-4 + macros` | 在支持宏且无同名注册组件的阅读器中启用 `<macro>` 和 `<use>` |
+| `local-draft-4 + macros` | 兼容旧文档。显式声明宏时，注册了同名组件会触发 `local.macro.conflict` |
 | `local-draft-1`、`local-draft-2` 或 `local-draft-3` | 以 `local.version.*` 诊断拒绝；先迁移 |
 | 未知、格式错误、重复或位置错误的指令 | 以 `local.version.*` 诊断拒绝 |
 

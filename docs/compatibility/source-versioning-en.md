@@ -16,13 +16,15 @@ The directive belongs to the document prologue, before the `<theme>` declaration
 
 Code spans and fences, math regions and inert fallback examples are not directives. Showing the line in documentation does not version the surrounding document.
 
+The current revision supports `<macro>` and `<use>` by default, with or without a version directive. A registered component takes precedence over the corresponding macro tag unless the source explicitly requests `+ macros`.
+
 Compilation behavior:
 
 | Source | Result |
 | --- | --- |
 | No directive | Parsed as the current revision `local-draft-4`; no new warning |
 | `local-draft-4` | Parsed normally |
-| `local-draft-4 + macros` | Enables `<macro>` and `<use>` with a compatible reader and component registry |
+| `local-draft-4 + macros` | Accepted for compatibility. An explicit macro declaration reports `local.macro.conflict` if a component uses either tag name |
 | `local-draft-1`, `local-draft-2` or `local-draft-3` | Rejected with a `local.version.*` diagnostic; migrate first |
 
 | Unknown, malformed, duplicate or misplaced directive | Rejected with a `local.version.*` diagnostic |

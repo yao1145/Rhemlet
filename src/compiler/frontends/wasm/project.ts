@@ -147,6 +147,7 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
   const inline = { ...options, isolated: !source.includes('[^'), labels: references?.labels };
   const header: Prologue = { reserved: 0 };
   let inHeader = true;
+  let hasMacroSyntax = false;
   const blocks: GreenBlock[] = [];
   let fragments: Map<GreenBlock, LoweringFragment> | undefined;
   let fragmentWork = 0;
@@ -487,7 +488,7 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
           break;
         }
         const schema = options.components.get(tag.name);
-        const macros = header.versionDeclaration?.features?.includes('macros');
+        if (!schema && (tag.name === 'macro' || tag.name === 'use')) hasMacroSyntax = true;
         if (tag.closing) {
           const frame = stack.pop();
           if (!frame || frame.name !== tag.name) return;
@@ -495,11 +496,11 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
             from: frame.from, to: from + tag.end, children: frame.children };
         } else if (tag.name === 'hr' && !schema && !Object.keys(tag.attrs).length) {
           node = { type: 'thematicBreak', from, to: from + tag.end, attrs: tag.attrs, lexical: true };
-        } else if (schema?.form === 'leaf' || macros && tag.name === 'use') {
+        } else if (schema?.form === 'leaf' || !schema && tag.name === 'use') {
           node = { ...componentKind(options, tag.name, 'leaf'), name: tag.name, attrs: tag.attrs, lexical: true, componentLeaf: true,
             from, to: from + tag.end, children: [] };
         } else if (!tag.selfClosing && (schema?.form === 'container' && schema.structure.rule !== 'raw-body'
-          || macros && tag.name === 'macro')) {
+          || !schema && tag.name === 'macro')) {
           if (stack.length >= 100) return;
           stack.push({ name: tag.name, attrs: tag.attrs, from, children: [] });
           continue;
@@ -531,13 +532,15 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
     // One-shot compilation never edits the block sequence. Gather counts,
     // lexical IDs and semantic facts during the one required lowering pass.
     const { reserved: _reserved, ...metadata } = header;
+    cold.hasMacroSyntax = hasMacroSyntax || header.versionDeclaration?.features?.includes('macros');
     const projected = flat.finish();
     if (staticTree && (projected.checkpointFacts.hasLegacyFence || projected.checkpointFacts.hasDisplayMath)) return;
     return { ...metadata, ...projected, diagnostics: [], hasSemanticNodes: !staticTree,
-      hasAuthorOrDeclarations: cold.hasAuthorOrDeclarations };
+      hasAuthorOrDeclarations: hasMacroSyntax || cold.hasAuthorOrDeclarations };
   }
   const tree = sequenceOf(blocks, block => block.width);
-  if (header.reserved || fragments) {
+  if (header.reserved || fragments || hasMacroSyntax) {
+    // Macro edits need the unexpanded tree for author analysis and scope changes.
     // The lexical scanner consumes one ID per dropped header token. Keep
     // metadata in the document edit path so an edit can invalidate the prefix.
     const { reserved, ...metadata } = header;

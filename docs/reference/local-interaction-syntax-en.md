@@ -188,11 +188,9 @@ The renderer displays failed-rule hints and associates them with the correspondi
 
 ### 4.5 Interaction macros
 
-Enable macro syntax in the source prologue with `<!-- reactive-md: local-draft-4 + macros -->`. Write definitions at document level. Calls can appear before their definitions.
+Interaction macros are available by default. Define a macro with `<macro>` at document level and call it with `<use>`. Calls can appear before their definitions.
 
 ```markdown
-<!-- reactive-md: local-draft-4 + macros -->
-
 <use macro="count-card" title="West room" start="{{ 2 }}" bind-count="west">
 <use macro="count-card" title="East room" start="{{ 1 }}">
 

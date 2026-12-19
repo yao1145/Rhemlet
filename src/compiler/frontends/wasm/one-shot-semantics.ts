@@ -37,7 +37,7 @@ export function evaluateOneShot(
   const ownsNodes = parsed.hasAuthorOrDeclarations === false;
   const runs = staticRuns(parsed.nodes);
   const active = runs ? { ...parsed, nodes: runs.members } : parsed;
-  if (parsed.versionDeclaration?.features?.includes('macros') && !cold.plan) hooks?.registerMacroFacts(active, cold);
+  if (cold.hasMacroSyntax && !cold.plan) hooks?.registerMacroFacts(active, cold);
   const result = compileLocalWithParser(source, undefined, options, () => active, {
     ...services, ownedCheckpointNodes: ownsNodes,
     plotMath: { kind: plotFormulaKind, gridSize: implicitGridSize, compile: compilePlotFormula },

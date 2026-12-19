@@ -1,3 +1,4 @@
+import { isMacroCall, isMacroDefinition } from '../../../local/parsing/macro-syntax';
 import { kernelSlotBindings, kernelValueBinding, type NormalizedComponent } from '../../../contracts/component-kernel';
 import { MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
 import { compileExpression } from '../../../local/evaluation/expression/compile';
@@ -160,7 +161,7 @@ export function expandLocalMacros(
       if (binding) writable.add(name);
     };
     walk(node.children ?? [], (child, top) => {
-      if (['macro', 'external', 'theme', 'css', 'javascript'].includes(child.name ?? '')
+      if (isMacroDefinition(child, schemas) || ['external', 'theme', 'css', 'javascript'].includes(child.name ?? '')
         || ['authorCss', 'authorJavaScript'].includes(child.type)) {
         fail('local.macro.definition', child, 'This declaration belongs at document level.');
       }
@@ -173,7 +174,7 @@ export function expandLocalMacros(
         }
         addLocal(child.attrs?.name ?? '', child, false);
       }
-      if (child.name === 'use') {
+      if (isMacroCall(child, schemas)) {
         calls.push(child);
         for (const [attr, target] of Object.entries(child.attrs ?? {})) {
           if (attr.startsWith('bind-')) addLocal(target, child, true);
@@ -318,8 +319,8 @@ export function expandLocalMacros(
   function expand(input: LocalNode[], scope?: Instance): LocalNode[] {
     const result: LocalNode[] = [];
     for (const node of input) {
-      if (node.name === 'macro' && node.type === 'component') continue;
-      if (node.name === 'use' && node.type === 'component') {
+      if (isMacroDefinition(node, schemas)) continue;
+      if (isMacroCall(node, schemas)) {
         result.push(...expandCall(node, scope ? scope.path + '.' + ++scope.next : 'm' + ++topUse, scope));
         continue;
       }
@@ -397,7 +398,7 @@ export function expandLocalMacros(
       if (!node.literalAttributes) for (const value of Object.values(node.attrs ?? {})) {
         if (value.includes(MACRO_SYMBOL_PREFIX)) template(value, node.range);
       }
-      if (node.name !== 'macro' || node.type !== 'component') return;
+      if (!isMacroDefinition(node, schemas)) return;
       if (!top) fail('local.macro.definition', node, 'Macro definitions belong at document level.');
       collectDefinition(node);
     });

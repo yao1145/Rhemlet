@@ -81,7 +81,7 @@ Length limits include the boundary value; larger inputs are rejected. Independen
 | --- | --- | --- |
 | Document source | 1,000,000 UTF-16 code units | Original source for one compilation |
 | Syntax nodes | Default 10,000 nodes | All constructions during one parse, including intermediate nodes; configurable per call |
-| Interactive macro definitions and signatures | 50 definitions per document, 20 parameters and 20 outputs per definition | Documents with `macros` enabled |
+| Interactive macro definitions and signatures | 50 definitions per document, 20 parameters and 20 outputs per definition | Documents that use interaction macros |
 | Interactive macro expansion | 200 instances per document, 8 levels per call chain | Includes nested calls. Syntax node and text budgets also apply to the expanded result |
 | Component nesting | 100 levels | Current component parse call chain |
 | Tag, attribute and binding names | 128 UTF-16 code units | Each name |
