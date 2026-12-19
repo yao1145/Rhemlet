@@ -1,4 +1,4 @@
-import type { SessionAssembly } from '../../../assemblies/session-assembly';
+import type { SessionAssembly } from '../../../local/configuration/session-assembly';
 import type { LocalOptionCheck } from '../../../local/configuration/options-core';
 import { DEFAULT_MAX_LOCAL_PARSE_WORK, MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
 import { inheritControlRevision, markControlRevision } from '../../../local/compilation/control-revision';

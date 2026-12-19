@@ -1,4 +1,4 @@
-import type { SessionAssembly } from '../../../assemblies/session-assembly';
+import type { SessionAssembly } from '../../../local/configuration/session-assembly';
 import type { CompilerReport } from '../../../local/compilation/backend';
 import { DEFAULT_MAX_LOCAL_SYNTAX_NODES, MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
 import { LocalParseCache } from '../../../local/parsing/parse-cache';

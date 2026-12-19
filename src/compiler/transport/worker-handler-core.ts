@@ -1,5 +1,5 @@
 import { withFinalStatus } from '../core/session/source-phase';
-import type { SessionAssembly } from '../../assemblies/session-assembly';
+import type { SessionAssembly } from '../../local/configuration/session-assembly';
 import { cacheAuthorAnalysis, translateAuthorAnalysis, compactProsePatch } from './author-translation';
 import type { AuthorAnalysis } from '../../local/source/authoring';
 import type {

@@ -22,7 +22,7 @@ A verified run also produces `release-package/`: the tested engine tarball, `pac
 
 Mafs 0.21 imports a default hook from `use-resize-observer@^9`; 9.1.0 declares React peers through 18. Upstream 10.0.0 supports React 19 but uses a named export. `scripts/mafs-resize` is a private build-only adapter. Recheck and remove it when upgrading Mafs. The engine bundles the plot code. A separate production install with `--omit=dev` verifies one React instance, no installed adapter and real pointer tracking across width changes.
 
-2048, Tetris, the sci-fi theme and the discount selector come from the engine commit's `examples/`. They declare only the exact tested engine version. No historical archive is patched. Both games must also pass interactive, static, SSR and offline tests.
+2048, Tetris, the sci-fi theme and the discount selector come from the engine commit's `examples/`. Their `peerDependencies` declare a semver range satisfied by the tested engine version. No historical archive is patched. Both games must also pass interactive, static, SSR and offline tests.
 
 ## Independent P4 consumers
 

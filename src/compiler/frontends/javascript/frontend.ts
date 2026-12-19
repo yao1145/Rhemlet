@@ -1,4 +1,4 @@
-import type { SessionAssembly } from '../../../assemblies/session-assembly';
+import type { SessionAssembly } from '../../../local/configuration/session-assembly';
 import { LocalParseCache } from '../../../local/parsing/parse-cache';
 import { SharedCompileSession } from '../../core/session/compile-session';
 import type { CompilerFrontend } from '../../core/session/compiler';

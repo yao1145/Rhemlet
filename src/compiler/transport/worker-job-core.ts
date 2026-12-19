@@ -5,7 +5,7 @@ import type { AuthorAnalysis } from '../../local/source/authoring';
 import { analyzeCheckedSource } from '../../local/source/authoring-analysis';
 import { MAX_LOCAL_HOST_COMPONENTS, MAX_LOCAL_HOST_ENUM_VALUES } from '../../contracts/limits';
 import { LOCAL_HTML_FLAGS } from '../../local/configuration/options-core';
-import type { SessionAssembly } from '../../assemblies/session-assembly';
+import type { SessionAssembly } from '../../local/configuration/session-assembly';
 import { readEmbedding } from '../../local/configuration/embedding';
 import type { LocalIncrementalStats } from '../core/session/worker-session';
 

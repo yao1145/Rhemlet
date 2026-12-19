@@ -49,7 +49,10 @@ function fixture(name) {
   const metadata = JSON.parse(unpack(archive, 'package.json'));
   assert.equal(metadata.name, name);
   assert.equal(metadata.private, true);
-  assert.equal(metadata.peerDependencies[engine.name], engine.version);
+  const enginePeer = metadata.peerDependencies?.[engine.name];
+  assert.ok(typeof enginePeer === 'string' && enginePeer.trim().length > 0, name + ' missing peerDependencies.' + engine.name);
+  assert.ok(localVersionSatisfies(engine.version, enginePeer),
+    name + ' peerDependencies.' + engine.name + ' (' + enginePeer + ') does not satisfy ' + engine.version);
   const entries = name === 'reactive-md-discount-selector' ? ['.', './react'] : ['.', './styles.css'];
   return candidate(archive, name, metadata.version, entries);
 }

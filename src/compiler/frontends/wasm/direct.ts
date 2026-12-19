@@ -9,6 +9,8 @@ import type { SinglePassDefaults } from '../../core/session/compiler';
 import { freezeManifest } from './preset';
 import { publishDependencyIndex } from '../../core/publication/dependency-index';
 
+declare const __RMD_DEFAULT_COMPONENT_KEY__: string | undefined;
+
 export type DirectProfile = {
   reserved: string[];
   valueRules: LocalDocumentKernel['valueRules'];
@@ -83,9 +85,11 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
   const key = options.componentConfigKey;
   const reserved = new Set(profile.reserved);
   function compile(source: string, parsed: ParsedLocal, cold: ColdSyntaxFacts): LocalCompileResult | undefined {
-    // Verify against the same default registry revision as the differential
-    // suite. A changed component contract must be audited before opting in.
-    if (key !== 'rmd-f3aa0bd287bdbdfe' || parsed.versionDeclaration || parsed.theme ||
+    // Verify against the build-time default registry key. Fail closed when
+    // unset (e.g. watch builds) or mismatched so changed component contracts
+    // fall back to the general semantic compiler.
+    if (typeof __RMD_DEFAULT_COMPONENT_KEY__ !== 'string' || key !== __RMD_DEFAULT_COMPONENT_KEY__
+        || parsed.versionDeclaration || parsed.theme ||
         parsed.hasAuthorOrDeclarations !== false ||
         parsed.diagnostics.length || parsed.checkpointFacts?.hasLegacyFence || parsed.checkpointFacts?.hasElse) return;
     const used = new Set<string>();

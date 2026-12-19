@@ -3,7 +3,7 @@ import type { LocalCompileOptions, LocalCompileResult, SourceRange } from '../..
 import { compileLocalCore, invalidOptionsResult } from './compiler-core';
 import { compileTraceStatus } from '../diagnostics/compile-status';
 import { createLocalTraceId, emitLocalDiagnostic, emitLocalTrace } from '../../../local/observability-core';
-import type { SessionAssembly } from '../../../assemblies/session-assembly';
+import type { SessionAssembly } from '../../../local/configuration/session-assembly';
 import type { ParsedLocal } from '../syntax/document-parser';
 import type { LocalCompilerCoreServices, LocalTrackedSemanticService, SemanticCacheStats } from './compiler-services';
 import type { InlinePlanLookup } from '../../../local/parsing/fast-markdown';

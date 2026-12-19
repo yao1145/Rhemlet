@@ -1,4 +1,4 @@
-import type { SessionAssembly } from '../../../assemblies/session-assembly';
+import type { SessionAssembly } from '../../../local/configuration/session-assembly';
 import { compileTracked, type LocalCompilerServices } from '../semantics/tracked';
 import { normalizeSourceRanges, type ParsedLocal } from '../syntax/document-parser';
 import { MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';

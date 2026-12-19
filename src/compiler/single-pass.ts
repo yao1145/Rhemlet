@@ -1,4 +1,4 @@
-import type { SessionAssembly } from '../assemblies/session-assembly';
+import type { SessionAssembly } from '../local/configuration/session-assembly';
 import type { LocalCompileOptions } from '../local/types';
 import { compileLocalCore } from './core/semantics/compiler-core';
 import { MINIMAL_CHECKS, toCompileResult } from './result';

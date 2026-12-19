@@ -147,7 +147,11 @@ await build({
 await build({
   configFile: false,
   publicDir: false,
-  define: { __RMD_V3_DEFAULTS__: JSON.stringify(payload), __RMD_V3_PROFILE__: JSON.stringify(JSON.stringify(profile)) },
+  define: {
+    __RMD_V3_DEFAULTS__: JSON.stringify(payload),
+    __RMD_V3_PROFILE__: JSON.stringify(JSON.stringify(profile)),
+    __RMD_DEFAULT_COMPONENT_KEY__: JSON.stringify(defaults.componentConfigKey),
+  },
   plugins: [{
     name: 'v3-session-entry',
     enforce: 'pre',

@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const args = process.argv.slice(2);
 const prepare = args[0] === '--prepare';
@@ -163,12 +164,16 @@ copyFileSync(enginePkg.file, join(staging, basename(enginePkg.file)));
 write(join(staging, 'package.json'), { private: true, type: 'module',
   dependencies: { 'reactive-md': 'file:' + basename(enginePkg.file) } });
 install(staging, 'fixture-sdk', { lock: true, production: true });
+const { localVersionSatisfies } = await import(pathToFileURL(join(engine, 'dist-library/reactive-md-sdk.js')).href);
 const fixtures = ['game-2048-package', 'tetris-package', 'sci-fi-theme', 'p4-discount-selector'].map(example => {
   const dir = join(staging, example);
   cpSync(join(engine, 'examples', example), dir, { recursive: true });
   const pkg = read(join(dir, 'package.json'));
   assert.equal(pkg.private, true);
-  assert.equal(pkg.peerDependencies['reactive-md'], enginePkg.version);
+  const enginePeer = pkg.peerDependencies?.['reactive-md'];
+  assert.ok(typeof enginePeer === 'string' && enginePeer.trim().length > 0, example + ' missing peerDependencies.reactive-md');
+  assert.ok(localVersionSatisfies(enginePkg.version, enginePeer),
+    example + ' peerDependencies.reactive-md (' + enginePeer + ') does not satisfy ' + enginePkg.version);
   if (example === 'sci-fi-theme') task(dir, 'typecheck');
   else if (example === 'p4-discount-selector') task(dir, 'check');
   else task(dir, prepare ? 'build' : 'test');

@@ -1,5 +1,5 @@
 import { declarationOptions } from '../../sdk/document-expressions';
-import type { SessionAssembly } from '../../assemblies/session-assembly';
+import type { SessionAssembly } from './session-assembly';
 import type { LocalCompileOptions } from '../types';
 
 /** Copy only validated, serializable compile semantics into a portable payload. */

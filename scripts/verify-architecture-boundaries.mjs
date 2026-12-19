@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveConfig } from 'vite';
 import { moduleDependencies } from './module-specifiers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -54,12 +55,9 @@ const rules = [
       compiler: [
         'src/local/index.ts',
         'src/local/compilation/compiler.ts',
-        'src/local/compilation/dependencies.ts',
         'src/local/compilation/dispatch.ts',
-        'src/local/evaluation/computations.ts',
         'src/local/parsing/parser.ts',
         'src/local/parsing/parse-cache.ts',
-        'src/local/runtime/runtime-pool.ts',
         'src/local/source/authoring.ts',
         'src/local/source/authoring-analysis.ts',
         'src/local/transport/worker-pool.ts',
@@ -67,9 +65,7 @@ const rules = [
       assemblies: [
         'src/local/index.ts',
         'src/local/configuration/portable-options.ts',
-        'src/local/configuration/portable-options-core.ts',
         'src/local/parsing/parse-session.ts',
-        'src/local/parsing/parse-cache.ts',
         'src/local/parsing/parser.ts',
         'src/local/runtime/retention.ts',
         'src/local/runtime/runtime.ts',
@@ -86,24 +82,15 @@ const rules = [
       assemblies: [
         'src/compiler/session.ts',
         'src/compiler/index.ts',
-        'src/compiler/single-pass.ts',
         'src/compiler/standard.ts',
         'src/compiler/frontends/wasm/sdk-one-shot.ts',
-        'src/compiler/core/session/compiler.ts',
-        'src/compiler/core/session/recovery.ts',
         'src/compiler/core/session/streaming.ts',
-        'src/compiler/core/semantics/tracked.ts',
-        'src/compiler/dispatch/session.ts',
         'src/compiler/dispatch/wasm-session.ts',
-        'src/compiler/frontends/javascript/frontend.ts',
         'src/compiler/frontends/javascript/compiler.ts',
-        'src/compiler/frontends/wasm/session.ts',
         'src/compiler/frontends/wasm/index.ts',
         'src/compiler/core/semantics/document-compile.ts',
         'src/compiler/transport/worker-job.ts',
-        'src/compiler/transport/worker-job-core.ts',
         'src/compiler/transport/worker-handler.ts',
-        'src/compiler/transport/worker-handler-core.ts',
       ],
       presets: ['src/compiler/standard.ts'],
     },
@@ -221,5 +208,136 @@ verifyCompilerLayer('core', ['core']);
 verifyCompilerLayer('frontends/javascript', ['core', 'frontends/javascript']);
 verifyCompilerLayer('frontends/wasm', ['core', 'frontends/wasm']);
 verifyCompilerLayer('dispatch', ['core', 'frontends', 'dispatch']);
+
+/**
+ * Keep `tsconfig.json` `compilerOptions.paths` aligned with `package.json`
+ * `exports` and the real Vite build entries so in-repo typechecking resolves
+ * the same modules consumers get from the published package.
+ */
+async function verifyExportPaths() {
+  const nonModuleExports = new Set([
+    './compiler/v3.wasm',
+    './presets/default/packs/css/controls.css',
+    './presets/default/packs/css/layout.css',
+    './presets/default/packs/css/data.css',
+    './presets/default/packs/css/visuals.css',
+    './presets/default/packs/css/resources/*.css',
+    './styles.css',
+    './styles/minimal.css',
+    './screen.css',
+    './print.css',
+    './package.json',
+    './notices',
+    './assets/standalone.js',
+  ]);
+  const virtualExports = new Set([
+    './presets/default/packs/react/component/*',
+    './plugins/standard/component/*',
+    './presets/default/packs/styles',
+  ]);
+  const cssWrapperExceptions = {
+    './react': {
+      importSource: './src/react/library.ts',
+      typesSource: './src/react/index.ts',
+      reexport: './index',
+    },
+  };
+  const deprecatedPackAliases = {
+    './presets/default/packs/react/controls': 'controls',
+    './presets/default/packs/react/layout': 'layout',
+    './presets/default/packs/react/data': 'data',
+    './presets/default/packs/react/visuals': 'visuals',
+  };
+
+  const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+  const tsconfig = JSON.parse(await readFile(path.join(root, 'tsconfig.json'), 'utf8'));
+  const paths = tsconfig.compilerOptions?.paths ?? {};
+  const toPosix = (value) => value.replaceAll('\\', '/');
+  const exportToAlias = (subpath) => subpath === '.' ? 'reactive-md' : `reactive-md${subpath.slice(1)}`;
+  const aliasToExport = (alias) => alias === 'reactive-md' ? '.' : `.${alias.slice('reactive-md'.length)}`;
+
+  const viteEntryByOutput = new Map();
+  for (const configFile of ['vite.lib.config.ts', 'vite.build.config.ts']) {
+    const resolved = await resolveConfig(
+      { root, configFile: path.join(root, configFile), logLevel: 'silent' },
+      'build',
+    );
+    const entry = resolved.build?.lib?.entry;
+    assert.ok(entry && typeof entry === 'object' && !Array.isArray(entry), `${configFile} must define a lib.entry object`);
+    for (const [name, sourceFile] of Object.entries(entry)) {
+      const output = `./dist-library/${name}.js`;
+      assert.ok(!viteEntryByOutput.has(output), `Duplicate Vite library entry output: ${output}`);
+      viteEntryByOutput.set(output, './' + toPosix(path.relative(root, sourceFile)));
+    }
+  }
+
+  const expectedAliases = new Set();
+  for (const [subpath, target] of Object.entries(pkg.exports)) {
+    const alias = exportToAlias(subpath);
+    if (nonModuleExports.has(subpath)) {
+      assert.equal(typeof target, 'string', `Excluded non-module export ${subpath} must map to a string asset path`);
+      assert.ok(!Object.hasOwn(paths, alias), `Non-module export ${subpath} must not have a tsconfig path (${alias})`);
+      continue;
+    }
+    if (virtualExports.has(subpath)) {
+      assert.ok(!Object.hasOwn(paths, alias), `Virtual build-time export ${subpath} must not have a tsconfig path (${alias})`);
+      continue;
+    }
+    expectedAliases.add(alias);
+    assert.ok(target && typeof target === 'object', `Export ${subpath} must be a conditional object or listed in nonModuleExports`);
+    assert.ok(Object.hasOwn(paths, alias), `Missing tsconfig.json path mapping for package export ${subpath} (${alias})`);
+    const mapped = paths[alias];
+    assert.ok(Array.isArray(mapped) && mapped.length === 1 && typeof mapped[0] === 'string',
+      `tsconfig.json path ${alias} must map to a single source file string`);
+    const tsSource = mapped[0];
+    const absoluteSource = path.resolve(root, tsSource);
+    const fileStat = await stat(absoluteSource).catch(() => null);
+    assert.ok(fileStat?.isFile(), `tsconfig.json path ${alias} points to missing file: ${tsSource}`);
+
+    assert.equal(typeof target.types, 'string', `Export ${subpath} must declare a types entry`);
+    assert.ok(target.types.startsWith('./dist-library/types/') && target.types.endsWith('.d.ts'),
+      `Unexpected types output for ${subpath}: ${target.types}`);
+
+    if (!target.import) {
+      // Type-only export (e.g. ./vite/client).
+      const expectedSource = './src/' + target.types.slice('./dist-library/types/'.length);
+      assert.equal(tsSource, expectedSource,
+        `Type-only export ${subpath}: tsconfig path ${tsSource} does not match ${expectedSource}`);
+      continue;
+    }
+
+    const viteSource = viteEntryByOutput.get(target.import);
+    assert.ok(viteSource, `Export ${subpath} import target ${target.import} has no entry in vite.lib.config.ts or vite.build.config.ts`);
+
+    const exception = cssWrapperExceptions[subpath];
+    if (exception) {
+      assert.equal(viteSource, exception.importSource, `Export ${subpath} Vite entry changed from ${exception.importSource} to ${viteSource}`);
+      assert.equal(tsSource, exception.typesSource, `Export ${subpath} tsconfig path must be ${exception.typesSource}, got ${tsSource}`);
+      const wrapperSource = await readFile(path.resolve(root, viteSource), 'utf8');
+      assert.ok(wrapperSource.includes(`export * from '${exception.reexport}';`),
+        `CSS wrapper ${viteSource} must re-export '${exception.reexport}'`);
+    } else {
+      assert.equal(tsSource, viteSource,
+        `Export ${subpath}: tsconfig path ${tsSource} does not match Vite entry ${viteSource}`);
+    }
+
+    const deprecatedPack = deprecatedPackAliases[subpath];
+    const expectedTypes = deprecatedPack
+      ? `./dist-library/types/components/packs/deprecated-${deprecatedPack}.d.ts`
+      : './dist-library/types/' + tsSource.replace(/^\.\/src\//, '').replace(/\.tsx?$/, '.d.ts');
+    assert.equal(target.types, expectedTypes,
+      `Export ${subpath}: package.json types ${target.types} does not match expected ${expectedTypes} for ${tsSource}`);
+  }
+
+  for (const alias of Object.keys(paths)) {
+    assert.ok(alias === 'reactive-md' || alias.startsWith('reactive-md/'),
+      `Unexpected tsconfig.json path alias outside package scope: ${alias}`);
+    const subpath = aliasToExport(alias);
+    assert.ok(expectedAliases.has(alias),
+      `Stale tsconfig.json path alias ${alias} has no matching code/type export in package.json (${subpath})`);
+  }
+}
+
+await verifyExportPaths();
 
 console.log('Architecture dependency boundaries are valid.');

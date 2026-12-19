@@ -22,7 +22,7 @@ node scripts/verify-release-matrix.mjs . ../ReactiveMD-Editor ../ReactiveMD-Demo
 
 Mafs 0.21 的默认导入要求 `use-resize-observer@^9`，其中 9.1.0 的 React peer 只到 18。官方 10.0.0 支持 React 19，但改为具名导出。`scripts/mafs-resize` 是仅供构建使用的私有导入适配器。升级 Mafs 后应重新核查并移除它。引擎将图表实现打进产物；独立的生产安装使用 `--omit=dev`，检查 React 实例唯一、不安装桥接包，并实际测试宽窄切换与指针跟踪。
 
-2048、Tetris、科幻主题和折扣选择器来自本次引擎提交的 `examples/`。新版私有包只声明本次受测的引擎版本，旧包不改写。游戏还须通过交互、静态、SSR 与离线测试。
+2048、Tetris、科幻主题和折扣选择器来自本次引擎提交的 `examples/`。新版私有包的 `peerDependencies` 声明兼容本次受测引擎版本的 semver 范围，旧包不改写。游戏还须通过交互、静态、SSR 与离线测试。
 
 ## P4 独立消费项目
 
