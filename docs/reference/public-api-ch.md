@@ -216,7 +216,22 @@ React 接口完全相同，但不导入 `styles.css`。宿主自行注入样式�
 
 ### `reactive-md/react/minimal`
 
-面向交互文档的精简开箱即用入口，基于 19 个组件的精简预设，内置 `gfm`、KaTeX `math`（含 mhchem）、同步 `highlight`（lowlight 与 highlight.js）以及 `JavaScriptSession`。其静态依赖图排除 `html`、`planner`、内嵌 `compiler-v3` Wasm 与其余 30 个默认组件 manifest，原生 HTML 按转义文本安全回退；`LocalReactiveDocument` 始终运行 JS 会话（忽略 `compilerBackend`）。这里的 `createReactHost()` 与 `createReactConfig()` 搭配 `reactive-md/presets/minimal` 和 `reactive-md/styles/minimal.css`。
+Minimal 内置 19 个组件、GFM、KaTeX（含 mhchem）和同步代码高亮。直接导出的 `LocalReactiveDocument` 固定使用 JS 会话，原生 HTML 按转义文本显示。`createReactHost()` 和 `createReactConfig()` 使用精简预设。
+
+通过 `createRMD()` 在精简预设上按需安装 Lite 插件。以下示例启用原生 HTML、Lezer 分块规划和 Rust/Wasm V3。三项相互独立，只需导入和注册所需的插件。
+
+```tsx
+import { createRMD } from 'reactive-md/react/minimal';
+import { html } from 'reactive-md/plugins/html';
+import { planner } from 'reactive-md/plugins/planner';
+import { compilerV3 } from 'reactive-md/plugins/compiler-v3';
+import 'reactive-md/styles/minimal.css';
+
+const rmd = createRMD({ plugins: [html, planner, compilerV3] });
+export const Preview = ({ source }: { source: string }) => <rmd.Document source={source} />;
+```
+
+`rmd.Document`、`rmd.DocumentView`、`rmd.compile()` 和 `rmd.createSession()` 共享实例配置。安装 V3 后可在 `rmd.Document` 上用 `compilerBackend="v2"` 指定 JS，外置 Wasm 可选用 `compilerV3WithModule`。扩展 HTML 仍需宿主授权。重复注册内置的 `gfm`、`math` 或 `highlight` 会抛出错误。
 
 ### `reactive-md/react/server`
 

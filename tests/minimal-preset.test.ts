@@ -14,10 +14,55 @@ import chart from '../src/components/plugins/chart';
 import plot from '../src/components/plugins/plot';
 import diagram from '../src/components/plugins/diagram';
 import gallery from '../src/components/plugins/gallery';
-import { createReactHost, LocalReactiveDocument } from '../src/react/minimal';
+import { createReactHost, createRMD, LocalReactiveDocument } from '../src/react/minimal';
+import { compilerV3 } from '../src/plugins/compiler-v3';
+import { compilerV3WithModule } from '../src/plugins/compiler-v3-external';
+import { gfm } from '../src/plugins/gfm';
+import { html } from '../src/plugins/html';
+import { planner } from '../src/plugins/planner';
 import { createLocalConfig } from '../src/sdk/config';
 
 describe('minimal and optional official presets', () => {
+  it.each([
+    [], [html], [planner], [html, planner],
+    [compilerV3], [html, compilerV3], [planner, compilerV3], [html, planner, compilerV3],
+  ].map(plugins => ({ plugins, names: plugins.map(plugin => plugin.engine).join('+') || 'defaults' })))(
+    'extends Minimal with $names', ({ plugins }) => {
+      const app = createRMD({ plugins });
+      expect(app.config.key).toBe(createReactHost().config.key);
+      expect(app.views).toMatchObject({ gfm: { engine: 'gfm' }, math: { engine: 'math' }, highlight: { engine: 'highlight' } });
+      expect(app.views.planner?.scan).toBe(plugins.includes(planner) ? planner.scan : undefined);
+      const session = app.createSession();
+      try {
+        const result = session.compile('<slider bind="n" label="Count" initial="2">\n\n~~Old~~ {{ n * 3 }}');
+        expect(result.ok).toBe(true);
+        expect(result.diagnostics).toEqual([]);
+        expect(session.stats.backend).toBe(plugins.includes(compilerV3) ? 'v3' : 'v2');
+      } finally {
+        session.dispose();
+      }
+      const markup = renderToStaticMarkup(createElement(app.Document, {
+        source: '<dl><dt>Term</dt><dd>Definition</dd></dl>',
+        compileOptions: { enableExtendedHtml: true },
+      }));
+      expect(markup).toContain(plugins.includes(html) ? 'data-extended-html="direct"' : '&lt;dl&gt;');
+    },
+  );
+
+  it('isolates extensions and applies Lite plugin validation and Wasm fallback', () => {
+    const extended = createRMD({ plugins: [navigation, compilerV3WithModule(null)] });
+    expect(extended.config.registry.some(item => item.name === 'tabs')).toBe(true);
+    expect(createRMD().config.registry).toHaveLength(19);
+    expect(() => createRMD({ plugins: [gfm] })).toThrow(/Duplicate/);
+    const session = extended.createSession();
+    try {
+      expect(session.compile('Hello').ok).toBe(true);
+      expect(session.stats).toMatchObject({ backend: 'v2', fallbackReason: 'wasm-load' });
+    } finally {
+      session.dispose();
+    }
+  });
+
   it('registers exactly the agreed core tags and preserves source for an unmounted tag', () => {
     const host = createReactHost();
     const expected = ['input', 'textarea', 'number', 'slider', 'toggle', 'date', 'select', 'option',

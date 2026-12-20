@@ -216,7 +216,22 @@ The payload contains source offsets and a table of token classes, not HTML. The 
 
 ### `reactive-md/react/minimal`
 
-A streamlined batteries-included entry built on the 19-component minimal preset with `gfm`, KaTeX `math` (including mhchem), synchronous `highlight` (lowlight and highlight.js), and `JavaScriptSession`. It excludes `html`, `planner`, embedded `compiler-v3` Wasm, and the other 30 default component manifests from its static dependency graph. Native HTML falls back safely as escaped text, and `LocalReactiveDocument` always runs the JS session (ignoring `compilerBackend`). `createReactHost()` and `createReactConfig()` here pair with `reactive-md/presets/minimal` and `reactive-md/styles/minimal.css`.
+Minimal includes 19 components, GFM, KaTeX with mhchem, and synchronous code highlighting. The directly exported `LocalReactiveDocument` uses JS sessions and displays native HTML as escaped text. `createReactHost()` and `createReactConfig()` use the minimal preset.
+
+Use `createRMD()` to add Lite plugins to the minimal preset. This example enables native HTML, Lezer block planning, and Rust/Wasm V3. Each is independent, so import and register only the plugins you need.
+
+```tsx
+import { createRMD } from 'reactive-md/react/minimal';
+import { html } from 'reactive-md/plugins/html';
+import { planner } from 'reactive-md/plugins/planner';
+import { compilerV3 } from 'reactive-md/plugins/compiler-v3';
+import 'reactive-md/styles/minimal.css';
+
+const rmd = createRMD({ plugins: [html, planner, compilerV3] });
+export const Preview = ({ source }: { source: string }) => <rmd.Document source={source} />;
+```
+
+`rmd.Document`, `rmd.DocumentView`, `rmd.compile()`, and `rmd.createSession()` share the instance configuration. With V3 installed, set `compilerBackend="v2"` on `rmd.Document` to select JS. Use `compilerV3WithModule` for external Wasm. Extended HTML still requires host permission. Registering a built-in plugin (`gfm`, `math`, or `highlight`) twice throws an error.
 
 ### `reactive-md/react/server`
 

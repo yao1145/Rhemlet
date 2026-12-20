@@ -108,6 +108,9 @@ for (const [entry, factory] of [['reactive-md/lite', 'createRMD'], ['reactive-md
   const entry = 'reactive-md/react/minimal';
   const published = verifyStaticGraph(entry, ['gfm', 'math', 'highlight']);
   const bundled = await measureApplication(entry, undefined, ['LocalReactiveDocument', 'LocalDocumentView', 'createReactHost']);
+  const factory = await measureApplication(entry, 'createRMD');
   console.log(entry + ' gzip — published ESM ' + kib(published) + ', production bundle ' + kib(bundled));
   assert.ok(bundled <= 545 * 1024, entry + ' exceeded the 545 KiB gzip production budget');
+  console.log(entry + ' createRMD() gzip — production bundle ' + kib(factory));
+  assert.ok(factory <= 545 * 1024, entry + ' createRMD() exceeded the 545 KiB gzip production budget');
 }
