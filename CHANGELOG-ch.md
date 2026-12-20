@@ -2,6 +2,10 @@
 
 **中文** · [English](CHANGELOG.md)
 
+## 0.12.0
+
+将引擎插件化为 Lite、Standard (minimal) 与 Standard (default) 三种装配，新增类型化数据集、记录变换、CSV/JSON 数据集导入与默认启用的交互宏，并通过编译器与适配器加固降低启动和包体积开销。配套编辑器为 0.5.0。详见[发布说明](docs/releases/release-0.12.0-ch.md)。
+
 ## 0.11.3
 
 在局部语法回退时保留 Rust 块记录，有序图解不再加载 ELK，并减少 React 首次渲染与文档投影工作。配套编辑器为 0.4.2。详见[发布说明](docs/releases/release-0.11.3-ch.md)。

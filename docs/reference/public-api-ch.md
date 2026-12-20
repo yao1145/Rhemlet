@@ -8,8 +8,8 @@
 
 | 包 | 版本 | 职责 |
 | --- | --- | --- |
-| `reactive-md` | `0.11.3` | 编译器、运行时、作者服务、SDK、React 与 SSR 渲染、导出、构建适配 |
-| `reactive-md-editor` | `0.4.2` | CodeMirror 6 源码编辑器、工具栏、编辑器侧导航 |
+| `reactive-md` | `0.12.0` | 编译器、运行时、作者服务、SDK、React 与 SSR 渲染、导出、构建适配 |
+| `reactive-md-editor` | `0.5.0` | CodeMirror 6 源码编辑器、工具栏、编辑器侧导航 |
 | `reactive-md-demo` | 私有 | 站点、示例与部署，不提供对外接口 |
 
 引擎只提供 ESM 入口，Node 侧要求 Node.js 22.12 或更新版本。React 19 与 Vite 8 都是可选 peer，各自只服务一部分入口。
@@ -607,9 +607,9 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 | `ReactiveMarkdownEditor`（别名 `ReactiveMarkdownCodeEditor`） | 受控的 CodeMirror 6 源码编辑器 |
 | `ReactiveMarkdownEditorHandle` | `focus`、`selectRange`、`getSelection`、`getSource`、`getEditorElement`、`getVisibleRanges`、`insertText`、`undo`、`redo` |
 | `MobileDocBar` | 窄屏文档栏 |
-| 类型 | `EditorAuthorAnalysis`、`EditorTransaction`、`SourceChange`、`EditorEdit`、`EditorSelection`、`EditorViewMode`、`EditorComponentMode`、`EditorTheme`、`EditorLocale`、`EditorSurface` |
+| 类型 | `EditorAuthorAnalysis`、`EditorTransaction`、`SourceChange`、`EditorEdit`、`EditorSelection`、`EditorImageInsertRequest`、`EditorViewMode`、`EditorComponentMode`、`EditorTheme`、`EditorLocale`、`EditorSurface` |
 
-组件是受控组件，`value` 与 `onChange` 必填。它只渲染源码，不编译预览。属性包括 `locale`、`theme`、`preview`、`viewMode`、`height`、`readOnly`、`disabled`、`documentKey`、`diagnostics`、`document`、`toolbar`、`authoring`、`onExport`、`analysis`、`onTransaction`、`createAnalysisWorker`。
+组件是受控组件，`value` 与 `onChange` 必填。它只渲染源码，不编译预览。属性包括 `locale`、`theme`、`preview`、`viewMode`、`height`、`readOnly`、`disabled`、`documentKey`、`diagnostics`、`document`、`toolbar`、`authoring`、`onExport`、`analysis`、`onTransaction`、`onInsertImage`、`onSelectionChange`、`createAnalysisWorker`。
 
 ### `reactive-md-editor/codemirror`
 
@@ -627,7 +627,7 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 
 | 常量 | 值 | 作用范围 |
 | --- | --- | --- |
-| 包版本 | `0.11.3` | 引擎发布 |
+| 包版本 | `0.12.0` | 引擎发布 |
 | SDK 契约 | `0.7.0`（`LOCAL_SDK_VERSION`） | 组件、预设与配置清单 |
 | 语法修订 | `local-draft-4`（`LOCAL_SYNTAX_VERSION`） | 文档源码 |
 | 状态文件 | `reactive-md-state/v1`（`LOCAL_STATE_FORMAT`） | 导出的参数 |
@@ -641,7 +641,7 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 | 诊断报告 | `reactive-md-diagnostic/v1` | 诊断报告的格式版本 |
 | 组件协议 | `reactive-md-component/v1`、`component-protocol-3` | 组件贡献 |
 | 主题协议 | `reactive-md-theme-1` | 文档主题 |
-| 编辑器包 | `0.4.2` | 编辑器发布，peer `reactive-md: ^0.11.3` |
+| 编辑器包 | `0.5.0` | 编辑器发布，peer `reactive-md: ^0.12.0` |
 
 每个常量独立演进：一次包发布可以引入新的 HTML 信封而不动语法修订，新的主题协议也不会改变 SDK 契约。
 

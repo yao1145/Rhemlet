@@ -195,17 +195,17 @@ Reactive MD requires Node.js 22.12 or newer and ships only ESM entries:
 npm install reactive-md
 ```
 
-The 0.11.3 stable release uses the `latest` channel. Pin the version if your project requires it.
+The 0.12.0 stable release uses the `latest` channel and pairs with `reactive-md-editor@0.5.0` (engine peer `^0.12.0`). Pin the version if your project requires it.
 
 ```sh
 npm install reactive-md
 # or pin the version
-npm install reactive-md@0.11.3
+npm install reactive-md@0.12.0
 ```
 
-Read the [0.11.3 release notes](docs/releases/release-0.11.3-en.md), the [compatibility guide](docs/compatibility/compatibility-en.md) and the [support matrix](docs/compatibility/support-matrix-en.md) before upgrading.
+Read the [0.12.0 release notes](docs/releases/release-0.12.0-en.md), the [compatibility guide](docs/compatibility/compatibility-en.md) and the [support matrix](docs/compatibility/support-matrix-en.md) before upgrading.
 
-0.11.3 is a patch for 0.11.2. Upgrading from 0.11.1 or earlier? Read the [0.11.2 release notes](docs/releases/release-0.11.2-en.md).
+0.12.0 is a minor release after 0.11.3 and changes the `reactive-md/react/minimal` defaults. Read the [0.12.0 release notes](docs/releases/release-0.12.0-en.md) for the upgrade details and the [0.11.3 release notes](docs/releases/release-0.11.3-en.md) for the previous release.
 
 ### Upgrade to 0.8.0
 
@@ -237,6 +237,15 @@ See [Local mode integration](docs/integration/local-integration-en.md) for the f
 
 ## Choose an entry point by task
 
+| Need | Entry | What it gives you |
+| --- | --- | --- |
+| Full out-of-box default | `reactive-md/react` | Standard assembly: 49 components, the full language and React rendering |
+| Common interactive documents | `reactive-md/react/minimal` | 19 components with GFM, KaTeX and code highlighting, in a smaller bundle |
+| Custom capabilities and size control | `reactive-md/lite` | `createRMD()` with an empty registry and opt-in engine and component plugins |
+| Custom pure compiler | `reactive-md/lite/compiler` | `createRMDCompiler()` without React |
+
+`reactive-md/react/minimal` defaults to JS sessions, ignores `compilerBackend`, and displays native HTML as escaped text. Add `html`, `planner` or `compiler-v3` plugins through `createRMD` from `reactive-md/react/minimal` for full HTML or V3, or use `reactive-md/react` for Standard. Legacy entries `reactive-md/compiler`, `reactive-md/compiler/standard`, `reactive-md/react/packed` and `reactive-md/presets/default/packs/react/*` are deprecated and keep `@deprecated` markers; the detailed table below lists the full entry surface.
+
 **Compiler selection in this checkout.** The synchronous SDK tries the bundled Rust/Wasm front end, then replays the same source in JavaScript if Wasm cannot run. Use `compileLocal(source, options, { backend: 'v2' })` or `createLocalCompileSession({ backend: 'v2' })` to force JavaScript. For a Worker bundle with no Wasm bytes, import `startCompilerV2Worker` from `reactive-md/compiler/v2`. Both backends produce the same public document and diagnostics for the TypeScript runtime. See [dispatch and fallback](docs/integration/compiler-en.md) for compiler and Worker options. Published package versions may differ.
 
 Every subpath is an ESM entry with its own declarations. Pick the one that matches the job; optional peers appear only in the last column.
@@ -244,8 +253,8 @@ Every subpath is an ESM entry with its own declarations. Pick the one that match
 | Task | Entry | What it gives you | What it leaves out | React / Vite |
 | --- | --- | --- | --- | --- |
 | Compile once and run in memory | `reactive-md` | `compileLocal`, `createLocalCompileSession`, `createLocalRuntime`, expressions and plot sampling, state import/export and retention, the host-supplied Worker protocol (`startLocalCompileWorker`, `LocalCompileScheduler`), `createShareableHtml`, the default preset | React, CSS, Vite, the component catalog and toolbar commands, export planning | — |
-| Compile in a Worker or a size-sensitive bundle | `reactive-md/compiler` | `createCompiler` and the `CompileResult` contract: CommonMark, ReactiveMD structure, expressions, bindings, budgets | React, CSS, the compile-worker protocol, session, retention, shareable/export code, default preset, GFM, native HTML, Lezer planning, KaTeX display, plot sampling | — |
-| Keep the full language in one pass | `reactive-md/compiler/standard` | `createStandardCompiler`: adds GFM, native HTML, Lezer block planning, the KaTeX display check, plot formula sampling and the default preset | React, CSS, the compile-worker protocol, session, retention, shareable/export code | — |
+| Compile in a Worker or a size-sensitive bundle | `reactive-md/compiler` (deprecated) | `createCompiler` and the `CompileResult` contract: CommonMark, ReactiveMD structure, expressions, bindings, budgets | React, CSS, the compile-worker protocol, session, retention, shareable/export code, default preset, GFM, native HTML, Lezer planning, KaTeX display, plot sampling | — |
+| Keep the full language in one pass | `reactive-md/compiler/standard` (deprecated) | `createStandardCompiler`: adds GFM, native HTML, Lezer block planning, the KaTeX display check, plot formula sampling and the default preset | React, CSS, the compile-worker protocol, session, retention, shareable/export code | — |
 | Render in React | `reactive-md/react` | `LocalReactiveDocument`, `LocalDocumentView`, `defineReactComponentPackage`, `createReactHost`; the build extracts the stylesheet instead of injecting it | Node build and export tooling, the editor | React 19, plus `reactive-md/styles.css` |
 | Render on a server | `reactive-md/react/server` | `renderLocalStaticDocument` with capability preflight and diagnostics | client runtime, DOM, stylesheet | React 19 + react-dom 19 |
 | Render without the stylesheet import | `reactive-md/react/unstyled` | the same components without the CSS side effect | `styles.css` | React 19 |
@@ -384,7 +393,7 @@ Create the instance outside the React render function and load its CSS once per 
 
 ## Edit source with React
 
-The reusable source editor lives in the separate `reactive-md-editor` package (`0.4.2`, requiring the `reactive-md@^0.11.3` engine peer), with its own stylesheet. Install it alongside the engine. In 0.7 it shipped as `reactive-md/editor`; it has been a separate package since 0.8. The component is controlled and requires React 19:
+The reusable source editor lives in the separate `reactive-md-editor` package (`0.5.0`, requiring the `reactive-md@^0.12.0` engine peer), with its own stylesheet. Install it alongside the engine. In 0.7 it shipped as `reactive-md/editor`; it has been a separate package since 0.8. Version 0.5.0 adds `onInsertImage` and `onSelectionChange` hooks. The component is controlled and requires React 19:
 
 ```tsx
 import { useState } from 'react';
@@ -435,13 +444,13 @@ benchmarks/    Benchmark runners and condensed measurement summaries
 - [Extension tutorial](docs/integration/extension-tutorial-en.md): choose an entry, build a component package and verify it.
 - [Development and maintenance](docs/development/README-en.md): module layout, compiler V3 architecture, performance matrix and cross-repository checks.
 - [Versions and compatibility](docs/compatibility/compatibility-en.md) and [support matrix](docs/compatibility/support-matrix-en.md).
-- [0.11.3 release notes](docs/releases/release-0.11.3-en.md) and [previous releases](docs/releases).
+- [0.12.0 release notes](docs/releases/release-0.12.0-en.md) and [previous releases](docs/releases).
 
 ## Support and status
 
 - CI runs the engine checks and preset scaffold verification on Node 24. The packed-consumer check covers static SSR. Run `node scripts/verify-shareable.mjs` after building to test single-file hydration in Chromium and measure the standalone bundle.
 - 0.x minor releases may contain breaking changes. Persist the original `.reactive.md` source, not the runtime AST or in-memory state.
-- `0.11.3` is the stable release on `latest`. Security fixes may ship in minor releases.
+- `0.12.0` is the stable release on `latest`; the companion editor `reactive-md-editor@0.5.0` declares engine peer `^0.12.0`. Security fixes may ship in minor releases.
 - The extension SDK contract is `0.7.0`. Component packages, themes, the Vite adapter, offline builds and compliance tools use the public entries.
 
 ## Contributing and security

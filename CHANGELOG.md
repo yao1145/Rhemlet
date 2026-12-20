@@ -2,6 +2,10 @@
 
 **English** · [中文](CHANGELOG-ch.md)
 
+## 0.12.0
+
+Splits the engine into the Lite, Standard (minimal) and Standard (default) assemblies, adds typed datasets, record transforms, CSV/JSON dataset imports and default-enabled interaction macros, and reduces startup and bundle size with compiler and adapter hardening. The companion editor is 0.5.0. See the [release notes](docs/releases/release-0.12.0-en.md).
+
 ## 0.11.3
 
 Preserves Rust block records across local syntax fallbacks, resolves ordered diagrams without loading ELK, and reduces initial React rendering and document projection work. The companion editor is 0.4.2. See the [release notes](docs/releases/release-0.11.3-en.md).

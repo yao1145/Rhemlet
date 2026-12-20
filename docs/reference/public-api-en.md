@@ -8,8 +8,8 @@ Three packages exist. Each has its own version and release workflow.
 
 | Package | Version | Responsibility |
 | --- | --- | --- |
-| `reactive-md` | `0.11.3` | Compiler, runtime, authoring services, SDK, React and SSR rendering, export, build adapters |
-| `reactive-md-editor` | `0.4.2` | CodeMirror 6 source editor, toolbar, editor-side navigation |
+| `reactive-md` | `0.12.0` | Compiler, runtime, authoring services, SDK, React and SSR rendering, export, build adapters |
+| `reactive-md-editor` | `0.5.0` | CodeMirror 6 source editor, toolbar, editor-side navigation |
 | `reactive-md-demo` | private | Website, examples and deployment. No public API |
 
 The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. React 19 and Vite 8 are optional peers, each used by a subset of the entries.
@@ -605,9 +605,9 @@ Documented exit codes: 0 success, 2 usage, 3 compile/render/build failure, 4 I/O
 | `ReactiveMarkdownEditor` (alias `ReactiveMarkdownCodeEditor`) | Controlled CodeMirror 6 source editor |
 | `ReactiveMarkdownEditorHandle` | `focus`, `selectRange`, `getSelection`, `getSource`, `getEditorElement`, `getVisibleRanges`, `insertText`, `undo`, `redo` |
 | `MobileDocBar` | Narrow-screen document bar |
-| Types | `EditorAuthorAnalysis`, `EditorTransaction`, `SourceChange`, `EditorEdit`, `EditorSelection`, `EditorViewMode`, `EditorComponentMode`, `EditorTheme`, `EditorLocale`, `EditorSurface` |
+| Types | `EditorAuthorAnalysis`, `EditorTransaction`, `SourceChange`, `EditorEdit`, `EditorSelection`, `EditorImageInsertRequest`, `EditorViewMode`, `EditorComponentMode`, `EditorTheme`, `EditorLocale`, `EditorSurface` |
 
-The component is controlled: `value` and `onChange` are required. It renders source only and does not compile a preview. Props include `locale`, `theme`, `preview`, `viewMode`, `height`, `readOnly`, `disabled`, `documentKey`, `diagnostics`, `document`, `toolbar`, `authoring`, `onExport`, `analysis`, `onTransaction` and `createAnalysisWorker`.
+The component is controlled: `value` and `onChange` are required. It renders source only and does not compile a preview. Props include `locale`, `theme`, `preview`, `viewMode`, `height`, `readOnly`, `disabled`, `documentKey`, `diagnostics`, `document`, `toolbar`, `authoring`, `onExport`, `analysis`, `onTransaction`, `onInsertImage`, `onSelectionChange` and `createAnalysisWorker`.
 
 ### `reactive-md-editor/codemirror`
 
@@ -625,7 +625,7 @@ The DOM-free toolbar commands, re-exported from `reactive-md/authoring`, with th
 
 | Constant | Value | Scope |
 | --- | --- | --- |
-| Package version | `0.11.3` | Engine releases |
+| Package version | `0.12.0` | Engine releases |
 | SDK contract | `0.7.0` (`LOCAL_SDK_VERSION`) | Component, preset and configuration manifests |
 | Syntax revision | `local-draft-4` (`LOCAL_SYNTAX_VERSION`) | Document source |
 | State file | `reactive-md-state/v1` (`LOCAL_STATE_FORMAT`) | Exported parameters |
@@ -639,7 +639,7 @@ The DOM-free toolbar commands, re-exported from `reactive-md/authoring`, with th
 | Diagnostic report | `reactive-md-diagnostic/v1` | Diagnostic report format version |
 | Component protocol | `reactive-md-component/v1`, `component-protocol-3` | Component contribution |
 | Theme protocol | `reactive-md-theme-1` | Document themes |
-| Editor package | `0.4.2` | Editor releases, peer `reactive-md: ^0.11.3` |
+| Editor package | `0.5.0` | Editor releases, peer `reactive-md: ^0.12.0` |
 
 Each constant is versioned independently: a package release can ship a new HTML envelope without moving the syntax revision, and a new theme protocol does not change the SDK contract.
 

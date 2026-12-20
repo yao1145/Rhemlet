@@ -195,17 +195,17 @@ Reactive MD 需要 Node.js 22.12 或更新版本，包只提供 ESM 入口：
 npm install reactive-md
 ```
 
-0.11.3 稳定版使用 `latest` 渠道。项目也可以固定版本。
+0.12.0 稳定版使用 `latest` 渠道，配套编辑器为 `reactive-md-editor@0.5.0`（引擎 peer `^0.12.0`）。项目也可以固定版本。
 
 ```sh
 npm install reactive-md
 # 或固定版本
-npm install reactive-md@0.11.3
+npm install reactive-md@0.12.0
 ```
 
-升级前请阅读 [0.11.3 发布说明](docs/releases/release-0.11.3-ch.md)、[兼容性说明](docs/compatibility/compatibility-ch.md)和[支持矩阵](docs/compatibility/support-matrix-ch.md)。
+升级前请阅读 [0.12.0 发布说明](docs/releases/release-0.12.0-ch.md)、[兼容性说明](docs/compatibility/compatibility-ch.md)和[支持矩阵](docs/compatibility/support-matrix-ch.md)。
 
-0.11.3 是 0.11.2 的补丁。从 0.11.1 或更早版本升级时，请阅读 [0.11.2 发布说明](docs/releases/release-0.11.2-ch.md)。
+0.12.0 是 0.11.3 之后的次版本，并改变了 `reactive-md/react/minimal` 的默认行为。升级细节见 [0.12.0 发布说明](docs/releases/release-0.12.0-ch.md)，上一版本见 [0.11.3 发布说明](docs/releases/release-0.11.3-ch.md)。
 
 ### 升级到 0.8.0
 
@@ -237,6 +237,15 @@ if (result.ok) {
 
 ## 按任务选择入口
 
+| 需求 | 入口 | 提供什么 |
+| --- | --- | --- |
+| 开箱即用的完整默认装配 | `reactive-md/react` | Standard 装配：49 个组件、完整语言与 React 渲染 |
+| 常见交互文档 | `reactive-md/react/minimal` | 19 个组件，内置 GFM、KaTeX 与代码高亮，体积更小 |
+| 自定义能力与体积控制 | `reactive-md/lite` | `createRMD()` 从空注册表启动，按需安装引擎插件与组件插件 |
+| 自定义纯编译器 | `reactive-md/lite/compiler` | 不依赖 React 的 `createRMDCompiler()` |
+
+`reactive-md/react/minimal` 默认使用 JS 会话，忽略 `compilerBackend`，原生 HTML 按转义文本显示。需要完整 HTML 或 V3 时，从 `reactive-md/react/minimal` 通过 `createRMD` 添加 `html`、`planner` 或 `compiler-v3` 插件，或使用 `reactive-md/react` 获得 Standard。旧入口 `reactive-md/compiler`、`reactive-md/compiler/standard`、`reactive-md/react/packed` 与 `reactive-md/presets/default/packs/react/*` 已弃用并保留 `@deprecated` 标记；下方详细表仍完整列出入口。
+
 **当前源码的编译器选择。** 同步 SDK 优先使用内嵌的 Rust/Wasm 前端；环境不支持或执行失败时，使用原源码和相同配置在 JavaScript 中重试。可通过 `compileLocal(source, options, { backend: 'v2' })` 或 `createLocalCompileSession({ backend: 'v2' })` 强制使用 JavaScript。若要让 Worker 包完全不含 Wasm 字节，从 `reactive-md/compiler/v2` 导入 `startCompilerV2Worker`。两条路径向 TypeScript 运行时交付同一格式的文档和诊断。编译器和 Worker 选项见[调度与回退](docs/integration/compiler-ch.md)。已发布包可能不同。
 
 [公开接口参考](docs/reference/public-api-ch.md)逐个列出全部入口、导出、CLI 命令、浏览器协议与编辑器包，并注明各自的详细用途。下表按任务归纳引擎子路径。
@@ -246,8 +255,8 @@ if (result.ok) {
 | 任务 | 入口 | 提供什么 | 刻意不包含 | React / Vite |
 | --- | --- | --- | --- | --- |
 | 单次编译并在内存中运行 | `reactive-md` | `compileLocal`、`createLocalCompileSession`、`createLocalRuntime`、表达式与曲线采样、状态导入导出与保留、宿主提供的 Worker 协议（`startLocalCompileWorker`、`LocalCompileScheduler`）、`createShareableHtml`、默认预设 | React、CSS、Vite、组件目录与工具栏命令、导出规划 | — |
-| 在 Worker 或体积敏感包中编译 | `reactive-md/compiler` | `createCompiler` 与 `CompileResult` 契约：CommonMark、ReactiveMD 结构、表达式、绑定、预算 | React、CSS、编译 Worker 协议、会话、保留、共享/导出代码、默认预设、GFM、原生 HTML、Lezer 块规划、KaTeX 显示、曲线采样 | — |
-| 单次编译保留完整语言能力 | `reactive-md/compiler/standard` | `createStandardCompiler`：在轻入口上增加 GFM、原生 HTML、Lezer 块规划、KaTeX 显示检查、曲线公式采样和默认预设 | React、CSS、编译 Worker 协议、会话、保留、共享/导出代码 | — |
+| 在 Worker 或体积敏感包中编译 | `reactive-md/compiler`（已弃用） | `createCompiler` 与 `CompileResult` 契约：CommonMark、ReactiveMD 结构、表达式、绑定、预算 | React、CSS、编译 Worker 协议、会话、保留、共享/导出代码、默认预设、GFM、原生 HTML、Lezer 块规划、KaTeX 显示、曲线采样 | — |
+| 单次编译保留完整语言能力 | `reactive-md/compiler/standard`（已弃用） | `createStandardCompiler`：在轻入口上增加 GFM、原生 HTML、Lezer 块规划、KaTeX 显示检查、曲线公式采样和默认预设 | React、CSS、编译 Worker 协议、会话、保留、共享/导出代码 | — |
 | 用 React 渲染 | `reactive-md/react` | `LocalReactiveDocument`、`LocalDocumentView`、`defineReactComponentPackage`、`createReactHost`；构建把样式表提取为独立文件，不在导入时注入 | Node 构建与导出工具、编辑器 | React 19 与 `reactive-md/styles.css` |
 | 在服务端渲染 | `reactive-md/react/server` | 带能力预检和诊断的 `renderLocalStaticDocument` | 客户端运行时、DOM、样式表 | React 19 + react-dom 19 |
 | 渲染但不自动引入样式 | `reactive-md/react/unstyled` | 同样的组件，不带 CSS 副作用 | `styles.css` | React 19 |
@@ -386,7 +395,7 @@ export function Article({ source }: { source: string }) {
 
 ## 用 React 编辑源码
 
-可复用的源码编辑器位于独立包 `reactive-md-editor`（`0.4.2`，要求 `reactive-md@^0.11.3` 引擎 peer），使用独立样式表，与引擎一起安装。0.7 中它以 `reactive-md/editor` 提供；自 0.8 起独立为单独的包。组件是受控的，需要 React 19：
+可复用的源码编辑器位于独立包 `reactive-md-editor`（`0.5.0`，要求 `reactive-md@^0.12.0` 引擎 peer），使用独立样式表，与引擎一起安装。0.7 中它以 `reactive-md/editor` 提供；自 0.8 起独立为单独的包。0.5.0 新增 `onInsertImage` 与 `onSelectionChange` 钩子。组件是受控的，需要 React 19：
 
 ```tsx
 import { useState } from 'react';
@@ -437,13 +446,13 @@ benchmarks/    基准运行器与浓缩测量摘要
 - [扩展开发教程](docs/integration/extension-tutorial-ch.md)：选择入口、编写组件包并验证。
 - [开发与维护](docs/development/README-ch.md)：模块布局、Compiler V3 架构、性能矩阵与跨仓库校验。
 - [版本与兼容性](docs/compatibility/compatibility-ch.md)与[支持矩阵](docs/compatibility/support-matrix-ch.md)。
-- [0.11.3 发布说明](docs/releases/release-0.11.3-ch.md)和[历史发布记录](docs/releases)。
+- [0.12.0 发布说明](docs/releases/release-0.12.0-ch.md)和[历史发布记录](docs/releases)。
 
 ## 支持与状态
 
 - CI 使用 Node 24 运行引擎检查和预设脚手架验证。打包消费者检查覆盖静态 SSR。构建后运行 `node scripts/verify-shareable.mjs`，可用 Chromium 验证单文件水合并测量 standalone 体积。
 - 0.x 次版本可能包含破坏性变更。请保存原始 `.reactive.md` 源码，而不是运行时 AST 或内存状态。
-- `0.11.3` 是 `latest` 渠道的稳定版本。安全修复可能随次版本发布。
+- `0.12.0` 是 `latest` 渠道的稳定版本；配套编辑器 `reactive-md-editor@0.5.0` 声明引擎 peer `^0.12.0`。安全修复可能随次版本发布。
 - 扩展 SDK 契约为 `0.7.0`。组件包、主题、Vite 适配器、离线构建和合规工具均使用公开入口。
 
 ## 贡献与安全

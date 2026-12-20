@@ -2,7 +2,7 @@
 
 **English** · [中文](editor-ch.md)
 
-`reactive-md-editor@0.4.2` requires the `reactive-md@^0.11.3` engine peer. The editor has been a separate package since `reactive-md@0.8.0` / editor `0.1.0`. The CM6 transaction, shared analysis and source-coordinate contract is described below.
+`reactive-md-editor@0.5.0` requires the `reactive-md@^0.12.0` engine peer. The editor has been a separate package since `reactive-md@0.8.0` / editor `0.1.0`. The CM6 transaction, shared analysis and source-coordinate contract is described below.
 
 `reactive-md-editor` is a controlled React 19 editor for Reactive MD source. It comes from the Playground editor and provides source highlighting, a formatting and insertion toolbar, completion, binding navigation, rename and format commands, undo and redo, line numbers and scroll synchronization. Its built-in status bar provides a character count and Edit, Split and Preview views. The host keeps the source text and supplies preview content, persistence and export.
 
@@ -13,11 +13,11 @@ Replace the old `reactive-md/editor` subpaths and styles with the independent pa
 ## Install
 
 ```sh
-npm install reactive-md@0.11.3 reactive-md-editor@0.4.2
+npm install reactive-md@0.12.0 reactive-md-editor@0.5.0
 npm install react@19 react-dom@19
 ```
 
-Editor 0.4.2 declares `reactive-md@^0.11.3` and pairs with engine 0.11.3. Editor 0.4.1 works with engine 0.11.2; Editor 0.4.0 with engines 0.11.0 and 0.11.1; Editor 0.3.1 with the 0.10.x engine line. Check both packages when upgrading across minor versions. Tooling and server rendering require Node.js 22.12 or later. Both packages ship ESM only.
+Editor 0.5.0 declares `reactive-md@^0.12.0` and pairs with engine 0.12.0. Editor 0.4.2 works with engine 0.11.3; Editor 0.4.1 with engine 0.11.2; Editor 0.4.0 with engines 0.11.0 and 0.11.1; Editor 0.3.1 with the 0.10.x engine line. Check both packages when upgrading across minor versions. Tooling and server rendering require Node.js 22.12 or later. Both packages ship ESM only.
 
 ## Minimal controlled editor
 
@@ -93,7 +93,7 @@ export function SourceEditor() {
 | `getVisibleRanges()` | Returns the visible source ranges. |
 | `undo()` / `redo()` | Moves through this instance's history and emits the resulting value through `onChange`. Both are no-ops at the ends of the history and while `readOnly` or `disabled` is set. |
 
-The entry also exports `ReactiveMarkdownEditorProps`, `ReactiveMarkdownEditorHandle`, `EditorLocale`, `EditorTheme` and `EditorSelection` types.
+The entry also exports `ReactiveMarkdownEditorProps`, `ReactiveMarkdownEditorHandle`, `EditorLocale`, `EditorTheme`, `EditorSelection` and `EditorImageInsertRequest` types.
 
 ## Props
 
@@ -124,6 +124,8 @@ The entry also exports `ReactiveMarkdownEditorProps`, `ReactiveMarkdownEditorHan
 | `onExport` | `() => void` | none | Called by the toolbar export action. Use it to open your export dialog or write the file yourself. |
 | `analysis` | `EditorAuthorAnalysis \| null` | none | Omit to use a private analysis Worker; pass `null` while awaiting host analysis. |
 | `onTransaction` | `(transaction: EditorTransaction) => void` | none | Receives edits in original source coordinates. |
+| `onInsertImage` | `(request: EditorImageInsertRequest) => void` | none | Handles image insertion from the toolbar insert menu or clipboard paste. |
+| `onSelectionChange` | `(selection: EditorSelection) => void` | none | Called when the mapped source selection changes. |
 | `createAnalysisWorker` | `() => Worker` | none | Supplies a CSP-compatible analysis Worker factory. |
 
 ## Transactions, shared analysis and source coordinates

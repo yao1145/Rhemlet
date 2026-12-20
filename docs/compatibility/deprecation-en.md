@@ -14,8 +14,8 @@ Security vulnerabilities, data corruption and mandatory upstream platform change
 
 ## Current host migrations
 
-Engine 0.11.3 pairs with editor `0.4.2` (peer `reactive-md@^0.11.3`); editor `0.4.1` pairs with engine 0.11.2, and editor `0.4.0` covers engines 0.11.0 and 0.11.1. Editor `0.3.1` pairs with the 0.10.x line, and `0.2.1` with 0.9.x. Check the [version table](compatibility-en.md) when upgrading across minor versions. Existing editor entries and component imports remain available.
+Engine 0.12.0 pairs with editor `0.5.0` (peer `reactive-md@^0.12.0`); editor `0.4.2` pairs with engine 0.11.3, editor `0.4.1` pairs with engine 0.11.2, and editor `0.4.0` covers engines 0.11.0 and 0.11.1. Editor `0.3.1` pairs with the 0.10.x line, and `0.2.1` with 0.9.x. Check the [version table](compatibility-en.md) when upgrading across minor versions. Existing editor entries and component imports remain available.
 
 `LocalComponentPropValue` is the deprecated phase-one scalar alias. New extensions can use `LocalComponentValue` and narrow it where a scalar is required. The notice period for the alias starts with its first recorded release under this policy.
 
-Source migrations follow their own syntax revisions. Run the [source revision and migration tools](source-versioning-en.md) before upgrading across revisions. Export a fresh state file after migration to record the new source digest. Engine `0.11.x` uses `local-draft-4` and `reactive-md-state/v1`; `0.9.3` remains on `local-draft-3`.
+Source migrations follow their own syntax revisions. Run the [source revision and migration tools](source-versioning-en.md) before upgrading across revisions. Export a fresh state file after migration to record the new source digest. Engine `0.12.x` uses `local-draft-4` and `reactive-md-state/v1`; `0.9.3` remains on `local-draft-3`.

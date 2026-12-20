@@ -2,7 +2,7 @@
 
 **中文** · [English](editor-en.md)
 
-`reactive-md-editor@0.4.2` 要求 `reactive-md@^0.11.3` 引擎 peer。编辑器自 `reactive-md@0.8.0` / 编辑器 `0.1.0` 起独立为单独的包。编辑器基于 CodeMirror 6，事务、共享分析和源码坐标约定见下文。
+`reactive-md-editor@0.5.0` 要求 `reactive-md@^0.12.0` 引擎 peer。编辑器自 `reactive-md@0.8.0` / 编辑器 `0.1.0` 起独立为单独的包。编辑器基于 CodeMirror 6，事务、共享分析和源码坐标约定见下文。
 
 `reactive-md-editor` 是用于 Reactive MD 源码的受控 React 19 编辑器，由 Playground 编辑器抽出。它提供源码高亮、格式与插入工具栏、补全、绑定导航、重命名与格式化、撤销重做、行号及滚动同步。编辑器内置字数底栏及编辑、并排、预览三种视图。宿主保存源码，并提供预览内容、持久化和导出。
 
@@ -13,11 +13,11 @@
 ## 安装
 
 ```sh
-npm install reactive-md@0.11.3 reactive-md-editor@0.4.2
+npm install reactive-md@0.12.0 reactive-md-editor@0.5.0
 npm install react@19 react-dom@19
 ```
 
-编辑器 0.4.2 声明 `reactive-md@^0.11.3`，与引擎 0.11.3 配对。编辑器 0.4.1 适用于引擎 0.11.2；编辑器 0.4.0 可与引擎 0.11.0、0.11.1 配合使用；编辑器 0.3.1 适用于 0.10.x 引擎线。跨次版本升级请同时检查两个包。工具和服务端渲染要求 Node.js 22.12 或更新版本，仅提供 ESM。
+编辑器 0.5.0 声明 `reactive-md@^0.12.0`，与引擎 0.12.0 配对。编辑器 0.4.2 适用于引擎 0.11.3；编辑器 0.4.1 适用于引擎 0.11.2；编辑器 0.4.0 可与引擎 0.11.0、0.11.1 配合使用；编辑器 0.3.1 适用于 0.10.x 引擎线。跨次版本升级请同时检查两个包。工具和服务端渲染要求 Node.js 22.12 或更新版本，仅提供 ESM。
 
 ## 最小受控编辑器
 
@@ -93,7 +93,7 @@ export function SourceEditor() {
 | `getVisibleRanges()` | 返回当前可见源码区间。 |
 | `undo()` / `redo()` | 在该实例的历史中前后移动，并通过 `onChange` 发出结果值。到达历史两端或 `readOnly`、`disabled` 时不执行操作。 |
 
-入口同时导出 `ReactiveMarkdownEditorProps`、`ReactiveMarkdownEditorHandle`、`EditorLocale`、`EditorTheme` 和 `EditorSelection` 类型。
+入口同时导出 `ReactiveMarkdownEditorProps`、`ReactiveMarkdownEditorHandle`、`EditorLocale`、`EditorTheme`、`EditorSelection` 和 `EditorImageInsertRequest` 类型。
 
 ## 属性
 
@@ -124,6 +124,8 @@ export function SourceEditor() {
 | `onExport` | `() => void` | 无 | 工具栏导出操作调用该回调，用于打开宿主导出对话框或自行写文件。 |
 | `analysis` | `EditorAuthorAnalysis \| null` | 无 | 省略时使用私有分析 Worker；`null` 表示等待宿主共享分析。 |
 | `onTransaction` | `(transaction: EditorTransaction) => void` | 无 | 接收原始源码坐标下的编辑事务。 |
+| `onInsertImage` | `(request: EditorImageInsertRequest) => void` | 无 | 处理工具栏插入菜单或剪贴板粘贴触发的图片插入。 |
+| `onSelectionChange` | `(selection: EditorSelection) => void` | 无 | 映射后的源码选区变化时调用。 |
 | `createAnalysisWorker` | `() => Worker` | 无 | 提供符合宿主 CSP 的分析 Worker 工厂。 |
 
 ## CM6 事务、共享分析与源码坐标

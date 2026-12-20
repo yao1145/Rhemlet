@@ -1,6 +1,6 @@
 {
   "name": "reactive-md",
-  "version": "0.11.3",
+  "version": "0.12.0",
   "description": "Author interactive local documents in Markdown, with expression-bound inputs, charts and diagrams.",
   "keywords": [
     "markdown",
@@ -41,7 +41,17 @@
     "SECURITY-ch.md",
     "THIRD_PARTY_NOTICES.md",
     "docs",
-    "examples"
+    "examples",
+    "benchmarks/performance-assemblies-2026-12-20.json",
+    "benchmarks/performance-real-long-docs-2026-12-20.json",
+    "benchmarks/performance-overview-2026-12-20.json",
+    "benchmarks/performance-overview-2026-10-29.json",
+    "benchmarks/dynamic-depth-2026-10-29.json",
+    "benchmarks/performance-overview-2026-11-20.json",
+    "benchmarks/performance-overview-2026-12-06.json",
+    "benchmarks/performance-cold-runtime-2026-12-06.json",
+    "benchmarks/performance-control-edits-2026-12-06.json",
+    "benchmarks/performance-overview-2026-12-17.json"
   ],
   "bin": {
     "reactive-md": "./bin/reactive-md.mjs"
