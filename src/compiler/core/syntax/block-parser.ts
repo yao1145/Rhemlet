@@ -23,6 +23,7 @@ export interface BlockOptions {
   readonly gfm: boolean;
   readonly nativeHtml?: boolean;
   readonly maxMarkdownDepth: number;
+  readonly maxSyntaxNodes?: number;
   readonly components: ReadonlyMap<string, NormalizedComponent>;
   readonly externalNames: ReadonlySet<string>;
 }
@@ -49,6 +50,7 @@ export class BlockParser {
 
   constructor(private readonly source: SourceText, from: number, private readonly options: BlockOptions,
     private readonly references?: CheckpointReferences,
+    private readonly stopAfterNodes?: number,
   ) {
     this.lines = new LineCursor(source, from);
     this.position = from;
@@ -339,6 +341,7 @@ export class BlockParser {
     const items: GreenNode[] = [];
     let end = first.end;
 
+    let listNodes = 1;
     for (let line = first; line; line = this.lines.peek()!) {
       if (RULE.test(line.text)) break;
       const item = ITEM.exec(line.text);
@@ -352,13 +355,19 @@ export class BlockParser {
       }
       if (this.options.maxMarkdownDepth < 1) throw new DocumentContextRequired(line.from, 'Markdown nesting budget');
       const to = line.end - base;
+      const inline = this.inlines(line.text, content, trimEnd(line.text), line.from, base);
       const paragraph: GreenNode = {
         type: 'paragraph', from: line.from + content - base, to,
-        children: this.inlines(line.text, content, trimEnd(line.text), line.from, base),
+        children: inline,
       };
       items.push({ type: 'listItem', from: line.from - base, to,
         checked: task ? task[1] !== ' ' : null, children: [paragraph] });
       end = this.take().end;
+      listNodes += 2 + inline.length;
+      if (this.stopAfterNodes !== undefined && listNodes - 1 > this.stopAfterNodes) {
+        return { type: 'list', from: first.from - base, to: end - base, ordered,
+          start: ordered ? Number.parseInt(marker, 10) : null, children: items };
+      }
     }
 
     const next = this.lines.peek();

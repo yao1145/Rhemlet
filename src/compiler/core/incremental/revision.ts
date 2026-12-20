@@ -4,7 +4,7 @@ import {
   concatSequence, locateSequence, sequenceItems, sequenceOf, sizeOfSequence, splitSequence, type Sequence,
 } from '../syntax/sequence';
 import type { SourceText } from '../syntax/source-text';
-import type { GreenBlock } from '../syntax/syntax';
+import { countLexicalNodes, type GreenBlock } from '../syntax/syntax';
 import { editTableRow } from './table-edit';
 
 export interface SyntaxWork {
@@ -19,6 +19,7 @@ export interface SyntaxWork {
 export interface SyntaxRevision {
   readonly tree: Sequence<GreenBlock>;
   readonly hasDocumentReferences?: true;
+  readonly overflowEarly?: true;
   readonly syntaxNodes: number;
   readonly lexicalSpans: number;
   readonly semanticSpans: number;
@@ -59,9 +60,17 @@ export function parseRevision(
   }
 
   const references = previous === undefined ? checkpointReferences(source) : undefined;
-  const parser = new BlockParser(source, restart, options, references);
+  const maxSyntaxNodes = previous === undefined ? options.maxSyntaxNodes : undefined;
+  const initialText = maxSyntaxNodes !== undefined ? source.toString() : undefined;
+  const noComments = initialText !== undefined && !initialText.includes('<!--');
+  const noLexicalTokens = noComments && !references && !initialText!.includes('<') && !initialText!.includes('{{')
+    && !initialText!.includes('$') && !initialText!.includes('\\(') && !initialText!.includes('\\[');
+  const stopAfterNodes = noLexicalTokens ? maxSyntaxNodes : undefined;
+  const parser = new BlockParser(source, restart, options, references, stopAfterNodes);
   const blocks: GreenBlock[] = [];
   let syntaxNodes = previous?.syntaxNodes ?? 0;
+  let lexicalNodes = 0;
+  let earlyExit = false;
   let lexicalSpans = previous?.lexicalSpans ?? 0;
   let semanticSpans = previous?.semanticSpans ?? 0;
   let authorSpans = previous?.authorSpans ?? 0;
@@ -95,9 +104,16 @@ export function parseRevision(
     lexicalSpans += Number(next.hasLexical);
     semanticSpans += Number(next.hasSemantics);
     authorSpans += Number(next.hasAuthorOrDeclarations);
+    if (noComments && maxSyntaxNodes !== undefined) {
+      if (next.hasLexical && next.node) lexicalNodes += countLexicalNodes(next.node);
+      if (lexicalNodes > maxSyntaxNodes || (noLexicalTokens && syntaxNodes > maxSyntaxNodes)) {
+        earlyExit = true;
+        break;
+      }
+    }
   }
 
-  if (references && references.seen !== references.definitions.size) {
+  if (!earlyExit && references && references.seen !== references.definitions.size) {
     throw new DocumentContextRequired(0, 'Reference definition in an opaque or nested block');
   }
   const middle = sequenceOf(blocks, block => block.width);
@@ -111,6 +127,7 @@ export function parseRevision(
   }
   return {
     ...(references ? { hasDocumentReferences: true as const } : {}),
+    ...(earlyExit ? { overflowEarly: true as const } : {}),
     tree: concatSequence(concatSequence(prefix, middle), tail),
     syntaxNodes,
     lexicalSpans,

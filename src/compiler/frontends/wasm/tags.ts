@@ -31,7 +31,7 @@ export function componentKind(options: BlockOptions, name: string, form: 'leaf' 
 }
 
 function nativeInline(text: string, at: number, tag: ComponentTag, options: InlineOptions): GreenNode | undefined {
-  if (options.components.has(tag.name) || options.externalNames.has(tag.name) || Object.keys(tag.attrs).length) return;
+  if (options.nativeHtml === false || options.components.has(tag.name) || options.externalNames.has(tag.name) || Object.keys(tag.attrs).length) return;
   if (tag.name === 'br') return { type: 'break', from: at, to: at + tag.end, lexical: true, attrs: tag.attrs };
   const type = inlineHtml.get(tag.name);
   if (!type || tag.selfClosing) return;

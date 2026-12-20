@@ -92,9 +92,9 @@ export class CompilerV3Session extends SharedCompileSession {
   }
 
   private readonly initial: InitialParser = (source, options, singlePass, parseRegion, maxParseWork) => {
-    // Rust recognizes native tags and GFM syntax. Let the configured grammar
-    // interpret ambiguous documents when the corresponding service is absent.
-    if (options.nativeHtml === false && source.includes('<')) return;
+    // Rust recognizes GFM syntax; let the configured grammar interpret
+    // ambiguous documents when GFM is absent. Native HTML tags are rejected
+    // per-tag during projection when options.nativeHtml === false.
     if (!options.gfm && /[|~]|\[[ xX]\]/.test(source)) return;
     const stages = this.parserTimings;
     const start = stages ? performance.now() : 0;
@@ -106,7 +106,7 @@ export class CompilerV3Session extends SharedCompileSession {
       this.latestFallback = { reason: records, offset: this.parser!.fallbackOffset };
       return;
     }
-    if (singlePass && this.single) {
+    if (singlePass && this.single && options.nativeHtml !== false && options.gfm) {
       const product = this.single(this.parser!, source, records, singlePass);
       if (product) {
         this.accepted++;
@@ -131,10 +131,11 @@ export class CompilerV3Session extends SharedCompileSession {
       this.latestFallback = { reason: 'projection', offset: hybrid.rejectedAt ?? 0 };
       return;
     }
-    if ((revision.syntaxNodes ?? 0) > DEFAULT_MAX_LOCAL_SYNTAX_NODES) {
+    const maxSyntaxNodes = options.maxSyntaxNodes ?? DEFAULT_MAX_LOCAL_SYNTAX_NODES;
+    if ((revision.syntaxNodes ?? 0) > maxSyntaxNodes) {
       this.fallbacks.capacity++;
       this.latestFallback = { reason: 'capacity', offset: 0 };
-      // Let the shared budget check enter document parsing directly.
+      // Let the shared budget check fast-reject or enter document parsing.
       return 'nodes' in revision ? undefined : revision;
     }
     this.regions = hybrid.regions;

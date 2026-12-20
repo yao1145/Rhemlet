@@ -1,6 +1,12 @@
 import type { SessionAssembly } from '../../../local/configuration/session-assembly';
 import type { LocalOptionCheck } from '../../../local/configuration/options-core';
-import { DEFAULT_MAX_LOCAL_PARSE_WORK, MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
+import {
+  DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH,
+  DEFAULT_MAX_LOCAL_PARSE_WORK,
+  DEFAULT_MAX_LOCAL_RAW_BODY_CHARS,
+  DEFAULT_MAX_LOCAL_SYNTAX_NODES,
+  MAX_LOCAL_DOCUMENT_LENGTH,
+} from '../../../contracts/limits';
 import { inheritControlRevision, markControlRevision } from '../../../local/compilation/control-revision';
 import { markStaticBlock, staticBlockIdentity } from '../../../local/compilation/static-block-identity';
 import { inheritDocumentPresentation, inheritPresentationRevision, markPresentationRevision } from '../../../local/compilation/presentation-revision';
@@ -25,9 +31,70 @@ import { DocumentNodePublisher, editDocumentSyntax, editDocumentBlock, preserveD
 import { editNestedControlLabel, nestedNumericControls } from '../incremental/nested-control-label';
 import { SourceText } from '../syntax/source-text';
 import { editTableRow } from '../incremental/table-edit';
-import { lowerSyntax } from '../syntax/syntax';
+import { localDiagnosticDetails } from '../../../local/configuration/diagnostics';
+import { findSyntaxNodeOverflow, lowerSyntax } from '../syntax/syntax';
 import { StaticMarkdownPublisher } from '../publication/static-markdown';
 import { proseSnapshot, publishReusedProse, reuseAfterProseEdit, type ProseSnapshot } from '../semantics/semantic-reuse';
+
+const CONTAINER_HINT = /(?:^|[\r\n])(?:[ \t]{0,3}>|[ \t]*(?:[-+*]|\d{1,9}[.)])(?=[ \t]|[\r\n]|$))/;
+const NESTED_LIST_OR_QUOTE = /^(?:[ \t]{2,}(?:[-+*]|\d{1,9}[.)])|\t(?:[-+*]|\d{1,9}[.)])|[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+(?:(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)|>)|[ \t]*>)/m;
+
+function positionAt(text: string, offset: number): { line: number; column: number } {
+  let line = 1;
+  let lineStart = 0;
+  for (let i = 0; i < offset; i++) {
+    const ch = text.charCodeAt(i);
+    if (ch === 10) {
+      line++;
+      lineStart = i + 1;
+    } else if (ch === 13) {
+      if (text.charCodeAt(i + 1) === 10) {
+        if (i + 1 >= offset) break;
+        i++;
+      }
+      line++;
+      lineStart = i + 1;
+    }
+  }
+  return { line, column: offset - lineStart + 1 };
+}
+
+function fastSyntaxBudgetResult(
+  text: string,
+  revision: SyntaxRevision,
+  checked: Extract<LocalOptionCheck, { ok: true }>,
+): LocalCompileResult | undefined {
+  if (!checked.strict || checked.maxParseWork !== DEFAULT_MAX_LOCAL_PARSE_WORK
+    || revision.hasDocumentReferences || text.includes('<!--')) return;
+  if (revision.overflowEarly) {
+    const depthSafe = !CONTAINER_HINT.test(text)
+      || (checked.maxMarkdownDepth >= 1 && !NESTED_LIST_OR_QUOTE.test(text));
+    if (!depthSafe) return;
+  }
+  const overflow = findSyntaxNodeOverflow(revision.tree, checked.maxSyntaxNodes, revision.lexicalSpans > 0);
+  if (!overflow) return;
+  const safeStart = Math.max(0, Math.min(text.length, overflow.start));
+  const safeEnd = Math.max(safeStart, Math.min(text.length, Math.max(safeStart, overflow.end)));
+  const { line, column } = positionAt(text, safeStart);
+  const limit = checked.maxSyntaxNodes;
+  const details = localDiagnosticDetails('local.budget.nodes', { limit });
+  return {
+    ok: false,
+    diagnostics: [{
+      code: 'local.budget',
+      message: `Syntax nodes exceed the limit of ${limit}.`,
+      severity: 'error',
+      range: { start: safeStart, end: safeEnd },
+      line,
+      column,
+      messageKey: details.key,
+      phase: 'resource',
+      recoverable: false,
+      details: { budget: 'maxSyntaxNodes', limit, actual: limit + 1, unit: 'nodes' },
+      ...(details.params ? { params: details.params } : {}),
+    }],
+  };
+}
 
 export interface RevisionResult {
   readonly supported: true;
@@ -186,6 +253,7 @@ function createSession(
     gfm: !!checked.capabilities.markdownPlugins?.length,
     nativeHtml: !!checked.capabilities.html,
     maxMarkdownDepth: checked.maxMarkdownDepth,
+    maxSyntaxNodes: checked.maxSyntaxNodes,
     components: checked.schemaByName,
     externalNames: checked.externalComponentNames,
   };
@@ -216,12 +284,18 @@ function createSession(
   const recovering = preview === 'streaming' || !!preview && checked.ok && !checked.strict;
   const editFeatures = projection ? { append: true, references: checked.ok && checked.strict && !recovering } : undefined;
   const fragmentOptions = preview === 'streaming' ? assembly.readOptions({ ...options, sourcePhase: 'streaming' }) : checked;
+  const hasLoweredLimits = checked.ok && options?.limits !== undefined && (
+    checked.maxSyntaxNodes < DEFAULT_MAX_LOCAL_SYNTAX_NODES
+    || checked.maxParseWork < DEFAULT_MAX_LOCAL_PARSE_WORK
+    || checked.maxMarkdownDepth < DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH
+    || checked.maxRawBodyChars < DEFAULT_MAX_LOCAL_RAW_BODY_CHARS
+  );
   const canProjectDocument = (retain || !!projection) && checked.ok && fragmentOptions.ok
     && options?.observer === undefined && options?.embedding === undefined
-    && options?.hostComponents === undefined && options?.limits === undefined;
+    && options?.hostComponents === undefined && !hasLoweredLimits;
   // Projection-capable sessions can retain authored syntax for validated plugin registries.
   // Reparse fragments with the same registry and run shared semantics.
-  const canEditDocument = retain && canProjectDocument && (options?.config === undefined
+  const canEditDocument = retain && canProjectDocument && options?.limits === undefined && (options?.config === undefined
     || !!projection && !!blockOptions && checked.strict);
 
   // A theme is layout-only here. Keep raw HTML (including aliases lowered to
@@ -430,7 +504,16 @@ function createSession(
     const tree = revision.tree;
     const syntaxNodes = revision.syntaxNodes;
     if (syntaxNodes > checked.maxSyntaxNodes) {
+      const current = revision;
       revision = undefined;
+      const fast = fastSyntaxBudgetResult(source.toString(), current, checked);
+      if (fast) {
+        return {
+          supported: true,
+          result: fast,
+          work: { ...work, semantics: 'static' },
+        };
+      }
       return compileDocument(profile);
     }
 

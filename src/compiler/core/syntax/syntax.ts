@@ -85,6 +85,107 @@ function isLexical(node: GreenNode): boolean {
   return node.lexical === true || node.type === 'interpolation' || node.type === 'inlineMath' || node.type === 'math';
 }
 
+/**
+ * Count nodes reserved during the lexical pass (including unnumbered
+ * descendants inside lexical nodes and discarded inline paragraphs).
+ */
+export function countLexicalNodes(node: GreenNode): number {
+  let total = 0;
+  function visit(current: GreenNode): number {
+    let sub = 0;
+    for (const child of current.children ?? []) sub += visit(child);
+    if (current.tableBody?.lexicalRows) {
+      for (const row of sequenceItems(current.tableBody.rows)) {
+        if (row.node && row.hasLexical) sub += visit(row.node);
+      }
+    }
+    if (isLexical(current)) {
+      total += sub + 1 + (current.discardedParagraph ? 1 : 0);
+      return 0;
+    }
+    return sub + 1;
+  }
+  visit(node);
+  return total;
+}
+
+/**
+ * Locate the exact (maxSyntaxNodes + 1)-th node using the same two-phase
+ * postorder allocation as `lowerSyntax` and `document-parser.ts`.
+ */
+export function findSyntaxNodeOverflow(
+  blocks: Sequence<GreenBlock> | readonly GreenBlock[],
+  maxSyntaxNodes: number,
+  hasLexical: boolean,
+  firstId = 0,
+): { start: number; end: number } | undefined {
+  let serial = firstId;
+  const reserved = hasLexical ? new Set<GreenNode>() : undefined;
+  let found: { start: number; end: number } | undefined;
+
+  function claim(node: GreenNode, base: number): boolean {
+    if (reserved?.has(node)) return false;
+    for (const child of node.children ?? []) {
+      if (claim(child, base)) return true;
+    }
+    const body = node.tableBody;
+    if (body) {
+      let rowStart = base + body.from;
+      for (const row of sequenceItems(body.rows)) {
+        if (row.node && claim(row.node, rowStart)) return true;
+        rowStart += row.width;
+      }
+    }
+    if (node.discardedParagraph) {
+      if (serial >= maxSyntaxNodes) {
+        found = { start: base + node.from, end: base + node.to };
+        return true;
+      }
+      serial++;
+    }
+    if (serial >= maxSyntaxNodes) {
+      found = { start: base + node.from, end: base + node.to };
+      return true;
+    }
+    serial++;
+    return false;
+  }
+
+  function reserve(node: GreenNode, base: number): boolean {
+    for (const child of node.children ?? []) {
+      if (reserve(child, base)) return true;
+    }
+    const body = node.tableBody;
+    if (body?.lexicalRows) {
+      let rowStart = base + body.from;
+      for (const row of sequenceItems(body.rows)) {
+        if (row.node && row.hasLexical && reserve(row.node, rowStart)) return true;
+        rowStart += row.width;
+      }
+    }
+    if (isLexical(node)) {
+      if (claim(node, base)) return true;
+      reserved!.add(node);
+    }
+    return false;
+  }
+
+  const list = Array.isArray(blocks) ? blocks : null;
+  if (hasLexical) {
+    let start = 0;
+    for (const block of list ?? sequenceItems(blocks as Sequence<GreenBlock>)) {
+      if (block.node && block.hasLexical && reserve(block.node, start)) return found;
+      start += block.width;
+    }
+  }
+  let start = 0;
+  for (const block of list ?? sequenceItems(blocks as Sequence<GreenBlock>)) {
+    if (block.node && claim(block.node, start)) return found;
+    start += block.width;
+  }
+  return undefined;
+}
+
 export interface CheckpointNodeFacts {
   hasElse: boolean;
   hasLegacyFence: boolean;

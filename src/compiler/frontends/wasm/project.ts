@@ -4,7 +4,7 @@ import { indexDefinitions, parseInline } from './references';
 import type { SyntaxRevision } from '../../core/incremental/revision';
 import { sequenceOf } from '../../core/syntax/sequence';
 import { coldLowering, type ColdSyntaxFacts } from './lower';
-import { lowerSyntax, syntaxFacts, type GreenBlock, type GreenNode, type LoweringFragment } from '../../core/syntax/syntax';
+import { countLexicalNodes, lowerSyntax, syntaxFacts, type GreenBlock, type GreenNode, type LoweringFragment } from '../../core/syntax/syntax';
 import type { LocalNode } from '../../../local/types';
 import type { ParsedLocal } from '../../core/syntax/document-parser';
 import { componentKind, inlineComponents, readHeader, shiftFresh, singleLineComponent, type Prologue } from './tags';
@@ -167,7 +167,13 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
   const planned = cold?.plan && plannedNodes(source, words, cold.plan, cold);
   const staticTree = staticOnly && !hasDocumentReferences;
   const stack: Container[] = [];
+  const maxSyntaxNodes = !cold && options.maxSyntaxNodes !== undefined ? options.maxSyntaxNodes : undefined;
+  const noComments = maxSyntaxNodes !== undefined && !source.includes('<!--');
+  const noLexicalTokens = noComments && !hasDocumentReferences && !source.includes('<') && !source.includes('{{')
+    && !source.includes('$') && !source.includes('\\(') && !source.includes('\\[');
   let syntaxNodes = 0;
+  let lexicalNodes = 0;
+  let earlyExit = false;
   let lexicalSpans = 0;
   let semanticSpans = 0;
   let authorSpans = 0;
@@ -240,7 +246,7 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
     return children;
   }
 
-  while (cursor < words.length) {
+  while (cursor < words.length && !earlyExit) {
     const precededByBlank = previousKind === Kind.Blank;
     const kind = words[cursor];
     previousKind = kind;
@@ -292,7 +298,7 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
     }
     if (kind !== Kind.Blank) inHeader = false;
     const regionsBefore = hybrid?.regions.length;
-    if (hybrid && !stack.length && (start === 0 || precededByBlank)
+    if (hybrid && options.nativeHtml !== false && !stack.length && (start === 0 || precededByBlank)
       && kind === Kind.Tag && /^<[A-Za-z]/.test(source.slice(start, start + 2))) {
       const line = source.slice(start, end);
       const existing = fastNative.test(line) && (
@@ -337,7 +343,7 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
           const parsed = parseInline(text, bodyStart - start, bodyEnd - start, inline)
             ?? (bodyStart === start && bodyEnd === end && text.includes('<') ? inlineComponents(text, inline) : undefined);
           if (!parsed) {
-            if ((start === 0 || precededByBlank) && (next === source.length || words[cursor] === Kind.Blank)
+            if (options.nativeHtml !== false && (start === 0 || precededByBlank) && (next === source.length || words[cursor] === Kind.Blank)
               && text.includes('<') && nativeBoundary(source, start, end, true, options) === end
               && island(start, end, next, 'html')) continue;
             const local = fragment(start, end, 'inline');
@@ -369,7 +375,8 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
       case Kind.Table: {
         const group = kind === Kind.Table
           ? readTable(source, words, cursor - RECORD_WORDS, base, inline, !!cold)
-          : readGroup(source, words, cursor - RECORD_WORDS, base, inline);
+          : readGroup(source, words, cursor - RECORD_WORDS, base, inline, 0,
+              noLexicalTokens && !stack.length && !fragments && !header.reserved && !hasMacroSyntax ? maxSyntaxNodes! - syntaxNodes : undefined);
         if (!group) {
           const local = fragment(start, end, kind === Kind.List ? 'list' : kind === Kind.Quote ? 'quote' : 'table');
           if (!local) return;
@@ -379,6 +386,16 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
         }
         node = group.node;
         cursor = group.cursor;
+        if ('earlyExit' in group && group.earlyExit) {
+          const facts = syntaxFacts(node);
+          syntaxNodes += facts.syntaxNodes;
+          lexicalSpans += Number(facts.hasLexical);
+          semanticSpans += Number(facts.hasSemantics);
+          authorSpans += Number(facts.hasAuthorOrDeclarations);
+          blocks.push({ width: next - base, node, ...facts });
+          earlyExit = true;
+          continue;
+        }
         break;
       }
       case Kind.Math:
@@ -494,7 +511,7 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
           if (!frame || frame.name !== tag.name) return;
           node = { ...componentKind(options, frame.name, 'container'), name: frame.name, attrs: frame.attrs, lexical: true,
             from: frame.from, to: from + tag.end, children: frame.children };
-        } else if (tag.name === 'hr' && !schema && !Object.keys(tag.attrs).length) {
+        } else if (options.nativeHtml !== false && tag.name === 'hr' && !schema && !Object.keys(tag.attrs).length) {
           node = { type: 'thematicBreak', from, to: from + tag.end, attrs: tag.attrs, lexical: true };
         } else if (schema?.form === 'leaf' || !schema && tag.name === 'use') {
           node = { ...componentKind(options, tag.name, 'leaf'), name: tag.name, attrs: tag.attrs, lexical: true, componentLeaf: true,
@@ -525,9 +542,16 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
     authorSpans += Number(facts.hasAuthorOrDeclarations);
     blocks.push({ width: next - base, node, ...facts });
     if (hybrid && hybrid.regions.length === regionsBefore) hybrid.retainedBlocks++;
+    if (noComments && maxSyntaxNodes !== undefined && !fragments && !header.reserved && !hasMacroSyntax) {
+      if (facts.hasLexical) lexicalNodes += countLexicalNodes(node);
+      if (lexicalNodes > maxSyntaxNodes || (noLexicalTokens && syntaxNodes > maxSyntaxNodes)) {
+        earlyExit = true;
+        break;
+      }
+    }
   }
-  if (offset !== source.length) invalid();
-  if (stack.length) return;
+  if (!earlyExit && offset !== source.length) invalid();
+  if (!earlyExit && stack.length) return;
   if (flat && cold) {
     // One-shot compilation never edits the block sequence. Gather counts,
     // lexical IDs and semantic facts during the one required lowering pass.
@@ -553,8 +577,9 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
   }
   return {
     ...(hasDocumentReferences ? { hasDocumentReferences: true as const } : {}),
+    ...(earlyExit ? { overflowEarly: true as const } : {}),
     tree, syntaxNodes, lexicalSpans, semanticSpans, authorSpans,
-    work: { reparsedFrom: 0, reparsedTo: source.length, scannedCodeUnits: source.length,
+    work: { reparsedFrom: 0, reparsedTo: earlyExit ? offset : source.length, scannedCodeUnits: earlyExit ? offset : source.length,
       parsedSpans: blocks.length, reusedSpans: 0 },
   };
 }

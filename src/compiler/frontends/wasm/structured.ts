@@ -135,8 +135,8 @@ function quoteBody(source: string, words: Uint32Array, owner: number, base: numb
 }
 
 export function readGroup(
-  source: string, words: Uint32Array, owner: number, base: number, options: BlockOptions, depth = 0,
-): { node: GreenNode; cursor: number } | undefined {
+  source: string, words: Uint32Array, owner: number, base: number, options: BlockOptions, depth = 0, stopAfterNodes?: number,
+): { node: GreenNode; cursor: number; earlyExit?: true } | undefined {
   if (depth > 32 || depth * 2 + 3 > options.maxMarkdownDepth) return;
   const quote = words[owner] === Kind.Quote;
   const start = words[owner + 1];
@@ -150,6 +150,7 @@ export function readGroup(
   const indent = marker - start;
   const limit = cursor + count * RECORD_WORDS;
   if (limit > words.length || marker > end) invalid();
+  let listNodes = 1;
   while (cursor < limit) {
     const lineEnd = words[cursor + 2];
     let next = words[cursor + 3];
@@ -176,6 +177,16 @@ export function readGroup(
       }
       items.push({ type: 'listItem', from: offset + indent - base, to: children.at(-1)!.to,
         checked: task ? task === 2 : null, children });
+      listNodes += 2 + parsed.length;
+      if (stopAfterNodes !== undefined && depth === 0 && listNodes - 1 > stopAfterNodes) {
+        const number = Number.parseInt(source.slice(marker, marker + 10), 10);
+        const ordered = Number.isFinite(number);
+        return {
+          node: { type: 'list', from: marker - base, to: children.at(-1)!.to, ordered, start: ordered ? number : null, children: items },
+          cursor: limit,
+          earlyExit: true,
+        };
+      }
     }
     offset = next;
   }
