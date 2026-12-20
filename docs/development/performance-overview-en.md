@@ -21,6 +21,7 @@ The records below are as of each optimization. Cold compilation, steady-state ed
 | 2026-10-29 round (based on 4a8f1ea) | Simple dynamic rows reuse the validated placeholder plan, and the first-pass masking scan also skips Markdown inside expressions; deep node traversal, snapshot publishing, dependency summaries, runtime and view indexing use explicit stacks; negotiated flat result transfer; deep single-child container chains use fewer React memo wrappers | Compilation and preview comparisons for dynamic lists and tables are in the targeted re-measurement. Real Edge passed compilation and transfer of 1000-level references, lists and mixed nesting, and deep preview edits preserve parameter 13; 1001-level Markdown is rejected by budget. |
 | e50fb09 | Default `compileLocal` reuses a same-source snapshot for the default assembly while each call still receives independent plain data; isolated prose edits take a fast path; render nodes and patch transport reduce allocation | Compared with the pre-change build on the same machine: same-source article-600 413.5 → 25.0 ms, controls-1000 282.5 → 10.6 ms; fresh-revision article-600 402.8 → 323.9 ms, table-1000 99.9 → 78.8 ms. In the browser fixture, 20000-row table pagination to DOM commit 42.4 → 6.7 ms and 100-section article binding updates 45.2 → 15.4 ms. |
 | 0.11.x line (through `5fb5cbd`) | Checkpoint compiler replaces the JavaScript compiler; the Rust/Wasm V3 front end becomes the default; publication snapshots and verified edit checkpoints are reused; translated Worker subtrees and the compiled session survive unrelated edits; chart and gallery layout is deferred | Re-measured by the 2026-12-17 full matrix against the 2026-12-06 `e50fb09` matrix: full compilation of a 600-section article 12.42 → 5.36 ms and of a raised 2000-section article 1061.32 → 50.14 ms; incremental article-600 edit 49.08 → 14.82 ms; table-500 shift Worker 91.46 → 3.29 ms; `render:final` 15.1 → 5.9 ms. Over-budget paragraph rejection and Markdown nesting past 1500 levels got slower; see the limits below. |
+| 2026-12-20 round (Lite/Minimal & V3 early-exit) | Narrowed the V3 `nativeHtml === false` guard so Lite runs `rust-blocks` without the `html` plugin; streamlined `Standard (minimal)` to 19 components + `gfm` + `math` + synchronous `highlight` + JS sessions; added upfront node-budget early-exit during block parsing/projection and enabled V3 projection for raised limits | Production bundle: `reactive-md/react/minimal` dropped from 643.8 to **517.1 KiB gzip** (27% smaller than default). On the uniform Rocky Linux server: `standard-minimal` cold two-frame load is 122.8 ms faster than `standard-default` (926.9 → 804.1 ms); `lite-minimal-v3` without `html` stays on `rust-blocks`; over-budget rejections drop sharply even on the slower 4-vCPU Xeon (`paragraphs-100000` 35.09 ms, `formatted-paragraphs-5000` 87.28 ms, `over-budget-list-50000` 25.99 ms). |
 
 
 The 2026-10-29 round also confirmed a cache retention problem: short row strings could indirectly reference the old full text. Before the fix, for the same 1000-item list, the post-GC heap grew from 23.52 to 27.54 MiB between edits 100 and 200; after copying cache keys and inline token text, an independent re-measurement gave 20.26 → 20.34 MiB. A formal 500-edit long-row measurement follows below.
@@ -43,7 +44,60 @@ Precompiled restore stays at 5–6 ms and is not a speedup item. The Node cold-s
 
 The dispatch rules, Rust/Wasm design and acceptance record are in [Compiler V3: architecture, dispatch and acceptance](compiler-v3-en.md). The 2026-12-17 full matrix in part three re-measures the default line on 0.11.2. The numbers in this section come from pre-release candidates and keep the bases stated above; they do not form a single end-to-end speedup ratio.
 
-## 3. Current compilation and rendering performance overview
+## 3. Uniform Rocky Linux baseline (2026-12-20)
+
+Starting 2026-12-20, the full performance matrix runs serially on a fixed Linux server (`rocky`) to reduce desktop background variance.
+
+- **Environment**: Rocky Linux x64, Intel Xeon Processor (Skylake, IBRS), 4 vCPUs, 3.6 GiB RAM, Node v22.23.5, headless Chromium 156.0.8078.4, 1440×1000 viewport. Single-core throughput on this host is lower than the earlier Windows development machine (Ultra 5 125H), so absolute timings are slower and cross-machine figures are not directly mixed.
+- **Condensed summaries**: [cross-assembly cold start](../../benchmarks/performance-assemblies-2026-12-20.json), [real long documents V3](../../benchmarks/performance-real-long-docs-2026-12-20.json), and [10-stage overview matrix](../../benchmarks/performance-overview-2026-12-20.json).
+
+### Cross-assembly browser cold start (60-section interactive article, 9 interleaved samples)
+
+Each assembly builds a standalone Vite production bundle (including React and ReactDOM), served over local HTTP into fresh browser contexts (1 warmup excluded). `lite-empty` renders a component-free reactive document; the other four render the same 60-section document containing `<panel>`, `<slider>`, `<number>`, `<toggle>`, GFM tables, KaTeX math, and code fences.
+
+| Assembly | Initial JS gzip (KiB) | Initial CSS gzip (KiB) | Route | Module ready P50 (ms) | Compile + mount P50 (ms) | Mount P50 / P95 (ms) | Two frames P50 / P95 (ms) | First interaction P50 (ms) |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| `lite-empty` | 327.99 | 284.88 | `js` | 207.1 | 177.2 | 381.3 / 450.0 | 409.0 / 461.1 | — |
+| `lite-minimal-js` | 583.75 | 284.88 | `js` | 382.4 | 356.5 | 735.0 / 886.4 | 798.1 / 943.0 | 60.3 |
+| `lite-minimal-v3` (no `html`) | 632.78 | 284.88 | `rust-blocks` | 389.6 | 358.1 | 731.6 / 818.3 | 795.7 / 881.8 | 57.4 |
+| `standard-minimal` | 583.08 | 284.88 | `js` | 382.3 | 348.8 | 737.8 / 773.2 | 804.1 / 876.0 | 49.1 |
+| `standard-default` | 776.37 | 292.00 | `auto` | 482.7 | 370.8 | 853.7 / 918.5 | 926.9 / 985.3 | 55.0 |
+
+`standard-minimal` matches manually composed `lite-minimal-js` in both bundle size and cold-start latency, saving **193.3 KiB gzip** of initial JS and **122.8 ms (-13.2%)** to two frames relative to `standard-default`. `lite-minimal-v3` stays on `rust-blocks` without the `html` (`parse5`) plugin.
+
+### Real long documents (`test_docs`, Compiler V3 only, 7 samples)
+
+Measured on the three real long documents in `../test_docs/` with `backend: 'v3'` across isolated Node processes and fresh production browser contexts (`progressive` enabled):
+
+| Document | Bytes / UTF-16 chars | Node cold / session first (ms) | Node warm edit P50 / P95 (ms) | Route / edit route | Node peak RSS (MiB) | Browser first DOM P50 (ms) | Browser full DOM P50 / P95 (ms) | Browser two frames P50 / P95 (ms) | First interaction P50 (ms) |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| `Long doc.reactive.md` | 803 KB / 273,631 | 36.8 / 19.7 | 3.7 / 9.8 | `rust-blocks` / `shared-edit` | 190.3 | 94.4 | 187.1 / 219.3 | 210.8 / 238.0 | — |
+| `Long md.reactive.md` | 238 KB / 164,774 | 63.7 / 150.0 | 18.5 / 31.5 | `rust-blocks` / `presentation` | 214.0 | 172.3 | 515.7 / 532.7 | 595.4 / 609.7 | — |
+| `Multi conponents.reactive.md` | 108 KB / 49,840 | 190.2 / 102.9 | 4.2 / 12.9 | `rust-blocks` / `presentation` | 196.9 | 270.3 | 573.3 / 595.6 | 757.2 / 789.1 | 32.6 |
+
+### Over-budget early-exit and Rocky full matrix summary
+
+All 10 stages of `benchmark-performance-overview.mjs --skip=render,cm6` (`compiler`, `blocks`, `parser`, `fast`, `incremental`, `memory`, `rows`, `worker`, `protocol`, `stages`) passed on Rocky. With upfront node-budget early-exit, large over-budget rejections run far faster even on the slower 4-vCPU Linux host than the 2026-12-17 Windows baseline:
+
+| Over-budget case | Diagnostic | Rocky cold reject (ms) | Rocky steady median / P95 (ms) | First peak RSS (MiB) |
+| --- | --- | ---: | ---: | ---: |
+| `paragraphs-10000` | `local.budget.nodes` | 78.52 | 17.58 / 35.46 | 89.06 |
+| `paragraphs-20000` | `local.budget.nodes` | 125.66 | 30.03 / 45.80 | 85.50 |
+| `paragraphs-100000` | `local.budget.nodes` | 104.07 | 35.09 / 50.84 | 87.49 |
+| `formatted-paragraphs-5000` | `local.budget.nodes` | 166.65 | 87.28 / 110.86 | 102.67 |
+| `article-2000` | `local.budget.nodes` | 235.56 | 95.07 / 141.04 | 115.84 |
+| `controls-10001` | `local.budget.nodes` | 145.75 | 77.88 / 100.62 | 95.02 |
+| `over-budget-list-50000` (parser) | `local.budget.nodes` | — | 25.99 / 29.88 | — |
+
+Reproduction commands (Linux / Rocky):
+
+```bash
+node scripts/benchmark-assemblies-browser.mjs --samples 9 --sections 60 --output artifacts/rocky/assemblies-browser.json
+node scripts/benchmark-real-long-docs.mjs --docs-dir ../test_docs --samples 7 --output artifacts/rocky/real-long-docs.json
+node scripts/benchmark-performance-overview.mjs --skip=render,cm6 --output=artifacts/rocky/overview
+```
+
+## 4. Historical Windows compilation and rendering overview (2026-12-17)
 
 ### Measurement conditions and coverage
 

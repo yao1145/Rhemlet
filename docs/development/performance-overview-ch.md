@@ -21,6 +21,7 @@
 | 2026-10-29 轮（基于 4a8f1ea） | 简单动态行复用经过验证的占位符计划，首遍屏蔽扫描也跳过表达式内部的 Markdown；深层节点遍历、快照发布、依赖汇总、运行时和视图索引改用显式栈；协商扁平结果传输；深单子容器链减少 React memo 包装 | 动态列表/表格的编译与预览对照见定向复测。真实 Edge 已通过 1000 层引用、列表及混合嵌套的编译和传输，深层预览编辑保留参数 13；1001 层 Markdown 按预算拒绝。 |
 | e50fb09 | 默认 `compileLocal` 对默认装配复用同源快照，每次调用仍返回独立的可变普通数据；隔离的正文段落编辑走快速路径；渲染节点与补丁传输减少分配 | 同机对照改动前构建：同源 article-600 413.5 → 25.0 ms，controls-1000 282.5 → 10.6 ms；fresh-revision article-600 402.8 → 323.9 ms，table-1000 99.9 → 78.8 ms。浏览器夹具中 20000 行表格分页到 DOM 提交 42.4 → 6.7 ms，100 节文章绑定更新 45.2 → 15.4 ms。 |
 | 0.11.x 线（截至 `5fb5cbd`） | checkpoint 编译器替换 JavaScript 编译器；Rust/Wasm V3 前端成为默认；复用发布快照与已验证的编辑检查点；已翻译 Worker 子树和编译会话在无关编辑后保留；图表和图库延迟布局 | 2026-12-17 完整矩阵相对 2026-12-06 `e50fb09` 矩阵复测：600 节文章完整编译 12.42 → 5.36 ms，提高预算的 2000 节文章 1061.32 → 50.14 ms；article-600 增量编辑 49.08 → 14.82 ms；table-500 移位 Worker 91.46 → 3.29 ms；`render:final` 15.1 → 5.9 ms。超预算段落拒绝和超过 1500 层的 Markdown 嵌套变慢，见下文边界。 |
+| 2026-12-20 轮（Lite/Minimal 与 V3 早停） | 收窄 V3 `nativeHtml === false` 守卫使 Lite 省略 `html` 插件时仍走 `rust-blocks`；重构 `Standard (minimal)` 仅装配 19 组件 + `gfm` + `math` + 同步 `highlight` + JS 会话；在块解析与投影阶段前置超节点预算早停并支持提高预算进入 V3 路径 | 生产包体积：`reactive-md/react/minimal` 由 643.8 降至 **517.1 KiB gzip**（比 default 轻 27%）。统一迁移至 Rocky Linux 服务器测得：`standard-minimal` 浏览器冷启动双帧较 `standard-default` 降 122.8 ms（926.9 → 804.1 ms）；`lite-minimal-v3`（无 `html` 插件）命中 `rust-blocks`；超预算拒绝即便在较慢的 4 核 Xeon 服务器上也大幅下降（`paragraphs-100000` 35.09 ms、`formatted-paragraphs-5000` 87.28 ms、`over-budget-list-50000` 25.99 ms）。 |
 
 
 2026-10-29 轮额外确认了缓存保留问题：短行字符串可能间接引用旧版全文。修复前，同一 1000 项列表在第 100–200 次编辑间，GC 后堆由 23.52 增到 27.54 MiB；复制缓存键和行内 token 文本后，独立复测为 20.26 → 20.34 MiB。下文另有 500 次正式长行编辑测量。
@@ -43,7 +44,60 @@
 
 调度规则、Rust/Wasm 设计与验收记录见 [Compiler V3：架构、调度与验收](compiler-v3-ch.md)。第三节的 2026-12-17 完整矩阵在 0.11.2 上复测了默认路径。本节数字来自预发布候选，沿用上表口径，不能串成单一端到端提速比例。
 
-## 三、现在的编译与渲染性能测试总览
+## 三、Rocky Linux 统一基线（2026-12-20）
+
+为消除开发机后台负载波动，自 2026-12-20 起统一在固定 Linux 服务器 `rocky` 上串行采集性能矩阵。
+
+- **环境**：Rocky Linux x64，Intel Xeon Processor (Skylake, IBRS)，4 vCPU，3.6 GiB RAM，Node v22.23.5，无头 Chromium 156.0.8078.4，视口 1440×1000。该服务器单核与内存吞吐低于此前 Windows 开发机（Ultra 5 125H），因此绝对毫秒数整体偏慢，跨机器数值不直接混比。
+- **摘要产物**：[跨装配冷启动](../../benchmarks/performance-assemblies-2026-12-20.json)、[真实超长文档 V3](../../benchmarks/performance-real-long-docs-2026-12-20.json)、[完整 10 阶段矩阵](../../benchmarks/performance-overview-2026-12-20.json)。
+
+### 跨装配浏览器端到端冷启动（60 节交互文章，9 轮交错采样）
+
+各装配通过独立 Vite 生产构建（包含应用侧 React/ReactDOM）由本地 HTTP 服务提供，每样本使用全新浏览器上下文（1 次预热不计入）。`lite-empty` 使用不含组件标签的纯正文表达式文档，其余四组使用同一份含 `<panel>` / `<slider>` / `<number>` / `<toggle>`、GFM 表格、KaTeX 公式与代码块的 60 节文档。
+
+| 装配 | 初始 JS gzip (KiB) | 初始 CSS gzip (KiB) | 路由 | 模块就绪 P50 (ms) | 编译+挂载 P50 (ms) | 首屏挂载 P50 / P95 (ms) | 双帧 P50 / P95 (ms) | 首次交互 P50 (ms) |
+| --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| `lite-empty` | 327.99 | 284.88 | `js` | 207.1 | 177.2 | 381.3 / 450.0 | 409.0 / 461.1 | — |
+| `lite-minimal-js` | 583.75 | 284.88 | `js` | 382.4 | 356.5 | 735.0 / 886.4 | 798.1 / 943.0 | 60.3 |
+| `lite-minimal-v3`（无 `html`） | 632.78 | 284.88 | `rust-blocks` | 389.6 | 358.1 | 731.6 / 818.3 | 795.7 / 881.8 | 57.4 |
+| `standard-minimal` | 583.08 | 284.88 | `js` | 382.3 | 348.8 | 737.8 / 773.2 | 804.1 / 876.0 | 49.1 |
+| `standard-default` | 776.37 | 292.00 | `auto` | 482.7 | 370.8 | 853.7 / 918.5 | 926.9 / 985.3 | 55.0 |
+
+`standard-minimal` 与手装同能力的 `lite-minimal-js` 在包体和冷启动时长上持平，相比 `standard-default` 减少 **193.3 KiB gzip** 初始 JS，冷启动双帧缩短 **122.8 ms（-13.2%）**。`lite-minimal-v3` 在不安装 `html`（`parse5`）插件的前提下稳定命中 `rust-blocks`。
+
+### 真实超长文档性能（`test_docs`，仅 Compiler V3，7 样本）
+
+使用仓库外 `test_docs/` 的三份实际长文档，固定 `backend: 'v3'`，分别在独立 Node 进程与生产 Vite 浏览器上下文（`progressive` 开启）中测量：
+
+| 文档 | 体积 / UTF-16 字符 | Node 冷编译 / 会话首编 (ms) | Node 稳态编辑 P50 / P95 (ms) | 路由 / 编辑路由 | Node 峰值 RSS (MiB) | 浏览器首屏 DOM P50 (ms) | 浏览器完整 DOM P50 / P95 (ms) | 浏览器双帧 P50 / P95 (ms) | 首次交互 P50 (ms) |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| `Long doc.reactive.md` | 803 KB / 273,631 | 36.8 / 19.7 | 3.7 / 9.8 | `rust-blocks` / `shared-edit` | 190.3 | 94.4 | 187.1 / 219.3 | 210.8 / 238.0 | — |
+| `Long md.reactive.md` | 238 KB / 164,774 | 63.7 / 150.0 | 18.5 / 31.5 | `rust-blocks` / `presentation` | 214.0 | 172.3 | 515.7 / 532.7 | 595.4 / 609.7 | — |
+| `Multi conponents.reactive.md` | 108 KB / 49,840 | 190.2 / 102.9 | 4.2 / 12.9 | `rust-blocks` / `presentation` | 196.9 | 270.3 | 573.3 / 595.6 | 757.2 / 789.1 | 32.6 |
+
+### 超预算早停与 Rocky 完整矩阵摘要
+
+在 Rocky 上串行跑完 `benchmark-performance-overview.mjs --skip=render,cm6` 全部 10 个阶段（`compiler`、`blocks`、`parser`、`fast`、`incremental`、`memory`、`rows`、`worker`、`protocol`、`stages`）均通过。前置超节点预算早停后，大输入超预算拒绝即使在较慢的 Linux 4 核环境上也显著低于 2026-12-17 Windows 记录：
+
+| 超预算场景 | 诊断 | Rocky 冷拒绝 (ms) | Rocky 稳态中位 / P95 (ms) | 首次峰值 RSS (MiB) |
+| --- | --- | ---: | ---: | ---: |
+| `paragraphs-10000` | `local.budget.nodes` | 78.52 | 17.58 / 35.46 | 89.06 |
+| `paragraphs-20000` | `local.budget.nodes` | 125.66 | 30.03 / 45.80 | 85.50 |
+| `paragraphs-100000` | `local.budget.nodes` | 104.07 | 35.09 / 50.84 | 87.49 |
+| `formatted-paragraphs-5000` | `local.budget.nodes` | 166.65 | 87.28 / 110.86 | 102.67 |
+| `article-2000` | `local.budget.nodes` | 235.56 | 95.07 / 141.04 | 115.84 |
+| `controls-10001` | `local.budget.nodes` | 145.75 | 77.88 / 100.62 | 95.02 |
+| `over-budget-list-50000`（parser） | `local.budget.nodes` | — | 25.99 / 29.88 | — |
+
+复现命令（Linux / Rocky）：
+
+```bash
+node scripts/benchmark-assemblies-browser.mjs --samples 9 --sections 60 --output artifacts/rocky/assemblies-browser.json
+node scripts/benchmark-real-long-docs.mjs --docs-dir ../test_docs --samples 7 --output artifacts/rocky/real-long-docs.json
+node scripts/benchmark-performance-overview.mjs --skip=render,cm6 --output=artifacts/rocky/overview
+```
+
+## 四、历史 Windows 完整编译与渲染测试总览（2026-12-17）
 
 ### 测量条件与覆盖
 

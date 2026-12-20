@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { fixture } from './benchmark-compiler-stress.mjs';
 
 const args = process.argv.slice(2);
@@ -26,7 +26,10 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}/`;
 let browser;
 try {
-  browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL ?? 'msedge' });
+  const channel = process.env.PLAYWRIGHT_CHANNEL !== undefined
+    ? (process.env.PLAYWRIGHT_CHANNEL || undefined)
+    : (process.platform === 'win32' ? 'msedge' : undefined);
+  browser = await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
   const page = await browser.newPage();
   await page.goto(base);
   const cases = [['article', 100], ['article', 600], ['controls', 1_000], ['controls', 5_000], ['controls', 10_000], ['paragraphs', 5_000], ['plain', 1_000_000], ['markdown-depth', 500], ['markdown-depth', 1_000], ['markdown-depth', 2_000]];
@@ -90,7 +93,10 @@ try {
       pending = receive();
       worker.postMessage({id: 2, source: 'ordinary text'});
       const recovery = await pending;
-      return {deep, recoveryOk: recovery.ok && recovery.result.ok};
+      return {
+        deep: { id: deep.id, ok: deep.ok, error: deep.error, resultOk: deep.result?.ok, diagnostics: deep.result?.diagnostics },
+        recoveryOk: recovery.ok && recovery.result.ok,
+      };
     } finally { worker.terminate(); URL.revokeObjectURL(url); }
   }, base);
   assert.ok(workerProtocolRecovery.recoveryOk, 'The public worker must recover for the next ordinary input');

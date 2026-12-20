@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer as createNetServer } from 'node:net';
 import { performance } from 'node:perf_hooks';
 import react from '@vitejs/plugin-react';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import { createServer as createViteServer } from 'vite';
 
 const args = process.argv.slice(2);
@@ -71,9 +71,12 @@ let browser;
 try {
   await server.listen();
   const baseURL = server.resolvedUrls?.local?.[0] ?? `http://127.0.0.1:${port}/`;
+  const channel = process.env.PLAYWRIGHT_CHANNEL !== undefined
+    ? (process.env.PLAYWRIGHT_CHANNEL || undefined)
+    : (process.platform === 'win32' ? 'msedge' : undefined);
   browser = await chromium.launch({
     headless: true,
-    channel: process.env.PLAYWRIGHT_CHANNEL ?? 'msedge',
+    ...(channel ? { channel } : {}),
   });
   const pageOptions = {
     viewport: { width: 1440, height: 1000 },

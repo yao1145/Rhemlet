@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { cpus } from 'node:os';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { chromium } from 'playwright';
+import { chromium } from '@playwright/test';
 import react from '@vitejs/plugin-react';
 import { build } from 'vite';
 
@@ -56,7 +56,10 @@ function summarize(samples) {
   }));
 }
 
-const browser = await chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL ?? 'msedge' });
+const channel = process.env.PLAYWRIGHT_CHANNEL !== undefined
+  ? (process.env.PLAYWRIGHT_CHANNEL || undefined)
+  : (process.platform === 'win32' ? 'msedge' : undefined);
+const browser = await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
 try {
   const results = [];
   for (const [index, fixture] of cases.entries()) {

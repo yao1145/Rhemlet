@@ -1,0 +1,228 @@
+{
+  "generatedAt": "2026-12-20T03:43:18.101Z",
+  "packageVersion": "0.11.3",
+  "backend": "v3",
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "Intel Xeon Processor (Skylake, IBRS)",
+    "browserVersion": "156.0.8078.4",
+    "channel": "chromium-bundled",
+    "viewport": "1440x1000",
+    "samples": 7,
+    "only": "all",
+    "docsDir": "/home/rocky/rmd-measure/test_docs"
+  },
+  "docs": [
+    {
+      "id": "long-doc",
+      "file": "Long doc.reactive.md",
+      "title": "星辰之链",
+      "tail": "来亲手…证明。",
+      "interactive": false,
+      "bytes": 803490,
+      "utf16Length": 273631,
+      "sha256": "80193920d2935141b5d57daada1ded9c98fba7c502436cc18adec3b8e79c8058"
+    },
+    {
+      "id": "long-md",
+      "file": "Long md.reactive.md",
+      "title": "计算概论（B）期末 Cheat Sheet",
+      "tail": "比考前突击更可靠。",
+      "interactive": false,
+      "bytes": 237510,
+      "utf16Length": 164774,
+      "sha256": "68fa0d360f5e4e8204c0204c4c985e4521d0ef4dcdfb73d9722a087d24029567"
+    },
+    {
+      "id": "multi",
+      "file": "Multi conponents.reactive.md",
+      "title": "全语法压力文档",
+      "tail": "填充段落 508",
+      "interactive": {
+        "label": "人数",
+        "value": "3",
+        "expectedText": "当前人数 3"
+      },
+      "bytes": 107780,
+      "utf16Length": 49840,
+      "sha256": "a14f40c11844d54bb8affe3bf3564ea7526d62ddd5d12d00ac6684804ac65222"
+    }
+  ],
+  "node": {
+    "long-doc": {
+      "importMs": 218.433,
+      "coldCompileMs": 36.755,
+      "sessionFirstMs": 19.651,
+      "warmEditMs": {
+        "n": 7,
+        "medianMs": 3.745,
+        "p95Ms": 9.767,
+        "minMs": 2.674,
+        "maxMs": 9.767
+      },
+      "backend": "v3",
+      "route": "rust-blocks",
+      "sessionFirstRoute": "rust-blocks",
+      "editRoute": "shared-edit",
+      "fallbackReason": null,
+      "fallbackCodeUnits": 0,
+      "nodes": 279,
+      "diagnostics": 0,
+      "ok": true,
+      "peakRssMiB": 190.32
+    },
+    "long-md": {
+      "importMs": 193.484,
+      "coldCompileMs": 63.738,
+      "sessionFirstMs": 149.993,
+      "warmEditMs": {
+        "n": 7,
+        "medianMs": 18.51,
+        "p95Ms": 31.549,
+        "minMs": 17.73,
+        "maxMs": 31.549
+      },
+      "backend": "v3",
+      "route": "rust-blocks",
+      "sessionFirstRoute": "rust-blocks",
+      "editRoute": "presentation",
+      "fallbackReason": null,
+      "fallbackCodeUnits": 0,
+      "nodes": 689,
+      "diagnostics": 0,
+      "ok": true,
+      "peakRssMiB": 213.97
+    },
+    "multi": {
+      "importMs": 201.39,
+      "coldCompileMs": 190.194,
+      "sessionFirstMs": 102.933,
+      "warmEditMs": {
+        "n": 7,
+        "medianMs": 4.249,
+        "p95Ms": 12.927,
+        "minMs": 3.88,
+        "maxMs": 12.927
+      },
+      "backend": "v3",
+      "route": "rust-blocks",
+      "sessionFirstRoute": "rust-blocks",
+      "editRoute": "presentation",
+      "fallbackReason": null,
+      "fallbackCodeUnits": 0,
+      "nodes": 695,
+      "diagnostics": 0,
+      "ok": true,
+      "peakRssMiB": 196.88
+    }
+  },
+  "browser": {
+    "long-doc": {
+      "domNodes": 442,
+      "progressiveSeenCount": 7,
+      "fetchMs": {
+        "n": 7,
+        "medianMs": 29.8,
+        "p95Ms": 35.3,
+        "minMs": 23.7,
+        "maxMs": 35.3
+      },
+      "compileAndFirstDomMs": {
+        "n": 7,
+        "medianMs": 94.4,
+        "p95Ms": 111.5,
+        "minMs": 84.9,
+        "maxMs": 111.5
+      },
+      "fullDomMs": {
+        "n": 7,
+        "medianMs": 187.1,
+        "p95Ms": 219.3,
+        "minMs": 172.7,
+        "maxMs": 219.3
+      },
+      "twoFramesMs": {
+        "n": 7,
+        "medianMs": 210.8,
+        "p95Ms": 238,
+        "minMs": 193.8,
+        "maxMs": 238
+      },
+      "firstInteractiveMs": null
+    },
+    "long-md": {
+      "domNodes": 18143,
+      "progressiveSeenCount": 7,
+      "fetchMs": {
+        "n": 7,
+        "medianMs": 19.6,
+        "p95Ms": 22.6,
+        "minMs": 14.6,
+        "maxMs": 22.6
+      },
+      "compileAndFirstDomMs": {
+        "n": 7,
+        "medianMs": 172.3,
+        "p95Ms": 182.3,
+        "minMs": 167.5,
+        "maxMs": 182.3
+      },
+      "fullDomMs": {
+        "n": 7,
+        "medianMs": 515.7,
+        "p95Ms": 532.7,
+        "minMs": 506.6,
+        "maxMs": 532.7
+      },
+      "twoFramesMs": {
+        "n": 7,
+        "medianMs": 595.4,
+        "p95Ms": 609.7,
+        "minMs": 575.7,
+        "maxMs": 609.7
+      },
+      "firstInteractiveMs": null
+    },
+    "multi": {
+      "domNodes": 3649,
+      "progressiveSeenCount": 7,
+      "fetchMs": {
+        "n": 7,
+        "medianMs": 13.7,
+        "p95Ms": 23.9,
+        "minMs": 11.8,
+        "maxMs": 23.9
+      },
+      "compileAndFirstDomMs": {
+        "n": 7,
+        "medianMs": 270.3,
+        "p95Ms": 290.9,
+        "minMs": 244.5,
+        "maxMs": 290.9
+      },
+      "fullDomMs": {
+        "n": 7,
+        "medianMs": 573.3,
+        "p95Ms": 595.6,
+        "minMs": 517.3,
+        "maxMs": 595.6
+      },
+      "twoFramesMs": {
+        "n": 7,
+        "medianMs": 757.2,
+        "p95Ms": 789.1,
+        "minMs": 699,
+        "maxMs": 789.1
+      },
+      "firstInteractiveMs": {
+        "n": 7,
+        "medianMs": 32.6,
+        "p95Ms": 42.2,
+        "minMs": 29,
+        "maxMs": 42.2
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@ import {build} from 'vite';
 import {createServer} from 'node:http';
 import {resolve,sep,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium} from 'playwright';
+import {chromium} from '@playwright/test';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 
 const root=resolve('artifacts/editing-completion/browser-dist');
@@ -21,7 +21,10 @@ const source=(revision=0)=>'<slider bind="n" label="N" initial="2" min="0" max="
   +Array.from({length:200},(_,i)=>`|row ${i}|value ${i}|`).join('\n')+`\n\nEdit marker BASE${revision}`;
 const median=values=>[...values].sort((a,b)=>a-b)[Math.ceil(values.length/2)-1];
 try{
-  browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL??'msedge'});
+  const channel = process.env.PLAYWRIGHT_CHANNEL !== undefined
+    ? (process.env.PLAYWRIGHT_CHANNEL || undefined)
+    : (process.platform === 'win32' ? 'msedge' : undefined);
+  browser=await chromium.launch({headless:true,...(channel?{channel}:{})});
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
   page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
   await page.goto(`${base}/scripts/fixtures/editing-pipeline/browser.html`);

@@ -125,7 +125,9 @@ async function main(){
   config.module=args.includes('--module')?pathToFileURL(resolve(option('--module'))).href:'reactive-md';
   const filter=new RegExp(option('--case','.*')),output=resolve(option('--output','artifacts/benchmark-block-types.json'));
   const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
-  const report={generatedAt:new Date().toISOString(),packageVersion:pkg.version,commit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),environment:{node:process.version,cpu:cpus()[0]?.model,platform:platform(),arch:arch()},config,
+  let commit='unknown';
+  try{commit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();}catch{}
+  const report={generatedAt:new Date().toISOString(),packageVersion:pkg.version,commit,environment:{node:process.version,cpu:cpus()[0]?.model,platform:platform(),arch:arch()},config,
     methodology:'Serial isolated Node processes per fixture, default V8 heap. Standalone compileLocal plus one target block in the middle of the same 1000 ordinary paragraph background (configurable). Numeric revision has fixed width; fence-delimiter fixture intentionally changes both fence lengths. Three warmups, 21 measured samples by default; long-document full and session calls alternate order. Timer excludes source generation/assertions and includes complete compile result assembly. Formula inspection included; React rendering, syntax highlighting, chart sampling and diagram layout excluded. Block sizes/node counts differ and are reported. P95 uses nearest rank. No cross-machine pass threshold.',results:[]};
   await mkdir(dirname(output),{recursive:true});
   for(const c of definitions.filter(c=>filter.test(c.id))){
