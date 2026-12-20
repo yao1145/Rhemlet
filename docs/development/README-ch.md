@@ -9,7 +9,7 @@
 | [引擎架构图谱](architecture-map-ch.md) | Standard 与 Lite 装配、编译与渲染、组件与主题挂载、Worker、导出和体积边界。 |
 | [本地模块布局](local-module-layout-ch.md) | `src/local/` 下的模块落点、共享契约与导入规则。 |
 | [Compiler V3：架构、调度与验收](compiler-v3-ch.md) | 后端选择、路由、Rust/Wasm 数据契约、消费路径、2026-12-13 验收记录与测量。 |
-| [性能测试总览](performance-overview-ch.md) | 优化历史和 0.11.2 上 2026-12-17 的完整矩阵。 |
+| [性能测试总览](performance-overview-ch.md) | 2026-12-20 Rocky Linux 统一基线（跨装配冷启动、真实超长文档 V3 与 10 阶段完整矩阵）及演进脉络。 |
 | [跨仓库候选版本校验](release-matrix-ch.md) | 引擎、Editor 与 Demo 候选包的准备、校验流程及验证产物。 |
 
 源码地图：[src/local/README.md](../../src/local/README.md) 和 [src/compiler/README.md](../../src/compiler/README.md)。本地开发流程与发布步骤见 [CONTRIBUTING-ch.md](../../CONTRIBUTING-ch.md)。
