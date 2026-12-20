@@ -127,6 +127,7 @@ export function SourceEditor() {
 | `onInsertImage` | `(request: EditorImageInsertRequest) => void` | 无 | 处理工具栏插入菜单或剪贴板粘贴触发的图片插入。 |
 | `onSelectionChange` | `(selection: EditorSelection) => void` | 无 | 映射后的源码选区变化时调用。 |
 | `createAnalysisWorker` | `() => Worker` | 无 | 提供符合宿主 CSP 的分析 Worker 工厂。 |
+| `createCompletionWorker` | `() => Worker` | 无 | 提供符合宿主 CSP 的补全 Worker 工厂。 |
 
 ## CM6 事务、共享分析与源码坐标
 

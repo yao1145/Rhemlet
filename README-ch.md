@@ -81,7 +81,7 @@ Reactive MD 把普通 Markdown 变成一个小型应用：命名输入、实时�
 
 ## 性能
 
-Reactive MD 面向长文档和连续编辑。当前测量日期为 2026-12-17，环境为 Node 22.19、Intel Core Ultra 5 125H 与经 Edge 通道启动的 Chromium 135 headless、1440×1000。机器未固定频率，以下数字是可复现的实验证据，不是性能保证。完整矩阵见[性能测试总览](docs/development/performance-overview-ch.md)。
+Reactive MD 面向长文档和连续编辑。[性能测试总览](docs/development/performance-overview-ch.md)记录当前 2026-12-20 Rocky Linux 基线与完整历史。下表为此前 2026-12-17 的测量：Node 22.19、Intel Core Ultra 5 125H 与经 Edge 通道启动的 Chromium 135 headless、1440×1000。机器未固定频率，以下数字是可复现的实验证据，不是性能保证。
 
 | 工作负载 | 结果 |
 | --- | --- |
@@ -302,11 +302,12 @@ finally { runtime.dispose(); }
 **只编译，不创建运行时**
 
 ```js
-import { createCompiler } from 'reactive-md/compiler';
-import { createStandardCompiler } from 'reactive-md/compiler/standard';
+import { createRMDCompiler } from 'reactive-md/lite/compiler';
+import { gfm } from 'reactive-md/plugins/gfm';
 
-console.log(createCompiler().compile('# 标题\n\n普通 **Markdown**。').status);          // 'valid'
-console.log(createStandardCompiler().compile('| a | b |\n| - | - |\n| 1 | 2 |').status); // 'valid'
+const compiler = createRMDCompiler({ plugins: [gfm] });
+console.log(compiler.compile('# 标题\n\n普通 **Markdown**。').ok);          // true
+console.log(compiler.compile('| a | b |\n| - | - |\n| 1 | 2 |').ok); // true
 ```
 
 **用 React 渲染**
@@ -395,7 +396,7 @@ export function Article({ source }: { source: string }) {
 
 ## 用 React 编辑源码
 
-可复用的源码编辑器位于独立包 `reactive-md-editor`（`0.5.0`，要求 `reactive-md@^0.12.0` 引擎 peer），使用独立样式表，与引擎一起安装。0.7 中它以 `reactive-md/editor` 提供；自 0.8 起独立为单独的包。0.5.0 新增 `onInsertImage` 与 `onSelectionChange` 钩子。组件是受控的，需要 React 19：
+可复用的源码编辑器位于独立包 `reactive-md-editor`（`0.5.0`，要求 `reactive-md@^0.12.0` 引擎 peer），使用独立样式表，与引擎一起安装。0.7 中它以 `reactive-md/editor` 提供；自 0.8 起独立为单独的包。0.5.0 新增 `onInsertImage`、`onSelectionChange` 与 `createCompletionWorker` 钩子。组件是受控的，需要 React 19：
 
 ```tsx
 import { useState } from 'react';

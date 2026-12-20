@@ -23,7 +23,7 @@ This minor release pluginizes the engine into three assemblies, adds structured 
 
 - `Standard (minimal)` cuts the initial JS bundle and startup cost for common interactive documents. On the 2026-12-20 Rocky Linux baseline, it saves 193.3 KiB gzip of initial JavaScript and 122.8 ms (-13.2%) to two frames compared with `Standard (default)` on the named 60-section fixture. Library production bundles measure `reactive-md/lite` at 261.56 KiB gzip, `reactive-md/lite/compiler` at 200.82 KiB gzip and `reactive-md/react/minimal` at 517.14 KiB gzip. See the [performance overview](../development/performance-overview-en.md) and the condensed summaries in `benchmarks/`.
 - Compiler V3 narrows the `nativeHtml` guard and exits over-budget parses before additional work. Embedded Wasm decodes through native byte APIs, and the Lite adapter boundaries, host adapters and shared compiler assembly are unified and hardened.
-- The companion editor is `reactive-md-editor@0.5.0` with engine peer `^0.12.0` (moved from 0.4.2). It adds `onInsertImage` and `onSelectionChange` hooks, moves bundled CodeMirror packages to `devDependencies`, and guards vendor archives.
+- The companion editor is `reactive-md-editor@0.5.0` with engine peer `^0.12.0` (moved from 0.4.2). It adds `onInsertImage` and `onSelectionChange` hooks, adds `createCompletionWorker` for CSP-sensitive completion Workers, moves bundled CodeMirror packages to `devDependencies`, and guards vendor archives.
 - Protocols are unchanged: syntax `local-draft-4`, SDK `0.7.0`, component protocol `component-protocol-3` and theme protocol `reactive-md-theme-1`. Existing document sources and state files need no migration.
 
 Install the matching engine and editor when using a bundled author-analysis Worker:

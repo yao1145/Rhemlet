@@ -81,7 +81,7 @@ Expressions are deliberately small and safe: no assignment, method calls, proper
 
 ## Performance
 
-Reactive MD is built for long documents and continuous editing. The current measurements (2026-12-17) use Node 22.19 on an Intel Core Ultra 5 125H and Chromium 135 through the Edge channel in headless mode at 1440×1000. The machine was not frequency-pinned, so these numbers are reproducible evidence, not a guarantee. The full matrix is in the [performance overview](docs/development/performance-overview-en.md).
+Reactive MD is built for long documents and continuous editing. The [performance overview](docs/development/performance-overview-en.md) records the current 2026-12-20 Rocky Linux baseline and full history. The table below records the earlier 2026-12-17 measurements on Node 22.19, an Intel Core Ultra 5 125H and Chromium 135 through the Edge channel in headless mode at 1440×1000. The machine was not frequency-pinned, so these numbers are reproducible evidence, not a guarantee.
 
 | Workload | Result |
 | --- | --- |
@@ -300,11 +300,12 @@ finally { runtime.dispose(); }
 **Compile without a runtime**
 
 ```js
-import { createCompiler } from 'reactive-md/compiler';
-import { createStandardCompiler } from 'reactive-md/compiler/standard';
+import { createRMDCompiler } from 'reactive-md/lite/compiler';
+import { gfm } from 'reactive-md/plugins/gfm';
 
-console.log(createCompiler().compile('# Title\n\nPlain **Markdown**.').status);          // 'valid'
-console.log(createStandardCompiler().compile('| a | b |\n| - | - |\n| 1 | 2 |').status); // 'valid'
+const compiler = createRMDCompiler({ plugins: [gfm] });
+console.log(compiler.compile('# Title\n\nPlain **Markdown**.').ok);          // true
+console.log(compiler.compile('| a | b |\n| - | - |\n| 1 | 2 |').ok); // true
 ```
 
 **Render in React**
@@ -393,7 +394,7 @@ Create the instance outside the React render function and load its CSS once per 
 
 ## Edit source with React
 
-The reusable source editor lives in the separate `reactive-md-editor` package (`0.5.0`, requiring the `reactive-md@^0.12.0` engine peer), with its own stylesheet. Install it alongside the engine. In 0.7 it shipped as `reactive-md/editor`; it has been a separate package since 0.8. Version 0.5.0 adds `onInsertImage` and `onSelectionChange` hooks. The component is controlled and requires React 19:
+The reusable source editor lives in the separate `reactive-md-editor` package (`0.5.0`, requiring the `reactive-md@^0.12.0` engine peer), with its own stylesheet. Install it alongside the engine. In 0.7 it shipped as `reactive-md/editor`; it has been a separate package since 0.8. Version 0.5.0 adds `onInsertImage`, `onSelectionChange` and `createCompletionWorker` hooks. The component is controlled and requires React 19:
 
 ```tsx
 import { useState } from 'react';

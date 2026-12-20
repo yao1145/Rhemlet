@@ -609,7 +609,7 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 | `MobileDocBar` | 窄屏文档栏 |
 | 类型 | `EditorAuthorAnalysis`、`EditorTransaction`、`SourceChange`、`EditorEdit`、`EditorSelection`、`EditorImageInsertRequest`、`EditorViewMode`、`EditorComponentMode`、`EditorTheme`、`EditorLocale`、`EditorSurface` |
 
-组件是受控组件，`value` 与 `onChange` 必填。它只渲染源码，不编译预览。属性包括 `locale`、`theme`、`preview`、`viewMode`、`height`、`readOnly`、`disabled`、`documentKey`、`diagnostics`、`document`、`toolbar`、`authoring`、`onExport`、`analysis`、`onTransaction`、`onInsertImage`、`onSelectionChange`、`createAnalysisWorker`。
+组件是受控组件，`value` 与 `onChange` 必填。它只渲染源码，不编译预览。属性包括 `locale`、`theme`、`preview`、`viewMode`、`height`、`readOnly`、`disabled`、`documentKey`、`diagnostics`、`document`、`toolbar`、`authoring`、`onExport`、`analysis`、`onTransaction`、`onInsertImage`、`onSelectionChange`、`createCompletionWorker`、`createAnalysisWorker`。
 
 ### `reactive-md-editor/codemirror`
 

@@ -607,7 +607,7 @@ Documented exit codes: 0 success, 2 usage, 3 compile/render/build failure, 4 I/O
 | `MobileDocBar` | Narrow-screen document bar |
 | Types | `EditorAuthorAnalysis`, `EditorTransaction`, `SourceChange`, `EditorEdit`, `EditorSelection`, `EditorImageInsertRequest`, `EditorViewMode`, `EditorComponentMode`, `EditorTheme`, `EditorLocale`, `EditorSurface` |
 
-The component is controlled: `value` and `onChange` are required. It renders source only and does not compile a preview. Props include `locale`, `theme`, `preview`, `viewMode`, `height`, `readOnly`, `disabled`, `documentKey`, `diagnostics`, `document`, `toolbar`, `authoring`, `onExport`, `analysis`, `onTransaction`, `onInsertImage`, `onSelectionChange` and `createAnalysisWorker`.
+The component is controlled: `value` and `onChange` are required. It renders source only and does not compile a preview. Props include `locale`, `theme`, `preview`, `viewMode`, `height`, `readOnly`, `disabled`, `documentKey`, `diagnostics`, `document`, `toolbar`, `authoring`, `onExport`, `analysis`, `onTransaction`, `onInsertImage`, `onSelectionChange`, `createCompletionWorker` and `createAnalysisWorker`.
 
 ### `reactive-md-editor/codemirror`
 

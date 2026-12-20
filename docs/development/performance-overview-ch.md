@@ -9,7 +9,7 @@
 自 2026-12-20 起，性能矩阵固定在同一台独立 Linux 服务器 `rocky` 上串行运行，避免开发机后台进程造成的波动。
 
 - **测试环境**：Rocky Linux x64，Intel Xeon Processor (Skylake, IBRS)，4 vCPU，3.6 GiB RAM，Node v22.23.5，无头 Chromium 156.0.8078.4，视口 1440×1000。
-- **被测版本**：`reactive-md 0.11.3`（包含 Lite 引擎插件化、精简 `Standard (minimal)`、收窄后的 V3 `nativeHtml` 守卫与前置超节点预算早停）。
+- **被测版本**：`reactive-md 0.12.0` 候选（原始摘要记录为版本号上调前的包版本 `0.11.3`），包含 Lite 引擎插件化、精简 `Standard (minimal)`、收窄后的 V3 `nativeHtml` 守卫与前置超节点预算早停。
 - **精简摘要**：[跨装配冷启动](../../benchmarks/performance-assemblies-2026-12-20.json)、[真实超长文档 V3](../../benchmarks/performance-real-long-docs-2026-12-20.json)、[10 阶段完整矩阵](../../benchmarks/performance-overview-2026-12-20.json)。
 - **统计口径**：Node 压力场景使用独立子进程（1 GiB 老生代上限）；通常预热 3 次、测量 15 次，浏览器 Worker 为 2 次预热、5 次测量，跨装配冷启动为 1 次预热、9 次交错新上下文，真实长文档为 1 次预热、7 次新上下文。P95 使用最近秩。默认 `compileLocal(source)` 对重复源码复用默认装配快照并返回独立普通数据副本，因此编译压力表的“首次 ms”为新进程冷编译，“稳态中位”反映重复编译路径；带 `-raised` 的场景传入显式预算，每次重新编译。RSS 为进程峰值高水位，GC 后堆为保留量。该服务器单核吞吐低于此前 Windows 开发机，不与历史 Windows 绝对毫秒数直接混比。
 
@@ -245,4 +245,4 @@ node scripts/benchmark-performance-overview.mjs --skip=render,cm6 --output=artif
 | 2026-10-29（0.9 / `4a8f1ea`） | 块级增量会话、行级复用补丁、CM6 视口编辑、显式栈深层遍历与 `flat-v1` 传输 | [overview-10-29](../../benchmarks/performance-overview-2026-10-29.json)、[dynamic-depth](../../benchmarks/dynamic-depth-2026-10-29.json) |
 | 2026-11-20 / 2026-12-06（0.10 / `e50fb09`） | 默认同源快照缓存、孤立正文快速路径、单绑定写入验证与惰性冻结快照、控件标签增量编辑 | [overview-11-20](../../benchmarks/performance-overview-2026-11-20.json)、[overview-12-06](../../benchmarks/performance-overview-2026-12-06.json)、[cold-runtime](../../benchmarks/performance-cold-runtime-2026-12-06.json)、[control-edits](../../benchmarks/performance-control-edits-2026-12-06.json) |
 | 2026-12-13 / 2026-12-17（0.11.0–0.11.2 / `5fb5cbd`） | Checkpoint 编译器与 Rust/Wasm Compiler V3 成为默认（见[编译器 V3](compiler-v3-ch.md)）、Worker 翻译子树保留、图表延迟布局 | [overview-12-17](../../benchmarks/performance-overview-2026-12-17.json) |
-| 2026-12-20（0.11.3 / Rocky 统一基线） | Lite 能力插件化、精简 `Standard (minimal)`、收窄 V3 `nativeHtml` 守卫、前置超节点预算早停、统一迁移至 Rocky Linux 基准 | [assemblies-12-20](../../benchmarks/performance-assemblies-2026-12-20.json)、[real-long-docs-12-20](../../benchmarks/performance-real-long-docs-2026-12-20.json)、[overview-12-20](../../benchmarks/performance-overview-2026-12-20.json) |
+| 2026-12-20（0.12.0 候选 / Rocky 统一基线） | Lite 能力插件化、精简 `Standard (minimal)`、收窄 V3 `nativeHtml` 守卫、前置超节点预算早停、统一迁移至 Rocky Linux 基准 | [assemblies-12-20](../../benchmarks/performance-assemblies-2026-12-20.json)、[real-long-docs-12-20](../../benchmarks/performance-real-long-docs-2026-12-20.json)、[overview-12-20](../../benchmarks/performance-overview-2026-12-20.json) |

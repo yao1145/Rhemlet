@@ -127,6 +127,7 @@ The entry also exports `ReactiveMarkdownEditorProps`, `ReactiveMarkdownEditorHan
 | `onInsertImage` | `(request: EditorImageInsertRequest) => void` | none | Handles image insertion from the toolbar insert menu or clipboard paste. |
 | `onSelectionChange` | `(selection: EditorSelection) => void` | none | Called when the mapped source selection changes. |
 | `createAnalysisWorker` | `() => Worker` | none | Supplies a CSP-compatible analysis Worker factory. |
+| `createCompletionWorker` | `() => Worker` | none | Supplies a CSP-compatible completion Worker factory. |
 
 ## Transactions, shared analysis and source coordinates
 

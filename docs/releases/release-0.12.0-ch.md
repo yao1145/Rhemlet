@@ -23,7 +23,7 @@
 
 - `Standard (minimal)` 降低常见交互文档的初始 JS 体积与启动开销。在 2026-12-20 的 Rocky Linux 基线上，它相对 `Standard (default)` 在指定的 60 节夹具上节省 193.3 KiB gzip 初始 JavaScript，并缩短至两帧耗时 122.8 ms（-13.2%）。库侧生产包体积为 `reactive-md/lite` 261.56 KiB gzip、`reactive-md/lite/compiler` 200.82 KiB gzip、`reactive-md/react/minimal` 517.14 KiB gzip。详见[性能测试总览](../development/performance-overview-ch.md)与 `benchmarks/` 中的浓缩摘要。
 - 编译器 V3 收窄 `nativeHtml` 守卫，并在超节点预算的解析中提前结束。内嵌 Wasm 通过原生字节 API 解码，Lite 适配器边界、宿主适配器和共享编译器装配得到统一与加固。
-- 配套编辑器为 `reactive-md-editor@0.5.0`，引擎 peer 为 `^0.12.0`（由 0.4.2 升级）。它新增 `onInsertImage` 与 `onSelectionChange` 钩子，将内置 CodeMirror 包移入 `devDependencies`，并校验 vendor 归档。
+- 配套编辑器为 `reactive-md-editor@0.5.0`，引擎 peer 为 `^0.12.0`（由 0.4.2 升级）。它新增 `onInsertImage` 与 `onSelectionChange` 钩子、供 CSP 受限宿主使用的 `createCompletionWorker`，将内置 CodeMirror 包移入 `devDependencies`，并校验 vendor 归档。
 - 协议保持不变：语法 `local-draft-4`、SDK `0.7.0`、组块协议 `component-protocol-3`、主题协议 `reactive-md-theme-1`。现有文档源码与状态文件无需迁移。
 
 使用捆绑作者分析 Worker 时，请安装匹配的引擎和编辑器：
