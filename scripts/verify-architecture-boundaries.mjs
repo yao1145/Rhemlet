@@ -105,8 +105,15 @@ const rules = [
     label: 'engine assemblies',
     allow: ['contracts', 'sdk', 'local', 'presets', 'plugins', '(root)'],
     files: {
-      plugins: ['src/assemblies/standard-services.ts'],
-      '(root)': ['src/assemblies/create-session-assembly.ts', 'src/assemblies/standard-services.ts', 'src/assemblies/single-pass.ts', 'src/assemblies/lite-options.ts'],
+      plugins: ['src/assemblies/standard-services.ts', 'src/assemblies/minimal-services.ts', 'src/assemblies/minimal-views.ts'],
+      '(root)': [
+        'src/assemblies/create-session-assembly.ts',
+        'src/assemblies/standard-services.ts',
+        'src/assemblies/minimal-services.ts',
+        'src/assemblies/minimal-views.ts',
+        'src/assemblies/single-pass.ts',
+        'src/assemblies/lite-options.ts',
+      ],
     },
   },
   {
@@ -134,10 +141,13 @@ const rules = [
     root: 'src/react',
     label: 'React layer',
     allow: [
-      'contracts', 'sdk', 'local', 'assemblies', 'presets',
+      'contracts', 'sdk', 'local', 'compiler', 'assemblies', 'presets',
       'components', 'runtime-services', 'themes', 'export', '(root)', 'plugins',
     ],
-    files: { plugins: ['src/react/rendering/math-view.tsx', 'src/react/rendering/document/ExtendedHtmlFragment.tsx'] },
+    files: {
+      compiler: ['src/react/minimal.tsx'],
+      plugins: ['src/react/rendering/math-view.tsx', 'src/react/rendering/document/ExtendedHtmlFragment.tsx'],
+    },
   },
 ];
 

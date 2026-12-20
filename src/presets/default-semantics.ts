@@ -10,184 +10,31 @@ import {
   MAX_LOCAL_VALIDATIONS,
 } from '../contracts/limits';
 import { defineLocalComponent } from '../sdk/manifest';
-import { LOCAL_TEXT_FONT_CHOICES } from '../contracts/font-aliases';
-import {
-  LOCAL_COMPONENT_PROTOCOL,
-  type LocalComponentAuthoring,
-  type LocalComponentBinding,
-  type LocalComponentCapabilities,
-  type LocalComponentDefinition,
-  type LocalComponentProp,
-  type LocalComponentRule,
-  type LocalComponentStructure,
+import type {
+  LocalComponentAuthoring,
+  LocalComponentDefinition,
+  LocalComponentRule,
 } from '../sdk/types';
-import { LOCAL_SDK_VERSION } from '../sdk/version';
-
-const VERSION = LOCAL_SDK_VERSION;
-
-const props = {
-  text: (extra: Partial<LocalComponentProp> = {}): LocalComponentProp => ({ kind: 'string', coerce: 'text', ...extra }),
-  /** Strict string with no text coercion; used for expression-bearing props. */
-  expressionText: (extra: Partial<LocalComponentProp> = {}): LocalComponentProp => ({ kind: 'string', ...extra }),
-  dynamicText: (extra: Partial<LocalComponentProp> = {}): LocalComponentProp => ({ kind: 'string', dynamic: true, ...extra }),
-  staticText: (extra: Partial<LocalComponentProp> = {}): LocalComponentProp => ({ kind: 'string', static: true, ...extra }),
-  number: (extra: Partial<LocalComponentProp> = {}): LocalComponentProp => ({ kind: 'number', ...extra }),
-  boolean: (extra: Partial<LocalComponentProp> = {}): LocalComponentProp => ({ kind: 'boolean', ...extra }),
-  choice: (values: readonly string[], extra: Partial<LocalComponentProp> = {}): LocalComponentProp => ({
-    kind: 'enum',
-    enum: values,
-    ...extra,
-  }),
-};
-
-const label = (extra: Partial<LocalComponentProp> = {}): LocalComponentProp => props.text(extra);
-const optionalLabel = (): LocalComponentProp => props.text();
-const optionalTitle = (): LocalComponentProp => props.text();
-const disabled = (): LocalComponentProp => props.boolean({ dynamic: true, default: false });
-const color = (): LocalComponentProp => props.staticText({ color: true });
-
-function caps(): LocalComponentCapabilities {
-  return Object.freeze({ interactive: true, static: true, ssr: true, offline: true });
-}
-
-function binding(
-  kind: LocalComponentBinding['kind'],
-  family: LocalComponentBinding['family'],
-  initialRule: LocalComponentBinding['initialRule'],
-  extra: Partial<LocalComponentBinding> = {},
-): LocalComponentBinding {
-  return Object.freeze({
-    kind,
-    family,
-    bind: 'bind',
-    initial: 'initial',
-    initialRule,
-    ...extra,
-  } as LocalComponentBinding);
-}
-
-function slot(
-  name: string,
-  initialRule: LocalComponentBinding['initialRule'],
-  extra: Partial<LocalComponentBinding> = {},
-): LocalComponentBinding {
-  return Object.freeze({
-    kind: 'number',
-    family: 'number',
-    bind: `bind-${name}`,
-    initial: `initial-${name}`,
-    initialRule,
-    exclusive: true,
-    ...extra,
-  } as LocalComponentBinding);
-}
-
-const numericConstraints = (min: string, max: string, step = 'step') => ({
-  min: { prop: min },
-  max: { prop: max },
-  step: { prop: step },
-} as const);
-
-function structure(value: LocalComponentStructure): LocalComponentStructure {
-  return Object.freeze(value);
-}
-
-function rules(...list: LocalComponentRule[]): readonly LocalComponentRule[] {
-  return Object.freeze(list.map((rule) => Object.freeze(rule)));
-}
-
-function definition(
-  name: string,
-  form: LocalComponentDefinition['form'],
-  value: Omit<LocalComponentDefinition, 'id' | 'name' | 'version' | 'protocol' | 'form' | 'capabilities'>,
-): LocalComponentDefinition {
-  return {
-    id: `reactive-md/${name}`,
-    name,
-    version: VERSION,
-    protocol: LOCAL_COMPONENT_PROTOCOL,
-    form,
-    capabilities: caps(),
-    ...value,
-  };
-}
+import {
+  binding,
+  color,
+  definition,
+  disabled,
+  label,
+  numericConstraints,
+  optionsComponent,
+  optionalLabel,
+  optionalTitle,
+  props,
+  rules,
+  slot,
+  structure,
+} from './definition-helpers';
+import { MINIMAL_COMPONENT_INPUTS } from './minimal-semantics';
 
 /* ------------------------------------------------------------------ */
 /* Inputs                                                              */
 /* ------------------------------------------------------------------ */
-
-const inputDef = definition('input', 'leaf', {
-  props: {
-    label: label(),
-    type: props.choice(['text', 'email'], { static: true, default: 'text' }),
-    placeholder: props.text(),
-    required: props.boolean({ dynamic: true, default: false }),
-    'min-length': props.number({ integer: true, min: 0, default: 0 }),
-    'max-length': props.number({ integer: true, min: 0 }),
-    disabled: disabled(),
-  },
-  bindings: { value: binding('string', 'text', 'empty') },
-  structure: structure({ rule: 'none', label: 'required' }),
-  rules: rules(
-    { kind: 'text-length', min: 'min-length', max: 'max-length' },
-    { kind: 'dynamic-constraints', attributes: ['required'] },
-    { kind: 'value-length', min: 'min-length', max: 'max-length', email: 'type', emailType: 'email' },
-    { kind: 'value-required', required: 'required' },
-  ),
-});
-
-const textareaDef = definition('textarea', 'leaf', {
-  props: {
-    label: label(),
-    placeholder: props.text(),
-    rows: props.number({ integer: true, positive: true, default: 4 }),
-    required: props.boolean({ dynamic: true, default: false }),
-    'min-length': props.number({ integer: true, min: 0, default: 0 }),
-    'max-length': props.number({ integer: true, min: 0 }),
-    disabled: disabled(),
-  },
-  bindings: { value: binding('string', 'text', 'empty') },
-  structure: structure({ rule: 'none', label: 'required' }),
-  rules: rules(
-    { kind: 'text-length', min: 'min-length', max: 'max-length' },
-    { kind: 'dynamic-constraints', attributes: ['required'] },
-    { kind: 'value-length', min: 'min-length', max: 'max-length' },
-    { kind: 'value-required', required: 'required' },
-  ),
-});
-
-const numberDef = definition('number', 'leaf', {
-  props: {
-    label: label(),
-    min: props.number({ dynamic: true }),
-    max: props.number({ dynamic: true }),
-    step: props.number({ positive: true, default: 1 }),
-    disabled: disabled(),
-  },
-  bindings: { value: binding('number', 'number', 'nearest-zero', { constraints: numericConstraints('min', 'max') }) },
-  structure: structure({ rule: 'none', label: 'required' }),
-  rules: rules(
-    { kind: 'numeric-range', min: 'min', max: 'max', step: 'step' },
-    { kind: 'dynamic-constraints', attributes: ['min', 'max'] },
-  ),
-});
-
-const sliderDef = definition('slider', 'leaf', {
-  props: {
-    label: label(),
-    min: props.number({ dynamic: true, default: 0 }),
-    max: props.number({ dynamic: true, default: 100 }),
-    step: props.number({ positive: true, default: 1 }),
-    disabled: disabled(),
-    color: color(),
-  },
-  bindings: { value: binding('number', 'number', 'min', { constraints: numericConstraints('min', 'max') }) },
-  structure: structure({ rule: 'none', label: 'required' }),
-  rules: rules(
-    { kind: 'numeric-range', min: 'min', max: 'max', step: 'step' },
-    { kind: 'dynamic-constraints', attributes: ['min', 'max'] },
-  ),
-});
 
 const rangeSliderDef = definition('range-slider', 'leaf', {
   props: {
@@ -233,63 +80,12 @@ const coordinateDef = definition('coordinate', 'leaf', {
   ),
 });
 
-const toggleDef = definition('toggle', 'leaf', {
-  props: { label: label(), disabled: disabled(), color: color() },
-  bindings: { value: binding('boolean', 'boolean', 'false') },
-  structure: structure({ rule: 'none', label: 'required' }),
-});
-
 const checkboxDef = definition('checkbox', 'leaf', {
   props: { label: label(), disabled: disabled(), color: color() },
   bindings: { value: binding('boolean', 'boolean', 'false') },
   structure: structure({ rule: 'none', label: 'required' }),
 });
 
-const dateDef = definition('date', 'leaf', {
-  props: {
-    label: label(),
-    min: props.dynamicText(),
-    max: props.dynamicText(),
-    required: props.boolean({ dynamic: true, default: false }),
-    disabled: disabled(),
-  },
-  bindings: { value: binding('string', 'date', 'empty') },
-  structure: structure({ rule: 'none', label: 'required' }),
-  rules: rules(
-    { kind: 'date-bounds', min: 'min', max: 'max' },
-    { kind: 'dynamic-constraints', attributes: ['min', 'max', 'required'] },
-    { kind: 'value-date', min: 'min', max: 'max', required: 'required' },
-  ),
-});
-
-function optionsComponent(name: string, def: LocalComponentDefinition['form'] = 'container'): LocalComponentDefinition {
-  return definition(name, def, {
-    props: { label: label(), options: props.expressionText(), disabled: disabled(), color: color() },
-    bindings: { value: binding('string', 'choice', 'first-option') },
-    structure: structure({
-      rule: 'options',
-      label: 'required',
-      child: 'option',
-      children: ['option'],
-      min: 1,
-      max: MAX_LOCAL_ARRAY_LENGTH,
-      valueAttribute: 'value',
-    }),
-    rules: rules(
-      {
-        kind: 'options-body',
-        child: 'option',
-        valueAttribute: 'value',
-        unique: true,
-        max: MAX_LOCAL_ARRAY_LENGTH,
-      },
-      { kind: 'require-full-interpolation', attributes: ['options'] },
-      { kind: 'scoped-expressions', attributes: ['options'], scope: 'row' },
-    ),
-  });
-}
-
-const selectDef = optionsComponent('select');
 const choicesDef = optionsComponent('choices');
 const radioGroupDef = optionsComponent('radio-group');
 
@@ -330,12 +126,6 @@ const multiSelectDef = definition('multi-select', 'container', {
     { kind: 'require-full-interpolation', attributes: ['options'] },
     { kind: 'scoped-expressions', attributes: ['options'], scope: 'row' },
   ),
-});
-
-const optionDef = definition('option', 'container', {
-  props: { value: props.staticText({ required: true }) },
-  structure: structure({ rule: 'inline', label: 'none', inlineOnly: true, noComponents: true }),
-  rules: rules({ kind: 'inline-body', strict: true }, { kind: 'no-components' }),
 });
 
 const counterDef = definition('counter', 'leaf', {
@@ -395,48 +185,6 @@ const progressDef = definition('progress', 'leaf', {
   ),
 });
 
-const jumpDef = definition('jump', 'inline', {
-  props: {
-    to: props.staticText({ required: true }),
-    appearance: props.choice(['link', 'button'], { static: true, default: 'link' }),
-    color: color(),
-  },
-  structure: structure({ rule: 'inline', label: 'none', inlineOnly: true, noComponents: true }),
-  rules: rules({ kind: 'inline-body', strict: true }, { kind: 'no-components' }, { kind: 'navigation', target: 'to' }),
-});
-
-const anchorDef = definition('anchor', 'leaf', {
-  props: { id: props.staticText({ required: true }) },
-  structure: structure({ rule: 'none', label: 'none' }),
-  rules: rules({ kind: 'anchor', id: 'id' }),
-});
-
-const textDef = definition('text', 'inline', {
-  props: {
-    color: color(),
-    size: props.choice(['sm', 'md', 'lg', 'xl'], {
-      static: true,
-      allowPositiveNumber: true,
-      description: {
-        en: 'A theme size or a positive number in pixels, such as 20.',
-        zh: '主题字号或以像素为单位的正数，例如 20。',
-      },
-    }),
-    font: props.choice(LOCAL_TEXT_FONT_CHOICES, { static: true }),
-  },
-  structure: structure({ rule: 'inline', label: 'none', inlineOnly: true, noComponents: true }),
-  rules: rules(
-    { kind: 'required-one-of', attributes: ['color', 'size', 'font'] },
-    { kind: 'inline-body', strict: true },
-    { kind: 'no-components' },
-  ),
-});
-
-const sectionDef = definition('section', 'container', {
-  props: { color: props.staticText({ required: true, color: true }) },
-  structure: structure({ rule: 'any', label: 'none' }),
-});
-
 const quizDef = definition('quiz', 'container', {
   props: {
     type: props.choice(['choice', 'number'], { static: true, default: 'choice' }),
@@ -463,23 +211,6 @@ const quizDef = definition('quiz', 'container', {
     valueAttribute: 'value',
     max: MAX_LOCAL_ARRAY_LENGTH,
   }, { kind: 'nonempty', attribute: 'answer' }),
-});
-
-const panelDef = definition('panel', 'container', {
-  props: { title: optionalTitle(), reset: props.boolean({ default: true }) },
-  structure: structure({ rule: 'any', label: 'none' }),
-  rules: rules({ kind: 'self-binding-read', mode: 'always' }),
-});
-
-const cardDef = definition('card', 'container', {
-  props: { title: optionalTitle() },
-  structure: structure({ rule: 'any', label: 'none' }),
-});
-
-const gridDef = definition('grid', 'container', {
-  props: { columns: props.number({ integer: true, min: 1, max: 4, default: 2 }) },
-  structure: structure({ rule: 'components', label: 'none', child: 'card', children: ['card'], min: 1 }),
-  rules: rules({ kind: 'only-children', children: ['card'], min: 1 }),
 });
 
 const galleryDef = definition('gallery', 'container', {
@@ -565,35 +296,6 @@ const accordionDef = definition('accordion', 'container', {
 const disclosureDef = definition('disclosure', 'container', {
   props: { label: label(), open: props.boolean({ default: false }) },
   structure: structure({ rule: 'any', label: 'required', parents: ['accordion'] }),
-});
-
-const ifDef = definition('if', 'container', {
-  props: { when: props.boolean({ dynamic: true, required: true }) },
-  structure: structure({ rule: 'any', label: 'none' }),
-  rules: rules({ kind: 'require-full-interpolation', attributes: ['when'] }),
-});
-
-const elseDef = definition('else', 'container', {
-  props: { when: props.boolean({ dynamic: true }) },
-  structure: structure({ rule: 'any', label: 'none' }),
-  rules: rules({ kind: 'require-full-interpolation', attributes: ['when'] }),
-});
-
-const alertDef = definition('alert', 'container', {
-  props: {
-    title: optionalTitle(),
-    tone: props.choice(['info', 'success', 'warning', 'error'], { dynamic: true, default: 'info' }),
-  },
-  structure: structure({ rule: 'any', label: 'none' }),
-});
-
-const badgeDef = definition('badge', 'inline', {
-  props: {
-    tone: props.choice(['neutral', 'success', 'warning'], { dynamic: true, default: 'neutral' }),
-    color: color(),
-  },
-  structure: structure({ rule: 'inline', label: 'none', inlineOnly: true, noComponents: true }),
-  rules: rules({ kind: 'inline-body', strict: true }, { kind: 'no-components' }),
 });
 
 const tooltipDef = definition('tooltip', 'inline', {
@@ -829,32 +531,32 @@ const edgeDef = definition('edge', 'leaf', {
  * metadata in `src/contracts/component-kernel.ts`.
  */
 const inputs: readonly LocalComponentDefinition[] = Object.freeze([
-  inputDef,
-  textareaDef,
-  numberDef,
-  sliderDef,
+  MINIMAL_COMPONENT_INPUTS.input,
+  MINIMAL_COMPONENT_INPUTS.textarea,
+  MINIMAL_COMPONENT_INPUTS.number,
+  MINIMAL_COMPONENT_INPUTS.slider,
   rangeSliderDef,
   coordinateDef,
-  toggleDef,
+  MINIMAL_COMPONENT_INPUTS.toggle,
   checkboxDef,
-  dateDef,
-  selectDef,
+  MINIMAL_COMPONENT_INPUTS.date,
+  MINIMAL_COMPONENT_INPUTS.select,
   choicesDef,
   radioGroupDef,
   multiSelectDef,
-  optionDef,
+  MINIMAL_COMPONENT_INPUTS.option,
   counterDef,
   timerDef,
   checklistDef,
   progressDef,
-  jumpDef,
-  anchorDef,
-  textDef,
-  sectionDef,
+  MINIMAL_COMPONENT_INPUTS.jump,
+  MINIMAL_COMPONENT_INPUTS.anchor,
+  MINIMAL_COMPONENT_INPUTS.text,
+  MINIMAL_COMPONENT_INPUTS.section,
   quizDef,
-  panelDef,
-  cardDef,
-  gridDef,
+  MINIMAL_COMPONENT_INPUTS.panel,
+  MINIMAL_COMPONENT_INPUTS.card,
+  MINIMAL_COMPONENT_INPUTS.grid,
   galleryDef,
   galleryItemDef,
   tabsDef,
@@ -863,10 +565,10 @@ const inputs: readonly LocalComponentDefinition[] = Object.freeze([
   stepDef,
   accordionDef,
   disclosureDef,
-  ifDef,
-  elseDef,
-  alertDef,
-  badgeDef,
+  MINIMAL_COMPONENT_INPUTS.if,
+  MINIMAL_COMPONENT_INPUTS.else,
+  MINIMAL_COMPONENT_INPUTS.alert,
+  MINIMAL_COMPONENT_INPUTS.badge,
   tooltipDef,
   validationDef,
   dataTableDef,

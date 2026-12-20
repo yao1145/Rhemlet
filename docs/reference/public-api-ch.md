@@ -27,7 +27,7 @@
 | `reactive-md/react` | ESM | 是 | 否 | React 文档渲染器与组件开发接口 |
 | `reactive-md/react/code-highlights` | ESM | 否 | 否 | 可选的 Worker 代码块高亮预处理，仅供渲染器使用 |
 | `reactive-md/react/unstyled` | ESM | 是 | 否 | 同一渲染器，但不产生样式表副作用 |
-| `reactive-md/react/minimal` | ESM | 是 | 否 | 基于 19 个组件精简预设的渲染器 |
+| `reactive-md/react/minimal` | ESM | 是 | 否 | 精简版 19 组件渲染器，内置 GFM、KaTeX、同步代码高亮与 JS 会话 |
 | `reactive-md/lite` | ESM | 是 | 否 | 创建空注册表，按实例安装插件并编译和渲染文档 |
 | `reactive-md/lite/compiler` | ESM | 否 | 否 | 创建独立的 Lite 编译器和编辑会话 |
 | `reactive-md/plugins/{math,html,highlight,gfm,planner}` | ESM | 否 | 否 | 分别提供公式、HTML、代码高亮、GFM 和分块规划 |
@@ -216,7 +216,7 @@ React 接口完全相同，但不导入 `styles.css`。宿主自行注入样式�
 
 ### `reactive-md/react/minimal`
 
-同样两个组件与辅助函数，但基于 19 个组件的精简预设。这里的 `createReactHost()` 与 `createReactConfig()` 搭配 `reactive-md/presets/minimal` 和 `reactive-md/styles/minimal.css`。
+面向交互文档的精简开箱即用入口，基于 19 个组件的精简预设，内置 `gfm`、KaTeX `math`（含 mhchem）、同步 `highlight`（lowlight 与 highlight.js）以及 `JavaScriptSession`。其静态依赖图排除 `html`、`planner`、内嵌 `compiler-v3` Wasm 与其余 30 个默认组件 manifest，原生 HTML 按转义文本安全回退；`LocalReactiveDocument` 始终运行 JS 会话（忽略 `compilerBackend`）。这里的 `createReactHost()` 与 `createReactConfig()` 搭配 `reactive-md/presets/minimal` 和 `reactive-md/styles/minimal.css`。
 
 ### `reactive-md/react/server`
 

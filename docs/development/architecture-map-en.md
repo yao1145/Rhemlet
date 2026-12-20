@@ -37,13 +37,13 @@ The engine owns the language, compiler, runtime, SDK, React views and export. Ed
 | `reactive-md/lite` | Empty registry, CommonMark, core RMD syntax, macros, expressions, JS sessions, runtime and React | Customize compilation and views with `createRMD` |
 | `reactive-md/lite/compiler` | Empty registry or supplied `config`, compiler plugins | Compile and edit without React using `createRMDCompiler` |
 | `reactive-md/compiler`, `compiler/standard` and `compiler/session` | Minimal one-shot compiler, standard one-shot compiler and retained sessions respectively | Existing compiler-only consumers |
-| `reactive-md/react/minimal` and `reactive-md/react/packed` | A 19-component preset and a React host assembled from packs | Select components through existing React entries |
+| `reactive-md/react/minimal` and `reactive-md/react/packed` | Streamlined 19-component preset with GFM, KaTeX math, synchronous code highlighting and JS sessions; and a React host assembled from packs | Use a streamlined interactive-document entry or select components through packs |
 
 `plugins/standard` registers the official component set. For full language and rendering support in Lite, also select the six services below. The default entries assemble the implementations directly through `standardAssembly`, `standardViews` and the default preset.
 
 ## Instances and engine plugins
 
-`createSessionAssembly` maps `EngineServices` to parser and semantic services. Lite starts with empty services and presets. Standard and Minimal share `standardServices` with their respective presets. The legacy single-pass factories use this same pipeline. `compileLocal` retains the synchronous V3 one-shot projection path.
+`createSessionAssembly` maps `EngineServices` to parser and semantic services. Lite starts with empty services and presets. Standard uses `standardServices` with the default preset. Minimal uses `minimalServices` (`gfm`, `math`), `minimalViews` (`math`, `highlight`), `minimalAssembly`, and `JavaScriptSession` with the 19-component minimal preset. The legacy single-pass factories use this same pipeline. `compileLocal` retains the synchronous V3 one-shot projection path.
 
 **Entry migration** — `reactive-md/compiler` and `reactive-md/compiler/standard` are deprecated. For new code use `createRMDCompiler` from `reactive-md/lite/compiler` or `compileLocal` from the root for Standard. The legacy factories retain frozen `CompileResult` values. Read `result.ok`, `result.document` and `result.diagnostics` on the new `LocalCompileResult`. Replace `reactive-md/react/packed` with `reactive-md/lite` and `presets/default/packs/react/*` with `plugins/standard/*`.
 

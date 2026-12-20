@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createElement } from 'react';
 import { compileLocal } from '../src/local/compilation/compiler';
+import { localComponentConfigKey } from '../src/assemblies/default-config';
+import { DEFAULT_COMPONENT_DEFINITIONS, DEFAULT_COMPONENT_NAMES } from '../src/presets/default-components';
 import { defaultPreset } from '../src/presets/default';
 import { minimalPreset } from '../src/presets/minimal';
 import { minimalReactPresetPackage } from '../src/components/minimal-preset';
@@ -12,8 +14,7 @@ import chart from '../src/components/plugins/chart';
 import plot from '../src/components/plugins/plot';
 import diagram from '../src/components/plugins/diagram';
 import gallery from '../src/components/plugins/gallery';
-import { createReactHost } from '../src/react/minimal';
-import { LocalReactiveDocument } from '../src/react/minimal';
+import { createReactHost, LocalReactiveDocument } from '../src/react/minimal';
 import { createLocalConfig } from '../src/sdk/config';
 
 describe('minimal and optional official presets', () => {
@@ -92,4 +93,69 @@ describe('minimal and optional official presets', () => {
     }));
     expect(html).toContain('<h1');
     expect(html).toContain('data-local-extension-error');
-  });});
+  });
+
+  it('preserves the default preset manifests, order and config key', () => {
+    expect(localComponentConfigKey()).toBe('rmd-f3aa0bd287bdbdfe');
+    expect(DEFAULT_COMPONENT_DEFINITIONS).toHaveLength(49);
+    expect(DEFAULT_COMPONENT_NAMES).toHaveLength(49);
+    const minimalNames = new Set(minimalPreset.components.map((component) => component.name));
+    expect(minimalPreset.components).toEqual(
+      defaultPreset.components.filter((component) => minimalNames.has(component.name)),
+    );
+  });
+
+  it('renders GFM, KaTeX math, synchronous code highlighting, and falls back for native HTML', () => {
+    const source = [
+      '~~old~~ text',
+      '',
+      '| A | B |',
+      '| --- | --- |',
+      '| 1 | 2 |',
+      '',
+      'Inline math: $x^2$.',
+      '',
+      '```ts',
+      'const value: number = 42;',
+      '```',
+      '',
+      '<div>plain html</div>',
+    ].join('\n');
+    const html = renderToStaticMarkup(createElement(LocalReactiveDocument, { source }));
+    expect(html).toContain('<del><span>old</span></del>');
+    expect(html).toContain('<table');
+    expect(html).toContain('<td><span>1</span></td>');
+    expect(html).toContain('data-local-math="katex"');
+    expect(html).toContain('hljs language-ts');
+    expect(html).toContain('hljs-keyword');
+    expect(html).toContain('data-local-fallback=""');
+    expect(html).toContain('&lt;div&gt;plain html&lt;/div&gt;');
+    expect(html).not.toContain('<div>plain html</div>');
+    expect(html).not.toContain('local-inactive');
+  });
+
+  it('supports streaming phase, tolerant strict:false mode, and explicit reactConfig on minimal', () => {
+    const streamingHtml = renderToStaticMarkup(createElement(LocalReactiveDocument, {
+      source: '<number bind="count" label="Count" initial="2">\n\nValue: {{ count }}',
+      sourcePhase: 'streaming',
+    }));
+    expect(streamingHtml).toContain('data-render-mode="static"');
+    expect(streamingHtml).toContain('Value:');
+
+    const tolerantHtml = renderToStaticMarkup(createElement(LocalReactiveDocument, {
+      source: '<panel title="Unclosed">\n\nBody text',
+      compileOptions: { strict: false },
+    }));
+    expect(tolerantHtml).toContain('data-local-fallback=""');
+    expect(tolerantHtml).not.toContain('local-inactive');
+
+    const host = createReactHost();
+    const configuredHtml = renderToStaticMarkup(createElement(LocalReactiveDocument, {
+      source: '<slider bind="scale" label="Scale" initial="4" min="0" max="10">\n\nResult: {{ scale * 2 }}',
+      reactConfig: host.reactConfig,
+    }));
+    expect(configuredHtml).toContain('Result:');
+    expect(configuredHtml).toContain('8');
+    expect(configuredHtml).not.toContain('local-extension-error');
+  });
+});

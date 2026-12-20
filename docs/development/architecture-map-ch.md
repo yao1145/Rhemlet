@@ -37,13 +37,13 @@ flowchart TD
 | `reactive-md/lite` | 空组件表、CommonMark、RMD 基础语法、宏、表达式、JS 会话、运行时、React | 用 `createRMD` 定制编译与视图 |
 | `reactive-md/lite/compiler` | 空组件表或传入的 `config`，支持编译插件 | 用 `createRMDCompiler` 在无 React 环境编译和持续编辑 |
 | `reactive-md/compiler`、`compiler/standard`、`compiler/session` | 分别提供最小单次编译、标准单次编译、有状态会话 | 已有纯编译消费者 |
-| `reactive-md/react/minimal`、`reactive-md/react/packed` | 19 个组件的精简预设、按包组装的 React 宿主 | 由现有 React 入口控制组件范围 |
+| `reactive-md/react/minimal`、`reactive-md/react/packed` | 19 个组件精简预设（含 GFM、KaTeX 数学、同步代码高亮与 JS 会话）、按包组装的 React 宿主 | 精简交互文档入口，或按包控制组件范围 |
 
 `plugins/standard` 只注册官方组件集合。在 Lite 中需要完整语言和渲染能力时，还要选择下节的六项引擎服务。默认入口通过 `standardAssembly`、`standardViews` 和默认预设直接装配这些实现。
 
 ## 实例与引擎插件
 
-`createSessionAssembly` 统一将 `EngineServices` 转成解析与语义服务。Lite 从空服务和空预设开始，Standard 与 Minimal 共用 `standardServices`，分别绑定默认与精简预设。兼容单遍工厂共用同一管线。`compileLocal` 保留同步 V3 单次投影快路径。
+`createSessionAssembly` 统一将 `EngineServices` 转成解析与语义服务。Lite 从空服务和空预设开始。Standard 使用 `standardServices` 与默认预设；Minimal 使用 `minimalServices`（`gfm`、`math`）、`minimalViews`（`math`、`highlight`）、`minimalAssembly` 与 `JavaScriptSession` 搭配 19 个组件的精简预设。兼容单遍工厂共用同一管线。`compileLocal` 保留同步 V3 单次投影快路径。
 
 **入口迁移**　`reactive-md/compiler` 与 `reactive-md/compiler/standard` 已弃用。新项目按需编译用 `createRMDCompiler`（`reactive-md/lite/compiler`），完整语言用根入口 `compileLocal`。原工厂继续返回冻结的 `CompileResult`。迁移时用 `result.ok`、`result.document` 和 `result.diagnostics` 读取 `LocalCompileResult`。`reactive-md/react/packed` 改用 `reactive-md/lite`，`presets/default/packs/react/*` 改用 `plugins/standard/*`。
 

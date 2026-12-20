@@ -14,6 +14,13 @@ const domains: Record<string, readonly string[]> = {
   ],
   manifest: ['sdk/manifest', 'sdk/preset-core', 'sdk/default-identity'],
   schema: ['sdk/assembly', 'sdk/document-expressions', 'sdk/config-validation', 'sdk/registry-core', 'sdk/props'],
+  minimal: [
+    'presets/definition-helpers',
+    'presets/minimal-semantics',
+    'presets/minimal-authoring',
+    'presets/minimal-components',
+    'presets/minimal',
+  ],
   defaults: ['presets/default'],
   diagnostics: [
     'local/source/source-context', 'local/observability-messages', 'local/configuration/diagnostic-messages',
@@ -52,6 +59,8 @@ const domains: Record<string, readonly string[]> = {
     'local/runtime/state-baseline', 'local/runtime/state-core', 'local/configuration/portable-options-core',
     'export/restoration-core', 'export/document-expressions',
   ],
+  'code-language': ['react/rendering/code/language-name'],
+  highlight: ['plugins/highlight'],
 };
 
 export const sdkChunkGroups = Object.entries(domains).map(([name, modules], i) => {

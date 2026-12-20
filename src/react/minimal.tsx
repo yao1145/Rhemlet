@@ -1,11 +1,13 @@
-import { standardViews } from '../standard-views';
+import { minimalAssembly } from '../assemblies/minimal-options';
+import { minimalViews } from '../assemblies/minimal-views';
 import { minimalReactPresetPackage } from '../components/minimal-preset';
+import { JavaScriptSession } from '../compiler/frontends/javascript/frontend';
 import {
   LocalDocumentViewCore,
   type LocalDocumentViewProps,
   type LocalReactiveDocumentProps,
 } from './rendering/document/LocalDocumentViewCore';
-import { StandardDocument } from './rendering/document/StandardDocument';
+import { LocalReactiveDocumentCore } from './rendering/document/LocalReactiveDocumentCore';
 import { createReactHostWithBase, type LocalReactHostInput } from './package-core';
 import { createReactConfigWithDefaults, type CreateLocalReactConfigOptions, type LocalReactConfig } from './sdk-core';
 import type { LocalConfig } from '../sdk/types';
@@ -26,11 +28,21 @@ export function createReactConfig(input: LocalConfig, options: CreateLocalReactC
 
 let baseConfig: LocalReactConfig | undefined;
 const getBaseConfig = () => baseConfig ??= createReactHost().reactConfig;
+const createMinimalSession = () => new JavaScriptSession(minimalAssembly);
 
 export function LocalDocumentView(props: LocalDocumentViewProps) {
-  return <LocalDocumentViewCore {...props} views={standardViews} getBaseConfig={getBaseConfig} />;
+  return <LocalDocumentViewCore {...props} views={minimalViews} getBaseConfig={getBaseConfig} />;
 }
 
 export function LocalReactiveDocument(props: LocalReactiveDocumentProps) {
-  return <StandardDocument {...props} useBaseCompileConfig getBaseConfig={getBaseConfig} />;
+  return (
+    <LocalReactiveDocumentCore
+      {...props}
+      views={minimalViews}
+      assembly={minimalAssembly}
+      createSession={createMinimalSession}
+      useBaseCompileConfig
+      getBaseConfig={getBaseConfig}
+    />
+  );
 }

@@ -27,7 +27,7 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/react` | ESM | Yes | No | React document renderer and component development API |
 | `reactive-md/react/code-highlights` | ESM | No | No | Optional, renderer-only Worker hints for fenced code |
 | `reactive-md/react/unstyled` | ESM | Yes | No | The same renderer without the stylesheet side effect |
-| `reactive-md/react/minimal` | ESM | Yes | No | Renderer built on the 19-component minimal preset |
+| `reactive-md/react/minimal` | ESM | Yes | No | Streamlined 19-component renderer with GFM, KaTeX, code highlighting, and JS sessions |
 | `reactive-md/lite` | ESM | Yes | No | Compile and render with a per-instance plugin registry that starts empty |
 | `reactive-md/lite/compiler` | ESM | No | No | Create an independent Lite compiler and edit sessions |
 | `reactive-md/plugins/{math,html,highlight,gfm,planner}` | ESM | No | No | Install typesetting, HTML, highlighting, GFM or block planning |
@@ -216,7 +216,7 @@ The payload contains source offsets and a table of token classes, not HTML. The 
 
 ### `reactive-md/react/minimal`
 
-The same two components and helpers, built on the 19-component minimal preset. `createReactHost()` and `createReactConfig()` here pair with `reactive-md/presets/minimal` and `reactive-md/styles/minimal.css`.
+A streamlined batteries-included entry built on the 19-component minimal preset with `gfm`, KaTeX `math` (including mhchem), synchronous `highlight` (lowlight and highlight.js), and `JavaScriptSession`. It excludes `html`, `planner`, embedded `compiler-v3` Wasm, and the other 30 default component manifests from its static dependency graph. Native HTML falls back safely as escaped text, and `LocalReactiveDocument` always runs the JS session (ignoring `compilerBackend`). `createReactHost()` and `createReactConfig()` here pair with `reactive-md/presets/minimal` and `reactive-md/styles/minimal.css`.
 
 ### `reactive-md/react/server`
 
