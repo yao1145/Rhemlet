@@ -31,6 +31,7 @@
 | [planning.reactive.md](planning.reactive.md) | 时间线、计时器和分摊计算 |
 | [components.reactive.md](components.reactive.md) | 内容卡片、disclosure、标签页和提示组块 |
 | [gallery.reactive.md](gallery.reactive.md) | 常用输入、独立组块和原样展示的代码 |
+| [structured-samples.reactive.md](structured-samples.reactive.md) | 带阈值筛选、计算聚合、表格和图表的类型化数据集 |
 | [diagnostics.reactive.md](diagnostics.reactive.md) | 故意损坏的诊断示例 |
 
 Playground 的示例索引维护在仓库的演示应用中。
@@ -52,6 +53,7 @@ Playground 的示例索引维护在仓库的演示应用中。
 | pricing | 2 人，每人 100 USD，共 200 USD | 年付为 160 USD；5 人年付为 400 USD 并显示团队提示；重置恢复 200 USD |
 | counter | 0 | 三次增量显示 3；三次减量回到 0 并禁用减号；重置回到 0 |
 | gallery | Alex、数量 3、Pro、月付、费用 240 USD | 年付为 192 USD；隐藏再显示快递段会保留其勾选；独立计数器和计时器无需 bind；代码块中的 `example` 不会创建变量 |
+| structured-samples | 阈值 20，保留样本 B 和 C，值为 20/30，均值 25 | 阈值 30 时值为 30、均值 30；阈值 31 时显示 "No valid samples"，表格和图表为空 |
 
 在 parameters 中，条件清单位于面板之外：其现有勾选在隐藏后仍保留，也不在该面板的重置范围内。gallery 中的独立计数器和计时器同样位于输入面板之外，因此重置输入面板不会影响它们。
 

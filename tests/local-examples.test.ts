@@ -18,7 +18,7 @@ const documents = Object.fromEntries(
 const normalIds = [
   'comparison', 'parameters', 'checklist', 'charts', 'diagram', 'catalog',
   'planning', 'components', 'pricing', 'counter', 'gallery', 'html-compat',
-  'minimal-budget',
+  'minimal-budget', 'structured-samples',
 ];
 
 const flatten = (nodes: LocalNode[]): LocalNode[] => nodes.flatMap((node) => [node, ...flatten(node.children ?? [])]);
@@ -55,11 +55,12 @@ const expectedInitialState: Record<string, Record<string, LocalValue>> = {
   gallery: {
     name: 'Alex', quantity: 3, plan: 'pro', annual: false, express: true, budgetLevel: 50,
   },
+  'structured-samples': { threshold: 20 },
 };
 
 describe('local-draft-4 examples', () => {
-  it('contains thirteen runnable examples and one intentional diagnostic document', () => {
-    expect(Object.keys(documents)).toHaveLength(14);
+  it('contains fourteen runnable examples and one intentional diagnostic document', () => {
+    expect(Object.keys(documents)).toHaveLength(15);
     expect(normalIds.every((id) => documents[id])).toBe(true);
     expect(documents.diagnostics).toBeTruthy();
   });
@@ -129,6 +130,23 @@ describe('local-draft-4 examples', () => {
     expect(diagramRuntime.set(node(diagram, 'selected'), 'compute')).toEqual([]);
     expect(diagramRuntime.text('Current step: {{ selected }}.')).toBe('Current step: compute.');
     diagramRuntime.dispose();
+  });
+
+  it('filters structured samples by threshold and updates computed values', () => {
+    const document = compiled('structured-samples');
+    const runtime = createLocalRuntime(document);
+    expect(document.computations).toHaveProperty('kept');
+    expect(document.computations).toHaveProperty('values');
+    expect(document.initialState).toMatchObject({ threshold: 20 });
+    expect(document.initialState).not.toHaveProperty('values');
+    expect(document.bindings).not.toHaveProperty('values');
+    expect(runtime.get(node(document, 'threshold'))).toBe(20);
+    expect(runtime.evaluate('values')).toEqual([20, 30]);
+    expect(runtime.setParameter('threshold', 30)).toEqual([]);
+    expect(runtime.evaluate('values')).toEqual([30]);
+    expect(runtime.setParameter('threshold', 31)).toEqual([]);
+    expect(runtime.evaluate('values')).toEqual([]);
+    runtime.dispose();
   });
 
   it('isolates runtimes created from the same document', () => {

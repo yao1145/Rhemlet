@@ -31,6 +31,7 @@ Start with the [plan calculator](pricing.reactive.md), then choose a [feature to
 | [planning.reactive.md](planning.reactive.md) | Timeline, timer and bill-splitting calculation |
 | [components.reactive.md](components.reactive.md) | Content cards, disclosures, tabs and hint components |
 | [gallery.reactive.md](gallery.reactive.md) | Common inputs, standalone components and code shown as-is |
+| [structured-samples.reactive.md](structured-samples.reactive.md) | Typed dataset with threshold filtering, computed aggregates, table and chart |
 | [diagnostics.reactive.md](diagnostics.reactive.md) | Intentionally broken diagnostics example |
 
 The Playground example index is maintained in the repository's demo application.
@@ -52,6 +53,7 @@ The table below lists the initial values and interaction checkpoints for each do
 | pricing | 2 people, 100 USD each, 200 USD total | Annual billing gives 160 USD; annual billing for 5 people is 400 USD and shows the team notice; reset returns to 200 USD |
 | counter | 0 | Three increments show 3; three decrements return to 0 and disable minus; reset returns to 0 |
 | gallery | Alex, quantity 3, Pro, monthly billing, cost 240 USD | Annual billing gives 192 USD; hiding and showing the express section keeps its checks; the standalone counter and timer need no bind; `example` in the code block creates no variable |
+| structured-samples | Threshold 20, kept samples B and C, values 20/30, mean 25 | Threshold 30 gives value 30 and mean 30; threshold 31 shows "No valid samples" with an empty table and chart |
 
 In parameters, the conditional checklist sits outside the panel: its existing checks survive hiding and are outside that panel's reset scope. The standalone counter and timer in gallery also sit outside the input panel, so resetting the input panel does not affect them.
 
