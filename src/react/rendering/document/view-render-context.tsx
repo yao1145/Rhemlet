@@ -255,6 +255,8 @@ export interface RenderEnv {
   /** Runtime diagnostics from host renderers and rejected writes. */
   report?: (diagnostics: Diagnostic[]) => void;
   registerRenderIssue?: RegisterRenderIssue;
+  /** True when the document spans enough logical blocks for off-screen layout containment. */
+  isLongProse?: boolean;
 }
 
 export interface LocalStaticExternalSlot {

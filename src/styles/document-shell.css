@@ -17,11 +17,13 @@
     overflow-wrap: anywhere;
   }
 
-  .md-document > :first-child {
+  .md-document > :first-child,
+  .md-document > .rmd-html-island:first-child > :first-child {
     margin-top: 0;
   }
 
-  .md-document > :last-child {
+  .md-document > :last-child,
+  .md-document > .rmd-html-island:last-child > :last-child {
     margin-bottom: 0;
   }
 

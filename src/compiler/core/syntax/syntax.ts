@@ -52,7 +52,7 @@ export function shiftNodes(nodes: readonly GreenNode[], delta: number): readonly
 
 const staticMarkdown = new Set([
   'heading', 'paragraph', 'text', 'emphasis', 'strong', 'delete',
-  'inlineCode', 'code', 'blockquote', 'break', 'thematicBreak', 'list', 'listItem',
+  'inlineCode', 'code', 'blockquote', 'break', 'thematicBreak', 'list', 'listItem', 'htmlIsland',
 ]);
 
 export function syntaxFacts(node: GreenNode): Omit<GreenBlock, 'width' | 'node'> {

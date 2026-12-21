@@ -100,6 +100,22 @@ export interface LocalNode {
    * with `synthetic`; it never replaces `range`.
    */
   syntheticBoundary?: SourceRange;
+  /** Pre-compiled static HTML island metadata emitted by the V3 Rust backend. */
+  islandMeta?: LocalHtmlIslandMeta;
+}
+
+export interface LocalHtmlIslandMeta {
+  readonly blockCount: number;
+  readonly estimatedHeight: number;
+  readonly hasNamespaceTokens?: boolean;
+  readonly hasCodeBlocks?: boolean;
+  readonly headingSlugs?: readonly string[];
+}
+
+export interface LocalHtmlIslandsOption {
+  readonly includeCodeBlocks?: boolean;
+  readonly locale?: 'en' | 'zh';
+  readonly staticMode?: boolean;
 }
 /**
  * One structural repair the tolerant parser applied in loose mode. Ranges are
@@ -483,6 +499,11 @@ export interface LocalCompileOptions extends LocalHtmlOptions {
    * switch. Only accepted values are `streaming` and `final`.
    */
   readonly sourcePhase?: LocalSourcePhase;
+  /**
+   * Experimental V3 optimization: emit static Markdown runs as pre-compiled
+   * sanitized HTML island nodes instead of full JS AST subtrees.
+   */
+  readonly htmlIslands?: boolean | LocalHtmlIslandsOption;
 }
 /**
  * Public compiler output is plain data, including nested attributes and

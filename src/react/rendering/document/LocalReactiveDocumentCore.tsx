@@ -116,15 +116,31 @@ export function LocalReactiveDocumentCore({
     && compileOptions?.hostComponents === undefined;
   // Flags, limits and Markdown options still apply; only the component registry
   // is selected by the config.
-  const effectiveCompileOptions: LocalCompileOptions | undefined = reactConfig !== undefined
+  const autoHtmlIslands = compilerBackend !== 'v2'
+    && !onSourceNavigate && !urlPolicy && !imageResolver && !trace && !staticFirst
+    && sourcePhase !== 'streaming' && compileOptions?.sourcePhase !== 'streaming'
+    && compileOptions?.htmlIslands !== false && !compileOptions?.markdownBreaks
+    && compileOptions?.embedding === undefined;
+  const resolvedHtmlIslands = autoHtmlIslands
+    ? (compileOptions?.htmlIslands === true || compileOptions?.htmlIslands === undefined
+        ? { includeCodeBlocks: true, locale: (locale === 'zh' ? 'zh' : 'en') as 'en' | 'zh', staticMode: mode === 'static' }
+        : compileOptions.htmlIslands)
+    : undefined;
+  const baseCompileOptions: LocalCompileOptions | undefined = reactConfig !== undefined
     ? { ...(compileOptions ?? {}), config: reactConfig.config }
     : injectDefaultConfig
       ? { ...(compileOptions ?? {}), config: implicitConfig.config }
       : compileOptions;
+  const effectiveCompileOptions: LocalCompileOptions | undefined = resolvedHtmlIslands
+    ? { ...(baseCompileOptions ?? {}), htmlIslands: resolvedHtmlIslands }
+    : baseCompileOptions;
   // An explicit SDK config owns themes; otherwise the host theme manifest
   // wins and the implicit default only fills an omitted prop.
   const effectiveThemes = reactConfig?.themes ?? themes ?? implicitConfig?.themes;
-  const optionsKey = (compilerBackend ?? 'auto') + ':' + assembly.compileKey(effectiveCompileOptions);
+  const islandsKey = resolvedHtmlIslands
+    ? `:hi=${resolvedHtmlIslands.includeCodeBlocks !== false ? 1 : 0}${resolvedHtmlIslands.locale ?? 'en'}${resolvedHtmlIslands.staticMode ? 's' : 'i'}`
+    : '';
+  const optionsKey = (compilerBackend ?? 'auto') + islandsKey + ':' + assembly.compileKey(effectiveCompileOptions);
   const runtimeKey = `${assembly.runtimeKey(effectiveCompileOptions)}|${documentId ?? ''}|${randomSeed ?? ''}`;
   // The phase travels beside the options, so a streaming snapshot reuses the
   // same session and runtime. It never enters the compile identity below. A

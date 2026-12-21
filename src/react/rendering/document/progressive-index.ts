@@ -70,6 +70,8 @@ function listItemHalfUnits(item: LocalNode, maxHalfUnits: number): number {
 function openingCost(node: LocalNode, remaining: number): number {
   if (remaining <= 0) return 0;
   switch (node.type) {
+    case 'htmlIsland':
+      return Math.max(1, Math.ceil((node.islandMeta?.estimatedHeight ?? 600) / 36));
     case 'component':
       return node.name === 'validation' ? 0 : 2 + 2 * Math.min(6, node.children?.length ?? 0);
     case 'table':

@@ -8,7 +8,21 @@ import { compileRevision, type CompilerFrontend, type InitialParser } from '../.
 import { advancePresentation, editPresentation } from './live-edit';
 import { projectRevision, type RegionProjection } from './project';
 import type { compileSdkOneShot } from './sdk-one-shot';
-import { WasmParser, type Fallback } from './wasm';
+import {
+  ISLAND_FLAG_GFM,
+  ISLAND_FLAG_INCLUDE_CODE,
+  ISLAND_FLAG_LOCALE_ZH,
+  ISLAND_FLAG_STATIC_MODE,
+  RECORD_WORDS,
+  WasmParser,
+  type Fallback,
+  type HtmlIslandChunk,
+} from './wasm';
+import { Kind } from './structured';
+
+const CONTAINER_HTML_OR_META_TAGS = new Set([
+  'macro', 'dataset', 'style', 'script', 'div', 'details', 'table', 'section', 'summary',
+]);
 
 /** The full grammar consumes the same UTF-16 buffer for HTML, author
  * blocks, nested Markdown and literal-range recovery. */
@@ -106,7 +120,7 @@ export class CompilerV3Session extends SharedCompileSession {
       this.latestFallback = { reason: records, offset: this.parser!.fallbackOffset };
       return;
     }
-    if (singlePass && this.single && options.nativeHtml !== false && options.gfm) {
+    if (singlePass && this.single && !options.htmlIslands && options.nativeHtml !== false && options.gfm) {
       const product = this.single(this.parser!, source, records, singlePass);
       if (product) {
         this.accepted++;
@@ -123,8 +137,51 @@ export class CompilerV3Session extends SharedCompileSession {
         }
       }
     }
+    let htmlIslands: Map<number, HtmlIslandChunk> | undefined;
+    if (options.htmlIslands && !options.markdownBreaks) {
+      const cfg = options.htmlIslands;
+      let flags = 0;
+      if (cfg.includeCodeBlocks !== false) flags |= ISLAND_FLAG_INCLUDE_CODE;
+      if (options.gfm) flags |= ISLAND_FLAG_GFM;
+      if (cfg.locale === 'zh') flags |= ISLAND_FLAG_LOCALE_ZH;
+      if (cfg.staticMode) flags |= ISLAND_FLAG_STATIC_MODE;
+      let hasTags = false;
+      for (let i = 0; i < records.length; i += RECORD_WORDS) {
+        if (records[i] === Kind.Tag) { hasTags = true; break; }
+      }
+      const { built, records: updatedRecords } = this.parser!.buildIslands(
+        records.length,
+        flags,
+        hasTags ? (forms, data) => {
+          for (let i = 0, recIdx = 0; i < data.length; i += RECORD_WORDS, recIdx++) {
+            if (data[i] !== Kind.Tag) continue;
+            const arg = data[i + 6];
+            let name = '';
+            if (arg !== 0) {
+              name = source.slice(data[i + 4], data[i + 5]);
+            } else {
+              const m = /^<\/?([a-zA-Z][a-zA-Z0-9-]*)/.exec(source.slice(data[i + 1], data[i + 2]));
+              if (m) name = m[1];
+            }
+            if (!name) continue;
+            if (CONTAINER_HTML_OR_META_TAGS.has(name)) {
+              forms[recIdx] = 2;
+              continue;
+            }
+            const comp = options.components.get(name);
+            if (comp) {
+              forms[recIdx] = comp.form === 'container' ? 2 : 1;
+            }
+          }
+          return true;
+        } : undefined,
+        stages,
+      );
+      records = updatedRecords;
+      htmlIslands = built?.chunksByStart;
+    }
     const hybrid: RegionProjection = { parse: parseRegion, regions: [], maxParseWork, retainedBlocks: 0 };
-    const revision = projectRevision(source, options, records, false, undefined, hybrid);
+    const revision = projectRevision(source, options, records, false, undefined, hybrid, htmlIslands);
     if (stages) stages.projectionMs = performance.now() - scanned;
     if (!revision) {
       this.fallbacks.projection++;

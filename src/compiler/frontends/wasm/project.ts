@@ -9,7 +9,7 @@ import type { LocalNode } from '../../../local/types';
 import type { ParsedLocal } from '../../core/syntax/document-parser';
 import { componentKind, inlineComponents, readHeader, shiftFresh, singleLineComponent, type Prologue } from './tags';
 import { plannedNodes } from './planned';
-import { RECORD_WORDS } from './wasm';
+import { RECORD_WORDS, type HtmlIslandChunk } from './wasm';
 import { LOCAL_HTML_NAMES } from '../../../contracts/html-names';
 import { HTML_RAW_TEXT_ELEMENTS, HTML_VOID_ELEMENTS, htmlTagEnd } from '../../../local/html/html-policy';
 import { HTML_TABLE_NAMES } from '../../../local/html/html-table-names';
@@ -135,8 +135,16 @@ function nativeBoundary(source: string, start: number, end: number, inline: bool
   return inline && !stack.length ? end : undefined;
 }
 
-export function projectRevision(source: string, options: BlockOptions, words: Uint32Array, staticOnly = false, cold?: ColdSyntaxFacts, hybrid?: RegionProjection): SyntaxRevision | ParsedLocal | undefined {
-  if (staticOnly) {
+export function projectRevision(
+  source: string,
+  options: BlockOptions,
+  words: Uint32Array,
+  staticOnly = false,
+  cold?: ColdSyntaxFacts,
+  hybrid?: RegionProjection,
+  htmlIslands?: ReadonlyMap<number, HtmlIslandChunk>,
+): SyntaxRevision | ParsedLocal | undefined {
+  if (staticOnly && !htmlIslands) {
     const prose = proseSnapshot(source, words);
     if (prose) return prose;
   }
@@ -247,6 +255,35 @@ export function projectRevision(source: string, options: BlockOptions, words: Ui
   }
 
   while (cursor < words.length && !earlyExit) {
+    if (htmlIslands && !stack.length && !flat) {
+      const chunk = htmlIslands.get(offset);
+      if (chunk) {
+        if (chunk.sourceStart !== offset || chunk.sourceNext <= offset || chunk.sourceNext > source.length) invalid();
+        while (cursor < words.length && words[cursor + 1] < chunk.sourceNext) {
+          cursor += RECORD_WORDS;
+        }
+        blocks.push({
+          width: chunk.sourceNext - offset,
+          node: {
+            type: 'htmlIsland',
+            from: 0,
+            to: chunk.sourceEnd - offset,
+            value: chunk.html,
+            islandMeta: chunk.meta,
+          },
+          syntaxNodes: 1,
+          hasLexical: false,
+          hasSemantics: false,
+          hasAuthorOrDeclarations: false,
+        });
+        syntaxNodes += 1;
+        offset = chunk.sourceNext;
+        inHeader = false;
+        previousKind = Kind.Blank;
+        if (hybrid) hybrid.retainedBlocks += chunk.meta.blockCount;
+        continue;
+      }
+    }
     const precededByBlank = previousKind === Kind.Blank;
     const kind = words[cursor];
     previousKind = kind;

@@ -41,6 +41,7 @@ import { splitHtmlDetailsChildren } from '../../../local/html/html-details';
 import { LocalBranchContext } from '../../component-utils';
 import { conditionalBranchReads, isConditionalBranch, type LenientPropRead } from '../../component-api';
 import { LocalRenderIssue, LocalRenderIssueScope } from './render-issue';
+import { HtmlIslandView } from './HtmlIslandView';
 
 function headingTag(depth: number | undefined): 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' {
   const level = Math.min(6, Math.max(1, depth ?? 1));
@@ -365,6 +366,19 @@ const LocalRootBlock = memo(function LocalRootBlock(props: RootProps) {
 });
 
 function renderSubscribedRoot(env: RenderEnv, node: LocalNode, index: number, visible: boolean, presentation?: ControlPresentation) {
+  if (node.type === 'htmlIsland') {
+    return (
+      <HtmlIslandView
+        key={nodeKey(env, node, index)}
+        node={node}
+        namespace={env.anchors.namespace}
+        deferred={index > 0 && env.isLongProse === true}
+        highlighter={env.views.highlight?.code}
+        mode={env.mode}
+        locale={env.locale}
+      />
+    );
+  }
   return <LocalRootBlock
     key={nodeKey(env, node, index)}
     node={node}
@@ -930,6 +944,19 @@ function renderNode(
   if(chain!==undefined)return chain;
 
   switch (node.type) {
+    case 'htmlIsland':
+      return (
+        <HtmlIslandView
+          key={key}
+          node={node}
+          namespace={env.anchors.namespace}
+          deferred={index > 0 && 'isLongProse' in env && env.isLongProse === true}
+          highlighter={env.views.highlight?.code}
+          mode={env.mode}
+          locale={env.locale}
+        />
+      );
+
     case 'root':
       return <div key={key}>{renderNodes(env,node.children, visible)}</div>;
 
