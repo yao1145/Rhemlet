@@ -72,6 +72,15 @@ export function shiftNodes(nodes: LocalNode[], start: number, offset: number,
       const { start, end } = node.fallback.range;
       next.fallback = { ...node.fallback, range: { start: start + offset, end: end + offset } };
     }
+    if (node.islandMeta?.headings?.length) {
+      next.islandMeta = {
+        ...node.islandMeta,
+        headings: node.islandMeta.headings.map((heading) => ({
+          ...heading,
+          range: { start: heading.range.start + offset, end: heading.range.end + offset },
+        })),
+      };
+    }
     return next;
   }
   for (let index = start; index < nodes.length; index++) {

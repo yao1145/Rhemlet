@@ -11,6 +11,7 @@ export const ISLAND_FLAG_GFM = 1 << 1;
 export const ISLAND_FLAG_LOCALE_ZH = 1 << 2;
 export const ISLAND_FLAG_STATIC_MODE = 1 << 3;
 export const ISLAND_FLAG_USE_FORMS = 1 << 4;
+export const ISLAND_FLAG_MARKDOWN_BREAKS = 1 << 5;
 
 export interface HtmlIslandChunk {
   readonly html: string;
@@ -215,15 +216,52 @@ export class WasmParser {
     const slugsLen = api.island_slugs_len();
     const descWords = new Uint32Array(api.memory.buffer, descPtr, count * ISLAND_DESC_WORDS);
     const htmlBytes = new Uint8Array(api.memory.buffer, htmlPtr, htmlLen);
-    const headingSlugs = slugsLen > 0
-      ? utf8Decoder.decode(new Uint8Array(api.memory.buffer, slugsPtr, slugsLen)).split('\n')
-      : [];
+    const headingSlugs: string[] = [];
+    const islandHeadings: Array<{
+      id: string;
+      depth: number;
+      title: string;
+      slug: string;
+      range: { start: number; end: number };
+    }> = [];
+    if (slugsLen > 0) {
+      const lines = utf8Decoder.decode(new Uint8Array(api.memory.buffer, slugsPtr, slugsLen)).split('\n');
+      for (const line of lines) {
+        if (!line) continue;
+        const tab1 = line.indexOf('\t');
+        if (tab1 < 0) {
+          headingSlugs.push(line);
+          continue;
+        }
+        const slug = line.slice(0, tab1);
+        headingSlugs.push(slug);
+        const tab2 = line.indexOf('\t', tab1 + 1);
+        const tab3 = tab2 >= 0 ? line.indexOf('\t', tab2 + 1) : -1;
+        const tab4 = tab3 >= 0 ? line.indexOf('\t', tab3 + 1) : -1;
+        if (tab2 >= 0 && tab3 >= 0 && tab4 >= 0) {
+          const depth = Number(line.slice(tab1 + 1, tab2));
+          const start = Number(line.slice(tab2 + 1, tab3));
+          const end = Number(line.slice(tab3 + 1, tab4));
+          const title = line.slice(tab4 + 1);
+          if (Number.isInteger(depth) && Number.isInteger(start) && Number.isInteger(end)) {
+            islandHeadings.push({
+              id: `ih-${islandHeadings.length}`,
+              depth,
+              title,
+              slug,
+              range: { start, end },
+            });
+          }
+        }
+      }
+    }
 
     const chunksByStart = new Map<number, HtmlIslandChunk>();
     let htmlChunks = 0;
     let reactRanges = 0;
     let totalBlocks = 0;
     let attachedSlugs = false;
+    let headingCursor = 0;
     for (let i = 0; i < count; i++) {
       const base = i * ISLAND_DESC_WORDS;
       const kind = descWords[base];
@@ -238,12 +276,20 @@ export class WasmParser {
       if (kind === 0) {
         htmlChunks++;
         const html = utf8Decoder.decode(htmlBytes.subarray(a, a + b));
+        while (headingCursor < islandHeadings.length && islandHeadings[headingCursor].range.start < sourceStart) {
+          headingCursor++;
+        }
+        let chunkHeadings: typeof islandHeadings | undefined;
+        while (headingCursor < islandHeadings.length && islandHeadings[headingCursor].range.start < sourceEnd) {
+          (chunkHeadings ??= []).push(islandHeadings[headingCursor++]);
+        }
         const meta: import('../../../local/types').LocalHtmlIslandMeta = {
           blockCount,
           estimatedHeight: metaWord & 0x00ff_ffff,
           ...((metaWord & (1 << 24)) !== 0 ? { hasNamespaceTokens: true } : {}),
           ...((metaWord & (1 << 25)) !== 0 ? { hasCodeBlocks: true } : {}),
           ...(!attachedSlugs && headingSlugs.length > 0 ? { headingSlugs } : {}),
+          ...(chunkHeadings ? { headings: chunkHeadings } : {}),
         };
         attachedSlugs = true;
         chunksByStart.set(sourceStart, { html, sourceStart, sourceEnd, sourceNext, meta });

@@ -12,6 +12,7 @@ import {
   ISLAND_FLAG_GFM,
   ISLAND_FLAG_INCLUDE_CODE,
   ISLAND_FLAG_LOCALE_ZH,
+  ISLAND_FLAG_MARKDOWN_BREAKS,
   ISLAND_FLAG_STATIC_MODE,
   RECORD_WORDS,
   WasmParser,
@@ -138,13 +139,14 @@ export class CompilerV3Session extends SharedCompileSession {
       }
     }
     let htmlIslands: Map<number, HtmlIslandChunk> | undefined;
-    if (options.htmlIslands && !options.markdownBreaks) {
+    if (options.htmlIslands) {
       const cfg = options.htmlIslands;
       let flags = 0;
       if (cfg.includeCodeBlocks !== false) flags |= ISLAND_FLAG_INCLUDE_CODE;
       if (options.gfm) flags |= ISLAND_FLAG_GFM;
       if (cfg.locale === 'zh') flags |= ISLAND_FLAG_LOCALE_ZH;
       if (cfg.staticMode) flags |= ISLAND_FLAG_STATIC_MODE;
+      if (options.markdownBreaks) flags |= ISLAND_FLAG_MARKDOWN_BREAKS;
       let hasTags = false;
       for (let i = 0; i < records.length; i += RECORD_WORDS) {
         if (records[i] === Kind.Tag) { hasTags = true; break; }

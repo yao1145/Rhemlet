@@ -104,12 +104,21 @@ export interface LocalNode {
   islandMeta?: LocalHtmlIslandMeta;
 }
 
+export interface LocalHtmlIslandHeading {
+  readonly id: string;
+  readonly depth: number;
+  readonly title: string;
+  readonly slug: string;
+  readonly range: SourceRange;
+}
+
 export interface LocalHtmlIslandMeta {
   readonly blockCount: number;
   readonly estimatedHeight: number;
   readonly hasNamespaceTokens?: boolean;
   readonly hasCodeBlocks?: boolean;
   readonly headingSlugs?: readonly string[];
+  readonly headings?: readonly LocalHtmlIslandHeading[];
 }
 
 export interface LocalHtmlIslandsOption {

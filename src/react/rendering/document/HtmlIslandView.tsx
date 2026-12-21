@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
 import type { LocalNode } from '../../../local/types';
 import type { LocalLocale } from '../../localization';
 import { localize } from '../../localization';
@@ -6,6 +6,7 @@ import { normalizeLanguage } from '../code/language-name';
 import type { highlightCode } from '../code/highlight';
 
 const NS_SENTINEL = '__RMD_NS__';
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const COPY_FEEDBACK_MS = 2_000;
 const SAFE_LANGUAGE_CLASS = /^[a-z0-9][a-z0-9+#._-]*$/;
 
@@ -95,6 +96,7 @@ export interface HtmlIslandViewProps {
   readonly highlighter?: CodeHighlighter;
   readonly mode: 'interactive' | 'static';
   readonly locale: LocalLocale;
+  readonly includeSourceLocations?: boolean;
 }
 
 export const HtmlIslandView = memo(function HtmlIslandView({
@@ -104,37 +106,96 @@ export const HtmlIslandView = memo(function HtmlIslandView({
   highlighter,
   mode,
   locale,
+  includeSourceLocations = false,
 }: HtmlIslandViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const meta = node.islandMeta;
   const hasNs = meta?.hasNamespaceTokens === true;
   const hasCode = meta?.hasCodeBlocks === true;
+  const headings = meta?.headings;
   const rawHtml = node.value ?? '';
 
   const markup = useMemo(() => {
-    const html = hasNs ? rawHtml.replaceAll(NS_SENTINEL, `${namespace}-`) : rawHtml;
+    let html = hasNs ? rawHtml.replaceAll(NS_SENTINEL, `${namespace}-`) : rawHtml;
+    // On the server (where layout effects do not run), embed heading source markers
+    // directly when requested. In the browser, toggle them in place via useLayoutEffect
+    // so changing `includeSourceLocations` (e.g. closing the mobile outline drawer)
+    // never replaces DOM nodes or drops focus/highlight state.
+    if (typeof window === 'undefined' && includeSourceLocations && headings && headings.length > 0) {
+      for (const heading of headings) {
+        const needle = `id="${namespace}-${heading.slug}">`;
+        html = html.replace(
+          needle,
+          `id="${namespace}-${heading.slug}" data-rmd-source-type="heading" data-rmd-source-node="${heading.id}" data-rmd-source-start="${heading.range.start}" data-rmd-source-end="${heading.range.end}">`,
+        );
+      }
+    }
     return { __html: html };
-  }, [rawHtml, hasNs, namespace]);
+  }, [rawHtml, hasNs, namespace, typeof window === 'undefined' ? includeSourceLocations : false, typeof window === 'undefined' ? headings : undefined]);
+
+  useIsomorphicLayoutEffect(() => {
+    const root = ref.current;
+    if (!root || !headings || headings.length === 0) return;
+    const byId = new Map<string, typeof headings[number]>();
+    for (const heading of headings) {
+      byId.set(`${namespace}-${heading.slug}`, heading);
+    }
+    for (const el of root.querySelectorAll<HTMLElement>('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]')) {
+      const heading = byId.get(el.id);
+      if (!heading) continue;
+      if (includeSourceLocations) {
+        el.dataset.rmdSourceType = 'heading';
+        el.dataset.rmdSourceNode = heading.id;
+        el.dataset.rmdSourceStart = String(heading.range.start);
+        el.dataset.rmdSourceEnd = String(heading.range.end);
+      } else if (el.dataset.rmdSourceNode !== undefined) {
+        delete el.dataset.rmdSourceType;
+        delete el.dataset.rmdSourceNode;
+        delete el.dataset.rmdSourceStart;
+        delete el.dataset.rmdSourceEnd;
+      }
+    }
+  }, [includeSourceLocations, headings, namespace, markup]);
 
   useEffect(() => {
     const root = ref.current;
     if (!root || !hasCode || !highlighter) return;
-    const blocks = root.querySelectorAll<HTMLElement>('[data-rmd-island-code="1"]');
-    if (!blocks.length) return;
+    let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let observed: HTMLElement[] = [];
     const observer = getSharedObserver();
-    if (!observer) {
-      for (const block of blocks) highlightIslandCodeElement(block, highlighter);
-      return;
-    }
-    for (const block of blocks) {
-      if (block.dataset.rmdHighlighted === '1') continue;
-      observedHighlighters.set(block, { highlighter });
-      observer.observe(block);
-    }
+
+    // Defer code-block scanning & syntax highlighting until after the first
+    // two paint frames so initial DOM-to-paint latency stays completely clean.
+    raf1 = requestAnimationFrame(() => {
+      if (cancelled) return;
+      raf2 = requestAnimationFrame(() => {
+        if (cancelled || !root.isConnected) return;
+        const blocks = root.querySelectorAll<HTMLElement>('[data-rmd-island-code="1"]');
+        if (!blocks.length) return;
+        if (!observer) {
+          for (const block of blocks) highlightIslandCodeElement(block, highlighter);
+          return;
+        }
+        observed = Array.from(blocks);
+        for (const block of observed) {
+          if (block.dataset.rmdHighlighted === '1') continue;
+          observedHighlighters.set(block, { highlighter });
+          observer.observe(block);
+        }
+      });
+    });
+
     return () => {
-      for (const block of blocks) {
-        observer.unobserve(block);
-        observedHighlighters.delete(block);
+      cancelled = true;
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      if (observer) {
+        for (const block of observed) {
+          observer.unobserve(block);
+          observedHighlighters.delete(block);
+        }
       }
     };
   }, [hasCode, highlighter, markup]);

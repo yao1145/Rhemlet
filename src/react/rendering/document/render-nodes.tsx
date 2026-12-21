@@ -376,6 +376,7 @@ function renderSubscribedRoot(env: RenderEnv, node: LocalNode, index: number, vi
         highlighter={env.views.highlight?.code}
         mode={env.mode}
         locale={env.locale}
+        includeSourceLocations={env.sourceNavigation !== undefined}
       />
     );
   }
@@ -954,6 +955,7 @@ function renderNode(
           highlighter={env.views.highlight?.code}
           mode={env.mode}
           locale={env.locale}
+          includeSourceLocations={'sourceNavigation' in env && env.sourceNavigation !== undefined}
         />
       );
 

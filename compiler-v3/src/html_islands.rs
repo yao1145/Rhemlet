@@ -9,13 +9,14 @@
 //! projects and mounts only interactive islands.
 
 use crate::parser::{Kind, Record};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const FLAG_INCLUDE_CODE: u32 = 1 << 0;
 pub const FLAG_GFM: u32 = 1 << 1;
 pub const FLAG_LOCALE_ZH: u32 = 1 << 2;
 pub const FLAG_STATIC_MODE: u32 = 1 << 3;
 pub const FLAG_USE_FORMS: u32 = 1 << 4;
+pub const FLAG_MARKDOWN_BREAKS: u32 = 1 << 5;
 
 pub const DESC_HTML_CHUNK: u32 = 0;
 pub const DESC_REACT_RANGE: u32 = 1;
@@ -25,14 +26,15 @@ pub const META_HAS_CODE: u32 = 1 << 25;
 
 pub const NS_SENTINEL: &str = "__RMD_NS__";
 
-// Opening viewport chunk stays small for instant first paint; subsequent
-// chunks stay bounded for `content-visibility: auto` containment.
-const FIRST_CHUNK_MAX_BLOCKS: u32 = 6;
-const FIRST_CHUNK_MAX_HEIGHT: u32 = 900;
-const FIRST_CHUNK_MAX_BYTES: usize = 6_000;
+// Opening chunks near the viewport fold stay small so a giant chunk never
+// straddles the fold and forces Blink to lay out dozens of off-screen tables.
+const EARLY_CHUNK_COUNT: u32 = 4;
+const EARLY_CHUNK_MAX_BLOCKS: u32 = 6;
+const EARLY_CHUNK_MAX_HEIGHT: u32 = 600;
+const EARLY_CHUNK_MAX_BYTES: usize = 5_000;
 
-const LATER_CHUNK_MAX_BLOCKS: u32 = 32;
-const LATER_CHUNK_MAX_BYTES: usize = 24_000;
+const LATER_CHUNK_MAX_BLOCKS: u32 = 20;
+const LATER_CHUNK_MAX_BYTES: usize = 16_000;
 
 #[repr(C)]
 pub struct IslandDesc {
@@ -107,7 +109,46 @@ fn is_word_unit(unit: u16) -> bool {
     if b != 0xff {
         b.is_ascii_alphanumeric()
     } else {
-        char::from_u32(unit as u32).is_some_and(|c| c.is_alphanumeric())
+        is_non_ascii_slug_letter(unit as u32)
+    }
+}
+
+#[inline]
+fn is_non_ascii_slug_letter(cp: u32) -> bool {
+    matches!(
+        cp,
+        0x00C0..=0x00D6
+            | 0x00D8..=0x00F6
+            | 0x00F8..=0x024F
+            | 0x0300..=0x036F
+            | 0x0370..=0x052F
+            | 0x3040..=0x30FF
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xAC00..=0xD7AF
+            | 0xF900..=0xFAFF
+            | 0xFF10..=0xFF19
+            | 0xFF21..=0xFF3A
+            | 0xFF41..=0xFF5A
+    )
+}
+
+#[inline]
+fn is_simple_space(ch: char) -> bool {
+    matches!(ch, ' ' | '\t' | '\n' | '\r' | '\x0C' | '\u{00A0}' | '\u{3000}')
+}
+
+#[inline]
+fn simple_lowercase(ch: char) -> char {
+    let cp = ch as u32;
+    if (b'A' as u32..=b'Z' as u32).contains(&cp)
+        || (0x00C0..=0x00D6).contains(&cp)
+        || (0x00D8..=0x00DE).contains(&cp)
+        || (0xFF21..=0xFF3A).contains(&cp)
+    {
+        char::from_u32(cp + 32).unwrap_or(ch)
+    } else {
+        ch
     }
 }
 
@@ -190,24 +231,28 @@ fn estimate_paragraph_height(slice: &[u16]) -> u32 {
     lines.saturating_mul(28).saturating_add(16)
 }
 
-/// Match `headingSlug` in `src/local/parsing/heading-anchors.ts`:
-/// `text.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s+/g, '-') || 'section'`
+/// Match `headingSlug` in `src/local/parsing/heading-anchors.ts` without
+/// pulling Rust std's ~55 KB full Unicode case-folding tables into Wasm.
 fn compute_base_slug(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut pending_space = false;
-    for ch in text.trim().chars() {
-        for lc in ch.to_lowercase() {
-            if lc.is_whitespace() {
-                if !out.is_empty() {
-                    pending_space = true;
-                }
-            } else if lc.is_alphanumeric() || lc == '_' || lc == '-' {
-                if pending_space {
-                    out.push('-');
-                    pending_space = false;
-                }
-                out.push(lc);
+    let trimmed = text.trim_matches(is_simple_space);
+    for ch in trimmed.chars() {
+        let lc = simple_lowercase(ch);
+        if is_simple_space(lc) {
+            if !out.is_empty() {
+                pending_space = true;
             }
+        } else if lc.is_ascii_alphanumeric()
+            || lc == '_'
+            || lc == '-'
+            || is_non_ascii_slug_letter(lc as u32)
+        {
+            if pending_space {
+                out.push('-');
+                pending_space = false;
+            }
+            out.push(lc);
         }
     }
     if out.is_empty() {
@@ -216,24 +261,108 @@ fn compute_base_slug(text: &str) -> String {
     out
 }
 
+fn push_u32_decimal(out: &mut Vec<u8>, mut n: u32) {
+    let mut buf = [0u8; 10];
+    let mut i = buf.len();
+    if n == 0 {
+        out.push(b'0');
+        return;
+    }
+    while n > 0 {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+    }
+    out.extend_from_slice(&buf[i..]);
+}
+
+fn push_usize_str(out: &mut String, mut n: usize) {
+    let mut buf = [0u8; 20];
+    let mut i = buf.len();
+    if n == 0 {
+        out.push('0');
+        return;
+    }
+    while n > 0 {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+    }
+    for &b in &buf[i..] {
+        out.push(b as char);
+    }
+}
+
 #[derive(Default)]
 struct SlugTracker {
-    targets: HashSet<String>,
-    next_suffix: HashMap<String, usize>,
-    ordered: Vec<String>,
+    targets: BTreeSet<String>,
+    next_suffix: BTreeMap<String, usize>,
+    ordered: Vec<SlugEntry>,
+}
+
+struct SlugEntry {
+    slug: String,
+    heading: Option<IslandHeading>,
+}
+
+struct IslandHeading {
+    depth: u8,
+    start: u32,
+    end: u32,
+    title: String,
+}
+
+fn collapse_heading_title(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut prev_space = true;
+    for ch in raw.chars() {
+        if ch.is_whitespace() {
+            if !prev_space {
+                out.push(' ');
+                prev_space = true;
+            }
+        } else {
+            out.push(ch);
+            prev_space = false;
+        }
+    }
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
 }
 
 impl SlugTracker {
     fn claim(&mut self, base: &str) -> String {
+        self.claim_with_heading(base, None)
+    }
+
+    fn claim_heading(&mut self, base: &str, depth: u8, start: u32, end: u32, plain: &str) -> String {
+        let heading = IslandHeading {
+            depth,
+            start,
+            end,
+            title: collapse_heading_title(plain),
+        };
+        self.claim_with_heading(base, Some(heading))
+    }
+
+    fn claim_with_heading(&mut self, base: &str, heading: Option<IslandHeading>) -> String {
         let mut slug = base.to_string();
         let mut suffix = *self.next_suffix.get(base).unwrap_or(&0);
         while self.targets.contains(&slug) {
             suffix += 1;
-            slug = format!("{base}-{suffix}");
+            slug.clear();
+            slug.push_str(base);
+            slug.push('-');
+            push_usize_str(&mut slug, suffix);
         }
         self.next_suffix.insert(base.to_string(), suffix);
         self.targets.insert(slug.clone());
-        self.ordered.push(slug.clone());
+        self.ordered.push(SlugEntry {
+            slug: slug.clone(),
+            heading,
+        });
         slug
     }
 }
@@ -381,8 +510,9 @@ fn emit_inline_html(
     out: &mut Vec<u8>,
     mut plain: Option<&mut String>,
     gfm: bool,
+    markdown_breaks: bool,
     has_ns: &mut bool,
-    known_slugs: Option<&HashSet<String>>,
+    known_slugs: Option<&BTreeSet<String>>,
     depth: u8,
 ) -> Result<(), ()> {
     if depth > 8 {
@@ -549,6 +679,7 @@ fn emit_inline_html(
                     out,
                     plain.as_deref_mut(),
                     gfm,
+                    markdown_breaks,
                     has_ns,
                     known_slugs,
                     depth + 1,
@@ -594,6 +725,7 @@ fn emit_inline_html(
                     out,
                     plain.as_deref_mut(),
                     gfm,
+                    markdown_breaks,
                     has_ns,
                     known_slugs,
                     depth + 1,
@@ -631,6 +763,7 @@ fn emit_inline_html(
                     out,
                     plain.as_deref_mut(),
                     gfm,
+                    markdown_breaks,
                     has_ns,
                     known_slugs,
                     depth + 1,
@@ -761,6 +894,7 @@ fn emit_inline_html(
                     out,
                     plain.as_deref_mut(),
                     gfm,
+                    markdown_breaks,
                     has_ns,
                     known_slugs,
                     depth + 1,
@@ -781,9 +915,11 @@ fn emit_inline_html(
                 {
                     trailing_spaces += 1;
                 }
-                if trailing_spaces >= 2 {
-                    let new_len = out.len() - trailing_spaces;
-                    out.truncate(new_len);
+                if trailing_spaces >= 2 || markdown_breaks {
+                    if trailing_spaces >= 2 {
+                        let new_len = out.len() - trailing_spaces;
+                        out.truncate(new_len);
+                    }
                     out.extend_from_slice(b"<br>");
                 } else {
                     out.push(b'\n');
@@ -945,7 +1081,7 @@ fn emit_table(
     out: &mut Vec<u8>,
     gfm: bool,
     has_ns: &mut bool,
-    known_slugs: Option<&HashSet<String>>,
+    known_slugs: Option<&BTreeSet<String>>,
 ) -> Result<(usize, u32), ()> {
     if !gfm {
         return Err(());
@@ -1026,7 +1162,7 @@ fn emit_table_cell(
     out: &mut Vec<u8>,
     gfm: bool,
     has_ns: &mut bool,
-    known_slugs: Option<&HashSet<String>>,
+    known_slugs: Option<&BTreeSet<String>>,
 ) -> Result<(), ()> {
     let slice = &source[cell.body_start as usize..cell.body_end as usize];
     match cell.argument {
@@ -1043,7 +1179,7 @@ fn emit_table_cell(
             out.extend_from_slice(b"</code>");
             Ok(())
         }
-        _ => emit_inline_html(slice, out, None, gfm, has_ns, known_slugs, 0),
+        _ => emit_inline_html(slice, out, None, gfm, false, has_ns, known_slugs, 0),
     }
 }
 
@@ -1071,8 +1207,9 @@ fn emit_list(
     owner: usize,
     out: &mut Vec<u8>,
     gfm: bool,
+    markdown_breaks: bool,
     has_ns: &mut bool,
-    known_slugs: Option<&HashSet<String>>,
+    known_slugs: Option<&BTreeSet<String>>,
 ) -> Result<(usize, u32), ()> {
     let list_rec = &records[owner];
     let count = list_rec.argument as usize;
@@ -1083,7 +1220,7 @@ fn emit_list(
     let ordered_start = parse_ordered_start(source, list_rec);
     if let Some(start_num) = ordered_start {
         out.extend_from_slice(b"<ol start=\"");
-        out.extend_from_slice(start_num.to_string().as_bytes());
+        push_u32_decimal(out, start_num);
         out.extend_from_slice(b"\" class=\"md-list\">");
     } else {
         out.extend_from_slice(b"<ul class=\"md-list\">");
@@ -1102,12 +1239,12 @@ fn emit_list(
         }
         out.extend_from_slice(b"<li class=\"md-list-item\"><p>");
         let body = &source[item.body_start as usize..item.body_end as usize];
-        emit_inline_html(body, out, None, gfm, has_ns, known_slugs, 0)?;
+        emit_inline_html(body, out, None, gfm, markdown_breaks, has_ns, known_slugs, 0)?;
         out.extend_from_slice(b"</p>");
         est_height = est_height.saturating_add(estimate_paragraph_height(body));
         i += 1;
         while i < end_idx && records[i].kind == Kind::List {
-            let (next_i, sub_h) = emit_list(source, records, i, out, gfm, has_ns, known_slugs)?;
+            let (next_i, sub_h) = emit_list(source, records, i, out, gfm, markdown_breaks, has_ns, known_slugs)?;
             est_height = est_height.saturating_add(sub_h);
             i = next_i;
         }
@@ -1128,8 +1265,9 @@ fn emit_quote(
     owner: usize,
     out: &mut Vec<u8>,
     gfm: bool,
+    markdown_breaks: bool,
     has_ns: &mut bool,
-    known_slugs: Option<&HashSet<String>>,
+    known_slugs: Option<&BTreeSet<String>>,
 ) -> Result<(usize, u32), ()> {
     let quote_rec = &records[owner];
     let count = quote_rec.argument as usize;
@@ -1152,10 +1290,14 @@ fn emit_quote(
             return Err(());
         }
         if idx > owner + 1 {
-            out.push(b'\n');
+            if markdown_breaks {
+                out.extend_from_slice(b"<br>");
+            } else {
+                out.push(b'\n');
+            }
         }
         let body = &source[item.body_start as usize..item.body_end as usize];
-        emit_inline_html(body, out, None, gfm, has_ns, known_slugs, 0)?;
+        emit_inline_html(body, out, None, gfm, markdown_breaks, has_ns, known_slugs, 0)?;
         est_height = est_height.saturating_add(estimate_paragraph_height(body));
     }
     out.extend_from_slice(b"</p>");
@@ -1226,7 +1368,7 @@ struct ChunkBuilder<'a> {
     est_height: u32,
     has_ns: bool,
     has_code: bool,
-    first_chunk_emitted: bool,
+    emitted_chunks: u32,
 }
 
 impl<'a> ChunkBuilder<'a> {
@@ -1243,7 +1385,7 @@ impl<'a> ChunkBuilder<'a> {
             est_height: 0,
             has_ns: false,
             has_code: false,
-            first_chunk_emitted: false,
+            emitted_chunks: 0,
         }
     }
 
@@ -1270,7 +1412,7 @@ impl<'a> ChunkBuilder<'a> {
             meta,
         });
         self.active = false;
-        self.first_chunk_emitted = true;
+        self.emitted_chunks += 1;
     }
 
     fn extend_blank(&mut self, next: u32) {
@@ -1307,10 +1449,10 @@ impl<'a> ChunkBuilder<'a> {
         self.has_code |= has_code;
 
         let cur_bytes = self.html.len() - self.html_start;
-        let should_flush = if !self.first_chunk_emitted {
-            self.block_count >= FIRST_CHUNK_MAX_BLOCKS
-                || self.est_height >= FIRST_CHUNK_MAX_HEIGHT
-                || cur_bytes >= FIRST_CHUNK_MAX_BYTES
+        let should_flush = if self.emitted_chunks < EARLY_CHUNK_COUNT {
+            self.block_count >= EARLY_CHUNK_MAX_BLOCKS
+                || self.est_height >= EARLY_CHUNK_MAX_HEIGHT
+                || cur_bytes >= EARLY_CHUNK_MAX_BYTES
         } else {
             self.block_count >= LATER_CHUNK_MAX_BLOCKS || cur_bytes >= LATER_CHUNK_MAX_BYTES
         };
@@ -1401,11 +1543,12 @@ pub fn build(
     let locale_zh = (flags & FLAG_LOCALE_ZH) != 0;
     let static_mode = (flags & FLAG_STATIC_MODE) != 0;
     let use_forms = (flags & FLAG_USE_FORMS) != 0 && forms.len() == records.len();
+    let markdown_breaks = (flags & FLAG_MARKDOWN_BREAKS) != 0;
 
     // Also collect any tag name that appears with a closing tag `</name>` so
     // nested sub-tags not in the top-level component registry (or when forms
     // are not supplied) still balance accurately.
-    let mut inferred_containers: HashSet<Vec<u16>> = HashSet::new();
+    let mut inferred_containers: BTreeSet<Vec<u16>> = BTreeSet::new();
     {
         let mut scan_i = 0;
         while scan_i < records.len() {
@@ -1425,7 +1568,7 @@ pub fn build(
     // If the document has no tags, pre-scan heading slugs so forward `#hash`
     // links (e.g. a Table of Contents at the top) resolve identically in Rust.
     let has_tags = records.iter().any(|r| r.kind == Kind::Tag);
-    let pre_slugs: Option<HashSet<String>> = if !has_tags {
+    let pre_slugs: Option<BTreeSet<String>> = if !has_tags {
         let mut pre = SlugTracker::default();
         let mut scratch_html = Vec::new();
         let mut scratch_plain = String::new();
@@ -1440,7 +1583,7 @@ pub fn build(
                     pre.claim(&compute_base_slug(&scratch_plain));
                 } else {
                     scratch_html.clear();
-                    if emit_inline_html(body, &mut scratch_html, Some(&mut scratch_plain), gfm, &mut dummy_ns, None, 0).is_ok() {
+                    if emit_inline_html(body, &mut scratch_html, Some(&mut scratch_plain), gfm, false, &mut dummy_ns, None, 0).is_ok() {
                         pre.claim(&compute_base_slug(&scratch_plain));
                     } else {
                         ok = false;
@@ -1563,7 +1706,7 @@ pub fn build(
                     if depth > 0 && depth <= 6 {
                         plain.clear();
                         push_plain_utf16(&mut plain, body);
-                        let slug = slugs.claim(&compute_base_slug(&plain));
+                        let slug = slugs.claim_heading(&compute_base_slug(&plain), depth as u8, rec.start, rec.end, &plain);
                         let tag = (b'0' + depth as u8) as char;
                         tmp.push(b'<');
                         tmp.push(b'h');
@@ -1588,7 +1731,7 @@ pub fn build(
                             let lines = ((body.len() + cols - 1) / cols).min(8192);
                             if lines > 2 {
                                 tmp.extend_from_slice(b"<p data-rmd-prose-lines=\"");
-                                tmp.extend_from_slice(lines.to_string().as_bytes());
+                                push_u32_decimal(&mut tmp, lines as u32);
                                 tmp.extend_from_slice(b"\">");
                             } else {
                                 tmp.extend_from_slice(b"<p>");
@@ -1611,8 +1754,8 @@ pub fn build(
                 if depth > 0 && depth <= 6 {
                     plain.clear();
                     let mut inner_html = Vec::with_capacity(body.len() + 32);
-                    if emit_inline_html(body, &mut inner_html, Some(&mut plain), gfm, &mut block_has_ns, known_slugs, 0).is_ok() {
-                        let slug = slugs.claim(&compute_base_slug(&plain));
+                    if emit_inline_html(body, &mut inner_html, Some(&mut plain), gfm, markdown_breaks, &mut block_has_ns, known_slugs, 0).is_ok() {
+                        let slug = slugs.claim_heading(&compute_base_slug(&plain), depth as u8, rec.start, rec.end, &plain);
                         let tag = b'0' + depth as u8;
                         tmp.push(b'<');
                         tmp.push(b'h');
@@ -1632,7 +1775,7 @@ pub fn build(
                     }
                 } else if depth == 0 && !body.is_empty() {
                     tmp.extend_from_slice(b"<p>");
-                    if emit_inline_html(body, &mut tmp, None, gfm, &mut block_has_ns, known_slugs, 0).is_ok() {
+                    if emit_inline_html(body, &mut tmp, None, gfm, markdown_breaks, &mut block_has_ns, known_slugs, 0).is_ok() {
                         tmp.extend_from_slice(b"</p>");
                         let est_h = estimate_paragraph_height(body);
                         Ok((rec_idx + 1, rec.end, rec.next, est_h))
@@ -1648,11 +1791,11 @@ pub fn build(
                     .map(|(next_c, est_h)| (next_c, rec.end, rec.next, est_h))
             }
             Kind::List => {
-                emit_list(source, records, rec_idx, &mut tmp, gfm, &mut block_has_ns, known_slugs)
+                emit_list(source, records, rec_idx, &mut tmp, gfm, markdown_breaks, &mut block_has_ns, known_slugs)
                     .map(|(next_c, est_h)| (next_c, rec.end, rec.next, est_h))
             }
             Kind::Quote => {
-                emit_quote(source, records, rec_idx, &mut tmp, gfm, &mut block_has_ns, known_slugs)
+                emit_quote(source, records, rec_idx, &mut tmp, gfm, markdown_breaks, &mut block_has_ns, known_slugs)
                     .map(|(next_c, est_h)| (next_c, rec.end, rec.next, est_h))
             }
             Kind::Code if include_code => {
@@ -1695,13 +1838,25 @@ pub fn build(
     react.flush(&mut builder, records.len());
     builder.flush();
 
-    // Serialize ordered heading slugs separated by `\n` so TS `createHeadingAnchors`
-    // can register every island heading in the shared anchor namespace.
-    for (idx, slug) in slugs.ordered.iter().enumerate() {
+    // Serialize ordered heading slugs (and island heading metadata) separated by `\n`.
+    // Island headings encode `slug\tdepth\tstart\tend\ttitle`; container-scoped headings
+    // encode only `slug` so `createHeadingAnchors` reserves their anchor without duplicating
+    // outline entries already represented by React heading nodes.
+    for (idx, entry) in slugs.ordered.iter().enumerate() {
         if idx > 0 {
             slugs_out.push(b'\n');
         }
-        slugs_out.extend_from_slice(slug.as_bytes());
+        slugs_out.extend_from_slice(entry.slug.as_bytes());
+        if let Some(ref h) = entry.heading {
+            slugs_out.push(b'\t');
+            push_u32_decimal(slugs_out, h.depth as u32);
+            slugs_out.push(b'\t');
+            push_u32_decimal(slugs_out, h.start);
+            slugs_out.push(b'\t');
+            push_u32_decimal(slugs_out, h.end);
+            slugs_out.push(b'\t');
+            slugs_out.extend_from_slice(h.title.as_bytes());
+        }
     }
 
     descs.len() as i32

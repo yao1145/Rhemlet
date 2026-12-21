@@ -119,7 +119,7 @@ export function LocalReactiveDocumentCore({
   const autoHtmlIslands = compilerBackend !== 'v2'
     && !onSourceNavigate && !urlPolicy && !imageResolver && !trace && !staticFirst
     && sourcePhase !== 'streaming' && compileOptions?.sourcePhase !== 'streaming'
-    && compileOptions?.htmlIslands !== false && !compileOptions?.markdownBreaks
+    && compileOptions?.htmlIslands !== false
     && compileOptions?.embedding === undefined;
   const resolvedHtmlIslands = autoHtmlIslands
     ? (compileOptions?.htmlIslands === true || compileOptions?.htmlIslands === undefined

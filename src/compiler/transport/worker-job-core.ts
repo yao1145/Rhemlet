@@ -130,6 +130,19 @@ export function snapshotWorkerOptions(assembly: SessionAssembly, options: LocalC
     if (Object.hasOwn(source, 'markdownBreaks')) {
       copy.markdownBreaks = source.markdownBreaks;
     }
+    if (Object.hasOwn(source, 'htmlIslands')) {
+      const islands = source.htmlIslands;
+      if (typeof islands === 'boolean' || islands === undefined) {
+        copy.htmlIslands = islands;
+      } else if (islands && typeof islands === 'object' && !Array.isArray(islands)) {
+        const cfg = islands as Record<string, unknown>;
+        copy.htmlIslands = {
+          ...(Object.hasOwn(cfg, 'includeCodeBlocks') ? { includeCodeBlocks: cfg.includeCodeBlocks } : {}),
+          ...(Object.hasOwn(cfg, 'locale') ? { locale: cfg.locale } : {}),
+          ...(Object.hasOwn(cfg, 'staticMode') ? { staticMode: cfg.staticMode } : {}),
+        };
+      }
+    }
     if (Object.hasOwn(source, 'embedding')) {
       const embedding = source.embedding;
       copy.embedding = embedding === undefined ? undefined : readEmbedding(embedding);
@@ -213,6 +226,22 @@ function baseOptionsKey(assembly: SessionAssembly, options: LocalCompileOptions 
  * Strict identity, including the recovery-strategy version for `strict:false`,
  * comes from `localCompileOptionsKey`; both sides key the same snapshot.
  */
+function htmlIslandsKeyPart(options: LocalCompileOptions | undefined): string {
+  try {
+    if (!options || typeof options !== 'object' || Array.isArray(options)) return '';
+    const islands = (options as unknown as Record<string, unknown>).htmlIslands;
+    if (!islands) return '';
+    if (islands === true) return ':hi=1';
+    if (typeof islands === 'object' && !Array.isArray(islands)) {
+      const cfg = islands as Record<string, unknown>;
+      return `:hi=${cfg.includeCodeBlocks !== false ? 1 : 0}:${String(cfg.locale ?? 'en')}:${cfg.staticMode ? 1 : 0}`;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 export function workerOptionsKey(assembly: SessionAssembly, options: LocalCompileOptions | undefined): string {
-  return `${baseOptionsKey(assembly, options)}${limitsKeyPart(options)}`;
+  return `${baseOptionsKey(assembly, options)}${limitsKeyPart(options)}${htmlIslandsKeyPart(options)}`;
 }

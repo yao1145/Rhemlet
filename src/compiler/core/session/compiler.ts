@@ -246,7 +246,7 @@ function createSession(
     ? defaultCheck(assembly)
     : assembly.readOptions(input);
   const options = checked.ok && input ? Object.freeze({ ...input }) : input;
-  const htmlIslands = checked.ok && options?.htmlIslands && !checked.markdownBreaks
+  const htmlIslands = checked.ok && options?.htmlIslands
     ? (options.htmlIslands === true ? { includeCodeBlocks: true } : options.htmlIslands)
     : undefined;
   const blockOptions: BlockOptions | undefined = !checked.ok || checked.sourcePhase === 'streaming' || preview === 'streaming'

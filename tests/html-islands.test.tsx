@@ -1,8 +1,9 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { compileLocal } from '../src/index';
-import { LocalReactiveDocument } from '../src/react';
+import { compileLocal, createLocalRuntime } from '../src/index';
+import { LocalDocumentView, LocalReactiveDocument } from '../src/react';
+import { localWorkerOptionsKey, snapshotCompileOptions } from '../src/compiler/transport/worker-job';
 
 describe('V3 Rust HTML Islands', () => {
   it('compiles pure static Markdown into htmlIsland nodes when htmlIslands is enabled', () => {
@@ -91,5 +92,51 @@ describe('V3 Rust HTML Islands', () => {
     const rendered = renderToStaticMarkup(createElement(LocalReactiveDocument, { source, compilerBackend: 'v2' }));
     expect(rendered).not.toContain('data-rmd-html-island');
     expect(rendered).toContain('<span>Plain</span></h1>');
+  });
+
+  it('supports markdownBreaks: true inside HTML islands and preserves htmlIslands across worker snapshots', () => {
+    const source = '# Breaks\n\nLine one\nLine two\n\n> Quote one\n> Quote two';
+    const res = compileLocal(source, { markdownBreaks: true, htmlIslands: true });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.document.nodes.every((n) => n.type === 'htmlIsland')).toBe(true);
+    const html = res.document.nodes.map((n) => n.value ?? '').join('');
+    expect(html).toContain('Line one<br>Line two');
+    expect(html).toContain('Quote one<br>Quote two');
+
+    const snapped = snapshotCompileOptions({ markdownBreaks: true, htmlIslands: { includeCodeBlocks: true, locale: 'zh' } });
+    expect(snapped?.htmlIslands).toEqual({ includeCodeBlocks: true, locale: 'zh' });
+    expect(localWorkerOptionsKey({ htmlIslands: true })).not.toBe(localWorkerOptionsKey({ htmlIslands: false }));
+  });
+
+  it('records heading metadata on htmlIsland nodes and attaches source markers only when navigation is enabled', () => {
+    const source = '# Alpha\n\nIntro text.\n\n## **Beta**   Section\n\nBody.\n\n## Alpha';
+    const res = compileLocal(source, { htmlIslands: true });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const headings = res.document.nodes.flatMap((n) => n.islandMeta?.headings ?? []);
+    expect(headings.map((h) => ({ depth: h.depth, title: h.title, slug: h.slug, slice: source.slice(h.range.start, h.range.end) }))).toEqual([
+      { depth: 1, title: 'Alpha', slug: 'alpha', slice: '# Alpha' },
+      { depth: 2, title: 'Beta Section', slug: 'beta-section', slice: '## **Beta**   Section' },
+      { depth: 2, title: 'Alpha', slug: 'alpha-1', slice: '## Alpha' },
+    ]);
+
+    const runtime = createLocalRuntime(res.document);
+    try {
+      const previewMarkup = renderToStaticMarkup(createElement(LocalDocumentView, { document: res.document, runtime }));
+      expect(previewMarkup).not.toContain('data-rmd-source-start');
+
+      const splitMarkup = renderToStaticMarkup(createElement(LocalDocumentView, {
+        document: res.document,
+        runtime,
+        onSourceNavigate: () => {},
+      }));
+      expect(splitMarkup).toContain('data-rmd-source-type="heading"');
+      expect(splitMarkup).toContain(`data-rmd-source-node="${headings[1].id}"`);
+      expect(splitMarkup).toContain(`data-rmd-source-start="${headings[1].range.start}"`);
+      expect(splitMarkup).toContain(`data-rmd-source-end="${headings[1].range.end}"`);
+    } finally {
+      runtime.dispose();
+    }
   });
 });
