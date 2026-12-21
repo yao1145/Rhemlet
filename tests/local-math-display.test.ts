@@ -1,10 +1,11 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   boundedLocalMathLiteral,
   inspectLocalMathDisplay,
   renderLocalMathDisplay,
+  MAX_LOCAL_MATH_DISPLAY_CACHE_ENTRIES,
   MAX_LOCAL_MATH_DISPLAY_DEPTH,
   MAX_LOCAL_MATH_DISPLAY_FALLBACK,
   MAX_LOCAL_MATH_DISPLAY_SOURCE,
@@ -12,6 +13,8 @@ import {
   MATH_DISPLAY_DIAGNOSTIC_CODE,
   MATH_DISPLAY_MESSAGE_KEYS,
 } from '../src/local/evaluation/math/display';
+import katex from '../src/local/evaluation/math/typesetter';
+import { compileLocal } from '../src/local/compilation/compiler';
 import { LatexView } from '../src/react/rendering/math-view';
 import {
   isLocalDiagnosticCode,
@@ -266,5 +269,123 @@ describe('math display diagnostics contract', () => {
     const [issue] = inspectLocalMathDisplay(String.raw`\href{x}{y}`);
     expect(renderLocalDiagnostic(issue.messageKey, 'en', issue.params)).toContain(String.raw`\href`);
     expect(renderLocalDiagnostic(issue.messageKey, 'zh', issue.params)).toContain('href');
+  });
+});
+
+describe('shared bounded math display LRU cache', () => {
+  it('shares cached results between inspectLocalMathDisplay, renderLocalMathDisplay and LatexView', () => {
+    const spy = vi.spyOn(katex, 'renderToString');
+    try {
+      const source = String.raw`\text{cache-share}_{1} = \frac{a}{b}`;
+      expect(inspectLocalMathDisplay(source, true)).toEqual([]);
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      const rendered = renderLocalMathDisplay(source, true);
+      expect(rendered.issues).toEqual([]);
+      expect(rendered.html).toContain('katex-display');
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      const ssr = renderToStaticMarkup(createElement(LatexView, { source, display: true }));
+      expect(ssr).toContain('katex-html');
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      // Inline mode uses a distinct cache key.
+      const inline = renderLocalMathDisplay(source, false);
+      expect(inline.html).not.toContain('katex-display');
+      expect(spy).toHaveBeenCalledTimes(2);
+
+      // Repeat inline hit stays cached.
+      expect(renderLocalMathDisplay(source, false).html).toBe(inline.html);
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('warms the cache during compileLocal so rendering does not re-run KaTeX', () => {
+    const spy = vi.spyOn(katex, 'renderToString');
+    try {
+      const blockSource = String.raw`\text{compile-warm}_{b} = \sqrt{2}`;
+      const inlineSource = String.raw`\text{compile-warm}_{i} = x^2`;
+      const result = compileLocal(`$${inlineSource}$\n\n$$${blockSource}$$`);
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error('Expected compileLocal to succeed');
+      const callsAfterCompile = spy.mock.calls.length;
+      expect(callsAfterCompile).toBe(2);
+
+      const inlineNode = result.document.nodes.flatMap(node => node.children ?? [node]).find(node => node.type === 'inlineMath');
+      const blockNode = result.document.nodes.find(node => node.type === 'math');
+      expect(inlineNode?.value).toBe(inlineSource);
+      expect(blockNode?.value).toBe(blockSource);
+
+      expect(renderToStaticMarkup(createElement(LatexView, { source: inlineNode!.value ?? '', display: false }))).toContain('katex-html');
+      expect(renderToStaticMarkup(createElement(LatexView, { source: blockNode!.value ?? '', display: true }))).toContain('katex-display');
+      expect(spy).toHaveBeenCalledTimes(callsAfterCompile);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('isolates cached entries from caller mutations on both miss and hit', () => {
+    const spy = vi.spyOn(katex, 'renderToString');
+    try {
+      const invalid = String.raw`\notARealCacheMutationCommand{z}`;
+      const first = renderLocalMathDisplay(invalid, true);
+      expect(first.html).toBeNull();
+      expect(first.issues).toHaveLength(1);
+      const originalMessage = first.issues[0].message;
+      const originalName = first.issues[0].params?.name;
+
+      // Mutate the first (cache-miss) result deeply.
+      first.html = 'corrupted';
+      first.issues[0].message = 'mutated';
+      if (first.issues[0].params) (first.issues[0].params as Record<string, unknown>).name = 'mutated-name';
+      first.issues.push({ ...first.issues[0] });
+
+      const second = renderLocalMathDisplay(invalid, true);
+      expect(second.html).toBeNull();
+      expect(second.issues).toHaveLength(1);
+      expect(second.issues[0].message).toBe(originalMessage);
+      expect(second.issues[0].params?.name).toBe(originalName);
+
+      // Mutate the cache-hit result too.
+      second.issues[0].message = 'mutated-again';
+      const third = inspectLocalMathDisplay(invalid, true);
+      expect(third).toHaveLength(1);
+      expect(third[0].message).toBe(originalMessage);
+      expect(third[0].params?.name).toBe(originalName);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('evicts the least-recently-used entry once the entry cap is exceeded', () => {
+    const spy = vi.spyOn(katex, 'renderToString');
+    try {
+      const prefix = String.raw`\text{lru}_`;
+      // Fill the cache completely with MAX_LOCAL_MATH_DISPLAY_CACHE_ENTRIES formulas.
+      for (let i = 0; i < MAX_LOCAL_MATH_DISPLAY_CACHE_ENTRIES; i += 1) {
+        renderLocalMathDisplay(`${prefix}${i}`, false);
+      }
+      const afterFill = spy.mock.calls.length;
+      expect(afterFill).toBe(MAX_LOCAL_MATH_DISPLAY_CACHE_ENTRIES);
+
+      // Touch entry 0 so entry 1 becomes the least-recently-used entry.
+      renderLocalMathDisplay(`${prefix}0`, false);
+      expect(spy).toHaveBeenCalledTimes(afterFill);
+
+      // Insert one more entry; entry 1 should be evicted, while entry 0 stays cached.
+      renderLocalMathDisplay(`${prefix}new`, false);
+      expect(spy).toHaveBeenCalledTimes(afterFill + 1);
+
+      renderLocalMathDisplay(`${prefix}0`, false);
+      expect(spy).toHaveBeenCalledTimes(afterFill + 1);
+
+      renderLocalMathDisplay(`${prefix}1`, false);
+      expect(spy).toHaveBeenCalledTimes(afterFill + 2);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

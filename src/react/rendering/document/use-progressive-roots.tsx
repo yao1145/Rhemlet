@@ -4,6 +4,8 @@ import type { LocalDocument } from '../../../local/types';
 import type { RenderEnv } from './view-render-context';
 import { indexProgressiveRoots, PAGE } from './progressive-index';
 
+const PLACEHOLDER_ROW_PX = 64;
+
 const subscribe = () => () => {};
 const client = () => typeof window !== 'undefined' && typeof requestAnimationFrame === 'function';
 const server = () => false;
@@ -35,7 +37,11 @@ export function useProgressiveRoots(env: RenderEnv, doc: LocalDocument, enabled:
     let active = true;
     let frame = 0;
     const finish = () => {
-      if (active) flushSync(() => setCompleted(doc));
+      if (!active) return;
+      active = false;
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      flushSync(() => setCompleted(doc));
     };
     const follow = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest('a[href^="#"]')) finish();
@@ -47,10 +53,10 @@ export function useProgressiveRoots(env: RenderEnv, doc: LocalDocument, enabled:
       if (entries.some(entry => entry.isIntersecting)) finish();
     });
     for (const gap of root.querySelectorAll(':scope > [data-rmd-deferred]')) observer?.observe(gap);
-    // Yield one real frame to the first viewport. React can interrupt the
-    // remaining render on input. Publish the rest in one commit so a long
-    // article does not re-run style/layout and reconcile every previous page
-    // on every animation frame. A reveal or print still takes priority.
+    // Yield one real frame to the first viewport. React's startTransition
+    // schedules concurrent work without an extra setTimeout(0) clamp, and
+    // publishes the remaining roots in one commit so style/layout and root
+    // reconciliation do not repeat per chunk.
     frame = requestAnimationFrame(() => {
       if (!active) return;
       startTransition(() => setCompleted(doc));
@@ -81,6 +87,6 @@ export function useProgressiveRoots(env: RenderEnv, doc: LocalDocument, enabled:
     let end = index + 1;
     while (end < doc.nodes.length && end % PAGE && !ready.has(end)) end++;
     return <div key={'deferred:' + index} aria-hidden="true" data-rmd-deferred={index - index % PAGE}
-      style={{ height: (end - index) * 52, overflowAnchor: 'none' }} />;
+      style={{ height: (end - index) * PLACEHOLDER_ROW_PX, overflowAnchor: 'none' }} />;
   };
 }

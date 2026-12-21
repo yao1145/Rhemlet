@@ -56,6 +56,8 @@ export const MAX_LOCAL_MATH_DISPLAY_SOURCE = 50_000;
 export const MAX_LOCAL_MATH_DISPLAY_TOKENS = 20_000;
 export const MAX_LOCAL_MATH_DISPLAY_DEPTH = 120;
 export const MAX_LOCAL_MATH_DISPLAY_FALLBACK = 2_000;
+export const MAX_LOCAL_MATH_DISPLAY_CACHE_ENTRIES = 512;
+export const MAX_LOCAL_MATH_DISPLAY_CACHE_WEIGHT = 4 * 1024 * 1024;
 
 const MAX_LOCAL_MATH_DISPLAY_ISSUES = 50;
 const MAX_DISPLAY_NAME = 64;
@@ -591,6 +593,57 @@ function issueFromRenderError(
 }
 
 /* ------------------------------------------------------------------ */
+/* Shared bounded LRU cache                                            */
+/* ------------------------------------------------------------------ */
+
+interface CachedMathDisplay {
+  result: LocalMathDisplayRender;
+  weight: number;
+}
+
+const mathDisplayCache = new Map<string, CachedMathDisplay>();
+let mathDisplayCacheWeight = 0;
+
+function cloneIssue(issue: LocalMathDisplayIssue): LocalMathDisplayIssue {
+  return issue.params ? { ...issue, params: { ...issue.params } } : { ...issue };
+}
+
+function cloneMathDisplayRender(result: LocalMathDisplayRender): LocalMathDisplayRender {
+  return {
+    html: result.html,
+    issues: result.issues.length === 0 ? [] : result.issues.map(cloneIssue),
+  };
+}
+
+function mathDisplayCacheWeightOf(source: string, result: LocalMathDisplayRender): number {
+  let weight = source.length + (result.html?.length ?? 0) + 128;
+  for (const issue of result.issues) weight += issue.message.length + 64;
+  return weight;
+}
+
+function storeMathDisplay(key: string, source: string, result: LocalMathDisplayRender): void {
+  const weight = mathDisplayCacheWeightOf(source, result);
+  if (weight > MAX_LOCAL_MATH_DISPLAY_CACHE_WEIGHT) return;
+  const existing = mathDisplayCache.get(key);
+  if (existing !== undefined) {
+    mathDisplayCacheWeight -= existing.weight;
+    mathDisplayCache.delete(key);
+  }
+  mathDisplayCache.set(key, { result, weight });
+  mathDisplayCacheWeight += weight;
+  while (
+    mathDisplayCache.size > MAX_LOCAL_MATH_DISPLAY_CACHE_ENTRIES
+    || mathDisplayCacheWeight > MAX_LOCAL_MATH_DISPLAY_CACHE_WEIGHT
+  ) {
+    const oldest = mathDisplayCache.keys().next().value;
+    if (oldest === undefined) break;
+    const evicted = mathDisplayCache.get(oldest)!;
+    mathDisplayCache.delete(oldest);
+    mathDisplayCacheWeight -= evicted.weight;
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Public API                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -609,6 +662,11 @@ export function boundedLocalMathLiteral(source: string): string {
  * and budget overruns before KaTeX runs. KaTeX itself runs with
  * `trust: false`, `throwOnError: true`, a bounded expansion count and a fresh
  * macro table for every formula.
+ *
+ * Results are cached in a module-level bounded LRU cache shared with
+ * `inspectLocalMathDisplay`, so compile-time display validation warms the
+ * cache for React rendering. Returned objects and issue arrays are cloned so
+ * callers cannot mutate cached entries.
  */
 export function renderLocalMathDisplay(source: string, display = false): LocalMathDisplayRender {
   if (source.length > MAX_LOCAL_MATH_DISPLAY_SOURCE) {
@@ -618,23 +676,39 @@ export function renderLocalMathDisplay(source: string, display = false): LocalMa
     };
   }
 
+  const key = (display ? 'B:' : 'I:') + source;
+  const cached = mathDisplayCache.get(key);
+  if (cached !== undefined) {
+    mathDisplayCache.delete(key);
+    mathDisplayCache.set(key, cached);
+    return cloneMathDisplayRender(cached.result);
+  }
+
+  let computed: LocalMathDisplayRender;
   let scan: ScanResult;
   try {
     scan = scanSource(source);
   } catch (error) {
     if (error instanceof MathDisplayBudget) {
-      return {
+      computed = {
         html: null,
         issues: [budgetIssue(source.length, error.kind, error.limit, error.offset, error.offset + 1)],
       };
+    } else {
+      computed = {
+        html: null,
+        issues: [makeIssue(source.length, 'syntax', MATH_DISPLAY_MESSAGE_KEYS.syntax, undefined, 0, source.length)],
+      };
     }
-    return {
-      html: null,
-      issues: [makeIssue(source.length, 'syntax', MATH_DISPLAY_MESSAGE_KEYS.syntax, undefined, 0, source.length)],
-    };
+    storeMathDisplay(key, source, computed);
+    return cloneMathDisplayRender(computed);
   }
 
-  if (scan.issues.length > 0) return { html: null, issues: scan.issues };
+  if (scan.issues.length > 0) {
+    computed = { html: null, issues: scan.issues };
+    storeMathDisplay(key, source, computed);
+    return cloneMathDisplayRender(computed);
+  }
 
   try {
     const html = katex.renderToString(source, {
@@ -647,10 +721,12 @@ export function renderLocalMathDisplay(source: string, display = false): LocalMa
       maxSize: MAX_KATEX_SIZE,
       macros: {},
     });
-    return { html, issues: [] };
+    computed = { html, issues: [] };
   } catch (error) {
-    return { html: null, issues: [issueFromRenderError(source, scan, error)] };
+    computed = { html: null, issues: [issueFromRenderError(source, scan, error)] };
   }
+  storeMathDisplay(key, source, computed);
+  return cloneMathDisplayRender(computed);
 }
 
 /**

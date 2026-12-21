@@ -1,0 +1,4 @@
+/* Optional math stylesheet. Load alongside core.css when documents contain LaTeX.
+   Built output externalizes KaTeX woff2 fonts so unused font families are not downloaded. */
+@import '../themes/layers.css';
+@import 'katex/dist/katex.min.css' layer(rmd.reset);

@@ -353,7 +353,8 @@ function startCompileContext(
     const split = analyze && request.previewFirst && state.result.ok && state.sourcePhase !== 'streaming'
       && response.protocol === LOCAL_RESULT_PATCH_PROTOCOL && response.revision === request.revision;
     if (split) {
-      target.postMessage({ ...response, analysisPending: true } as LocalCompileResponse);
+      response.analysisPending = true;
+      target.postMessage(response as LocalCompileResponse);
       if (disposed || current !== state) return;
     }
     if (analyze) {

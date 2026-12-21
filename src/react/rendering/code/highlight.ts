@@ -141,13 +141,39 @@ export interface CodeHighlight {
   language?: string;
 }
 
+export interface CodeHighlighter {
+  (value: string, requested: string | null): CodeHighlight;
+  /** Optional non-computing cache lookup so renderers can stay synchronous on hits. */
+  peek?: (value: string, requested: string | null) => CodeHighlight | undefined;
+}
+
 /** Highlight explicit languages, or detect unlabeled code with bounded grammars. */
 const plainCode: CodeHighlight = {};
 const highlights = new Map<string, { result: CodeHighlight; size: number }>();
+export const MAX_HIGHLIGHT_CACHE_ENTRIES = 512;
 const MAX_HIGHLIGHT_CACHE = 1024 * 1024;
 let highlightCacheSize = 0;
 
-export function highlightCode(value: string, requested: string | null): CodeHighlight {
+/**
+ * Look up a cached highlight without invoking lowlight.
+ * Returns `plainCode` for inputs that never require highlighting (empty,
+ * oversized, NUL-containing, unknown or plaintext), or `undefined` on a miss.
+ */
+export function peekHighlightCode(value: string, requested: string | null): CodeHighlight | undefined {
+  if (value === '' || value.length > MAX_HIGHLIGHT_CHARS || value.includes('\0')) return plainCode;
+  const resolved = requested === null ? null : resolveLanguage(requested);
+  if (requested !== null && (resolved === null || resolved === 'plaintext')) return plainCode;
+  const key = (resolved ?? '') + '\0' + value;
+  const known = highlights.get(key);
+  if (known) {
+    highlights.delete(key);
+    highlights.set(key, known);
+    return known.result;
+  }
+  return undefined;
+}
+
+function runHighlightCode(value: string, requested: string | null): CodeHighlight {
   if (value === '' || value.length > MAX_HIGHLIGHT_CHARS || value.includes('\0')) return plainCode;
   const resolved = requested === null ? null : resolveLanguage(requested);
   if (requested !== null && (resolved === null || resolved === 'plaintext')) return plainCode;
@@ -172,6 +198,10 @@ export function highlightCode(value: string, requested: string | null): CodeHigh
   storeHighlight(key, result);
   return result;
 }
+
+export const highlightCode: CodeHighlighter = Object.assign(runHighlightCode, {
+  peek: peekHighlightCode,
+});
 
 // Worker messages carry source offsets and CSS class names, never HTML or
 // document text. Only this realm escapes the exact string it will display.
@@ -240,13 +270,19 @@ export function primeHighlight(language: string, value: string, tape: Int32Array
 
 function storeHighlight(key: string, result: CodeHighlight): void {
   const size = key.length + (result.markup?.__html.length ?? 0) + 64;
-  if (size <= MAX_HIGHLIGHT_CACHE) {
-    highlights.set(key, { result, size });
-    highlightCacheSize += size;
-    while (highlightCacheSize > MAX_HIGHLIGHT_CACHE) {
-      const oldest = highlights.keys().next().value!;
-      highlightCacheSize -= highlights.get(oldest)!.size;
-      highlights.delete(oldest);
-    }
+  if (size > MAX_HIGHLIGHT_CACHE) return;
+  const existing = highlights.get(key);
+  if (existing !== undefined) {
+    highlightCacheSize -= existing.size;
+    highlights.delete(key);
+  }
+  highlights.set(key, { result, size });
+  highlightCacheSize += size;
+  while (highlights.size > MAX_HIGHLIGHT_CACHE_ENTRIES || highlightCacheSize > MAX_HIGHLIGHT_CACHE) {
+    const oldest = highlights.keys().next().value;
+    if (oldest === undefined) break;
+    const evicted = highlights.get(oldest)!;
+    highlightCacheSize -= evicted.size;
+    highlights.delete(oldest);
   }
 }

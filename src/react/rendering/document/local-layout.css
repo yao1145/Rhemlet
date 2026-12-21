@@ -27,9 +27,24 @@
   }
 
   .local-document[data-rmd-long-prose]:not([data-rmd-snapshot-css])
-    > :is(.md-code-block, .md-table-scroll):nth-child(n + 5) {
+    > :is(.md-code-block, .md-table-scroll):nth-child(n + 5):not(:hover, :focus-within) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto 10lh;
+    overflow-clip-margin: 1rem;
+  }
+
+  .local-document[data-rmd-long-prose]:not([data-rmd-snapshot-css])
+    > .md-list:nth-child(n + 5):not(:hover, :focus-within, :has([aria-expanded="true"])) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 6lh;
+    overflow-clip-margin: 2rem;
+  }
+
+  .local-document[data-rmd-long-prose]:not([data-rmd-snapshot-css])
+    > blockquote:nth-child(n + 5):not(:hover, :focus-within, :has([aria-expanded="true"], .local-visual-plot, .local-coordinate, .rmd-gallery)) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 5lh;
+    overflow-clip-margin: 1rem;
   }
 
   /* A long reference document can have hundreds of off-screen headings.
@@ -63,7 +78,7 @@
   /* Preserve the observed width of plots and galleries, including when
      either is inside a larger component. */
   .local-document[data-rmd-long-prose][data-render-mode="interactive"]:not([data-rmd-snapshot-css])
-    > :is(.local-grid, .local-panel, .local-if, .local-math-display, blockquote):nth-child(n + 12):not(
+    > :is(.local-grid, .local-panel, .local-if, .local-math-display):nth-child(n + 12):not(
       :hover, :focus-within, :has([aria-expanded="true"], .local-visual-plot, .local-coordinate, .rmd-gallery)) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto 5lh;
@@ -99,6 +114,18 @@
     content-visibility: auto;
     contain-intrinsic-block-size: auto calc(1lh + var(--rmd-slider-height, max(var(--control-height), var(--rmd-slider-thumb-height))));
     overflow-clip-margin: 1rem;
+  }
+}
+
+@media print {
+  .local-document[data-rmd-long-prose] > *,
+  .local-document[data-rmd-long-prose] .md-list-item > p,
+  .local-document[data-rmd-long-prose] .rmd-diagram,
+  .local-document[data-rmd-long-prose] :is(.rmd-chart-legend, .rmd-chart-readout, .local-coordinate-fields,
+    .local-visual-title, .local-visual-caption),
+  .local-document[data-rmd-dense-sliders] [data-rmd-slider="arc"] {
+    content-visibility: visible !important;
+    contain-intrinsic-block-size: none !important;
   }
 }
 

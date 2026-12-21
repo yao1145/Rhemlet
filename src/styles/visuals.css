@@ -1,0 +1,9 @@
+/* Optional visual component stylesheet (gallery, chart, plot/mafs, diagram, data visuals).
+   Load alongside core.css when documents contain visual components. */
+@import '../themes/layers.css';
+@import 'mafs/core.css' layer(rmd.reset);
+@import '../components/gallery/gallery.css';
+@import '../components/shared/visuals.css';
+@import '../components/chart/chart.css';
+@import '../components/plot/mafs.css';
+@import '../components/diagram/diagram.css';

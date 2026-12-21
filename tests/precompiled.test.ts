@@ -123,6 +123,40 @@ describe('progressive rendering boundaries', () => {
     expect([...indexProgressiveRoots(doc, deps, 720).first!]).toEqual([0, 1]);
   });
 
+  it('estimates wrapped lines for long CJK and ASCII paragraphs without counting link URLs', () => {
+    const depsFor = (doc: ReturnType<typeof compile>['document']) => new Map(Object.entries(doc.dependencies!));
+
+    // A single long CJK paragraph with no hard/soft breaks fills a 1000px viewport.
+    const cjkDoc = compile(['# Title', '文'.repeat(2000), ...Array.from({ length: 60 }, (_, i) => '## Section ' + i)].join('\n\n')).document;
+    expect([...indexProgressiveRoots(cjkDoc, depsFor(cjkDoc), 1000).first!]).toEqual([0, 1]);
+
+    // A long ASCII paragraph also fills the viewport, while CJK costs roughly 2x ASCII.
+    const asciiShortDoc = compile(['# Title', 'a'.repeat(1200), ...Array.from({ length: 60 }, (_, i) => '## Section ' + i)].join('\n\n')).document;
+    const cjkSameLenDoc = compile(['# Title', '文'.repeat(1200), ...Array.from({ length: 60 }, (_, i) => '## Section ' + i)].join('\n\n')).document;
+    expect(indexProgressiveRoots(cjkSameLenDoc, depsFor(cjkSameLenDoc), 1000).first!.size)
+      .toBeLessThan(indexProgressiveRoots(asciiShortDoc, depsFor(asciiShortDoc), 1000).first!.size);
+
+    const asciiLongDoc = compile(['# Title', 'a'.repeat(4000), ...Array.from({ length: 60 }, (_, i) => '## Section ' + i)].join('\n\n')).document;
+    expect([...indexProgressiveRoots(asciiLongDoc, depsFor(asciiLongDoc), 1000).first!]).toEqual([0, 1]);
+
+    // A long URL must not inflate the opening cost of a short link paragraph.
+    const linkDoc = compile([
+      '# Title',
+      `[short](https://example.com/${'x'.repeat(4000)})`,
+      ...Array.from({ length: 60 }, (_, i) => '## Section ' + i),
+    ].join('\n\n')).document;
+    expect(indexProgressiveRoots(linkDoc, depsFor(linkDoc), 1000).first!.size).toBeGreaterThan(20);
+  });
+
+  it('estimates wrapped lines inside blockquotes and list items', () => {
+    const depsFor = (doc: ReturnType<typeof compile>['document']) => new Map(Object.entries(doc.dependencies!));
+    const quoteDoc = compile(['# Title', '> ' + '文'.repeat(2000), ...Array.from({ length: 60 }, (_, i) => '## Section ' + i)].join('\n\n')).document;
+    expect([...indexProgressiveRoots(quoteDoc, depsFor(quoteDoc), 720).first!]).toEqual([0, 1]);
+
+    const listDoc = compile(['# Title', '- ' + '文'.repeat(2000), ...Array.from({ length: 60 }, (_, i) => '## Section ' + i)].join('\n\n')).document;
+    expect([...indexProgressiveRoots(listDoc, depsFor(listDoc), 720).first!]).toEqual([0, 1]);
+  });
+
   it('estimates long plain paragraphs without trusting source attributes or changing print output', () => {
     const long = '文'.repeat(1024);
     const source = ['# Title', long, 'short', ...Array.from({ length: 220 }, () => 'ordinary')].join('\n\n');

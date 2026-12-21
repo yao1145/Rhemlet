@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { CodeBlockCore } from '../src/react/rendering/code/code-block-core';
 import { CodeBlockView, MAX_HIGHLIGHT_CHARS } from '../src/react/rendering/code/code-block';
+import {
+  highlightCode,
+  MAX_HIGHLIGHT_CACHE_ENTRIES,
+  peekHighlightCode,
+} from '../src/react/rendering/code/highlight';
 import { LocalLocaleProvider, type LocalLocale } from '../src/react/localization';
 
 function render(
@@ -231,5 +237,89 @@ describe('CodeBlockView stylesheet', () => {
     expect(css).toContain('min-height: 44px');
     expect(css).toContain('@media print');
     expect(css).toContain('.md-document .md-code-block-toolbar');
+  });
+});
+
+describe('CodeBlockCore highlight cache and SSR safety', () => {
+  it('exposes peekHighlightCode on highlightCode and shares cache across aliases', () => {
+    const value = 'const cacheAliasCheck = 42;';
+    expect(highlightCode.peek).toBe(peekHighlightCode);
+    expect(peekHighlightCode(value, 'js')).toBeUndefined();
+
+    const first = highlightCode(value, 'js');
+    expect(first.markup?.__html).toContain('hljs-keyword');
+    expect(peekHighlightCode(value, 'js')).toBe(first);
+    expect(peekHighlightCode(value, 'javascript')).toBe(first);
+
+    // Non-highlightable inputs resolve synchronously to plainCode (not undefined).
+    expect(peekHighlightCode('', 'js')).toBeDefined();
+    expect(peekHighlightCode('const a = 1;', 'plaintext')).toBeDefined();
+    expect(peekHighlightCode('const a = 1;', 'unknown-lang-xyz')).toBeDefined();
+    expect(peekHighlightCode('x'.repeat(MAX_HIGHLIGHT_CHARS + 1), 'js')).toBeDefined();
+    expect(peekHighlightCode('a\0b', 'js')).toBeDefined();
+  });
+
+  it('evicts the least-recently-used highlight entry past MAX_HIGHLIGHT_CACHE_ENTRIES', () => {
+    const codeFor = (i: number) => `const lruCodeBlock_${i} = ${i};`;
+    for (let i = 0; i < MAX_HIGHLIGHT_CACHE_ENTRIES; i += 1) {
+      highlightCode(codeFor(i), 'js');
+    }
+    // Touch entry 0 so entry 1 becomes oldest.
+    expect(peekHighlightCode(codeFor(0), 'js')).toBeDefined();
+
+    highlightCode(codeFor(MAX_HIGHLIGHT_CACHE_ENTRIES), 'js');
+    expect(peekHighlightCode(codeFor(0), 'js')).toBeDefined();
+    expect(peekHighlightCode(codeFor(1), 'js')).toBeUndefined();
+  });
+
+  it('highlights synchronously during SSR even when IntersectionObserver exists', () => {
+    const originalWindow = globalThis.window;
+    const originalIO = globalThis.IntersectionObserver;
+    const observe = vi.fn();
+    class MockIO {
+      observe = observe;
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    }
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: {} });
+    Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: MockIO });
+    try {
+      const highlighter = vi.fn((value: string) => ({
+        markup: { __html: `<span class="hljs-keyword">${value}</span>` },
+        language: 'js',
+      }));
+      const html = renderToString(
+        <LocalLocaleProvider locale="en">
+          <CodeBlockCore value="const ssr = 1;" language="js" mode="interactive" highlighter={highlighter} />
+        </LocalLocaleProvider>,
+      );
+      expect(highlighter).toHaveBeenCalledTimes(1);
+      expect(observe).not.toHaveBeenCalled();
+      expect(html).toContain('hljs-keyword');
+    } finally {
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
+      Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: originalIO });
+    }
+  });
+
+  it('highlights synchronously in static mode even when IntersectionObserver exists', () => {
+    const originalWindow = globalThis.window;
+    const originalIO = globalThis.IntersectionObserver;
+    class MockIO {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    }
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: {} });
+    Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: MockIO });
+    try {
+      const value = 'const staticModeCheck = 7;';
+      const html = render(value, 'js', 'static');
+      expect(html).toContain('hljs-keyword');
+      expect(codeText(html)).toBe(value);
+    } finally {
+      Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow });
+      Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: originalIO });
+    }
   });
 });

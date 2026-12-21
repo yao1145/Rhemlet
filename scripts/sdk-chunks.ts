@@ -63,11 +63,26 @@ const domains: Record<string, readonly string[]> = {
   highlight: ['plugins/highlight'],
 };
 
-export const sdkChunkGroups = Object.entries(domains).map(([name, modules], i) => {
-  const seeds = new Set(modules.map(module => module + '.ts'));
+const componentDomains: Record<string, readonly string[]> = {
+  'control-draft': ['react/use-draft-field', 'react/field-validation'],
+  'control-number': ['components/controls/number'],
+  'control-fields': ['components/controls/text-fields'],
+  'control-boolean': ['components/controls/boolean-views'],
+  'control-date': ['components/controls/date'],
+  'control-select': ['components/controls/select'],
+  'layout-panel': ['components/layout/panel'],
+};
+
+const allDomains = [...Object.entries(domains), ...Object.entries(componentDomains)];
+
+export const sdkChunkGroups = allDomains.map(([name, modules], i) => {
+  const isComponent = Object.hasOwn(componentDomains, name);
+  const seeds = new Set(isComponent
+    ? modules.flatMap(module => [module + '.ts', module + '.tsx'])
+    : modules.map(module => module + '.ts'));
   return {
     name: 'rmd-' + name,
-    priority: Object.keys(domains).length - i,
+    priority: allDomains.length - i,
     test(id: string) {
       const path = normalizePath(id);
       // Both HTML and Markdown depend on this small utility. Assign it before

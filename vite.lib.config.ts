@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
+import postcss from 'postcss';
 import { localComponentConfigKey } from './src/assemblies/default-config';
 import { sdkChunkGroups } from './scripts/sdk-chunks';
 import { bundleAuthorWorker } from './scripts/bundle-author-worker';
@@ -18,6 +20,70 @@ const reactPackEntries = Object.fromEntries(['controls', 'layout', 'data', 'visu
 ]));
 
 const compilerWasm = readFileSync(new URL('./compiler-v3/prebuilt.wasm', import.meta.url));
+const layerBootstrapPath = fileURLToPath(new URL('./src/themes/layers.css', import.meta.url));
+
+function resolveCssImport(specifier: string, fromFile: string): string {
+  if (specifier.startsWith('.')) return resolve(dirname(fromFile), specifier);
+  return fileURLToPath(import.meta.resolve(specifier));
+}
+
+function inlineCssFile(file: string, emittedFonts: Map<string, Buffer>, seenLayers: { done: boolean }): postcss.Root {
+  const source = readFileSync(file, 'utf8');
+  const root = postcss.parse(source, { from: file });
+  const isKatex = file.replaceAll('\\', '/').endsWith('/katex/dist/katex.min.css');
+  if (isKatex) {
+    root.walkAtRules('font-face', rule => {
+      rule.walkDecls('font-display', decl => { decl.value = 'swap'; });
+      rule.walkDecls('src', decl => {
+        const woff2 = /url\(["']?(fonts\/[^"')]+\.woff2)["']?\)\s*format\(["']?woff2["']?\)/.exec(decl.value);
+        if (!woff2) return;
+        const rel = woff2[1];
+        const fontFile = resolve(dirname(file), rel);
+        if (!emittedFonts.has(rel)) emittedFonts.set(rel, readFileSync(fontFile));
+        decl.value = `url(./${rel}) format("woff2")`;
+      });
+    });
+  }
+  const nodes: postcss.ChildNode[] = [];
+  for (const node of root.nodes) {
+    if (node.type === 'atrule' && node.name === 'import') {
+      const match = /^['"]([^'"]+)['"](?:\s+layer\(([^)]+)\))?/.exec(node.params.trim());
+      if (match) {
+        const target = resolveCssImport(match[1], file);
+        const layer = match[2]?.trim();
+        if (target === layerBootstrapPath) {
+          if (seenLayers.done) continue;
+          seenLayers.done = true;
+        }
+        const child = inlineCssFile(target, emittedFonts, seenLayers);
+        if (layer) {
+          const wrapped = postcss.atRule({ name: 'layer', params: layer });
+          wrapped.append(child.nodes);
+          nodes.push(wrapped);
+        } else {
+          nodes.push(...child.nodes);
+        }
+        continue;
+      }
+    }
+    nodes.push(node);
+  }
+  const result = postcss.root();
+  result.append(nodes);
+  return result;
+}
+
+function buildSplitStyles(): { css: Record<string, string>; fonts: Map<string, Buffer> } {
+  const fonts = new Map<string, Buffer>();
+  const css: Record<string, string> = {};
+  for (const name of ['core', 'math', 'visuals']) {
+    const entry = fileURLToPath(new URL(`./src/styles/${name}.css`, import.meta.url));
+    const root = inlineCssFile(entry, fonts, { done: false });
+    root.walkComments(comment => { comment.remove(); });
+    css[`reactive-md-${name}.css`] = root.toString();
+  }
+  return { css, fonts };
+}
 
 export default defineConfig({
   define: {
@@ -35,6 +101,13 @@ export default defineConfig({
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'reactive-md-compiler-v3.wasm', source: compilerWasm });
       this.emitFile({ type: 'asset', fileName: 'reactive-md-print.css', source: readFileSync(new URL('./src/print.css', import.meta.url), 'utf8') });
+      const split = buildSplitStyles();
+      for (const [fileName, source] of Object.entries(split.css)) {
+        this.emitFile({ type: 'asset', fileName, source });
+      }
+      for (const [rel, source] of split.fonts) {
+        this.emitFile({ type: 'asset', fileName: rel, source });
+      }
     },
   }],
   // This dependency's browser entry touches document at import time; its default entry is universal.

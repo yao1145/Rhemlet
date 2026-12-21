@@ -379,6 +379,9 @@
     },
     "./styles.css": "./dist-library/reactive-md.css",
     "./styles/minimal.css": "./dist-library/reactive-md-minimal.css",
+    "./styles/core.css": "./dist-library/reactive-md-core.css",
+    "./styles/math.css": "./dist-library/reactive-md-math.css",
+    "./styles/visuals.css": "./dist-library/reactive-md-visuals.css",
     "./react/code-highlights": {
       "types": "./dist-library/types/react/rendering/code/code-preparation.d.ts",
       "import": "./dist-library/reactive-md-code-highlights.js"

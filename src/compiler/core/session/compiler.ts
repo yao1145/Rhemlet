@@ -248,7 +248,7 @@ function createSession(
   const options = checked.ok && input ? Object.freeze({ ...input }) : input;
   const blockOptions: BlockOptions | undefined = !checked.ok || checked.sourcePhase === 'streaming' || preview === 'streaming'
     || checked.maxParseWork !== DEFAULT_MAX_LOCAL_PARSE_WORK || options?.embedding !== undefined
-    || options?.observer !== undefined || (preview && !checked.strict) ? undefined : {
+    || (preview && !checked.strict) ? undefined : {
     markdownBreaks: checked.markdownBreaks,
     gfm: !!checked.capabilities.markdownPlugins?.length,
     nativeHtml: !!checked.capabilities.html,
@@ -277,7 +277,7 @@ function createSession(
   let retainedProse: ProseSnapshot | undefined;
   let retainedControls: Extract<LocalCompileResult, { ok: true }> | undefined;
   let retainedNested: typeof retainedControls;
-  const canReuseControls = retain && checked.ok && options?.observer === undefined && options?.embedding === undefined
+  const canReuseControls = retain && checked.ok && options?.embedding === undefined
     && checked.componentByName.has('slider') && checked.componentByName.has('number')
     && checked.componentByName.get('slider') === assembly.stockDefinition('slider')
     && checked.componentByName.get('number') === assembly.stockDefinition('number');
@@ -291,7 +291,7 @@ function createSession(
     || checked.maxRawBodyChars < DEFAULT_MAX_LOCAL_RAW_BODY_CHARS
   );
   const canProjectDocument = (retain || !!projection) && checked.ok && fragmentOptions.ok
-    && options?.observer === undefined && options?.embedding === undefined
+    && options?.embedding === undefined
     && options?.hostComponents === undefined && !hasLoweredLimits;
   // Projection-capable sessions can retain authored syntax for validated plugin registries.
   // Reparse fragments with the same registry and run shared semantics.
@@ -568,7 +568,7 @@ function createSession(
     // the defensive copy. Other metadata still needs it (e.g. cached rules).
     // A single-shot Wasm invocation has no editor checkpoints to alias.
     // Public calls still own their mutable node arrays and attribute maps.
-    const ownsFreshGraph = shared || (!!projection && !retain && options?.observer === undefined);
+    const ownsFreshGraph = shared || (!!projection && !retain);
     const ownsNodes = ownsFreshGraph && !hasAuthorOrDeclarations && checked.embedding === readEmbedding(undefined) && options?.embedding === undefined;
     const canStrip = projection && ownsFreshGraph && hasAuthorOrDeclarations
       && checked.embedding === readEmbedding(undefined) && options?.embedding === undefined;
