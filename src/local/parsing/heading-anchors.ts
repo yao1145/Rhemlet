@@ -133,6 +133,14 @@ export function createHeadingAnchors(
   }
 
     for (const node of candidates ?? walkLocalNodes(document.nodes)) {
+      if (node.type === 'htmlIsland') {
+        if (node.islandMeta?.headingSlugs?.length) {
+          for (const slug of node.islandMeta.headingSlugs) {
+            if (!targets.has(slug)) targets.set(slug, `${namespace}-${slug}`);
+          }
+        }
+        continue;
+      }
       if (node.type === 'heading') {
         const explicit = sourceHtmlId(node);
         const base = explicit ?? headingSlug(headingText(node.children, initialState));
@@ -159,6 +167,7 @@ export function createHeadingAnchors(
   }
 
   return {
+    namespace,
     ids,
     anchorIds,
     htmlIds,

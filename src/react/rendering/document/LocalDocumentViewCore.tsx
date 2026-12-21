@@ -763,6 +763,15 @@ function LocalDocumentViewLocal({
     `${document.validations?.length ? validationProjectionKey(document) : ''}\u0000${validationKey}`,
   );
 
+  const totalDocumentBlocks = useMemo(() => {
+    let total = 0;
+    for (const node of document.nodes) {
+      total += node.type === 'htmlIsland' ? (node.islandMeta?.blockCount ?? 1) : 1;
+    }
+    return total;
+  }, [document.nodes]);
+  const isLongProse = totalDocumentBlocks >= 200;
+
   // Stable across revisions: each field comes from a prop, a memo, or the
   // dependency index, so memoized blocks keep their previous output.
   const renderInputs = useMemo<Omit<RenderEnv, 'anchors'>>(
@@ -797,8 +806,9 @@ function LocalDocumentViewLocal({
       validation,
       report,
       registerRenderIssue: recoverRenderErrors ? registerRenderIssue : undefined,
+      isLongProse,
     }),
-    [runtime, stableComponentKeys, trace, viewNetwork, views, policy, allowedFrameOrigins, componentStyles, dispatchAuthorAction, rootRef, urlPolicy, imageResolver, hostData, hostRenderer, extensionContractsValid, extensionRenderer, componentRenderer, definitions, t, locale, renderedMode, dependencyIndex, subscriptions, blockSubscriptions, footnotes, sourceNavigation, readSourceNode, reuseTranslated, validation, report, recoverRenderErrors, registerRenderIssue],
+    [runtime, stableComponentKeys, trace, viewNetwork, views, policy, allowedFrameOrigins, componentStyles, dispatchAuthorAction, rootRef, urlPolicy, imageResolver, hostData, hostRenderer, extensionContractsValid, extensionRenderer, componentRenderer, definitions, t, locale, renderedMode, dependencyIndex, subscriptions, blockSubscriptions, footnotes, sourceNavigation, readSourceNode, reuseTranslated, validation, report, recoverRenderErrors, registerRenderIssue, isLongProse],
   );
 
   // A new heading slug invalidates link targets, not every stationary
@@ -856,7 +866,7 @@ function LocalDocumentViewLocal({
         data-rmd-snapshot-css={hasAuthorStyles ? '' : undefined}
         data-color-scheme={resolvedScheme}
         data-render-mode={renderedMode}
-        data-rmd-long-prose={document.nodes.length >= 200 ? '' : undefined}
+        data-rmd-long-prose={isLongProse ? '' : undefined}
         data-rmd-dense-sliders={denseSliders}
         style={{ colorScheme: resolvedScheme }}
         onClick={sourceNavigation ? handleSourceClick : undefined}

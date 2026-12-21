@@ -8,6 +8,8 @@ export const PAGE = 16;
 // once this block alone has covered the remaining viewport.
 function openingCost(node: LocalNode, remaining: number): number {
   switch (node.type) {
+    case 'htmlIsland':
+      return Math.max(1, Math.ceil((node.islandMeta?.estimatedHeight ?? 600) / 36));
     case 'component':
       return node.name === 'validation' ? 0 : 2 + 2 * Math.min(6, node.children?.length ?? 0);
     case 'table':

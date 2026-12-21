@@ -26,6 +26,7 @@ export interface BlockOptions {
   readonly maxSyntaxNodes?: number;
   readonly components: ReadonlyMap<string, NormalizedComponent>;
   readonly externalNames: ReadonlySet<string>;
+  readonly htmlIslands?: import('../../../local/types').LocalHtmlIslandsOption;
 }
 
 /** A checkpoint cannot resolve this construct independently of its document. */

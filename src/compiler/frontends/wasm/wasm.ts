@@ -2,7 +2,31 @@ import { MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
 import { sourceChange } from '../../../local/source/source-change';
 
 export const RECORD_WORDS = 7;
+export const ISLAND_DESC_WORDS = 8;
 const MAX_RECORDS = 20_001;
+const utf8Decoder = new TextDecoder();
+
+export const ISLAND_FLAG_INCLUDE_CODE = 1 << 0;
+export const ISLAND_FLAG_GFM = 1 << 1;
+export const ISLAND_FLAG_LOCALE_ZH = 1 << 2;
+export const ISLAND_FLAG_STATIC_MODE = 1 << 3;
+export const ISLAND_FLAG_USE_FORMS = 1 << 4;
+
+export interface HtmlIslandChunk {
+  readonly html: string;
+  readonly sourceStart: number;
+  readonly sourceEnd: number;
+  readonly sourceNext: number;
+  readonly meta: import('../../../local/types').LocalHtmlIslandMeta;
+}
+
+export interface BuiltHtmlIslands {
+  readonly chunksByStart: Map<number, HtmlIslandChunk>;
+  readonly htmlChunks: number;
+  readonly reactRanges: number;
+  readonly totalBlocks: number;
+  readonly headingSlugs: readonly string[];
+}
 
 // Node can transcode a JS string straight into the Wasm input view.
 // Do not import a Node shim into the browser build or UTF-8-normalize lone
@@ -34,6 +58,13 @@ interface ParserExports extends WebAssembly.Exports {
   records(): number;
   index_source(): number;
   lexical_index(): number;
+  island_desc_size(): number;
+  build_html_islands(flags: number): number;
+  island_descriptors(): number;
+  island_html(): number;
+  island_html_len(): number;
+  island_slugs(): number;
+  island_slugs_len(): number;
 }
 
 export type Fallback = 'context' | 'fence' | 'capacity' | 'projection';
@@ -53,15 +84,19 @@ export class WasmParser {
 
   constructor(module: WebAssembly.Module) {
     const api = new WebAssembly.Instance(module).exports as ParserExports;
-    if (!(api.memory instanceof WebAssembly.Memory) || api.abi_version?.() !== 9
+    if (!(api.memory instanceof WebAssembly.Memory) || api.abi_version?.() !== 10
       || api.record_size?.() !== RECORD_WORDS * Uint32Array.BYTES_PER_ELEMENT
+      || api.island_desc_size?.() !== ISLAND_DESC_WORDS * Uint32Array.BYTES_PER_ELEMENT
       || typeof api.prepare_source !== 'function' || typeof api.parse_document !== 'function'
       || typeof api.prepare_edit !== 'function' || typeof api.parse_edit !== 'function'
       || typeof api.reused_records !== 'function'
       || typeof api.fallback_offset !== 'function'
       || typeof api.records !== 'function' || typeof api.index_source !== 'function'
       || typeof api.prepare_forms !== 'function' || typeof api.plan_components !== 'function'
-      || typeof api.component_ops !== 'function' || typeof api.lexical_index !== 'function') {
+      || typeof api.component_ops !== 'function' || typeof api.lexical_index !== 'function'
+      || typeof api.build_html_islands !== 'function' || typeof api.island_descriptors !== 'function'
+      || typeof api.island_html !== 'function' || typeof api.island_html_len !== 'function'
+      || typeof api.island_slugs !== 'function' || typeof api.island_slugs_len !== 'function') {
       throw new Error('Incompatible ReactiveMD compiler V3 module');
     }
     this.api = api;
@@ -148,6 +183,80 @@ export class WasmParser {
     const count = fill(forms, data()) ? api.plan_components() : 0;
     if (count < 0 || count > 16_384) throw new Error('Invalid compiler V3 component plan');
     return { records: data(), ops: count ? new Uint32Array(api.memory.buffer, api.component_ops(), count * RECORD_WORDS) : undefined };
+  }
+
+  buildIslands(
+    recordWords: number,
+    flags: number,
+    fillForms?: (forms: Uint8Array, data: Uint32Array) => boolean,
+    timings?: Record<string, number>,
+  ): { built?: BuiltHtmlIslands; records: Uint32Array } {
+    const { api } = this;
+    const started = timings ? performance.now() : 0;
+    let effectiveFlags = flags;
+    if (fillForms) {
+      const formsPtr = api.prepare_forms();
+      const forms = new Uint8Array(api.memory.buffer, formsPtr, recordWords / RECORD_WORDS);
+      const data = new Uint32Array(api.memory.buffer, api.records(), recordWords);
+      if (fillForms(forms, data)) {
+        effectiveFlags |= ISLAND_FLAG_USE_FORMS;
+      }
+    }
+    const count = api.build_html_islands(effectiveFlags);
+    const freshRecords = new Uint32Array(api.memory.buffer, api.records(), recordWords);
+    if (count <= 0) {
+      if (timings) timings.islandsMs = performance.now() - started;
+      return { records: freshRecords };
+    }
+    const descPtr = api.island_descriptors();
+    const htmlPtr = api.island_html();
+    const htmlLen = api.island_html_len();
+    const slugsPtr = api.island_slugs();
+    const slugsLen = api.island_slugs_len();
+    const descWords = new Uint32Array(api.memory.buffer, descPtr, count * ISLAND_DESC_WORDS);
+    const htmlBytes = new Uint8Array(api.memory.buffer, htmlPtr, htmlLen);
+    const headingSlugs = slugsLen > 0
+      ? utf8Decoder.decode(new Uint8Array(api.memory.buffer, slugsPtr, slugsLen)).split('\n')
+      : [];
+
+    const chunksByStart = new Map<number, HtmlIslandChunk>();
+    let htmlChunks = 0;
+    let reactRanges = 0;
+    let totalBlocks = 0;
+    let attachedSlugs = false;
+    for (let i = 0; i < count; i++) {
+      const base = i * ISLAND_DESC_WORDS;
+      const kind = descWords[base];
+      const a = descWords[base + 1];
+      const b = descWords[base + 2];
+      const sourceStart = descWords[base + 3];
+      const sourceEnd = descWords[base + 4];
+      const sourceNext = descWords[base + 5];
+      const blockCount = descWords[base + 6];
+      const metaWord = descWords[base + 7];
+      totalBlocks += blockCount;
+      if (kind === 0) {
+        htmlChunks++;
+        const html = utf8Decoder.decode(htmlBytes.subarray(a, a + b));
+        const meta: import('../../../local/types').LocalHtmlIslandMeta = {
+          blockCount,
+          estimatedHeight: metaWord & 0x00ff_ffff,
+          ...((metaWord & (1 << 24)) !== 0 ? { hasNamespaceTokens: true } : {}),
+          ...((metaWord & (1 << 25)) !== 0 ? { hasCodeBlocks: true } : {}),
+          ...(!attachedSlugs && headingSlugs.length > 0 ? { headingSlugs } : {}),
+        };
+        attachedSlugs = true;
+        chunksByStart.set(sourceStart, { html, sourceStart, sourceEnd, sourceNext, meta });
+      } else {
+        reactRanges++;
+      }
+    }
+    if (timings) timings.islandsMs = performance.now() - started;
+    if (htmlChunks === 0) return { records: freshRecords };
+    return {
+      records: freshRecords,
+      built: { chunksByStart, htmlChunks, reactRanges, totalBlocks, headingSlugs },
+    };
   }
 
   clear(): void {

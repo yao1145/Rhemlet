@@ -1,11 +1,12 @@
 //! Session-local UTF-16 input and a fixed-width syntax arena for the Wasm host.
+mod html_islands;
 mod parser;
 
 use parser::{parse, reparse, Checkpoints, Record};
 use std::cell::RefCell;
 
 const MAX_SOURCE: usize = 1_000_000;
-const ABI_VERSION: u32 = 9;
+const ABI_VERSION: u32 = 10;
 
 #[derive(Default)]
 struct Workspace {
@@ -17,6 +18,9 @@ struct Workspace {
     lexical: Vec<u32>,
     forms: Vec<u8>,
     ops: Vec<parser::plan::Op>,
+    island_descs: Vec<html_islands::IslandDesc>,
+    island_html: Vec<u8>,
+    island_slugs: Vec<u8>,
 }
 
 thread_local! {
@@ -40,6 +44,9 @@ pub extern "C" fn prepare_source(length: usize) -> *mut u16 {
         work.records.clear();
         work.checkpoints.clear();
         work.lexical.clear();
+        work.island_descs.clear();
+        work.island_html.clear();
+        work.island_slugs.clear();
         work.source.clear();
         if length > MAX_SOURCE {
             return std::ptr::null_mut();
@@ -95,6 +102,9 @@ pub extern "C" fn parse_edit(from: usize, to: usize) -> i32 {
         let new_end = from + work.insertion.len();
         work.source.splice(from..to, work.insertion.drain(..));
         work.lexical.clear();
+        work.island_descs.clear();
+        work.island_html.clear();
+        work.island_slugs.clear();
         let result = reparse(&work.source, &mut work.records, &mut work.checkpoints, from, to, new_end);
         work.finish(result)
     })
@@ -159,4 +169,49 @@ pub extern "C" fn plan_components() -> usize {
 #[no_mangle]
 pub extern "C" fn component_ops() -> *const parser::plan::Op {
     WORKSPACE.with_borrow(|w| w.ops.as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn island_desc_size() -> usize {
+    std::mem::size_of::<html_islands::IslandDesc>()
+}
+
+#[no_mangle]
+pub extern "C" fn build_html_islands(flags: u32) -> i32 {
+    WORKSPACE.with_borrow_mut(|w| {
+        html_islands::build(
+            &w.source,
+            &w.records,
+            &w.forms,
+            flags,
+            &mut w.island_descs,
+            &mut w.island_html,
+            &mut w.island_slugs,
+        )
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn island_descriptors() -> *const html_islands::IslandDesc {
+    WORKSPACE.with_borrow(|w| w.island_descs.as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn island_html() -> *const u8 {
+    WORKSPACE.with_borrow(|w| w.island_html.as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn island_html_len() -> usize {
+    WORKSPACE.with_borrow(|w| w.island_html.len())
+}
+
+#[no_mangle]
+pub extern "C" fn island_slugs() -> *const u8 {
+    WORKSPACE.with_borrow(|w| w.island_slugs.as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn island_slugs_len() -> usize {
+    WORKSPACE.with_borrow(|w| w.island_slugs.len())
 }

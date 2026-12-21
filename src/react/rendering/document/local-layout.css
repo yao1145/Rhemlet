@@ -13,6 +13,12 @@
    Screen-only containment leaves printing fully laid out. Remember measured
    heights; two lines estimate an unseen paragraph in the split editor. */
 @media screen {
+  .local-document[data-rmd-long-prose]:not([data-rmd-snapshot-css])
+    > .rmd-html-island[data-rmd-island-deferred] {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 600px;
+  }
+
   .local-document[data-rmd-long-prose] > p:nth-child(n + 40),
   .local-document[data-rmd-long-prose]:not([data-rmd-snapshot-css]) > p:nth-child(n + 5),
   .local-document[data-rmd-long-prose]:not([data-rmd-snapshot-css])

@@ -2,17 +2,18 @@
 // line ending. Interpolation records immediately follow their owning block.
 #[repr(C)]
 pub struct Record {
-    kind: Kind,
-    start: u32,
-    end: u32,
-    next: u32,
-    body_start: u32,
-    body_end: u32,
-    argument: u32,
+    pub(crate) kind: Kind,
+    pub(crate) start: u32,
+    pub(crate) end: u32,
+    pub(crate) next: u32,
+    pub(crate) body_start: u32,
+    pub(crate) body_end: u32,
+    pub(crate) argument: u32,
 }
 
 #[repr(u32)]
-enum Kind {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Kind {
     Blank = 0,
     TextBlock = 1,
     InlineBlock = 2,

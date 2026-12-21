@@ -246,6 +246,9 @@ function createSession(
     ? defaultCheck(assembly)
     : assembly.readOptions(input);
   const options = checked.ok && input ? Object.freeze({ ...input }) : input;
+  const htmlIslands = checked.ok && options?.htmlIslands && !checked.markdownBreaks
+    ? (options.htmlIslands === true ? { includeCodeBlocks: true } : options.htmlIslands)
+    : undefined;
   const blockOptions: BlockOptions | undefined = !checked.ok || checked.sourcePhase === 'streaming' || preview === 'streaming'
     || checked.maxParseWork !== DEFAULT_MAX_LOCAL_PARSE_WORK || options?.embedding !== undefined
     || options?.observer !== undefined || (preview && !checked.strict) ? undefined : {
@@ -256,6 +259,7 @@ function createSession(
     maxSyntaxNodes: checked.maxSyntaxNodes,
     components: checked.schemaByName,
     externalNames: checked.externalComponentNames,
+    ...(htmlIslands ? { htmlIslands } : {}),
   };
   const staticPublisher = checked.ok && !checked.documentExpressions && options?.embedding === undefined
     ? new StaticMarkdownPublisher(checked.config || !options?.hostComponents ? compilerComponentConfigKey(checked) : undefined)

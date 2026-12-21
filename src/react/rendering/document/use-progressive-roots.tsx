@@ -13,7 +13,14 @@ export function useProgressiveRoots(env: RenderEnv, doc: LocalDocument, enabled:
   const browser = useSyncExternalStore(subscribe, client, server);
   const mounted = useRef({ browser, runtime: env.runtime, doc });
   const [completed, setCompleted] = useState<LocalDocument | null>(null);
-  const eligible = completed !== doc && enabled && browser && mounted.current.browser && doc.nodes.length > PAGE * 3
+  const totalBlocks = useMemo(() => {
+    let total = 0;
+    for (const node of doc.nodes) {
+      total += node.type === 'htmlIsland' ? (node.islandMeta?.blockCount ?? 1) : 1;
+    }
+    return total;
+  }, [doc.nodes]);
+  const eligible = completed !== doc && enabled && browser && mounted.current.browser && totalBlocks > PAGE * 3
     && !window.location.hash && (mounted.current.runtime !== env.runtime || mounted.current.doc === doc);
   const plan = useMemo(() => eligible ? indexProgressiveRoots(doc, env.dependencies, window.innerHeight) : null,
     [eligible, doc, env.dependencies]);
