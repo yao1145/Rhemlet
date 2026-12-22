@@ -26,13 +26,29 @@ $$ y = \sin(2\pi f x) $$
 </plot>
 ```
 
-## Reactive · 一个滑块，整页响应
+读懂这三处语法，就能改写上面的例子。
+
+- `<slider bind="f" …>` 放入一个滑块，用 `f` 表示它的当前值。
+- `{{ f }}` 把当前值写进正文。双花括号里也能写算式，比如用 `{{ f * 2 }}` 计算两秒内的周期数。
+- `<plot>…</plot>` 把 `$$` 包住的 LaTeX 公式画成曲线。公式里的 `f` 和正文里的 `f` 取自同一个滑块。
+
+## Reactive · 拖动、悬停、点选
 
 把上面的例子粘进[在线编辑器](https://yaozi.raricy.com/)，把频率从 **2 Hz** 调到 **3 Hz**。正文里的周期数从 **4** 变成 **6**。再数数图里的波峰。
 
 [![左边是 Markdown 源码，右边是实时预览。频率从 1 Hz 升到 5 Hz，正文和曲线显示的周期数从 2 增至 10。](demonstration/assets/wave.gif)](https://yaozi.raricy.com/)
 
-`bind="f"` 给滑块起了个名字。正文用 `{{ f * 2 }}` 计算周期数，公式用同一个 `f` 画出曲线。
+### Timeline · 哪些任务可以同时做？
+
+把鼠标移到任务条上，或按 Tab 键逐项查看备注。整理参考资料要用 15 分钟，刚好可以穿插在撰写主体的 25 分钟里。[查看 45 分钟工作计划](examples/local/zh/planning.reactive.md)
+
+![依次选中四项任务，时间轴下方显示对应备注，撰写主体和整理参考资料的时段重叠。](demonstration/assets/timeline.gif)
+
+### Diagram · 报价是怎么算出来的？
+
+把人数从 4 调到 8，再依次点选「输入」「计算」「显示」。沿着箭头就能看到人数如何乘上单价 80，得到总价 640。[查看交互流程图源码](examples/local/showcase/zh/flow.reactive.md)
+
+![人数变化时三个节点同步更新，点击计算节点可查看 8 × 80 的计算过程。](demonstration/assets/diagram.gif)
 
 ## Extensive · 课堂、AI 对话与数据报告
 
@@ -50,27 +66,36 @@ $$ y = \sin(2\pi f x) $$
 
 ![模拟流式生成活动报价，人数从 8 调到 12，总价从 800 美元变为 1,200 美元。](demonstration/assets/quote.gif)
 
-### 数据展示 · 筛选样本后，均值变了多少？
+### 数据报告 · 社交媒体带来的访问量什么时候超过了搜索？
 
-一份实验报告记录了 10、20、30 三个测量值。把筛选下限从 20 调到 10，样本 A 重新出现在表格和折线图里，均值从 25 降到 20。读者能直接看到哪些数据影响了结论。[查看样本报告源码](examples/local/structured-samples.reactive.md)
+把滑块从 3 月拖到 12 月。看左侧面积图，7 月的社交媒体访问量超过了搜索。再看右侧环形图，截至 7 月，累计访问量也反超了吗？两张图共用同一份模拟数据，覆盖 12 个月、3 个流量来源。[查看网站流量报告源码](examples/local/recipes/traffic.reactive.md)
 
-![筛选下限从 20 降至 10，样本 A 出现在表格和折线图里，均值从 25 变成 20。](demonstration/assets/report.gif)
+![统计区间从第一季度扩展到全年，面积图显示三种来源的月度变化，环形图显示累计占比。](demonstration/assets/report.gif)
 
 ### 更多玩法
 
-| [活动预算怎么算？](examples/local/minimal-budget.reactive.md) | [钱都花在哪儿了？](examples/local/zh/charts.reactive.md) |
+**[Sci-Fi 科幻主题](https://yaozi.raricy.com/?example=sci-fi-theme)** · 在轨道站控制台上调整乘员人数，观察每月开支和负载等级的变化。[查看主题源码](examples/sci-fi-theme/README-ch.md)
+
+[![科幻主题的轨道站控制台，包含乘员人数滑块和年度计费开关。](demonstration/assets/sci-fi.png)](https://yaozi.raricy.com/?example=sci-fi-theme)
+
+| [比特币插件](https://yaozi.raricy.com/?example=network-questionnaire) | [2048 插件](https://yaozi.raricy.com/?example=games) |
 | --- | --- |
-| ![活动方案、参加人数和预算滑块](demonstration/assets/budget.png) | ![环形图展示总计 620 的四项费用占比](demonstration/assets/share.png) |
-| 让客户自己选方案、改人数。报价会重新计算，超出预算时还会出现提示。 | 把 Markdown 表格放进 `<chart>` 就能画图。在单元格里写表达式，还能让读者比较团队扩招后各方案的费用。 |
+| ![BTC/USDT 行情卡片，显示 24 小时最高价、最低价和成交额。](demonstration/assets/bitcoin.png) | ![2048 棋盘、分数和方向按钮。](demonstration/assets/2048.png) |
+| `<bitcoin>` 通过宿主提供的 WebSocket 连接实时更新 BTC/USDT 行情。[插件源码](https://github.com/yao1145/ReactiveMD-Demo/blob/main/plugin/bitcoin/README-ch.md) | 点击 `<game-2048>` 棋盘，用方向键或滑动手势合并相同数字。[插件源码](examples/game-2048-package/README-ch.md) |
 
-- **让读者自己走一遍流程。** 点击流程图中的节点，查看这一步发生了什么。[查看交互流程图](examples/local/zh/diagram.reactive.md)。
-- **给 Markdown 加一个自己的标签。** 把 React 组件接入文档变量，再放进编辑器的插入菜单。[编写组件](docs/integration/component-development-ch.md)。
+[试算活动预算](examples/local/minimal-budget.reactive.md) · [编写自己的组件](docs/integration/component-development-ch.md)
 
-## Portable · 一个文件，离线也能玩
+## Portable · 从导入数据到分享文档
 
-从在线编辑器导出交互式 HTML，发给学生。即使教室里没有网络，每个人都能用浏览器打开文件，拖动滑块，观察波形。下次备课时，继续编辑原来的 `.reactive.md` 文件。
+在[在线编辑器](https://yaozi.raricy.com/)中导入 **CSV 文件**或由对象数组组成的 **JSON 文件**，数据会以可编辑的快照写入文档。加上图表、选好统计区间，就可以按用途导出。
 
-习惯用命令行的话，把上面的示例保存为 `wave.reactive.md`，用 Node.js 22.12 或更高版本运行下面两条命令。
+| 导出格式 | 适合这样用 |
+| --- | --- |
+| 交互式 HTML | 把一个文件发给读者，离线打开也能拖动滑块，探索数据。 |
+| [PDF（预览版）](docs/integration/pdf-export-ch.md) | 把选定参数下的数值和图表固定下来，方便打印或归档。 |
+| Markdown 源文档 | 下载可编辑的 `.md` 文件，交给同事修改公式，或用 Git 管理版本。 |
+
+习惯用命令行的话，把开头的波形示例保存为 `wave.reactive.md`，用 Node.js 22.12 或更高版本运行下面两条命令。
 
 ```sh
 npm install reactive-md@0.12.1
@@ -104,3 +129,5 @@ export function Article({ source }: { source: string }) {
 本仓库维护语言引擎。[编辑器](https://github.com/yao1145/ReactiveMD-Editor)和[在线演示站](https://github.com/yao1145/ReactiveMD-Demo)各有独立仓库。
 
 [参与贡献](CONTRIBUTING-ch.md) · [安全策略](SECURITY-ch.md) · [更新日志](CHANGELOG-ch.md) · [MIT 许可证](LICENSE)
+
+<h2 align="center"><a href="https://yaozi.raricy.com/">Ready to explore? Try ReactiveMD!</a></h2>

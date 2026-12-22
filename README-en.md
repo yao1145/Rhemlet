@@ -26,13 +26,29 @@ $$ y = \sin(2\pi f x) $$
 </plot>
 ```
 
-## Reactive · One slider, a whole page in sync
+Three pieces of syntax connect the sentence to the graph.
+
+- `<slider bind="f" …>` gives the reader a control and names its value `f`.
+- `{{ f }}` inserts the current value into prose. Write `{{ f * 2 }}` to show a calculation instead.
+- `<plot>…</plot>` draws a LaTeX equation between `$$` delimiters. The `f` in the equation follows the slider.
+
+## Reactive · Drag, hover and click
 
 Paste the example into the [Playground](https://yaozi.raricy.com/) and move the slider from **2 Hz** to **3 Hz**. The sentence changes from **4** cycles to **6**. Now count the peaks.
 
 [![Markdown beside a live preview. As frequency rises from 1 to 5 Hz, the sentence and sine wave show 2 to 10 cycles.](demonstration/assets/wave.gif)](https://yaozi.raricy.com/)
 
-The slider gets its name from `bind="f"`. The sentence uses `{{ f * 2 }}` to count cycles, and the equation uses the same `f` to draw the curve.
+### Timeline · Which tasks can overlap?
+
+Hover over a task or focus it with Tab to read its notes. The reference list takes 15 minutes, but it fits entirely inside the drafting window. [Open the 45-minute plan](examples/local/planning.reactive.md)
+
+![Focusing each task reveals its notes below the timeline. Drafting and collecting references overlap.](demonstration/assets/timeline.gif)
+
+### Diagram · Where did that price come from?
+
+Change the headcount from 4 to 8. Then select **Input**, **Compute** and **Display** to follow the calculation from 8 people to a total of $640. [Open the interactive diagram source](examples/local/showcase/flow.reactive.md)
+
+![The three nodes update with the headcount. Selecting a node reveals how the estimate is calculated.](demonstration/assets/diagram.gif)
 
 ## Extensive · Lessons, AI answers and data reports
 
@@ -50,27 +66,36 @@ This demo simulates a model streaming a reply. ReactiveMD renders each part as i
 
 ![A simulated streamed reply becomes a working estimate. Increasing attendance from 8 to 12 updates the total from $800 to $1,200.](demonstration/assets/quote.gif)
 
-### In a data report · How much does the cutoff change the mean?
+### Data report · When did social traffic overtake search?
 
-A lab report contains three measurements, 10, 20 and 30. Lower the cutoff from 20 to 10. Sample A reappears in the table and line chart, and the mean drops from 25 to 20. Readers can see exactly which observation changed the result. [Open the sample report source](examples/local/structured-samples.reactive.md)
+Drag the slider from March to December. In July, social referrals pull ahead of search for the month. Does that put them ahead for the year so far? Compare the area chart with the donut. Both use the same 12 months of sample data. [Open the traffic report source](examples/local/recipes/traffic.reactive.md)
 
-![Lowering the cutoff from 20 to 10 adds sample A to the table and chart and lowers the mean from 25 to 20.](demonstration/assets/report.gif)
+![A slider expands the reporting period from 3 to 12 months. Monthly visits and traffic shares update for search, social and direct traffic.](demonstration/assets/report.gif)
 
 ### More ways to use ReactiveMD
 
-| [Plan a workshop](examples/local/minimal-budget.reactive.md) | [Explore a budget](examples/local/charts.reactive.md) |
+**[Sci-Fi theme](https://yaozi.raricy.com/?example=sci-fi-theme)** · Plan an orbital outpost. Adjust the crew size and watch the monthly cost and crew load change on a gridded console. [Explore the theme](examples/sci-fi-theme/README.md)
+
+[![Orbital outpost planner with the Sci-Fi theme, crew slider and annual billing switch](demonstration/assets/sci-fi.png)](https://yaozi.raricy.com/?example=sci-fi-theme)
+
+| [Bitcoin plugin](https://yaozi.raricy.com/?example=network-questionnaire) | [2048 plugin](https://yaozi.raricy.com/?example=games) |
 | --- | --- |
-| ![Workshop plan, participant count and budget slider](demonstration/assets/budget.png) | ![Donut chart showing how four categories share a total of 620](demonstration/assets/share.png) |
-| Let a client pick a plan and change the headcount. The estimate updates and a badge tells them when they’re over budget. | Put a Markdown table inside `<chart>`. Use expressions in the cells to let readers compare costs as the team grows. |
+| ![BTC/USDT quote card with 24-hour high, low and turnover](demonstration/assets/bitcoin.png) | ![2048 board with score and directional controls](demonstration/assets/2048.png) |
+| `<bitcoin>` streams BTC/USDT quotes over a WebSocket connection provided by the host. [Plugin source](https://github.com/yao1145/ReactiveMD-Demo/tree/main/plugin/bitcoin) | Click the `<game-2048>` board and use the arrow keys or swipe to merge tiles. [Plugin source](examples/game-2048-package/README.md) |
 
-- **Explain a process.** Let readers select a node to see what happens at that step. [Explore the diagram](examples/local/diagram.reactive.md).
-- **Build your own tag.** Give a React component a name, bindings and a place in the editor’s insertion menu. [Create a component](docs/integration/component-development-en.md).
+[Plan a workshop](examples/local/minimal-budget.reactive.md) · [Build your own component](docs/integration/component-development-en.md)
 
-## Portable · Send one HTML file
+## Portable · From raw data to a shareable document
 
-Export interactive HTML from the Playground and send it to your class. Students can open the file in a browser and experiment with the wave even when the classroom is offline. Keep the `.reactive.md` source for your next lesson.
+Import a **CSV** file or a **JSON** array of records in the [Playground](https://yaozi.raricy.com/). The data becomes an editable snapshot inside the document. Add a chart, set the reporting period and choose what to send.
 
-For the command line, save the example as `wave.reactive.md` and use Node.js 22.12 or later.
+| Format | What the recipient can do |
+| --- | --- |
+| Interactive HTML | Open one file offline and keep exploring the data with the slider. |
+| [PDF (preview)](docs/integration/pdf-export-en.md) | Print or archive the report with the selected values and charts. |
+| Markdown source | Download the editable `.md` file, revise the formulas and track changes in Git. |
+
+For the command line, save the wave example as `wave.reactive.md` and use Node.js 22.12 or later.
 
 ```sh
 npm install reactive-md@0.12.1
@@ -104,3 +129,5 @@ export function Article({ source }: { source: string }) {
 This repository contains the language engine. The [editor](https://github.com/yao1145/ReactiveMD-Editor) and [Playground](https://github.com/yao1145/ReactiveMD-Demo) live in separate repositories.
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+
+<h2 align="center"><a href="https://yaozi.raricy.com/">Ready to explore? Try ReactiveMD!</a></h2>
