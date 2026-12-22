@@ -38,13 +38,13 @@ try {
 | Worker、无 Worker | 默认 `startLocalCompileWorker`、线程池和主线程共用分发器。Worker 自身选择后端；主线程策略不能替换调用方提供的 Worker 脚本。 | 显式 JavaScript Worker 与外置 Wasm 分别打包。脚本失败与 Wasm 失败分开报告。没有 Worker 不代表没有 Wasm。 |
 | Editor、Demo | 预览和私有分析 Worker 使用同一版引擎，默认选择 V3。 | Editor 接受 `analysisBackend="v2"`。Demo 接受 `?compiler=v2`，并可在开发者面板切换，同时保留草稿与兼容状态。 |
 
-[内嵌 Wasm 模块](../../src/local/compilation/backend.ts)按需编译，使用 ABI 9。模块可复用；线性内存和编辑基线不跨文档共享。默认不从网络获取 Wasm，外置入口独立校验资产摘要。加载、初始化和会话异常分别报告 `wasm-load`、`wasm-init`、`wasm-session`；会话失败时[销毁出错实例](../../src/compiler/dispatch/wasm-session.ts)，在 JavaScript 中重放本次完整源码。文档产生的语法诊断不是后端异常。
+[内嵌 Wasm 模块](../../src/local/compilation/backend.ts)按需编译，使用 ABI 10。模块可复用；线性内存和编辑基线不跨文档共享。默认不从网络获取 Wasm，外置入口独立校验资产摘要。加载、初始化和会话异常分别报告 `wasm-load`、`wasm-init`、`wasm-session`；会话失败时[销毁出错实例](../../src/compiler/dispatch/wasm-session.ts)，在 JavaScript 中重放本次完整源码。文档产生的语法诊断不是后端异常。
 
 ### 区分调度与实际工作
 
 `backend` 只是选择结果；`route` 报告本次修订实际执行了什么。一次性入口读取 `onBackend`，会话读取 `stats`，Worker 响应在 `metrics` 中报告。`backend: 'v3'` 的次数不代表 Rust 块记录命中次数。
 
-- `rust-blocks`：Rust 输出 UTF-16 块记录，[TypeScript 投影](../../src/compiler/frontends/wasm/index.ts)按注册表构造节点，复用语义、预算、诊断和 IR 发布。
+- `rust-blocks`：Rust 输出 UTF-16 块记录，[TypeScript 投影](../../src/compiler/frontends/wasm/index.ts)按注册表构造节点，复用语义、预算、诊断和 IR 发布。启用 `htmlIslands` 时，Rust HTML island 生成器还会把连续的静态 Markdown 区段转换为带标题元数据的分块清理 HTML 片段，响应式区间继续作为 React 节点。
 - `rust-hybrid`：保留 Rust 记录，把边界明确的列表、引用、表格、缩进段落或行内语法交给共享解析器；紧凑嵌套列表由 Rust 直接处理。`stats.wasm.fallbackRegions` 列出本次修订局部解析的 UTF-16 半开区间和原因，`fallbackCodeUnits` 是区间总长度。跨区引用或边界不明确时使用完整文档语法。
 - `rust-index`：只采用 Rust 索引，块解析使用共享语法。混合原生 HTML、上下文相关语法、超出容量或无法安全投影的输入走此路径。
 - `presentation`、`shared-edit`、`cached`：分别报告展示性变更、共享增量编辑和缓存复用。编辑耗时不能当作冷编译速度。

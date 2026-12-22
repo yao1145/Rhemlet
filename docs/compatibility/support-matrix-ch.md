@@ -2,9 +2,9 @@
 
 **中文** · [English](support-matrix-en.md)
 
-本页定义 `reactive-md@0.12.0`、`reactive-md-editor@0.5.0` 与对应 Demo 候选的公开支持范围。配对版本见[版本与兼容性](compatibility-ch.md)。
+本页定义 `reactive-md@0.12.1`、`reactive-md-editor@0.5.0` 与对应 Demo 候选的公开支持范围。配对版本见[版本与兼容性](compatibility-ch.md)。
 
-编辑器 0.5.0 需要引擎 ^0.12.0，并使用 0.12.0 构建配套分析 Worker。
+编辑器 0.5.0 需要引擎 ^0.12.0，配套候选使用 0.12.1 构建分析 Worker。
 
 ## 支持等级
 

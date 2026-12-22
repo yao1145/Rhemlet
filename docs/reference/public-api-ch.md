@@ -8,7 +8,7 @@
 
 | 包 | 版本 | 职责 |
 | --- | --- | --- |
-| `reactive-md` | `0.12.0` | 编译器、运行时、作者服务、SDK、React 与 SSR 渲染、导出、构建适配 |
+| `reactive-md` | `0.12.1` | 编译器、运行时、作者服务、SDK、React 与 SSR 渲染、导出、构建适配 |
 | `reactive-md-editor` | `0.5.0` | CodeMirror 6 源码编辑器、工具栏、编辑器侧导航 |
 | `reactive-md-demo` | 私有 | 站点、示例与部署，不提供对外接口 |
 
@@ -65,6 +65,9 @@
 | `reactive-md/pdf` | ESM | 否 | 是 | 预览：将准备好的静态 HTML 渲染为 PDF 字节 |
 | `reactive-md/styles.css` | CSS | — | — | 文档、组件与主题样式 |
 | `reactive-md/styles/minimal.css` | CSS | — | — | 精简预设所需样式 |
+| `reactive-md/styles/core.css` | CSS | — | — | 文档、控件与主题核心样式 |
+| `reactive-md/styles/math.css` | CSS | — | — | KaTeX 公式样式与外置 woff2 字体 |
+| `reactive-md/styles/visuals.css` | CSS | — | — | 图表、绘图、图解与图库样式 |
 | `reactive-md/screen.css` | CSS | — | — | `styles.css` 的别名 |
 | `reactive-md/print.css` | CSS | — | — | 打印布局，在 `styles.css` 之后加载 |
 | `reactive-md/notices` | 文件 | — | — | 生成的第三方声明 |
@@ -127,6 +130,8 @@
 宿主在内存中编译、运行并持久化文档时用这个入口。`compileLocal()` 是一次性完整编译器；`createLocalCompileSession()` 在连续编辑中复用未变动的 Markdown 块；`createLocalRuntime()` 持有参数、订阅与销毁。运行时本身不写存储、Cookie 或网络。
 
 `LocalCompileOptions.sourcePhase` 把快照标记为 `streaming` 或 `final`；会话接受 `compile(source, options?, phase?)` 和 `compileShared(source, options?, phase?)`，`LocalCompileScheduler.schedule(source, options?, hint?, phase?)` 使用同一阶段，`final` 跳过防抖。显式阶段结果增加 `status`（`partial`、`valid`、`recovered`、`failed`），流式结果还可带 `transientDiagnostics`；暂态诊断不会出现在 `diagnostics` 中。Worker 的完整请求与响应在声明了阶段时回显 `sourcePhase`（请求字段或 options 对象均可）；未声明阶段的旧客户端省略该字段。`LocalCompileOutcome.sourcePhase` 报告该阶段，修订号保持单调递增，流式结果永不建立补丁基线。一次性 `compileLocal` 与编译器入口仍只做最终编译。
+
+`LocalCompileOptions.htmlIslands` 启用 Compiler V3 HTML island 生成器。取值为 `true` 或包含 `includeCodeBlocks`、`locale` 与 `staticMode` 的对象时，连续的静态 Markdown 区段会成为经清理、分块的 `htmlIsland` 节点并附带 `islandMeta`；响应式语法、组件、公式、原生 HTML 与有歧义的行内 Markdown 保留为 React 节点。`LocalReactiveDocument` 在未启用源码导航、URL 策略、图片解析、跟踪、流式编译与嵌入时，于 V3 下默认启用 island；传入 `htmlIslands: false` 可保留完整 React 节点树。V2 忽略该选项。
 
 宏文档可用 `captureLocalMacroState(runtime)` 保存私有控件值。有编译文档与快照时，可调用 `createLocalMacroStateFile(document, snapshot.state)`。这两种方式都生成 `reactive-md-macro-state/v1` 文件。调用 `applyLocalState(runtime, state, { macroState })` 可在同一事务中恢复普通参数与宏私有状态。恢复要求源码的 UTF-16LE SHA-256 摘要、编译配置和全部宏私有绑定匹配。
 
@@ -576,6 +581,9 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 | --- | --- |
 | `reactive-md/styles.css` | 按发布级联顺序排列的组件、主题与文档层 |
 | `reactive-md/styles/minimal.css` | 精简预设所需的子集 |
+| `reactive-md/styles/core.css` | 不含 KaTeX、Mafs 与可视包的核心文档、控件与主题样式 |
+| `reactive-md/styles/math.css` | KaTeX 公式样式与外置 woff2 字体，与 `core.css` 搭配 |
+| `reactive-md/styles/visuals.css` | 图表、绘图、图解与图库样式，与 `core.css` 搭配 |
 | `reactive-md/screen.css` | `styles.css` 的别名 |
 | `reactive-md/print.css` | 打印规则，在 `styles.css` 之后加载 |
 | `reactive-md/notices` | 生成的 `THIRD_PARTY_NOTICES.md` |
@@ -627,7 +635,7 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 
 | 常量 | 值 | 作用范围 |
 | --- | --- | --- |
-| 包版本 | `0.12.0` | 引擎发布 |
+| 包版本 | `0.12.1` | 引擎发布 |
 | SDK 契约 | `0.7.0`（`LOCAL_SDK_VERSION`） | 组件、预设与配置清单 |
 | 语法修订 | `local-draft-4`（`LOCAL_SYNTAX_VERSION`） | 文档源码 |
 | 状态文件 | `reactive-md-state/v1`（`LOCAL_STATE_FORMAT`） | 导出的参数 |

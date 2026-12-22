@@ -8,7 +8,7 @@ Three packages exist. Each has its own version and release workflow.
 
 | Package | Version | Responsibility |
 | --- | --- | --- |
-| `reactive-md` | `0.12.0` | Compiler, runtime, authoring services, SDK, React and SSR rendering, export, build adapters |
+| `reactive-md` | `0.12.1` | Compiler, runtime, authoring services, SDK, React and SSR rendering, export, build adapters |
 | `reactive-md-editor` | `0.5.0` | CodeMirror 6 source editor, toolbar, editor-side navigation |
 | `reactive-md-demo` | private | Website, examples and deployment. No public API |
 
@@ -65,6 +65,9 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/pdf` | ESM | No | Yes | Preview: render prepared static HTML to PDF bytes through Playwright |
 | `reactive-md/styles.css` | CSS | — | — | Document, component and theme styles |
 | `reactive-md/styles/minimal.css` | CSS | — | — | Styles for the minimal preset |
+| `reactive-md/styles/core.css` | CSS | — | — | Core document, control and theme styles |
+| `reactive-md/styles/math.css` | CSS | — | — | KaTeX math styles and external woff2 fonts |
+| `reactive-md/styles/visuals.css` | CSS | — | — | Chart, plot, diagram and gallery styles |
 | `reactive-md/screen.css` | CSS | — | — | Alias of `styles.css` |
 | `reactive-md/print.css` | CSS | — | — | Print layout; load after `styles.css` |
 | `reactive-md/notices` | file | — | — | Generated third-party notices |
@@ -127,6 +130,8 @@ The full core surface. No React, no stylesheet, no DOM.
 Use this entry when a host compiles, runs and persists documents in memory. `compileLocal()` is the one-shot full compiler; `createLocalCompileSession()` reuses unchanged Markdown blocks across edits; `createLocalRuntime()` owns parameters, subscriptions and disposal. The runtime writes no storage, cookies or network on its own.
 
 `LocalCompileOptions.sourcePhase` marks a snapshot as `streaming` or `final`; sessions accept `compile(source, options?, phase?)` and `compileShared(source, options?, phase?)`, and `LocalCompileScheduler.schedule(source, options?, hint?, phase?)` takes the same phase, with `final` bypassing the debounce. Explicit phases add `status` (`partial`, `valid`, `recovered`, `failed`), and streaming results may add `transientDiagnostics`; transient diagnostics never appear in `diagnostics`. Worker full requests and responses echo `sourcePhase` when a phase was declared (on the request or the options object); phase-less legacy jobs omit it. `LocalCompileOutcome.sourcePhase` reports it, revisions stay monotonic, and streaming results never become patch baselines. One-shot `compileLocal` and the compiler entries remain final-only.
+
+`LocalCompileOptions.htmlIslands` enables the Compiler V3 HTML island emitter. The value `true` or an options object with `includeCodeBlocks`, `locale` and `staticMode` turns contiguous static Markdown runs into sanitized, chunked `htmlIsland` nodes with `islandMeta`; reactive syntax, components, math, raw HTML and ambiguous inline Markdown remain React nodes. `LocalReactiveDocument` enables islands by default under V3 when source navigation, URL policy, image resolution, tracing, streaming and embedding are not active; pass `htmlIslands: false` to keep the full React node tree. V2 ignores the option.
 
 Use `captureLocalMacroState(runtime)` to save a macro document's private controls, or pass a compiled document and snapshot to `createLocalMacroStateFile(document, snapshot.state)`. Both produce a `reactive-md-macro-state/v1` file. Call `applyLocalState(runtime, state, { macroState })` to restore public parameters and private controls in one transaction. Restoration requires the exact UTF-16LE source digest, compilation configuration, and complete private binding set.
 
@@ -574,6 +579,9 @@ The three suites produce the same `LocalComplianceReport` shape. A declared capa
 | --- | --- |
 | `reactive-md/styles.css` | Component, theme and document layers in the published cascade order |
 | `reactive-md/styles/minimal.css` | The subset for the minimal preset |
+| `reactive-md/styles/core.css` | Core document, control and theme styles without KaTeX, Mafs or visual packs |
+| `reactive-md/styles/math.css` | KaTeX math styles with external woff2 fonts; load alongside `core.css` |
+| `reactive-md/styles/visuals.css` | Chart, plot, diagram and gallery styles; load alongside `core.css` |
 | `reactive-md/screen.css` | Alias of `styles.css` |
 | `reactive-md/print.css` | Print rules; load after `styles.css` |
 | `reactive-md/notices` | Generated `THIRD_PARTY_NOTICES.md` |
@@ -625,7 +633,7 @@ The DOM-free toolbar commands, re-exported from `reactive-md/authoring`, with th
 
 | Constant | Value | Scope |
 | --- | --- | --- |
-| Package version | `0.12.0` | Engine releases |
+| Package version | `0.12.1` | Engine releases |
 | SDK contract | `0.7.0` (`LOCAL_SDK_VERSION`) | Component, preset and configuration manifests |
 | Syntax revision | `local-draft-4` (`LOCAL_SYNTAX_VERSION`) | Document source |
 | State file | `reactive-md-state/v1` (`LOCAL_STATE_FORMAT`) | Exported parameters |

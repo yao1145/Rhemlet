@@ -13,11 +13,11 @@ Replace the old `reactive-md/editor` subpaths and styles with the independent pa
 ## Install
 
 ```sh
-npm install reactive-md@0.12.0 reactive-md-editor@0.5.0
+npm install reactive-md@0.12.1 reactive-md-editor@0.5.0
 npm install react@19 react-dom@19
 ```
 
-Editor 0.5.0 declares `reactive-md@^0.12.0` and pairs with engine 0.12.0. Editor 0.4.2 works with engine 0.11.3; Editor 0.4.1 with engine 0.11.2; Editor 0.4.0 with engines 0.11.0 and 0.11.1; Editor 0.3.1 with the 0.10.x engine line. Check both packages when upgrading across minor versions. Tooling and server rendering require Node.js 22.12 or later. Both packages ship ESM only.
+Editor 0.5.0 declares `reactive-md@^0.12.0` and pairs with engines 0.12.0 and 0.12.1. Editor 0.4.2 works with engine 0.11.3; Editor 0.4.1 with engine 0.11.2; Editor 0.4.0 with engines 0.11.0 and 0.11.1; Editor 0.3.1 with the 0.10.x engine line. Check both packages when upgrading across minor versions. Tooling and server rendering require Node.js 22.12 or later. Both packages ship ESM only.
 
 ## Minimal controlled editor
 

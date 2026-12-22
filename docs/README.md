@@ -17,9 +17,9 @@ Documents are grouped by purpose. Each topic has an English version (`-en.md`); 
 
 - **Authors**: read the [beginner guide](guides/local-guide-en.md), then the syntax reference. Runnable examples are in [examples/local](../examples/local/README.md).
 - **Integrators**: check the [public API reference](reference/public-api-en.md) for every entry, then read [local mode integration](integration/local-integration-en.md). Copyable projects are in [examples/integration](../examples/integration/README.md).
-- If you are upgrading, check [compatibility](compatibility/compatibility-en.md) and the release notes for your target version. The main guides cover 0.12.0.
+- If you are upgrading, check [compatibility](compatibility/compatibility-en.md) and the release notes for your target version. The main guides cover 0.12.1.
 
-0.12.0 pluginizes the engine into Lite, Standard (minimal) and Standard (default) assemblies, adds typed datasets, record transforms and CSV/JSON dataset imports, and reduces startup and bundle size. Read the [0.12.0 release notes](releases/release-0.12.0-en.md) for the Minimal behavior change and the [0.11.3 release notes](releases/release-0.11.3-en.md) for the previous release.
+0.12.1 adds Compiler V3 HTML islands for static Markdown runs, deferred code and math highlighting, split core, math and visuals stylesheets, and progressive rendering and Worker transport updates. Read the [0.12.1 release notes](releases/release-0.12.1-en.md) for the changes and the [0.12.0 release notes](releases/release-0.12.0-en.md) for the previous release.
 
 ## Guides
 
@@ -93,6 +93,7 @@ Documents are grouped by purpose. Each topic has an English version (`-en.md`); 
 
 | Version | English |
 | --- | --- |
+| 0.12.1 | [English](releases/release-0.12.1-en.md) |
 | 0.12.0 | [English](releases/release-0.12.0-en.md) |
 | 0.11.3 | [English](releases/release-0.11.3-en.md) |
 | 0.11.2 | [English](releases/release-0.11.2-en.md) |

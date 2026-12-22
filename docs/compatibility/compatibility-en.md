@@ -2,9 +2,9 @@
 
 **English** · [中文](compatibility-ch.md)
 
-Reactive MD is currently a 0.x preview. This page covers package versions, syntax versions, what can be persisted, the diagnostics contract and the current platform scope. See [Source revisions and migration](source-versioning-en.md) for explicit revision declarations, the migration API and `reactive-md migrate`, [Local mode integration](../integration/local-integration-en.md) for the public API and style integration, the [0.12.0 release notes](../releases/release-0.12.0-en.md) for the latest published release, the [0.11.3 release notes](../releases/release-0.11.3-en.md), the [0.11.2 release notes](../releases/release-0.11.2-en.md) and the [0.11.0 release notes](../releases/release-0.11.0-en.md) for the 0.11 series, the [0.10.0 release notes](../releases/release-0.10.0-en.md), the [0.9.3 release notes](../releases/release-0.9.3-en.md), the [0.9.2 release notes](../releases/release-0.9.2-en.md), the [0.9.1 release notes](../releases/release-0.9.1-en.md), the [0.9.0 release notes](../releases/release-0.9.0-en.md), and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for that minor series.
+Reactive MD is currently a 0.x preview. This page covers package versions, syntax versions, what can be persisted, the diagnostics contract and the current platform scope. See [Source revisions and migration](source-versioning-en.md) for explicit revision declarations, the migration API and `reactive-md migrate`, [Local mode integration](../integration/local-integration-en.md) for the public API and style integration, the [0.12.1 release notes](../releases/release-0.12.1-en.md) for the latest published release, the [0.12.0 release notes](../releases/release-0.12.0-en.md), the [0.11.3 release notes](../releases/release-0.11.3-en.md), the [0.11.2 release notes](../releases/release-0.11.2-en.md) and the [0.11.0 release notes](../releases/release-0.11.0-en.md) for the 0.11 series, the [0.10.0 release notes](../releases/release-0.10.0-en.md), the [0.9.3 release notes](../releases/release-0.9.3-en.md), the [0.9.2 release notes](../releases/release-0.9.2-en.md), the [0.9.1 release notes](../releases/release-0.9.1-en.md), the [0.9.0 release notes](../releases/release-0.9.0-en.md), and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for that minor series.
 
-0.12.0 is a minor release after 0.11.3. The syntax revision, SDK contract and component and theme protocols are unchanged. Update the page, Worker assets and any precompiled documents together when changing engine versions. `reactive-md/react/minimal` now defaults to JS sessions, ignores `compilerBackend` and displays native HTML as escaped text; add Lite plugins through `createRMD` from `reactive-md/react/minimal` for full HTML or V3, or use `reactive-md/react` for Standard. Legacy compiler and packed entries are deprecated and remain available.
+0.12.1 is a patch for 0.12.0. The syntax revision, SDK contract and component and theme protocols are unchanged. It adds Compiler V3 HTML islands, deferred code and math highlighting, split core, math and visuals stylesheets, and progressive rendering and Worker transport updates. Update the page, Worker assets and any precompiled documents together when changing engine versions.
 
 ## Version mapping
 
@@ -12,10 +12,10 @@ The manifest install command applies after publication.
 
 | Item | Current value | Notes |
 | --- | --- | --- |
-| Package version | `0.12.0` | Stable release, latest channel |
-| Distribution tags | `latest`: `0.12.0` | `next` is maintained independently; query npm when selecting that channel |
-| SDK contract | `0.7.0` | `LOCAL_SDK_VERSION`; independent of the package version and unchanged in `0.12.0` |
-| Syntax version | `local-draft-4` | `LOCAL_SYNTAX_VERSION`; this revision is the only one accepted. `0.10.0` introduced it and `0.12.0` keeps it; `0.9.3` remains `local-draft-3` |
+| Package version | `0.12.1` | Stable release, latest channel |
+| Distribution tags | `latest`: `0.12.1` | `next` is maintained independently; query npm when selecting that channel |
+| SDK contract | `0.7.0` | `LOCAL_SDK_VERSION`; independent of the package version and unchanged in `0.12.1` |
+| Syntax version | `local-draft-4` | `LOCAL_SYNTAX_VERSION`; this revision is the only one accepted. `0.10.0` introduced it and `0.12.1` keeps it; `0.9.3` remains `local-draft-3` |
 | Source revision directive | Optional `<!-- reactive-md: local-draft-4 -->` | One line in the document prologue; unversioned source keeps current-revision behavior |
 | Component protocol | `component-protocol-3` | Contribution and acceptance contract, see [Component protocol](../reference/component-protocol-en.md); not a runtime version selection parameter |
 | Theme protocol | `reactive-md-theme-1` | Document themes and host CSS integration |
@@ -34,7 +34,7 @@ The manifest records the engine source version in `engine.checkoutVersion` when 
 
 | Editor | Engine peer | Paired engine |
 | --- | --- | --- |
-| `0.5.0` | `^0.12.0` | `0.12.0` |
+| `0.5.0` | `^0.12.0` | `0.12.0`, `0.12.1` |
 | `0.4.2` | `^0.11.3` | `0.11.3` |
 | `0.4.1` | `^0.11.2` | `0.11.2` |
 | `0.4.0` | `^0.11.0` | `0.11.0`, `0.11.1` |
@@ -154,4 +154,4 @@ Node-side consumption means importing `reactive-md` in Node and calling `compile
 See the [syntax specification](../reference/local-interaction-syntax-en.md) for the language scope, and the [security policy](../../SECURITY.md) for the security boundary and host responsibilities.
 
 
-See the [syntax specification](../reference/local-interaction-syntax-en.md) for new tags, colors and slot state, and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for the upgrade checklist. `0.12.0` uses the `latest` channel.
+See the [syntax specification](../reference/local-interaction-syntax-en.md) for new tags, colors and slot state, and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for the upgrade checklist. `0.12.1` uses the `latest` channel.

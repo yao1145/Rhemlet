@@ -2,6 +2,10 @@
 
 **中文** · [English](CHANGELOG.md)
 
+## 0.12.1
+
+为静态 Markdown 区段新增 Compiler V3 HTML Islands，延迟代码与公式高亮，拆分 core、math 与 visuals 样式表，并改进渐进渲染与 Worker 传输。配套编辑器为 0.5.0。详见[发布说明](docs/releases/release-0.12.1-ch.md)。
+
 ## 0.12.0
 
 将引擎插件化为 Lite、Standard (minimal) 与 Standard (default) 三种装配，新增类型化数据集、记录变换、CSV/JSON 数据集导入与默认启用的交互宏，并通过编译器与适配器加固降低启动和包体积开销。配套编辑器为 0.5.0。详见[发布说明](docs/releases/release-0.12.0-ch.md)。

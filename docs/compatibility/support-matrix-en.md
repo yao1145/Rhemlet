@@ -2,11 +2,11 @@
 
 **English** · [中文](support-matrix-ch.md)
 
-This matrix defines public support for `reactive-md@0.12.0`, `reactive-md-editor@0.5.0` and the paired Demo candidate. See [Versions and compatibility](compatibility-en.md) for the package pair.
+This matrix defines public support for `reactive-md@0.12.1`, `reactive-md-editor@0.5.0` and the paired Demo candidate. See [Versions and compatibility](compatibility-en.md) for the package pair.
 
 Platform coverage below includes prior release checks.
 
-Editor 0.5.0 declares engine peer ^0.12.0 and builds its analysis Worker against 0.12.0.
+Editor 0.5.0 declares engine peer ^0.12.0 and the paired candidate builds its analysis Worker against 0.12.1.
 
 ## Support levels
 

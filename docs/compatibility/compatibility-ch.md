@@ -2,9 +2,9 @@
 
 **中文** · [English](compatibility-en.md)
 
-Reactive MD 目前是 0.x 预览版。本页说明包版本、语法版本、可持久化的内容、诊断契约和当前平台范围。显式修订声明、迁移 API 与 `reactive-md migrate` 见[源码修订与迁移](source-versioning-ch.md)，公开 API 与样式接入见[本地模式集成](../integration/local-integration-ch.md)，最近一次发布见[0.12.0 发布说明](../releases/release-0.12.0-ch.md)，较早版本见[0.11.3 发布说明](../releases/release-0.11.3-ch.md)、[0.11.2 发布说明](../releases/release-0.11.2-ch.md)与[0.11.0 发布说明](../releases/release-0.11.0-ch.md)，更早版本见[0.10.0 发布说明](../releases/release-0.10.0-ch.md)、[0.9.3 发布说明](../releases/release-0.9.3-ch.md)、[0.9.2 发布说明](../releases/release-0.9.2-ch.md)、[0.9.1 发布说明](../releases/release-0.9.1-ch.md)和[0.9.0 发布说明](../releases/release-0.9.0-ch.md)，该 minor 系列见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。
+Reactive MD 目前是 0.x 预览版。本页说明包版本、语法版本、可持久化的内容、诊断契约和当前平台范围。显式修订声明、迁移 API 与 `reactive-md migrate` 见[源码修订与迁移](source-versioning-ch.md)，公开 API 与样式接入见[本地模式集成](../integration/local-integration-ch.md)，最近一次发布见[0.12.1 发布说明](../releases/release-0.12.1-ch.md)，较早版本见[0.12.0 发布说明](../releases/release-0.12.0-ch.md)、[0.11.3 发布说明](../releases/release-0.11.3-ch.md)、[0.11.2 发布说明](../releases/release-0.11.2-ch.md)与[0.11.0 发布说明](../releases/release-0.11.0-ch.md)，更早版本见[0.10.0 发布说明](../releases/release-0.10.0-ch.md)、[0.9.3 发布说明](../releases/release-0.9.3-ch.md)、[0.9.2 发布说明](../releases/release-0.9.2-ch.md)、[0.9.1 发布说明](../releases/release-0.9.1-ch.md)和[0.9.0 发布说明](../releases/release-0.9.0-ch.md)，该 minor 系列见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。
 
-0.12.0 是 0.11.3 之后的次版本。语法修订、SDK 契约、组块协议与主题协议均未改变。切换引擎版本时请一起更新页面、Worker 资源与预编译文档。`reactive-md/react/minimal` 现在默认使用 JS 会话，忽略 `compilerBackend`，原生 HTML 按转义文本显示；需要完整 HTML 或 V3 时，可从 `reactive-md/react/minimal` 通过 `createRMD` 添加 Lite 插件，或使用 `reactive-md/react` 获得 Standard。旧编译器与 packed 入口已弃用但继续可用。
+0.12.1 是 0.12.0 的补丁版本。语法修订、SDK 契约、组块协议与主题协议均未改变。它新增 Compiler V3 HTML islands、延迟代码与公式高亮、core、math 与 visuals 拆分样式表，并改进渐进渲染与 Worker 传输。切换引擎版本时请一起更新页面、Worker 资源与预编译文档。
 
 ## 版本对应
 
@@ -12,10 +12,10 @@ Reactive MD 目前是 0.x 预览版。本页说明包版本、语法版本、可
 
 | 项目 | 当前值 | 说明 |
 | --- | --- | --- |
-| 包版本 | `0.12.0` | 稳定版本，latest 渠道 |
-| 分发标签 | `latest`：`0.12.0` | `next` 独立维护；使用该渠道前请查询 npm |
-| SDK 契约 | `0.7.0` | `LOCAL_SDK_VERSION`；与包版本独立，`0.12.0` 不改变它 |
-| 语法版本 | `local-draft-4` | `LOCAL_SYNTAX_VERSION`；工作区只接受这一修订。`0.10.0` 发布该修订，`0.12.0` 保持；`0.9.3` 仍使用 `local-draft-3` |
+| 包版本 | `0.12.1` | 稳定版本，latest 渠道 |
+| 分发标签 | `latest`：`0.12.1` | `next` 独立维护；使用该渠道前请查询 npm |
+| SDK 契约 | `0.7.0` | `LOCAL_SDK_VERSION`；与包版本独立，`0.12.1` 不改变它 |
+| 语法版本 | `local-draft-4` | `LOCAL_SYNTAX_VERSION`；工作区只接受这一修订。`0.10.0` 发布该修订，`0.12.1` 保持；`0.9.3` 仍使用 `local-draft-3` |
 | 源码修订指令 | 可选 `<!-- reactive-md: local-draft-4 -->` | 文档前导区中的一行；无指令源码继续按当前修订解析 |
 | 组块协议 | `component-protocol-3` | 贡献与验收契约，见[组块协议](../reference/component-protocol-ch.md)；不是运行时版本选择参数 |
 | 主题协议 | `reactive-md-theme-1` | 文档主题与宿主 CSS 接入 |
@@ -34,7 +34,7 @@ Reactive MD 目前是 0.x 预览版。本页说明包版本、语法版本、可
 
 | 编辑器 | 引擎 peer | 配对引擎 |
 | --- | --- | --- |
-| `0.5.0` | `^0.12.0` | `0.12.0` |
+| `0.5.0` | `^0.12.0` | `0.12.0`、`0.12.1` |
 | `0.4.2` | `^0.11.3` | `0.11.3` |
 | `0.4.1` | `^0.11.2` | `0.11.2` |
 | `0.4.0` | `^0.11.0` | `0.11.0`, `0.11.1` |
@@ -154,4 +154,4 @@ Node 端消费指在 Node 中导入 `reactive-md`、调用 `compileLocal` 和 `c
 语言范围见[语法规范](../reference/local-interaction-syntax-ch.md)，安全边界与宿主责任见[安全策略](../../SECURITY-ch.md)。
 
 
-当前语法修订的完整规则见[本地交互语法规范](../reference/local-interaction-syntax-ch.md)，升级清单见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。`0.12.0` 使用 `latest` 渠道。
+当前语法修订的完整规则见[本地交互语法规范](../reference/local-interaction-syntax-ch.md)，升级清单见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。`0.12.1` 使用 `latest` 渠道。

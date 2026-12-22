@@ -195,17 +195,17 @@ Reactive MD requires Node.js 22.12 or newer and ships only ESM entries:
 npm install reactive-md
 ```
 
-The 0.12.0 stable release uses the `latest` channel and pairs with `reactive-md-editor@0.5.0` (engine peer `^0.12.0`). Pin the version if your project requires it.
+The 0.12.1 stable release uses the `latest` channel and pairs with `reactive-md-editor@0.5.0` (engine peer `^0.12.0`). Pin the version if your project requires it.
 
 ```sh
 npm install reactive-md
 # or pin the version
-npm install reactive-md@0.12.0
+npm install reactive-md@0.12.1
 ```
 
-Read the [0.12.0 release notes](docs/releases/release-0.12.0-en.md), the [compatibility guide](docs/compatibility/compatibility-en.md) and the [support matrix](docs/compatibility/support-matrix-en.md) before upgrading.
+Read the [0.12.1 release notes](docs/releases/release-0.12.1-en.md), the [compatibility guide](docs/compatibility/compatibility-en.md) and the [support matrix](docs/compatibility/support-matrix-en.md) before upgrading.
 
-0.12.0 is a minor release after 0.11.3 and changes the `reactive-md/react/minimal` defaults. Read the [0.12.0 release notes](docs/releases/release-0.12.0-en.md) for the upgrade details and the [0.11.3 release notes](docs/releases/release-0.11.3-en.md) for the previous release.
+0.12.1 is a patch for 0.12.0. It adds Compiler V3 HTML islands, deferred code and math highlighting, split stylesheets and progressive rendering and Worker transport updates. Read the [0.12.1 release notes](docs/releases/release-0.12.1-en.md) for the changes and the [0.12.0 release notes](docs/releases/release-0.12.0-en.md) for the previous release.
 
 ### Upgrade to 0.8.0
 
@@ -445,13 +445,13 @@ benchmarks/    Benchmark runners and condensed measurement summaries
 - [Extension tutorial](docs/integration/extension-tutorial-en.md): choose an entry, build a component package and verify it.
 - [Development and maintenance](docs/development/README-en.md): module layout, compiler V3 architecture, performance matrix and cross-repository checks.
 - [Versions and compatibility](docs/compatibility/compatibility-en.md) and [support matrix](docs/compatibility/support-matrix-en.md).
-- [0.12.0 release notes](docs/releases/release-0.12.0-en.md) and [previous releases](docs/releases).
+- [0.12.1 release notes](docs/releases/release-0.12.1-en.md) and [previous releases](docs/releases).
 
 ## Support and status
 
 - CI runs the engine checks and preset scaffold verification on Node 24. The packed-consumer check covers static SSR. Run `node scripts/verify-shareable.mjs` after building to test single-file hydration in Chromium and measure the standalone bundle.
 - 0.x minor releases may contain breaking changes. Persist the original `.reactive.md` source, not the runtime AST or in-memory state.
-- `0.12.0` is the stable release on `latest`; the companion editor `reactive-md-editor@0.5.0` declares engine peer `^0.12.0`. Security fixes may ship in minor releases.
+- `0.12.1` is the stable release on `latest`; the companion editor `reactive-md-editor@0.5.0` declares engine peer `^0.12.0`. Security fixes may ship in minor releases.
 - The extension SDK contract is `0.7.0`. Component packages, themes, the Vite adapter, offline builds and compliance tools use the public entries.
 
 ## Contributing and security
