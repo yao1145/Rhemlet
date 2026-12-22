@@ -100,11 +100,25 @@ The [Playground](https://yaozi.raricy.com/) imports CSV files and JSON arrays of
 
 ## Performance Overview
 
-Compiler V3 compiled a 273,631-character document in **35.2 ms** in a fresh Node.js process. Subsequent edits took **3.3 ms** at the median. In Chromium, the same document reached its first DOM update in **114 ms** with progressive rendering enabled.
+### Component mix by release
 
-[![Compiler V3 benchmarks for three documents. Cold compilation took 35.2–186.0 ms, median edits 3.3–24.3 ms and median time to first DOM 114.0–280.3 ms.](demonstration/assets/performance.png)](docs/development/performance-overview-en.md)
+On the Component mix document, median full compilation time fell **81.2%** across releases, from **55.37 ms** in 0.11.0 to **10.39 ms** in 0.12.1.
 
-The component-heavy document recorded **31.1 ms** median first interaction latency. P50 values cover seven samples per document on Rocky Linux, measured at commit [`624f716`](https://github.com/yao1145/ReactiveMD/commit/624f716). [Methodology and full results](docs/development/performance-overview-en.md) · [Benchmark data](benchmarks/performance-real-long-docs-2026-12-22.json)
+[![From 0.11.0 to 0.12.1, median full compilation fell from 55.37 to 10.39 ms and session edits from 1.55 to 1.29 ms.](demonstration/assets/performance.png)](docs/development/performance-overview-en.md#component-mix-by-release)
+
+### Full-document processing
+
+ReactiveMD compiled the novel in **4.79 ms** and the study notes in **20.61 ms** at P50. The chart groups tools by output. ReactiveMD produces an interactive document, remark-parse builds a Markdown AST, and MDX generates JavaScript. Markdown-it and Marked provide Markdown-to-HTML baselines.
+
+[![Circles show novel timings and diamonds show study notes. AST and component pipelines are grouped separately from HTML baselines.](demonstration/assets/markdown-comparison.png)](docs/development/performance-overview-en.md#full-document-processing)
+
+### Incremental editing
+
+Across 50 single-character replacements in the middle of a 273,631-character novel, reusing a compile session reduced total compile time by **77.8%**, from **256.18 ms** to **56.77 ms**. Per-edit P95 fell from 8.51 ms to **1.47 ms**.
+
+[![Cumulative full and incremental compile times over 50 edits, followed by per-edit latency distributions for six paths on a log scale. White markers show P95.](demonstration/assets/editing.png)](docs/development/performance-overview-en.md#single-character-edits)
+
+**Browser scheduling.** ReactiveMD can compile asynchronously in a Web Worker. In Edge, the P95 frame interval was 16.8 ms in the isolated Worker test and 216.7 ms in the React test page with a controlled textarea and preview. The latter delivered one final preview for 50 inputs. [Test setup, results and limitations](docs/development/performance-overview-en.md#local-comparison)
 
 ## Quick Start
 

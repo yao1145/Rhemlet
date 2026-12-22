@@ -4,6 +4,70 @@
 
 This document records the current ReactiveMD performance baseline from the 2026-12-22 run on a uniform Linux server, covering cross-assembly browser cold start, three real long documents (Compiler V3), 45 compiler stress cases, 24 block-edit types, Worker transport, runtime updates, and sustained editing memory. Historical Windows summaries remain in `benchmarks/` and are referenced in the milestone table at the end.
 
+## Local comparison
+
+The README compares published npm packages on Windows x64, Intel Core Ultra 5 125H, Node.js 22.19.0 (2026-12-22). The Linux matrix below uses a separate machine and protocol.
+
+### Full-document processing
+
+Node.js ran each API synchronously with its default settings after imports and setup. The columns show P50 / P95 in milliseconds over 50 runs. The same input produces different artifacts. All timings exclude DOM rendering.
+
+| AST and component pipelines | Output | Novel | Study notes |
+| --- | --- | ---: | ---: |
+| ReactiveMD 0.12.1 · `compileLocal` | Interactive document | 4.79 / 8.32 | 20.61 / 30.73 |
+| remark-parse 11.0.0 · unified 11.0.5 `parse` | mdast | 80.41 / 108.03 | 124.90 / 168.16 |
+| @mdx-js/mdx 3.1.1 · `compileSync` | JavaScript module source | 88.36 / 122.85 | Incompatible syntax |
+
+MDX rejected the study notes at line 3684, column 158 of the first revision. The benchmark kept the input intact. MDX timings include converting the result to a string and exclude module execution.
+
+| Markdown-to-HTML baselines | Output | Novel | Study notes |
+| --- | --- | ---: | ---: |
+| markdown-it 15.2.0 · `render` | HTML string | 5.15 / 11.02 | 14.29 / 18.93 |
+| Marked 18.4.4 · `parse` | HTML string | 8.77 / 13.53 | 22.16 / 29.61 |
+
+### Single-character edits
+
+Each revision replaces one UTF-16 code unit at offset 136815 in the 273,631-unit novel. The session reuses prior work. The other calls process each full revision. Totals sum 50 Node.js calls per tool, excluding input construction and waits.
+
+| AST and component pipelines | Total (ms) | P50 (ms) | P95 (ms) |
+| --- | ---: | ---: | ---: |
+| ReactiveMD · reused session | 56.77 | 1.08 | 1.47 |
+| ReactiveMD · full compile | 256.18 | 4.71 | 8.51 |
+| remark-parse | 4,551.42 | 89.79 | 118.58 |
+| @mdx-js/mdx | 4,927.42 | 94.10 | 126.85 |
+
+| HTML string baselines | Total (ms) | P50 (ms) | P95 (ms) |
+| --- | ---: | ---: | ---: |
+| markdown-it | 351.84 | 6.98 | 10.83 |
+| Marked | 487.60 | 9.30 | 13.52 |
+
+### Browser frame intervals
+
+Headless Edge 135 on the same machine ran 10 warm-ups and 50 edits per path. The isolated test started one edit inside a requestAnimationFrame callback and waited for both the result and the next frame before continuing. The frame metric measures the interval to the next callback using its timestamp. The work metric measures wall time to the result, including messaging for the Worker. These tests exclude editor controls and preview rendering.
+
+| Execution path | Result P95 (ms) | Frame interval P95 (ms) |
+| --- | ---: | ---: |
+| ReactiveMD · incremental session on main thread | 1.3 | 16.8 |
+| ReactiveMD · LocalCompileScheduler, Worker, zero delay | 3.3 | 16.8 |
+| ReactiveMD · full compile on main thread | 5.5 | 16.8 |
+| remark-parse · main thread | 38.0 | 33.4 |
+| HTML baseline · markdown-it on main thread | 5.1 | 16.8 |
+| HTML baseline · Marked on main thread | 8.7 | 16.8 |
+
+The [React editing fixture](https://github.com/yao1145/ReactiveMD/blob/a75a02899a56e9b5f8fb6c367233fc86675e6547/scripts/fixtures/editing-pipeline/browser.tsx) includes a controlled textarea, 20 ms scheduler delay, Worker, React preview, profiling and message instrumentation. At 1440 × 1000, the driver replaced one character with `setRangeText`, dispatched an input event and waited 100 ms after each dispatch. The first and last input starts were 9.52 seconds apart. Across 91 consecutive frame intervals, P95 reached **216.7 ms**. Input handler to next callback P95 was **198.2 ms**. The scheduler delivered one final result matching the last revision. A per-edit preview P95 cannot be estimated from one update. This measures the instrumented fixture as a whole and does not isolate the cost of individual components or measure the CodeMirror editor.
+
+### Component mix by release
+
+**Component mix.** Each release compiled the same 49,840-code-unit base document with a revision marker. Full compilation calls `compileLocal` with new source each time. Session edits use a separate `createLocalCompileSession()` per release, initialized with the base document. Only the revision number changes between edits.
+
+| Release | Full compile P50 / P95 (ms) | Session edit P50 / P95 (ms) |
+| --- | ---: | ---: |
+| 0.11.0 | 55.37 / 77.85 | 1.55 / 3.31 |
+| 0.11.3 | 12.06 / 20.60 | 1.54 / 6.32 |
+| 0.12.1 | 10.39 / 19.08 | 1.29 / 2.92 |
+
+**Node.js sampling.** Base inputs match the [recorded hashes](../../benchmarks/performance-real-long-docs-2026-12-22.json). Full-document runs insert `\n\nRevision NN.` at UTF-16 offsets 136906, 84018 and 24972 for the novel, notes and component mix. NN runs from 00 to 59. Single-character edits use U+4E00 through U+4E3B in order. Calls run serially, rotating the first tool each round and reversing order every full rotation. The component mix benchmark used a separate process with 12 warm-ups and 48 samples. The other Node.js tests used 10 warm-ups and 50 samples, with one additional MDX compatibility check per full-document fixture. Percentiles use nearest rank. The harness checks nonempty output and verifies that RMD returns the current source with zero diagnostics.
+
 ## 1. Measurement environment and methodology
 
 Starting 2026-12-20, the performance matrix runs serially on a dedicated Linux server (`rocky`) to reduce desktop background variance.

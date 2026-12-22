@@ -100,11 +100,25 @@ ReactiveMD 支持通过组件插件定义新的 Markdown 标签。开发者在�
 
 ## 性能概览
 
-在新启动的 Node.js 进程中，Compiler V3 编译一份 273,631 个字符的长文档耗时 **35.2 ms**，后续增量编辑耗时中位数为 **3.3 ms**。启用渐进渲染后，Chromium 首次更新这份文档的 DOM 耗时中位数为 **114 ms**。
+### 多组件文档的版本对比
 
-[![三份文档的 Compiler V3 实测结果。冷编译耗时 35.2 至 186.0 ms，增量编辑中位数 3.3 至 24.3 ms，首屏 DOM 耗时中位数 114.0 至 280.3 ms。](demonstration/assets/performance-ch.png)](docs/development/performance-overview-ch.md)
+在同一份多组件文档上，ReactiveMD 的完整编译耗时中位数从 0.11.0 的 **55.37 ms** 降至 0.12.1 的 **10.39 ms**，降幅为 **81.2%**。
 
-多组件文档的首次交互延迟中位数为 **31.1 ms**。测试在 Rocky Linux 上运行，基于提交 [`624f716`](https://github.com/yao1145/ReactiveMD/commit/624f716)，每份文档的 P50 取 7 次测量的中位数。[测试方法与完整结果](docs/development/performance-overview-ch.md) · [基准数据](benchmarks/performance-real-long-docs-2026-12-22.json)
+[![从 0.11.0 到 0.12.1，完整编译中位数从 55.37 ms 降至 10.39 ms，增量编辑从 1.55 ms 降至 1.29 ms。](demonstration/assets/performance-ch.png)](docs/development/performance-overview-ch.md#多组件版本对比)
+
+### Markdown 全文处理
+
+ReactiveMD 编译长篇小说和课程笔记的耗时中位数分别为 **4.79 ms** 和 **20.61 ms**。图中按输出类型分组。ReactiveMD 生成交互文档，remark-parse 构建 Markdown 语法树，MDX 生成 JavaScript。markdown-it 和 Marked 将 Markdown 转为 HTML 字符串，作为参考基线。
+
+[![圆点表示小说，菱形表示课程笔记。语法树与组件编译和 HTML 输出基线分组展示。](demonstration/assets/markdown-comparison-ch.png)](docs/development/performance-overview-ch.md#全文处理)
+
+### 连续编辑性能
+
+在 273,631 个字符的长篇小说中间连续替换 50 次单个字符，复用编译会话使累计编译耗时从 **256.18 ms** 降至 **56.77 ms**，减少 **77.8%**。单次编译 P95 从 8.51 ms 降至 **1.47 ms**。
+
+[![上图对比完整编译和增量编译的累计耗时。下图按输出类型展示六条路径的单次耗时分布，横轴为对数刻度，白线表示 P95。](demonstration/assets/editing-ch.png)](docs/development/performance-overview-ch.md#单字符连续编辑)
+
+**浏览器调度**　ReactiveMD 支持通过 Web Worker 异步编译。在 Edge 中，单独测试 Worker 调度时，帧间隔 P95 为 16.8 ms。在包含受控文本框和预览区的 React 测试页中，帧间隔 P95 为 216.7 ms，50 次输入只产生了一次最终预览更新。[测试方法与完整结果](docs/development/performance-overview-ch.md#本机对比)
 
 ## 快速开始
 
