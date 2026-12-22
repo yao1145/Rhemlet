@@ -251,7 +251,7 @@ assert.equal(await compare('unfinished {{', 'bypass', { strict: false }, 'final'
 assert.equal(await compare('unfinished {{', 'bypass', undefined, 'streaming'), 'indexed');
 await compare('# Title\n\nText', 'bypass', { limits: { maxSyntaxNodes: 1 } });
 await compare('Text', 'bypass', { config: {} });
-await compare('Text', 'bypass', { observer: {} });
+await compare('Text', 'accepted', { observer: {} });
 await compare('Text', 'bypass', { embedding: {} });
 for (const text of [
   '<theme name="default">\n\n' + control, '<!--note-->\n\n' + control,
