@@ -15,6 +15,47 @@ https://github.com/user-attachments/assets/4c66e777-670a-467e-9e00-bf6b8dd79209
 
 **[打开在线编辑器 →](https://yaozi.raricy.com/)**　·　[下载原版（1080p，60 fps）](https://github.com/yao1145/ReactiveMD/raw/refs/heads/main/demonstration/ReactiveMD-Resonance.mp4)
 
+## 快速开始
+
+### 在线编辑器
+
+打开在线编辑器中的[交互式课件](https://yaozi.raricy.com/?example=classroom)，修改源码、实时预览并导出 HTML。
+
+### 命令行
+
+将[波形示例](#human-friendly--markdown-语法与表达式)保存为 `wave.reactive.md`，使用 Node.js 22.12 或更高版本运行以下命令。
+
+```sh
+npm install reactive-md
+npx reactive-md build wave.reactive.md -o wave.html
+```
+
+命令行工具默认生成交互式 HTML 文件。添加 `--mode static` 可导出静态快照。[导出指南](docs/integration/shareable-export-ch.md)
+
+<details>
+<summary><strong>React 19 集成</strong></summary>
+
+在 React 19 项目中安装 `reactive-md`。
+
+```sh
+npm install reactive-md
+```
+
+`LocalReactiveDocument` 通过 `source` 属性接收 Markdown 源码，负责文档的编译与渲染。
+
+```tsx
+import { LocalReactiveDocument } from 'reactive-md/react'
+import 'reactive-md/styles.css'
+
+export function Article({ source }: { source: string }) {
+  return <LocalReactiveDocument source={source} />
+}
+```
+
+[React 接入](docs/integration/local-integration-ch.md) · [源码编辑器](docs/integration/editor-ch.md) · [编译器](docs/integration/compiler-ch.md)
+
+</details>
+
 ## Human-friendly · Markdown 语法与表达式
 
 RMD 用 HTML 风格的标签声明组件，用双花括号在正文中嵌入表达式。下面的示例用同一个频率参数计算周期数并绘制正弦曲线。
@@ -77,16 +118,16 @@ $$ y = \sin(2\pi f x) $$
 
 ReactiveMD 支持自定义主题，可统一设置字体、颜色、间距和组件样式。宿主应用注册主题后，作者可以在文档开头用 `<theme name="sci-fi">` 这样的声明选择主题。[主题协议](docs/reference/theme-protocol-ch.md) · [Sci-Fi 主题演示](https://yaozi.raricy.com/?example=sci-fi-theme) · [主题源码](examples/sci-fi-theme/README-ch.md)
 
-[![科幻主题的轨道站控制台，包含乘员人数滑块和年度计费开关。](demonstration/assets/sci-fi.png)](https://yaozi.raricy.com/?example=sci-fi-theme)
+[![轨道站控制台随乘员人数更新补给路线和费用。开启年度计费后，计费标签页显示全年节省的金额。](demonstration/assets/sci-fi.gif)](https://yaozi.raricy.com/?example=sci-fi-theme)
 
 ### 自定义组件插件
 
 ReactiveMD 支持通过组件插件定义新的 Markdown 标签。开发者在组件清单中声明属性和参数绑定，用 React 实现渲染与交互。宿主应用注册插件后，作者就能像使用内置组件一样在文档中使用这些标签。[组件插件开发指南](docs/integration/component-development-ch.md)
 
-| [比特币插件](https://yaozi.raricy.com/?example=network-questionnaire) | [2048 插件](https://yaozi.raricy.com/?example=games) |
-| --- | --- |
-| ![BTC/USDT 行情卡片，显示 24 小时最高价、最低价和成交额。](demonstration/assets/bitcoin.png) | ![2048 棋盘、分数和方向按钮。](demonstration/assets/2048.png) |
-| `<bitcoin>` 通过宿主提供的 WebSocket 连接实时更新 BTC/USDT 行情。[插件源码](https://github.com/yao1145/ReactiveMD-Demo/blob/main/plugin/bitcoin/README-ch.md) | `<game-2048>` 管理游戏状态，支持键盘和触控操作。[插件源码](examples/game-2048-package/README-ch.md) |
+<a href="https://yaozi.raricy.com/?example=network-questionnaire"><img width="49%" src="demonstration/assets/bitcoin.png" alt="BTC/USDT 行情卡片，显示 24 小时最高价、最低价和成交额。"></a> <a href="https://yaozi.raricy.com/?example=games"><img width="49%" src="demonstration/assets/2048.png" alt="2048 棋盘、分数和方向按钮。"></a>
+
+- **[比特币插件](https://yaozi.raricy.com/?example=network-questionnaire)**　`<bitcoin>` 通过宿主提供的 WebSocket 连接实时更新 BTC/USDT 行情。[插件源码](https://github.com/yao1145/ReactiveMD-Demo/blob/main/plugin/bitcoin/README-ch.md)
+- **[2048 插件](https://yaozi.raricy.com/?example=games)**　`<game-2048>` 管理游戏状态，支持键盘和触控操作。[插件源码](examples/game-2048-package/README-ch.md)
 
 ## Portable · 数据导入与文档导出
 
@@ -116,47 +157,9 @@ ReactiveMD 编译长篇小说和课程笔记的耗时中位数分别为 **4.79 m
 
 在 273,631 个字符的长篇小说中间连续替换 50 次单个字符，复用编译会话使累计编译耗时从 **256.18 ms** 降至 **56.77 ms**，减少 **77.8%**。单次编译 P95 从 8.51 ms 降至 **1.47 ms**。
 
-[![上图对比完整编译和增量编译的累计耗时。下图按输出类型展示六条路径的单次耗时分布，横轴为对数刻度，白线表示 P95。](demonstration/assets/editing-ch.png)](docs/development/performance-overview-ch.md#单字符连续编辑)
+[![上图对比完整编译和增量编译的累计耗时。下图按输出类型展示六条路径的单次耗时分布，横轴为对数刻度，深色竖线表示 P95。](demonstration/assets/editing-ch.png)](docs/development/performance-overview-ch.md#单字符连续编辑)
 
 **浏览器调度**　ReactiveMD 支持通过 Web Worker 异步编译。在 Edge 中，单独测试 Worker 调度时，帧间隔 P95 为 16.8 ms。在包含受控文本框和预览区的 React 测试页中，帧间隔 P95 为 216.7 ms，50 次输入只产生了一次最终预览更新。[测试方法与完整结果](docs/development/performance-overview-ch.md#本机对比)
-
-## 快速开始
-
-### 在线编辑器
-
-[Playground](https://yaozi.raricy.com/) 集成了源码编辑、实时预览和文档导出功能。可直接粘贴上方的波形示例，也可打开[示例课件](https://yaozi.raricy.com/?example=classroom)体验交互效果。
-
-### 命令行
-
-以下命令使用 Node.js 22.12 或更高版本，将前面的波形示例从 `wave.reactive.md` 导出为 `wave.html`。
-
-```sh
-npm install reactive-md@0.12.1
-npx reactive-md build wave.reactive.md -o wave.html
-```
-
-命令行工具默认生成交互式 HTML 文件。添加 `--mode static` 可导出静态快照。[导出指南](docs/integration/shareable-export-ch.md)
-
-### React 19
-
-在 React 19 项目中安装 `reactive-md`。
-
-```sh
-npm install reactive-md
-```
-
-`LocalReactiveDocument` 通过 `source` 属性接收 Markdown 源码，负责文档的编译与渲染。
-
-```tsx
-import { LocalReactiveDocument } from 'reactive-md/react'
-import 'reactive-md/styles.css'
-
-export function Article({ source }: { source: string }) {
-  return <LocalReactiveDocument source={source} />
-}
-```
-
-[React 接入](docs/integration/local-integration-ch.md) · [源码编辑器](docs/integration/editor-ch.md) · [编译器](docs/integration/compiler-ch.md)
 
 ## 项目生态
 

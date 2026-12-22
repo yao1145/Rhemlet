@@ -134,20 +134,18 @@ if (changelogEn.length === 0 || changelogZh.length === 0) {
   if (changelogEn[0].version === packageInfo.version && changelogZh[0].version === packageInfo.version) {
     pass(`changelogs start at package version ${packageInfo.version}.`);
   }
-  const latest = changelogEn.find((entry) => !entry.unreleased);
-  if (!latest) {
+  if (!changelogEn.some((entry) => !entry.unreleased)) {
     fail('CHANGELOG.md must record at least one released version.');
+  }
+}
+
+for (const readme of ['README.md', 'README-en.md', 'README-ch.md']) {
+  const text = await read(readme);
+  const installs = text.match(/^npm install reactive-md\b.*$/gm) ?? [];
+  if (installs.length === 0 || installs.some((line) => line !== 'npm install reactive-md')) {
+    fail(`${readme} must use "npm install reactive-md" without a version suffix.`);
   } else {
-    for (const readme of ['README.md', 'README-en.md', 'README-ch.md']) {
-      const text = await read(readme);
-      const install = /npm install reactive-md@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/.exec(text);
-      if (!install) {
-        fail(`${readme} does not contain an "npm install reactive-md@<version>" line.`);
-      } else if (install[1] !== latest.version) {
-        fail(`${readme} installs reactive-md@${install[1]}, but the latest released changelog entry is ${latest.version}.`);
-      }
-    }
-    if (latest.version !== undefined) pass(`README install version matches the latest released entry ${latest.version}.`);
+    pass(`${readme} installs the default npm version of reactive-md.`);
   }
 }
 

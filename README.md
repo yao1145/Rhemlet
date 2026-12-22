@@ -13,7 +13,48 @@ ReactiveMD (RMD) extends Markdown with input controls, expressions and interacti
 
 https://github.com/user-attachments/assets/5624cdd9-ddaf-4c3b-a132-f22d32fdfb2a
 
-**[Try it in your browser →](https://yaozi.raricy.com/)**　·　[Download the original (1080p, 60 fps)](https://github.com/yao1145/ReactiveMD/raw/refs/heads/main/demonstration/ReactiveMD-Resonance-EN.mp4)
+**[Try it in your browser →](https://yaozi.raricy.com/)** · [Download the original (1080p, 60 fps)](https://github.com/yao1145/ReactiveMD/raw/refs/heads/main/demonstration/ReactiveMD-Resonance-EN.mp4)
+
+## Quick Start
+
+### Playground
+
+Open the [interactive lesson](https://yaozi.raricy.com/?example=classroom) in the Playground to edit the source, preview changes and export HTML.
+
+### CLI
+
+Save the [wave example](#human-friendly--markdown-syntax-and-expressions) as `wave.reactive.md`, then run these commands with Node.js 22.12 or later.
+
+```sh
+npm install reactive-md
+npx reactive-md build wave.reactive.md -o wave.html
+```
+
+The CLI generates an interactive HTML file by default. The `--mode static` option produces a static snapshot. [Export guide](docs/integration/shareable-export-en.md)
+
+<details>
+<summary><strong>React 19 integration</strong></summary>
+
+Install `reactive-md` in a React 19 project.
+
+```sh
+npm install reactive-md
+```
+
+`LocalReactiveDocument` accepts Markdown source through its `source` prop and manages compilation and rendering.
+
+```tsx
+import { LocalReactiveDocument } from 'reactive-md/react'
+import 'reactive-md/styles.css'
+
+export function Article({ source }: { source: string }) {
+  return <LocalReactiveDocument source={source} />
+}
+```
+
+[React integration](docs/integration/local-integration-en.md) · [Source editor](docs/integration/editor-en.md) · [Compiler](docs/integration/compiler-en.md)
+
+</details>
 
 ## Human-friendly · Markdown syntax and expressions
 
@@ -77,16 +118,16 @@ A typed dataset can supply multiple charts, tables and summary values. In the tr
 
 ReactiveMD supports custom themes for typography, colors, spacing and component styles. Once the host registers a theme, authors can select it at the top of a document with a declaration such as `<theme name="sci-fi">`. [Theme protocol](docs/reference/theme-protocol-en.md) · [Sci-Fi demo](https://yaozi.raricy.com/?example=sci-fi-theme) · [Theme source](examples/sci-fi-theme/README.md)
 
-[![Orbital outpost planner with the Sci-Fi theme, crew slider and annual billing switch](demonstration/assets/sci-fi.png)](https://yaozi.raricy.com/?example=sci-fi-theme)
+[![Increasing the crew size updates the supply route and costs. The Billing tab shows savings when annual billing is enabled.](demonstration/assets/sci-fi.gif)](https://yaozi.raricy.com/?example=sci-fi-theme)
 
 ### Custom component plugins
 
 ReactiveMD supports custom component plugins that add new tags to Markdown. Developers declare properties and bindings in a manifest and implement the component in React. Once the host registers the plugin, authors can use its tags alongside built-in components. [Plugin development guide](docs/integration/component-development-en.md)
 
-| [Bitcoin plugin](https://yaozi.raricy.com/?example=network-questionnaire) | [2048 plugin](https://yaozi.raricy.com/?example=games) |
-| --- | --- |
-| ![BTC/USDT quote card with 24-hour high, low and turnover](demonstration/assets/bitcoin.png) | ![2048 board with score and directional controls](demonstration/assets/2048.png) |
-| `<bitcoin>` streams BTC/USDT quotes over a WebSocket connection provided by the host. [Plugin source](https://github.com/yao1145/ReactiveMD-Demo/tree/main/plugin/bitcoin) | `<game-2048>` maintains game state and handles keyboard and touch input. [Plugin source](examples/game-2048-package/README.md) |
+<a href="https://yaozi.raricy.com/?example=network-questionnaire"><img width="49%" src="demonstration/assets/bitcoin.png" alt="BTC/USDT quote card with 24-hour high, low and turnover"></a> <a href="https://yaozi.raricy.com/?example=games"><img width="49%" src="demonstration/assets/2048.png" alt="2048 board with score and directional controls"></a>
+
+- **[Bitcoin plugin](https://yaozi.raricy.com/?example=network-questionnaire)** — `<bitcoin>` streams BTC/USDT quotes over a WebSocket connection provided by the host. [Plugin source](https://github.com/yao1145/ReactiveMD-Demo/tree/main/plugin/bitcoin)
+- **[2048 plugin](https://yaozi.raricy.com/?example=games)** — `<game-2048>` maintains game state and handles keyboard and touch input. [Plugin source](examples/game-2048-package/README.md)
 
 ## Portable · Data import and document export
 
@@ -116,47 +157,9 @@ ReactiveMD compiled the novel in **4.79 ms** and the study notes in **20.61 ms**
 
 Across 50 single-character replacements in the middle of a 273,631-character novel, reusing a compile session reduced total compile time by **77.8%**, from **256.18 ms** to **56.77 ms**. Per-edit P95 fell from 8.51 ms to **1.47 ms**.
 
-[![Cumulative full and incremental compile times over 50 edits, followed by per-edit latency distributions for six paths on a log scale. White markers show P95.](demonstration/assets/editing.png)](docs/development/performance-overview-en.md#single-character-edits)
+[![Cumulative full and incremental compile times over 50 edits, followed by per-edit latency distributions for six paths on a log scale. Dark vertical lines show P95.](demonstration/assets/editing.png)](docs/development/performance-overview-en.md#single-character-edits)
 
 **Browser scheduling.** ReactiveMD can compile asynchronously in a Web Worker. In Edge, the P95 frame interval was 16.8 ms in the isolated Worker test and 216.7 ms in the React test page with a controlled textarea and preview. The latter delivered one final preview for 50 inputs. [Test setup, results and limitations](docs/development/performance-overview-en.md#local-comparison)
-
-## Quick Start
-
-### Playground
-
-The [online Playground](https://yaozi.raricy.com/) includes a source editor, live preview and export tools. Paste the wave example above into the editor or open a [sample document](https://yaozi.raricy.com/?example=classroom).
-
-### CLI
-
-The following commands export the wave example saved as `wave.reactive.md`. The CLI requires Node.js 22.12 or later.
-
-```sh
-npm install reactive-md@0.12.1
-npx reactive-md build wave.reactive.md -o wave.html
-```
-
-The CLI generates an interactive HTML file by default. The `--mode static` option produces a static snapshot. [Export guide](docs/integration/shareable-export-en.md)
-
-### React 19
-
-Install `reactive-md` in a React 19 project.
-
-```sh
-npm install reactive-md
-```
-
-`LocalReactiveDocument` accepts Markdown source through its `source` prop and manages compilation and rendering.
-
-```tsx
-import { LocalReactiveDocument } from 'reactive-md/react'
-import 'reactive-md/styles.css'
-
-export function Article({ source }: { source: string }) {
-  return <LocalReactiveDocument source={source} />
-}
-```
-
-[React integration](docs/integration/local-integration-en.md) · [Source editor](docs/integration/editor-en.md) · [Compiler](docs/integration/compiler-en.md)
 
 ## Ecosystem
 
