@@ -1,6 +1,11 @@
 # ReactiveMD
 
-[简体中文](README-ch.md) · [Playground](https://yaozi.raricy.com/) · [Examples](examples/local/README.md) · [Docs](docs/README.md) · [npm](https://www.npmjs.com/package/reactive-md)
+[![npm version](https://img.shields.io/npm/v/reactive-md?logo=npm&logoColor=white&color=cb3837)](https://www.npmjs.com/package/reactive-md)
+[![MIT license](https://img.shields.io/github/license/yao1145/ReactiveMD?color=168579)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/yao1145/ReactiveMD/ci.yml?branch=main&label=CI)](https://github.com/yao1145/ReactiveMD/actions/workflows/ci.yml)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[简体中文](README-ch.md) · [Playground](https://yaozi.raricy.com/) · [Examples](examples/local/README.md) · [Docs](docs/README.md) · [Quick Start](#quick-start)
 
 **Interactive Markdown documents that run on the reader's device.**
 
@@ -93,7 +98,21 @@ The [Playground](https://yaozi.raricy.com/) imports CSV files and JSON arrays of
 | [PDF (preview)](docs/integration/pdf-export-en.md) | A printable snapshot of the document at the selected parameter values. |
 | Markdown source | An editable `.md` file for collaboration and version control. |
 
-### Command-line export
+## Performance Overview
+
+Compiler V3 compiled a 273,631-character document in **35.2 ms** in a fresh Node.js process. Subsequent edits took **3.3 ms** at the median. In Chromium, the same document reached its first DOM update in **114 ms** with progressive rendering enabled.
+
+[![Compiler V3 benchmarks for three documents. Cold compilation took 35.2–186.0 ms, median edits 3.3–24.3 ms and median time to first DOM 114.0–280.3 ms.](demonstration/assets/performance.png)](docs/development/performance-overview-en.md)
+
+The component-heavy document recorded **31.1 ms** median first interaction latency. P50 values cover seven samples per document on Rocky Linux, measured at commit [`624f716`](https://github.com/yao1145/ReactiveMD/commit/624f716). [Methodology and full results](docs/development/performance-overview-en.md) · [Benchmark data](benchmarks/performance-real-long-docs-2026-12-22.json)
+
+## Quick Start
+
+### Playground
+
+The [online Playground](https://yaozi.raricy.com/) includes a source editor, live preview and export tools. Paste the wave example above into the editor or open a [sample document](https://yaozi.raricy.com/?example=classroom).
+
+### CLI
 
 The following commands export the wave example saved as `wave.reactive.md`. The CLI requires Node.js 22.12 or later.
 
@@ -104,8 +123,13 @@ npx reactive-md build wave.reactive.md -o wave.html
 
 The CLI generates an interactive HTML file by default. The `--mode static` option produces a static snapshot. [Export guide](docs/integration/shareable-export-en.md)
 
-<details>
-<summary><strong>React 19 integration</strong></summary>
+### React 19
+
+Install `reactive-md` in a React 19 project.
+
+```sh
+npm install reactive-md
+```
 
 `LocalReactiveDocument` accepts Markdown source through its `source` prop and manages compilation and rendering.
 
@@ -120,13 +144,19 @@ export function Article({ source }: { source: string }) {
 
 [React integration](docs/integration/local-integration-en.md) · [Source editor](docs/integration/editor-en.md) · [Compiler](docs/integration/compiler-en.md)
 
-</details>
+## Ecosystem
 
----
+| Project | Role | Entry point |
+| --- | --- | --- |
+| [ReactiveMD](https://github.com/yao1145/ReactiveMD) | Markdown compiler, runtime, React renderer and export tools | [`reactive-md`](https://www.npmjs.com/package/reactive-md) |
+| [ReactiveMD Editor](https://github.com/yao1145/ReactiveMD-Editor) | CodeMirror 6 editor with highlighting, completion and diagnostics | [`reactive-md-editor`](https://www.npmjs.com/package/reactive-md-editor) |
+| [ReactiveMD Playground](https://github.com/yao1145/ReactiveMD-Demo) | Browser-based editor, example library and live preview | [Open Playground](https://yaozi.raricy.com/) |
+
+## Documentation
 
 [First document](docs/guides/local-guide-en.md) · [Syntax](docs/reference/local-interaction-syntax-en.md) · [Performance](docs/development/performance-overview-en.md) · [Compatibility](docs/compatibility/compatibility-en.md) · [0.12.1 release notes](docs/releases/release-0.12.1-en.md)
 
-This repository contains the language engine. The [editor](https://github.com/yao1145/ReactiveMD-Editor) and [Playground](https://github.com/yao1145/ReactiveMD-Demo) live in separate repositories.
+### Contributing and license
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 

@@ -1,6 +1,11 @@
 # ReactiveMD
 
-[English](README.md) · [在线体验](https://yaozi.raricy.com/) · [示例集](examples/local/README-ch.md) · [文档](docs/README-ch.md) · [npm](https://www.npmjs.com/package/reactive-md)
+[![npm version](https://img.shields.io/npm/v/reactive-md?logo=npm&logoColor=white&color=cb3837)](https://www.npmjs.com/package/reactive-md)
+[![MIT license](https://img.shields.io/github/license/yao1145/ReactiveMD?color=168579)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/yao1145/ReactiveMD/ci.yml?branch=main&label=CI)](https://github.com/yao1145/ReactiveMD/actions/workflows/ci.yml)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+[English](README.md) · [在线体验](https://yaozi.raricy.com/) · [示例集](examples/local/README-ch.md) · [文档](docs/README-ch.md) · [快速开始](#快速开始)
 
 **在读者设备上运行的交互式 Markdown 文档。**
 
@@ -93,7 +98,21 @@ ReactiveMD 支持通过组件插件定义新的 Markdown 标签。开发者在�
 | [PDF（预览版）](docs/integration/pdf-export-ch.md) | 按选定的参数值生成静态文档，适合打印和归档。 |
 | Markdown 源文档 | 可编辑的 `.md` 文件，适合协作编辑和版本管理。 |
 
-### 命令行导出
+## 性能概览
+
+在新启动的 Node.js 进程中，Compiler V3 编译一份 273,631 个字符的长文档耗时 **35.2 ms**，后续增量编辑耗时中位数为 **3.3 ms**。启用渐进渲染后，Chromium 首次更新这份文档的 DOM 耗时中位数为 **114 ms**。
+
+[![三份文档的 Compiler V3 实测结果。冷编译耗时 35.2 至 186.0 ms，增量编辑中位数 3.3 至 24.3 ms，首屏 DOM 耗时中位数 114.0 至 280.3 ms。](demonstration/assets/performance-ch.png)](docs/development/performance-overview-ch.md)
+
+多组件文档的首次交互延迟中位数为 **31.1 ms**。测试在 Rocky Linux 上运行，基于提交 [`624f716`](https://github.com/yao1145/ReactiveMD/commit/624f716)，每份文档的 P50 取 7 次测量的中位数。[测试方法与完整结果](docs/development/performance-overview-ch.md) · [基准数据](benchmarks/performance-real-long-docs-2026-12-22.json)
+
+## 快速开始
+
+### 在线编辑器
+
+[Playground](https://yaozi.raricy.com/) 集成了源码编辑、实时预览和文档导出功能。可直接粘贴上方的波形示例，也可打开[示例课件](https://yaozi.raricy.com/?example=classroom)体验交互效果。
+
+### 命令行
 
 以下命令使用 Node.js 22.12 或更高版本，将前面的波形示例从 `wave.reactive.md` 导出为 `wave.html`。
 
@@ -104,8 +123,13 @@ npx reactive-md build wave.reactive.md -o wave.html
 
 命令行工具默认生成交互式 HTML 文件。添加 `--mode static` 可导出静态快照。[导出指南](docs/integration/shareable-export-ch.md)
 
-<details>
-<summary><strong>React 19 集成</strong></summary>
+### React 19
+
+在 React 19 项目中安装 `reactive-md`。
+
+```sh
+npm install reactive-md
+```
 
 `LocalReactiveDocument` 通过 `source` 属性接收 Markdown 源码，负责文档的编译与渲染。
 
@@ -120,13 +144,19 @@ export function Article({ source }: { source: string }) {
 
 [React 接入](docs/integration/local-integration-ch.md) · [源码编辑器](docs/integration/editor-ch.md) · [编译器](docs/integration/compiler-ch.md)
 
-</details>
+## 项目生态
 
----
+| 项目 | 功能 | 使用入口 |
+| --- | --- | --- |
+| [ReactiveMD](https://github.com/yao1145/ReactiveMD) | Markdown 编译器、运行时、React 渲染器与导出工具 | [`reactive-md`](https://www.npmjs.com/package/reactive-md) |
+| [ReactiveMD Editor](https://github.com/yao1145/ReactiveMD-Editor) | 基于 CodeMirror 6 的编辑器，提供语法高亮、补全和诊断 | [`reactive-md-editor`](https://www.npmjs.com/package/reactive-md-editor) |
+| [ReactiveMD Playground](https://github.com/yao1145/ReactiveMD-Demo) | 在线编辑、示例库与实时预览 | [打开在线编辑器](https://yaozi.raricy.com/) |
+
+## 文档
 
 [写第一篇文档](docs/guides/local-guide-ch.md) · [语法速查](docs/reference/local-interaction-syntax-ch.md) · [性能实测](docs/development/performance-overview-ch.md) · [版本兼容性](docs/compatibility/compatibility-ch.md) · [0.12.1 发布说明](docs/releases/release-0.12.1-ch.md)
 
-本仓库维护语言引擎。[编辑器](https://github.com/yao1145/ReactiveMD-Editor)和[在线演示站](https://github.com/yao1145/ReactiveMD-Demo)各有独立仓库。
+### 贡献与许可
 
 [参与贡献](CONTRIBUTING-ch.md) · [安全策略](SECURITY-ch.md) · [更新日志](CHANGELOG-ch.md) · [MIT 许可证](LICENSE)
 
