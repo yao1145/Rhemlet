@@ -4,15 +4,15 @@
 
 **在读者设备上运行的交互式 Markdown 文档。**
 
-ReactiveMD（RMD）让一篇普通的 Markdown 文档变成一个小应用。作者在文中用标签和表达式为输入控件命名，把它们接到实时计算、图表、表格、流程图、测验和函数曲线上。读者打开文档就能交互，无需注册账号、搭建服务器或运行构建命令。写完后，导出一个 HTML 文件，离线也能用。
+ReactiveMD（RMD）为 Markdown 增加了输入控件、表达式和交互组件。作者可以在同一份文档中编写正文、定义计算规则、绘制图表和流程图，或嵌入测验。交互逻辑在读者的浏览器中运行。文档可导出为单个 HTML 文件，读者无需注册账号、部署服务或执行构建即可离线使用。
 
 https://github.com/user-attachments/assets/4c66e777-670a-467e-9e00-bf6b8dd79209
 
 **[打开在线编辑器 →](https://yaozi.raricy.com/)**　·　[下载原版（1080p，60 fps）](https://github.com/yao1145/ReactiveMD/raw/refs/heads/main/demonstration/ReactiveMD-Resonance.mp4)
 
-## Human-friendly · 像写 Markdown 一样写交互
+## Human-friendly · Markdown 语法与表达式
 
-“两秒钟能装下几个波？”写下这个问题，给频率加一个滑块，再把答案写进正文。标题、粗体和 LaTeX 公式都沿用熟悉的写法。
+RMD 用 HTML 风格的标签声明组件，用双花括号在正文中嵌入表达式。下面的示例用同一个频率参数计算周期数并绘制正弦曲线。
 
 ```markdown
 # 波形实验室
@@ -26,88 +26,88 @@ $$ y = \sin(2\pi f x) $$
 </plot>
 ```
 
-读懂这三处语法，就能改写上面的例子。
+- **参数绑定**　`bind="f"` 将滑块的当前值绑定到参数 `f`。
+- **表达式**　`{{ f }}` 显示参数值，`{{ f * 2 }}` 计算两秒内的周期数。
+- **函数绘图**　`<plot>` 读取 `$$` 之间的 LaTeX 公式，在 `min` 和 `max` 指定的区间内绘制曲线。
 
-- `<slider bind="f" …>` 放入一个滑块，用 `f` 表示它的当前值。
-- `{{ f }}` 把当前值写进正文。双花括号里也能写算式，比如用 `{{ f * 2 }}` 计算两秒内的周期数。
-- `<plot>…</plot>` 把 `$$` 包住的 LaTeX 公式画成曲线。公式里的 `f` 和正文里的 `f` 取自同一个滑块。
+## Reactive · 参数联动与交互视图
 
-## Reactive · 拖动、悬停、点选
-
-把上面的例子粘进[在线编辑器](https://yaozi.raricy.com/)，把频率从 **2 Hz** 调到 **3 Hz**。正文里的周期数从 **4** 变成 **6**。再数数图里的波峰。
+输入值变化时，ReactiveMD 会重新计算依赖该值的表达式，并更新相关视图。例如，频率从 2 Hz 调至 3 Hz 时，正文中的周期数从 4 变为 6，曲线同步更新。
 
 [![左边是 Markdown 源码，右边是实时预览。频率从 1 Hz 升到 5 Hz，正文和曲线显示的周期数从 2 增至 10。](demonstration/assets/wave.gif)](https://yaozi.raricy.com/)
 
-### Timeline · 哪些任务可以同时做？
+### 交互式时间轴
 
-把鼠标移到任务条上，或按 Tab 键逐项查看备注。整理参考资料要用 15 分钟，刚好可以穿插在撰写主体的 25 分钟里。[查看 45 分钟工作计划](examples/local/zh/planning.reactive.md)
+`<timeline>` 将 Markdown 表格渲染为时间轴。每个任务条的位置和长度分别表示开始时间和持续时长。鼠标悬停或键盘聚焦时，时间轴会显示对应的任务备注。[时间轴示例](examples/local/zh/planning.reactive.md)
 
 ![依次选中四项任务，时间轴下方显示对应备注，撰写主体和整理参考资料的时段重叠。](demonstration/assets/timeline.gif)
 
-### Diagram · 报价是怎么算出来的？
+### 交互式流程图
 
-把人数从 4 调到 8，再依次点选「输入」「计算」「显示」。沿着箭头就能看到人数如何乘上单价 80，得到总价 640。[查看交互流程图源码](examples/local/showcase/zh/flow.reactive.md)
+`<diagram>` 支持动态节点标签和节点选择。标签可以显示输入值和计算结果。选中节点后，组件会更新绑定的参数，文档可据此显示对应的说明。[流程图示例](examples/local/showcase/zh/flow.reactive.md)
 
 ![人数变化时三个节点同步更新，点击计算节点可查看 8 × 80 的计算过程。](demonstration/assets/diagram.gif)
 
-## Extensive · 课堂、AI 对话与数据报告
+## Extensive · 内置组件与扩展能力
 
-### 课堂教学 · 八条正弦波能拼出方波吗？
+### 交互式课件
 
-让学生先猜一猜，增加谐波能不能消除跳跃点附近的尖峰。再把保留项数从 1 调到 8，移动观察点，比较曲线在平坦处和跳跃点附近的变化。最后用随堂题检验自己的判断。[打开傅里叶级数课件源码](examples/local/scenarios/classroom-zh.reactive.md)
+公式、函数图像和测验可以组合在同一份课件中。傅里叶级数示例将方波与级数部分和绘制在同一坐标系中，两个滑块分别控制保留项数和求值位置。[傅里叶级数示例](examples/local/scenarios/classroom-zh.reactive.md)
 
 ![从 1 项增加到 8 项，橙色的傅里叶部分和逐渐逼近蓝色方波，移动观察点可读出对应的值。](demonstration/assets/fourier.gif)
 
-### AI 输出 · 让读者直接改答案里的假设
+### AI 输出的流式渲染
 
-> 每人 100 美元，帮我估算活动费用。用 ReactiveMD 写一份报价，让我能把人数从 1 调到 20。
-
-下面的演示用模拟数据分段送入模型回复，ReactiveMD 边接收边显示。报价生成后，把人数从 8 改成 12，总价就从 800 美元变成 1,200 美元。这个过程在浏览器里完成，无需再次请求模型。[用模拟输出试流式预览](examples/integration/streaming/main.js) · [接入聊天会话](examples/integration/chat-session/index.mjs)
+聊天应用可以在模型生成 RMD 的过程中逐步预览文档。生成完成后，控件和计算逻辑在浏览器中运行。下图模拟报价单的流式生成过程，调整人数即可在本地重新计算总价，无需再次调用模型。[流式渲染示例](examples/integration/streaming/main.js) · [聊天会话集成](examples/integration/chat-session/index.mjs)
 
 ![模拟流式生成活动报价，人数从 8 调到 12，总价从 800 美元变为 1,200 美元。](demonstration/assets/quote.gif)
 
-### 数据报告 · 社交媒体带来的访问量什么时候超过了搜索？
+### 数据分析与可视化
 
-把滑块从 3 月拖到 12 月。看左侧面积图，7 月的社交媒体访问量超过了搜索。再看右侧环形图，截至 7 月，累计访问量也反超了吗？两张图共用同一份模拟数据，覆盖 12 个月、3 个流量来源。[查看网站流量报告源码](examples/local/recipes/traffic.reactive.md)
+同一份带类型声明的数据集可以为多个图表、表格和汇总指标提供数据。网站流量报告包含 12 个月、3 个来源的模拟数据。调整统计区间时，面积图、环形图和访问总量同步更新。[流量报告示例](examples/local/recipes/traffic.reactive.md) · [预算计算示例](examples/local/minimal-budget.reactive.md)
 
 ![统计区间从第一季度扩展到全年，面积图显示三种来源的月度变化，环形图显示累计占比。](demonstration/assets/report.gif)
 
-### 更多玩法
+### 自定义主题
 
-**[Sci-Fi 科幻主题](https://yaozi.raricy.com/?example=sci-fi-theme)** · 在轨道站控制台上调整乘员人数，观察每月开支和负载等级的变化。[查看主题源码](examples/sci-fi-theme/README-ch.md)
+ReactiveMD 支持自定义主题，可统一设置字体、颜色、间距和组件样式。宿主应用注册主题后，作者可以在文档开头用 `<theme name="sci-fi">` 这样的声明选择主题。[主题协议](docs/reference/theme-protocol-ch.md) · [Sci-Fi 主题演示](https://yaozi.raricy.com/?example=sci-fi-theme) · [主题源码](examples/sci-fi-theme/README-ch.md)
 
 [![科幻主题的轨道站控制台，包含乘员人数滑块和年度计费开关。](demonstration/assets/sci-fi.png)](https://yaozi.raricy.com/?example=sci-fi-theme)
+
+### 自定义组件插件
+
+ReactiveMD 支持通过组件插件定义新的 Markdown 标签。开发者在组件清单中声明属性和参数绑定，用 React 实现渲染与交互。宿主应用注册插件后，作者就能像使用内置组件一样在文档中使用这些标签。[组件插件开发指南](docs/integration/component-development-ch.md)
 
 | [比特币插件](https://yaozi.raricy.com/?example=network-questionnaire) | [2048 插件](https://yaozi.raricy.com/?example=games) |
 | --- | --- |
 | ![BTC/USDT 行情卡片，显示 24 小时最高价、最低价和成交额。](demonstration/assets/bitcoin.png) | ![2048 棋盘、分数和方向按钮。](demonstration/assets/2048.png) |
-| `<bitcoin>` 通过宿主提供的 WebSocket 连接实时更新 BTC/USDT 行情。[插件源码](https://github.com/yao1145/ReactiveMD-Demo/blob/main/plugin/bitcoin/README-ch.md) | 点击 `<game-2048>` 棋盘，用方向键或滑动手势合并相同数字。[插件源码](examples/game-2048-package/README-ch.md) |
+| `<bitcoin>` 通过宿主提供的 WebSocket 连接实时更新 BTC/USDT 行情。[插件源码](https://github.com/yao1145/ReactiveMD-Demo/blob/main/plugin/bitcoin/README-ch.md) | `<game-2048>` 管理游戏状态，支持键盘和触控操作。[插件源码](examples/game-2048-package/README-ch.md) |
 
-[试算活动预算](examples/local/minimal-budget.reactive.md) · [编写自己的组件](docs/integration/component-development-ch.md)
+## Portable · 数据导入与文档导出
 
-## Portable · 从导入数据到分享文档
+[在线编辑器](https://yaozi.raricy.com/)支持导入 CSV 文件和 JSON 对象数组。导入的数据以可编辑的快照保存在文档中，计算和图表可以脱离原始文件运行。
 
-在[在线编辑器](https://yaozi.raricy.com/)中导入 **CSV 文件**或由对象数组组成的 **JSON 文件**，数据会以可编辑的快照写入文档。加上图表、选好统计区间，就可以按用途导出。
-
-| 导出格式 | 适合这样用 |
+| 导出格式 | 内容与用途 |
 | --- | --- |
-| 交互式 HTML | 把一个文件发给读者，离线打开也能拖动滑块，探索数据。 |
-| [PDF（预览版）](docs/integration/pdf-export-ch.md) | 把选定参数下的数值和图表固定下来，方便打印或归档。 |
-| Markdown 源文档 | 下载可编辑的 `.md` 文件，交给同事修改公式，或用 Git 管理版本。 |
+| 交互式 HTML | 单个文件包含文档内容、样式和运行时，支持离线交互。 |
+| [PDF（预览版）](docs/integration/pdf-export-ch.md) | 按选定的参数值生成静态文档，适合打印和归档。 |
+| Markdown 源文档 | 可编辑的 `.md` 文件，适合协作编辑和版本管理。 |
 
-习惯用命令行的话，把开头的波形示例保存为 `wave.reactive.md`，用 Node.js 22.12 或更高版本运行下面两条命令。
+### 命令行导出
+
+以下命令使用 Node.js 22.12 或更高版本，将前面的波形示例从 `wave.reactive.md` 导出为 `wave.html`。
 
 ```sh
 npm install reactive-md@0.12.1
 npx reactive-md build wave.reactive.md -o wave.html
 ```
 
-用浏览器打开 `wave.html` 就能试。需要固定画面时，在构建命令末尾加上 `--mode static`。[导出指南](docs/integration/shareable-export-ch.md)
+命令行工具默认生成交互式 HTML 文件。添加 `--mode static` 可导出静态快照。[导出指南](docs/integration/shareable-export-ch.md)
 
 <details>
-<summary><strong>在 React 19 中嵌入同一篇文档</strong></summary>
+<summary><strong>React 19 集成</strong></summary>
 
-把 Markdown 字符串传给 `source`。
+`LocalReactiveDocument` 通过 `source` 属性接收 Markdown 源码，负责文档的编译与渲染。
 
 ```tsx
 import { LocalReactiveDocument } from 'reactive-md/react'

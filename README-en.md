@@ -4,15 +4,15 @@
 
 **Interactive Markdown documents that run on the reader's device.**
 
-ReactiveMD (RMD) turns ordinary Markdown into a small application with named inputs, live calculations, charts, tables, diagrams, quizzes and formula-driven plots. Authors write tags and expressions in the document. Readers can interact with it on their own device, with no server, account or build step. Export the finished document as a single HTML file that still works offline.
+ReactiveMD (RMD) extends Markdown with input controls, expressions and interactive components. A single document can combine prose, calculations, charts, tables, diagrams and quizzes. Interactions run locally in the browser. Readers can open a self-contained HTML export offline without an account, a server or a build step.
 
 https://github.com/user-attachments/assets/5624cdd9-ddaf-4c3b-a132-f22d32fdfb2a
 
 **[Try it in your browser →](https://yaozi.raricy.com/)**　·　[Download the original (1080p, 60 fps)](https://github.com/yao1145/ReactiveMD/raw/refs/heads/main/demonstration/ReactiveMD-Resonance-EN.mp4)
 
-## Human-friendly · Start with a sentence
+## Human-friendly · Markdown syntax and expressions
 
-How many waves fit in two seconds? Write the question in Markdown, add a slider for frequency, and put the answer right in the sentence. Headings, bold text and LaTeX formulas work the way you’d expect.
+RMD uses HTML-style tags for components and double braces for expressions. In this example, a single frequency parameter drives both the cycle count in the text and the sine wave in the plot.
 
 ```markdown
 # Wave lab
@@ -26,88 +26,88 @@ $$ y = \sin(2\pi f x) $$
 </plot>
 ```
 
-Three pieces of syntax connect the sentence to the graph.
+- **Binding.** `bind="f"` assigns the slider’s current value to the parameter `f`.
+- **Expressions.** `{{ f }}` displays the value of `f`. `{{ f * 2 }}` calculates the number of cycles in two seconds.
+- **Formula plots.** `<plot>` renders a LaTeX equation enclosed in `$$` over the interval specified by `min` and `max`.
 
-- `<slider bind="f" …>` gives the reader a control and names its value `f`.
-- `{{ f }}` inserts the current value into prose. Write `{{ f * 2 }}` to show a calculation instead.
-- `<plot>…</plot>` draws a LaTeX equation between `$$` delimiters. The `f` in the equation follows the slider.
+## Reactive · Shared state and interactive views
 
-## Reactive · Drag, hover and click
-
-Paste the example into the [Playground](https://yaozi.raricy.com/) and move the slider from **2 Hz** to **3 Hz**. The sentence changes from **4** cycles to **6**. Now count the peaks.
+When an input changes, ReactiveMD recalculates dependent expressions and updates the views that use them. Changing the frequency from 2 Hz to 3 Hz updates the cycle count from 4 to 6 and redraws the curve.
 
 [![Markdown beside a live preview. As frequency rises from 1 to 5 Hz, the sentence and sine wave show 2 to 10 cycles.](demonstration/assets/wave.gif)](https://yaozi.raricy.com/)
 
-### Timeline · Which tasks can overlap?
+### Interactive timelines
 
-Hover over a task or focus it with Tab to read its notes. The reference list takes 15 minutes, but it fits entirely inside the drafting window. [Open the 45-minute plan](examples/local/planning.reactive.md)
+`<timeline>` renders a Markdown table as a schedule. Each bar shows a task’s start time and duration. Hovering over a task or focusing it with the keyboard reveals its notes. [Timeline example](examples/local/planning.reactive.md)
 
 ![Focusing each task reveals its notes below the timeline. Drafting and collecting references overlap.](demonstration/assets/timeline.gif)
 
-### Diagram · Where did that price come from?
+### Interactive diagrams
 
-Change the headcount from 4 to 8. Then select **Input**, **Compute** and **Display** to follow the calculation from 8 people to a total of $640. [Open the interactive diagram source](examples/local/showcase/flow.reactive.md)
+`<diagram>` supports dynamic node labels and selectable nodes. Labels can display input values and calculated results. Selecting a node updates a bound parameter that other parts of the document can use to display the corresponding explanation. [Diagram example](examples/local/showcase/flow.reactive.md)
 
 ![The three nodes update with the headcount. Selecting a node reveals how the estimate is calculated.](demonstration/assets/diagram.gif)
 
-## Extensive · Lessons, AI answers and data reports
+## Extensive · Built-in components and extensions
 
-### In the classroom · Can eight sine waves make a square wave?
+### Interactive courseware
 
-Ask students to predict whether adding harmonics will smooth out the spikes near a jump. Then have them move the slider from one term to eight, slide the probe along the curve and compare the flat sections with the jumps. A short quiz rounds out the lesson. [Open the Fourier lesson source](examples/local/scenarios/classroom.reactive.md)
+Mathematical notation, function plots and quizzes can share a single lesson. The Fourier series example compares a square wave with its partial sums. Two sliders control the number of terms and the point at which the sum is evaluated. [Fourier series example](examples/local/scenarios/classroom.reactive.md)
 
 ![The orange Fourier sum approaches the blue square wave as the term count rises from one to eight. Moving the probe updates the sum.](demonstration/assets/fourier.gif)
 
-### In an AI chat · Give the answer a slider
+### Streaming AI responses
 
-> The workshop costs $100 per person. Write a ReactiveMD estimate that lets me adjust attendance from 1 to 20 people.
-
-This demo simulates a model streaming a reply. ReactiveMD renders each part as it arrives. Once the estimate is ready, move the slider from 8 to 12 people. The total changes from $800 to $1,200 right in the browser, without another model call. [See a simulated stream](examples/integration/streaming/main.js) · [Integrate chat sessions](examples/integration/chat-session/index.mjs)
+Chat applications can preview RMD as a model generates it. Once generation finishes, embedded controls and calculations run locally. In this simulated stream, changing the participant count recalculates the estimate without another model request. [Streaming example](examples/integration/streaming/main.js) · [Chat integration](examples/integration/chat-session/index.mjs)
 
 ![A simulated streamed reply becomes a working estimate. Increasing attendance from 8 to 12 updates the total from $800 to $1,200.](demonstration/assets/quote.gif)
 
-### Data report · When did social traffic overtake search?
+### Data analysis and visualization
 
-Drag the slider from March to December. In July, social referrals pull ahead of search for the month. Does that put them ahead for the year so far? Compare the area chart with the donut. Both use the same 12 months of sample data. [Open the traffic report source](examples/local/recipes/traffic.reactive.md)
+A typed dataset can supply multiple charts, tables and summary values. In the traffic report, one date filter updates the monthly trends, the share of visits by source and the total visit count across 12 months of sample data. [Traffic report example](examples/local/recipes/traffic.reactive.md) · [Budget calculator](examples/local/minimal-budget.reactive.md)
 
 ![A slider expands the reporting period from 3 to 12 months. Monthly visits and traffic shares update for search, social and direct traffic.](demonstration/assets/report.gif)
 
-### More ways to use ReactiveMD
+### Custom themes
 
-**[Sci-Fi theme](https://yaozi.raricy.com/?example=sci-fi-theme)** · Plan an orbital outpost. Adjust the crew size and watch the monthly cost and crew load change on a gridded console. [Explore the theme](examples/sci-fi-theme/README.md)
+ReactiveMD supports custom themes for typography, colors, spacing and component styles. Once the host registers a theme, authors can select it at the top of a document with a declaration such as `<theme name="sci-fi">`. [Theme protocol](docs/reference/theme-protocol-en.md) · [Sci-Fi demo](https://yaozi.raricy.com/?example=sci-fi-theme) · [Theme source](examples/sci-fi-theme/README.md)
 
 [![Orbital outpost planner with the Sci-Fi theme, crew slider and annual billing switch](demonstration/assets/sci-fi.png)](https://yaozi.raricy.com/?example=sci-fi-theme)
+
+### Custom component plugins
+
+ReactiveMD supports custom component plugins that add new tags to Markdown. Developers declare properties and bindings in a manifest and implement the component in React. Once the host registers the plugin, authors can use its tags alongside built-in components. [Plugin development guide](docs/integration/component-development-en.md)
 
 | [Bitcoin plugin](https://yaozi.raricy.com/?example=network-questionnaire) | [2048 plugin](https://yaozi.raricy.com/?example=games) |
 | --- | --- |
 | ![BTC/USDT quote card with 24-hour high, low and turnover](demonstration/assets/bitcoin.png) | ![2048 board with score and directional controls](demonstration/assets/2048.png) |
-| `<bitcoin>` streams BTC/USDT quotes over a WebSocket connection provided by the host. [Plugin source](https://github.com/yao1145/ReactiveMD-Demo/tree/main/plugin/bitcoin) | Click the `<game-2048>` board and use the arrow keys or swipe to merge tiles. [Plugin source](examples/game-2048-package/README.md) |
+| `<bitcoin>` streams BTC/USDT quotes over a WebSocket connection provided by the host. [Plugin source](https://github.com/yao1145/ReactiveMD-Demo/tree/main/plugin/bitcoin) | `<game-2048>` maintains game state and handles keyboard and touch input. [Plugin source](examples/game-2048-package/README.md) |
 
-[Plan a workshop](examples/local/minimal-budget.reactive.md) · [Build your own component](docs/integration/component-development-en.md)
+## Portable · Data import and document export
 
-## Portable · From raw data to a shareable document
+The [Playground](https://yaozi.raricy.com/) imports CSV files and JSON arrays of records as editable datasets. The document stores a snapshot of the imported data, so calculations and charts can run independently of the original file.
 
-Import a **CSV** file or a **JSON** array of records in the [Playground](https://yaozi.raricy.com/). The data becomes an editable snapshot inside the document. Add a chart, set the reporting period and choose what to send.
-
-| Format | What the recipient can do |
+| Export format | Contents and use |
 | --- | --- |
-| Interactive HTML | Open one file offline and keep exploring the data with the slider. |
-| [PDF (preview)](docs/integration/pdf-export-en.md) | Print or archive the report with the selected values and charts. |
-| Markdown source | Download the editable `.md` file, revise the formulas and track changes in Git. |
+| Interactive HTML | A self-contained file with the document, styles and runtime for offline interaction. |
+| [PDF (preview)](docs/integration/pdf-export-en.md) | A printable snapshot of the document at the selected parameter values. |
+| Markdown source | An editable `.md` file for collaboration and version control. |
 
-For the command line, save the wave example as `wave.reactive.md` and use Node.js 22.12 or later.
+### Command-line export
+
+The following commands export the wave example saved as `wave.reactive.md`. The CLI requires Node.js 22.12 or later.
 
 ```sh
 npm install reactive-md@0.12.1
 npx reactive-md build wave.reactive.md -o wave.html
 ```
 
-Open `wave.html` in a browser. For a fixed snapshot, add `--mode static`. [Export guide](docs/integration/shareable-export-en.md)
+The CLI generates an interactive HTML file by default. The `--mode static` option produces a static snapshot. [Export guide](docs/integration/shareable-export-en.md)
 
 <details>
-<summary><strong>Embed the same document in React 19</strong></summary>
+<summary><strong>React 19 integration</strong></summary>
 
-Pass the Markdown string as `source`.
+`LocalReactiveDocument` accepts Markdown source through its `source` prop and manages compilation and rendering.
 
 ```tsx
 import { LocalReactiveDocument } from 'reactive-md/react'
