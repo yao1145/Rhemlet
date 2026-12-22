@@ -7,8 +7,8 @@
   },
   "editor": {
     "name": "reactive-md-editor",
-    "version": "0.5.0",
-    "enginePeer": "^0.12.0",
+    "version": "0.5.1",
+    "enginePeer": "^0.12.1",
     "repository": "ReactiveMD-Editor"
   },
   "previous": {
@@ -22,14 +22,14 @@
       "engine": {
         "package": "reactive-md",
         "version": "0.12.1",
-        "tarball": "vendor/reactive-md-0.12.1-942ba433f671.tgz",
-        "sha256": "942ba433f6719b66f1307ce9df742fea9dcd0d98223153ef192cb5bb48fb47d4"
+        "tarball": "vendor/reactive-md-0.12.1-2594b83a2d80.tgz",
+        "sha256": "2594b83a2d8067896fe7e4233eeb9be4f411ccca109dddec11934cf66235d893"
       },
       "editor": {
         "package": "reactive-md-editor",
-        "version": "0.5.0",
-        "tarball": "vendor/reactive-md-editor-0.5.0-608eecb80003.tgz",
-        "sha256": "608eecb80003680ca20a9770692f9538a5c4e0155c9ffc56b1987d8f8afd44a7"
+        "version": "0.5.1",
+        "tarball": "vendor/reactive-md-editor-0.5.1-b64e27e9c485.tgz",
+        "sha256": "b64e27e9c4855367168828b5dfafb789d9ca0ff6f97bbc9142901f2316024bdd"
       }
     }
   },
@@ -64,10 +64,10 @@
     }
   },
   "install": {
-    "command": "npm install reactive-md@0.12.1 reactive-md-editor@0.5.0 react@^19.0.0 react-dom@^19.0.0",
+    "command": "npm install reactive-md@0.12.1 reactive-md-editor@0.5.1 react@^19.0.0 react-dom@^19.0.0",
     "packages": {
       "reactive-md": "0.12.1",
-      "reactive-md-editor": "0.5.0",
+      "reactive-md-editor": "0.5.1",
       "react": "^19.0.0",
       "react-dom": "^19.0.0"
     },
