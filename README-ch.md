@@ -195,7 +195,7 @@ Reactive MD 需要 Node.js 22.12 或更新版本，包只提供 ESM 入口：
 npm install reactive-md
 ```
 
-0.12.1 稳定版使用 `latest` 渠道，配套编辑器为 `reactive-md-editor@0.5.0`（引擎 peer `^0.12.0`）。项目也可以固定版本。
+0.12.1 稳定版使用 `latest` 渠道，配套编辑器为 `reactive-md-editor@0.5.1`（引擎 peer `^0.12.1`）。项目也可以固定版本。
 
 ```sh
 npm install reactive-md
@@ -396,7 +396,7 @@ export function Article({ source }: { source: string }) {
 
 ## 用 React 编辑源码
 
-可复用的源码编辑器位于独立包 `reactive-md-editor`（`0.5.0`，要求 `reactive-md@^0.12.0` 引擎 peer），使用独立样式表，与引擎一起安装。0.7 中它以 `reactive-md/editor` 提供；自 0.8 起独立为单独的包。0.5.0 新增 `onInsertImage`、`onSelectionChange` 与 `createCompletionWorker` 钩子。组件是受控的，需要 React 19：
+可复用的源码编辑器位于独立包 `reactive-md-editor`（`0.5.1`，要求 `reactive-md@^0.12.1` 引擎 peer），使用独立样式表，与引擎一起安装。0.7 中它以 `reactive-md/editor` 提供；自 0.8 起独立为单独的包。0.5.0 新增 `onInsertImage`、`onSelectionChange` 与 `createCompletionWorker` 钩子；0.5.1 使用引擎 0.12.1 构建分析 Worker，编辑器 API 不变。组件是受控的，需要 React 19：
 
 ```tsx
 import { useState } from 'react';
@@ -453,7 +453,7 @@ benchmarks/    基准运行器与浓缩测量摘要
 
 - CI 使用 Node 24 运行引擎检查和预设脚手架验证。打包消费者检查覆盖静态 SSR。构建后运行 `node scripts/verify-shareable.mjs`，可用 Chromium 验证单文件水合并测量 standalone 体积。
 - 0.x 次版本可能包含破坏性变更。请保存原始 `.reactive.md` 源码，而不是运行时 AST 或内存状态。
-- `0.12.1` 是 `latest` 渠道的稳定版本；配套编辑器 `reactive-md-editor@0.5.0` 声明引擎 peer `^0.12.0`。安全修复可能随次版本发布。
+- `0.12.1` 是 `latest` 渠道的稳定版本；配套编辑器 `reactive-md-editor@0.5.1` 声明引擎 peer `^0.12.1`。安全修复可能随次版本发布。
 - 扩展 SDK 契约为 `0.7.0`。组件包、主题、Vite 适配器、离线构建和合规工具均使用公开入口。
 
 ## 贡献与安全

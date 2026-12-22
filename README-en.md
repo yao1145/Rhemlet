@@ -195,7 +195,7 @@ Reactive MD requires Node.js 22.12 or newer and ships only ESM entries:
 npm install reactive-md
 ```
 
-The 0.12.1 stable release uses the `latest` channel and pairs with `reactive-md-editor@0.5.0` (engine peer `^0.12.0`). Pin the version if your project requires it.
+The 0.12.1 stable release uses the `latest` channel and pairs with `reactive-md-editor@0.5.1` (engine peer `^0.12.1`). Pin the version if your project requires it.
 
 ```sh
 npm install reactive-md
@@ -394,7 +394,7 @@ Create the instance outside the React render function and load its CSS once per 
 
 ## Edit source with React
 
-The reusable source editor lives in the separate `reactive-md-editor` package (`0.5.0`, requiring the `reactive-md@^0.12.0` engine peer), with its own stylesheet. Install it alongside the engine. In 0.7 it shipped as `reactive-md/editor`; it has been a separate package since 0.8. Version 0.5.0 adds `onInsertImage`, `onSelectionChange` and `createCompletionWorker` hooks. The component is controlled and requires React 19:
+The reusable source editor lives in the separate `reactive-md-editor` package (`0.5.1`, requiring the `reactive-md@^0.12.1` engine peer), with its own stylesheet. Install it alongside the engine. In 0.7 it shipped as `reactive-md/editor`; it has been a separate package since 0.8. Version 0.5.0 added `onInsertImage`, `onSelectionChange` and `createCompletionWorker` hooks; 0.5.1 builds the analysis Worker from engine 0.12.1 with an unchanged editor API. The component is controlled and requires React 19:
 
 ```tsx
 import { useState } from 'react';
@@ -451,7 +451,7 @@ benchmarks/    Benchmark runners and condensed measurement summaries
 
 - CI runs the engine checks and preset scaffold verification on Node 24. The packed-consumer check covers static SSR. Run `node scripts/verify-shareable.mjs` after building to test single-file hydration in Chromium and measure the standalone bundle.
 - 0.x minor releases may contain breaking changes. Persist the original `.reactive.md` source, not the runtime AST or in-memory state.
-- `0.12.1` is the stable release on `latest`; the companion editor `reactive-md-editor@0.5.0` declares engine peer `^0.12.0`. Security fixes may ship in minor releases.
+- `0.12.1` is the stable release on `latest`; the companion editor `reactive-md-editor@0.5.1` declares engine peer `^0.12.1`. Security fixes may ship in minor releases.
 - The extension SDK contract is `0.7.0`. Component packages, themes, the Vite adapter, offline builds and compliance tools use the public entries.
 
 ## Contributing and security

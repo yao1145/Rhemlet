@@ -4,7 +4,7 @@
 
 ## 0.12.1
 
-为静态 Markdown 区段新增 Compiler V3 HTML Islands，延迟代码与公式高亮，拆分 core、math 与 visuals 样式表，并改进渐进渲染与 Worker 传输。配套编辑器为 0.5.0。详见[发布说明](docs/releases/release-0.12.1-ch.md)。
+为静态 Markdown 区段新增 Compiler V3 HTML Islands，延迟代码与公式高亮，拆分 core、math 与 visuals 样式表，并改进渐进渲染与 Worker 传输。配套编辑器为 0.5.1。详见[发布说明](docs/releases/release-0.12.1-ch.md)。
 
 ## 0.12.0
 

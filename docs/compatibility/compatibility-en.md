@@ -23,7 +23,7 @@ The manifest install command applies after publication.
 | Unstyled React entry | `reactive-md/react/unstyled` | React renderer without a stylesheet dependency |
 | Core entry | `reactive-md` | Compilation, expressions and runtime, without loading React |
 | React entry | `reactive-md/react` | `LocalReactiveDocument`, `LocalDocumentView` |
-| Editor entry | `reactive-md-editor` | `ReactiveMarkdownEditor` and its types in the separate `0.5.0` package (engine peer `^0.12.0`); requires React 19. Engine 0.8 and later no longer export `reactive-md/editor` |
+| Editor entry | `reactive-md-editor` | `ReactiveMarkdownEditor` and its types in the separate `0.5.1` package (engine peer `^0.12.1`); requires React 19. Engine 0.8 and later no longer export `reactive-md/editor` |
 | Renderer style entry | `reactive-md/styles.css` | Document and component styles, explicitly imported by the host |
 | Screen style entry | `reactive-md/screen.css` | Alias of `reactive-md/styles.css` |
 | Print style entry | `reactive-md/print.css` | Optional document print layout and page margins |
@@ -34,7 +34,8 @@ The manifest records the engine source version in `engine.checkoutVersion` when 
 
 | Editor | Engine peer | Paired engine |
 | --- | --- | --- |
-| `0.5.0` | `^0.12.0` | `0.12.0`, `0.12.1` |
+| `0.5.1` | `^0.12.1` | `0.12.1` |
+| `0.5.0` | `^0.12.0` | `0.12.0` |
 | `0.4.2` | `^0.11.3` | `0.11.3` |
 | `0.4.1` | `^0.11.2` | `0.11.2` |
 | `0.4.0` | `^0.11.0` | `0.11.0`, `0.11.1` |

@@ -4,7 +4,7 @@
 
 ## 0.12.1
 
-Adds Compiler V3 HTML islands for static Markdown runs, deferred code and math highlighting, split core, math and visuals stylesheets, and progressive rendering and Worker transport updates. The companion editor is 0.5.0. See the [release notes](docs/releases/release-0.12.1-en.md).
+Adds Compiler V3 HTML islands for static Markdown runs, deferred code and math highlighting, split core, math and visuals stylesheets, and progressive rendering and Worker transport updates. The companion editor is 0.5.1. See the [release notes](docs/releases/release-0.12.1-en.md).
 
 ## 0.12.0
 
