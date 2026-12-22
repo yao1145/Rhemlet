@@ -1,0 +1,470 @@
+{
+  "generatedAt": "2026-12-22T02:45:30.703Z",
+  "packageVersion": "0.12.0",
+  "environment": {
+    "node": "v22.23.5",
+    "platform": "linux",
+    "arch": "x64",
+    "cpu": "Intel Xeon Processor (Skylake, IBRS)",
+    "browserVersion": "156.0.8078.4",
+    "channel": "chromium-bundled",
+    "viewport": "1440x1000",
+    "samples": 9,
+    "sections": 60,
+    "warmupsPerAssembly": 1
+  },
+  "docs": {
+    "plainChars": 8155,
+    "interactiveChars": 10739
+  },
+  "bundleSHA256": {
+    "reactive-md-lite.js": "f6ff9b7ffe5a16ac8ad04af7c8828b8e2e8f5f28f7f4d98a588eec02971e5b51",
+    "reactive-md-react-minimal.js": "0dc3684d4fc9a562914de4ac135421cb806cf6749237d9370f73d6a0b2816de5",
+    "reactive-md-react.js": "0ff1cfb6e6d5764036cfeb9c71c5186ac4b5cfbe65f357d2d6176e0ac6edc013"
+  },
+  "assemblies": {
+    "lite-empty": {
+      "interactive": false,
+      "docKind": "plain",
+      "bundle": {
+        "initialJsRawBytes": 1123459,
+        "initialJsGzipBytes": 338840,
+        "initialJsRawKiB": 1097.13,
+        "initialJsGzipKiB": 330.9,
+        "initialCssRawBytes": 577878,
+        "initialCssGzipBytes": 291890,
+        "initialCssRawKiB": 564.33,
+        "initialCssGzipKiB": 285.05,
+        "initialJsFiles": [
+          {
+            "file": "assets/index-urutcQch.js",
+            "rawBytes": 1123459,
+            "gzipBytes": 338840
+          }
+        ],
+        "initialCssFiles": [
+          {
+            "file": "assets/index-BgZAg8kL.css",
+            "rawBytes": 577878,
+            "gzipBytes": 291890
+          }
+        ]
+      },
+      "backends": [
+        "v2"
+      ],
+      "routes": [
+        "js"
+      ],
+      "route": "js",
+      "nodes": 182,
+      "diagnostics": 0,
+      "fallbackReasons": [],
+      "fallbackCodeUnitsMax": 0,
+      "stats": {
+        "moduleReadyMs": {
+          "n": 9,
+          "medianMs": 220.8,
+          "p95Ms": 236.9,
+          "minMs": 190.1,
+          "maxMs": 236.9
+        },
+        "compileMs": {
+          "n": 9,
+          "medianMs": 76.7,
+          "p95Ms": 86.5,
+          "minMs": 61.5,
+          "maxMs": 86.5
+        },
+        "runtimeMs": {
+          "n": 9,
+          "medianMs": 7.9,
+          "p95Ms": 10.3,
+          "minMs": 6.2,
+          "maxMs": 10.3
+        },
+        "reactAndLayoutMs": {
+          "n": 9,
+          "medianMs": 92.7,
+          "p95Ms": 123.9,
+          "minMs": 84.5,
+          "maxMs": 123.9
+        },
+        "compileAndMountMs": {
+          "n": 9,
+          "medianMs": 175.6,
+          "p95Ms": 216.8,
+          "minMs": 156.3,
+          "maxMs": 216.8
+        },
+        "totalToMountMs": {
+          "n": 9,
+          "medianMs": 394.3,
+          "p95Ms": 439.9,
+          "minMs": 347,
+          "maxMs": 439.9
+        },
+        "totalToTwoFramesMs": {
+          "n": 9,
+          "medianMs": 402.8,
+          "p95Ms": 453.5,
+          "minMs": 359.2,
+          "maxMs": 453.5
+        },
+        "interactionMs": null
+      }
+    },
+    "lite-minimal-js": {
+      "interactive": true,
+      "docKind": "interactive",
+      "bundle": {
+        "initialJsRawBytes": 1965215,
+        "initialJsGzipBytes": 601941,
+        "initialJsRawKiB": 1919.16,
+        "initialJsGzipKiB": 587.83,
+        "initialCssRawBytes": 577878,
+        "initialCssGzipBytes": 291890,
+        "initialCssRawKiB": 564.33,
+        "initialCssGzipKiB": 285.05,
+        "initialJsFiles": [
+          {
+            "file": "assets/index-CNYNiVKQ.js",
+            "rawBytes": 1965215,
+            "gzipBytes": 601941
+          }
+        ],
+        "initialCssFiles": [
+          {
+            "file": "assets/index-BgZAg8kL.css",
+            "rawBytes": 577878,
+            "gzipBytes": 291890
+          }
+        ]
+      },
+      "backends": [
+        "v2"
+      ],
+      "routes": [
+        "js"
+      ],
+      "route": "js",
+      "nodes": 198,
+      "diagnostics": 0,
+      "fallbackReasons": [],
+      "fallbackCodeUnitsMax": 0,
+      "stats": {
+        "moduleReadyMs": {
+          "n": 9,
+          "medianMs": 396.6,
+          "p95Ms": 422.4,
+          "minMs": 350.4,
+          "maxMs": 422.4
+        },
+        "compileMs": {
+          "n": 9,
+          "medianMs": 74.4,
+          "p95Ms": 87.3,
+          "minMs": 66.4,
+          "maxMs": 87.3
+        },
+        "runtimeMs": {
+          "n": 9,
+          "medianMs": 7.4,
+          "p95Ms": 13.3,
+          "minMs": 6.1,
+          "maxMs": 13.3
+        },
+        "reactAndLayoutMs": {
+          "n": 9,
+          "medianMs": 252,
+          "p95Ms": 279.8,
+          "minMs": 234.7,
+          "maxMs": 279.8
+        },
+        "compileAndMountMs": {
+          "n": 9,
+          "medianMs": 327.4,
+          "p95Ms": 365,
+          "minMs": 315.1,
+          "maxMs": 365
+        },
+        "totalToMountMs": {
+          "n": 9,
+          "medianMs": 711.9,
+          "p95Ms": 781.4,
+          "minMs": 670.7,
+          "maxMs": 781.4
+        },
+        "totalToTwoFramesMs": {
+          "n": 9,
+          "medianMs": 788.5,
+          "p95Ms": 856.6,
+          "minMs": 745.3,
+          "maxMs": 856.6
+        },
+        "interactionMs": {
+          "n": 9,
+          "medianMs": 37.2,
+          "p95Ms": 48.6,
+          "minMs": 29,
+          "maxMs": 48.6
+        }
+      }
+    },
+    "lite-minimal-v3": {
+      "interactive": true,
+      "docKind": "interactive",
+      "bundle": {
+        "initialJsRawBytes": 2170619,
+        "initialJsGzipBytes": 680162,
+        "initialJsRawKiB": 2119.75,
+        "initialJsGzipKiB": 664.22,
+        "initialCssRawBytes": 577878,
+        "initialCssGzipBytes": 291890,
+        "initialCssRawKiB": 564.33,
+        "initialCssGzipKiB": 285.05,
+        "initialJsFiles": [
+          {
+            "file": "assets/index-DSjpMG8h.js",
+            "rawBytes": 2170619,
+            "gzipBytes": 680162
+          }
+        ],
+        "initialCssFiles": [
+          {
+            "file": "assets/index-BgZAg8kL.css",
+            "rawBytes": 577878,
+            "gzipBytes": 291890
+          }
+        ]
+      },
+      "backends": [
+        "v3"
+      ],
+      "routes": [
+        "rust-blocks"
+      ],
+      "route": "rust-blocks",
+      "nodes": 198,
+      "diagnostics": 0,
+      "fallbackReasons": [],
+      "fallbackCodeUnitsMax": 0,
+      "stats": {
+        "moduleReadyMs": {
+          "n": 9,
+          "medianMs": 395.5,
+          "p95Ms": 463.8,
+          "minMs": 365.4,
+          "maxMs": 463.8
+        },
+        "compileMs": {
+          "n": 9,
+          "medianMs": 90.1,
+          "p95Ms": 120.2,
+          "minMs": 71.4,
+          "maxMs": 120.2
+        },
+        "runtimeMs": {
+          "n": 9,
+          "medianMs": 11.8,
+          "p95Ms": 18,
+          "minMs": 8.5,
+          "maxMs": 18
+        },
+        "reactAndLayoutMs": {
+          "n": 9,
+          "medianMs": 265.6,
+          "p95Ms": 320.7,
+          "minMs": 233.2,
+          "maxMs": 320.7
+        },
+        "compileAndMountMs": {
+          "n": 9,
+          "medianMs": 364.8,
+          "p95Ms": 458.9,
+          "minMs": 323.9,
+          "maxMs": 458.9
+        },
+        "totalToMountMs": {
+          "n": 9,
+          "medianMs": 764.6,
+          "p95Ms": 911,
+          "minMs": 692,
+          "maxMs": 911
+        },
+        "totalToTwoFramesMs": {
+          "n": 9,
+          "medianMs": 828.8,
+          "p95Ms": 998.9,
+          "minMs": 756.2,
+          "maxMs": 998.9
+        },
+        "interactionMs": {
+          "n": 9,
+          "medianMs": 35.8,
+          "p95Ms": 39.8,
+          "minMs": 29.8,
+          "maxMs": 39.8
+        }
+      }
+    },
+    "standard-minimal": {
+      "interactive": true,
+      "docKind": "interactive",
+      "bundle": {
+        "initialJsRawBytes": 1960093,
+        "initialJsGzipBytes": 600660,
+        "initialJsRawKiB": 1914.15,
+        "initialJsGzipKiB": 586.58,
+        "initialCssRawBytes": 577878,
+        "initialCssGzipBytes": 291890,
+        "initialCssRawKiB": 564.33,
+        "initialCssGzipKiB": 285.05,
+        "initialJsFiles": [
+          {
+            "file": "assets/index-zS9sd6w7.js",
+            "rawBytes": 1960093,
+            "gzipBytes": 600660
+          }
+        ],
+        "initialCssFiles": [
+          {
+            "file": "assets/index-BgZAg8kL.css",
+            "rawBytes": 577878,
+            "gzipBytes": 291890
+          }
+        ]
+      },
+      "backends": [
+        "v2"
+      ],
+      "routes": [
+        "js"
+      ],
+      "route": "js",
+      "nodes": 198,
+      "diagnostics": 0,
+      "fallbackReasons": [],
+      "fallbackCodeUnitsMax": 0,
+      "stats": {
+        "moduleReadyMs": {
+          "n": 9,
+          "medianMs": 393.4,
+          "p95Ms": 418.2,
+          "minMs": 371,
+          "maxMs": 418.2
+        },
+        "compileMs": null,
+        "runtimeMs": null,
+        "reactAndLayoutMs": null,
+        "compileAndMountMs": {
+          "n": 9,
+          "medianMs": 347.2,
+          "p95Ms": 399.3,
+          "minMs": 300.9,
+          "maxMs": 399.3
+        },
+        "totalToMountMs": {
+          "n": 9,
+          "medianMs": 733.8,
+          "p95Ms": 817.6,
+          "minMs": 694.4,
+          "maxMs": 817.6
+        },
+        "totalToTwoFramesMs": {
+          "n": 9,
+          "medianMs": 796.5,
+          "p95Ms": 903.5,
+          "minMs": 759.2,
+          "maxMs": 903.5
+        },
+        "interactionMs": {
+          "n": 9,
+          "medianMs": 41.2,
+          "p95Ms": 48.8,
+          "minMs": 26.6,
+          "maxMs": 48.8
+        }
+      }
+    },
+    "standard-default": {
+      "interactive": true,
+      "docKind": "interactive",
+      "bundle": {
+        "initialJsRawBytes": 2657900,
+        "initialJsGzipBytes": 826549,
+        "initialJsRawKiB": 2595.61,
+        "initialJsGzipKiB": 807.18,
+        "initialCssRawBytes": 631933,
+        "initialCssGzipBytes": 299182,
+        "initialCssRawKiB": 617.12,
+        "initialCssGzipKiB": 292.17,
+        "initialJsFiles": [
+          {
+            "file": "assets/index-C1YPC2tA.js",
+            "rawBytes": 2657900,
+            "gzipBytes": 826549
+          }
+        ],
+        "initialCssFiles": [
+          {
+            "file": "assets/index-DHSRwpIz.css",
+            "rawBytes": 631933,
+            "gzipBytes": 299182
+          }
+        ]
+      },
+      "backends": [
+        "v3"
+      ],
+      "routes": [
+        "auto"
+      ],
+      "route": "auto",
+      "nodes": 144,
+      "diagnostics": 0,
+      "fallbackReasons": [],
+      "fallbackCodeUnitsMax": 0,
+      "stats": {
+        "moduleReadyMs": {
+          "n": 9,
+          "medianMs": 488,
+          "p95Ms": 568,
+          "minMs": 445.1,
+          "maxMs": 568
+        },
+        "compileMs": null,
+        "runtimeMs": null,
+        "reactAndLayoutMs": null,
+        "compileAndMountMs": {
+          "n": 9,
+          "medianMs": 343.2,
+          "p95Ms": 397.5,
+          "minMs": 310.5,
+          "maxMs": 397.5
+        },
+        "totalToMountMs": {
+          "n": 9,
+          "medianMs": 837.1,
+          "p95Ms": 965.7,
+          "minMs": 755.7,
+          "maxMs": 965.7
+        },
+        "totalToTwoFramesMs": {
+          "n": 9,
+          "medianMs": 914,
+          "p95Ms": 1063.8,
+          "minMs": 816,
+          "maxMs": 1063.8
+        },
+        "interactionMs": {
+          "n": 9,
+          "medianMs": 35.9,
+          "p95Ms": 45.7,
+          "minMs": 33.9,
+          "maxMs": 45.7
+        }
+      }
+    }
+  }
+}

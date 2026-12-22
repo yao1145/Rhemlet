@@ -2,32 +2,32 @@
 
 **中文** · [English](performance-overview-en.md)
 
-本文记录 ReactiveMD 当前的性能基线，重点展示 2026-12-20 在统一 Linux 服务器上测得的最新完整矩阵，包括跨装配浏览器冷启动、三份真实超长文档（Compiler V3）、45 项编译压力场景、24 种块编辑、Worker 传输、运行时更新与持续编辑内存。历史 Windows 轮次的原始摘要保留在 `benchmarks/` 目录中，文末仅保留演进脉络。
+本文记录 ReactiveMD 当前的性能基线，重点展示 2026-12-22 在统一 Linux 服务器上测得的最新完整矩阵，包括跨装配浏览器冷启动、三份真实超长文档（Compiler V3）、45 项编译压力场景、24 种块编辑、Worker 传输、运行时更新与持续编辑内存。历史 Windows 轮次的原始摘要保留在 `benchmarks/` 目录中，文末仅保留演进脉络。
 
 ## 一、测量环境与口径
 
 自 2026-12-20 起，性能矩阵固定在同一台独立 Linux 服务器 `rocky` 上串行运行，避免开发机后台进程造成的波动。
 
 - **测试环境**：Rocky Linux x64，Intel Xeon Processor (Skylake, IBRS)，4 vCPU，3.6 GiB RAM，Node v22.23.5，无头 Chromium 156.0.8078.4，视口 1440×1000。
-- **被测版本**：`reactive-md 0.12.0` 候选（原始摘要记录为版本号上调前的包版本 `0.11.3`），包含 Lite 引擎插件化、精简 `Standard (minimal)`、收窄后的 V3 `nativeHtml` 守卫与前置超节点预算早停。
-- **精简摘要**：[跨装配冷启动](../../benchmarks/performance-assemblies-2026-12-20.json)、[真实超长文档 V3](../../benchmarks/performance-real-long-docs-2026-12-20.json)、[10 阶段完整矩阵](../../benchmarks/performance-overview-2026-12-20.json)。
+- **被测版本**：`reactive-md 0.12.0`（提交 `624f716`），在 2026-12-20 基线之上加入 Compiler V3 HTML Islands 生成与 React 渲染、代码与公式高亮延迟、初始样式与渐进渲染精简以及 Worker 传输优化。
+- **精简摘要**：[跨装配冷启动](../../benchmarks/performance-assemblies-2026-12-22.json)、[真实超长文档 V3](../../benchmarks/performance-real-long-docs-2026-12-22.json)、[10 阶段完整矩阵](../../benchmarks/performance-overview-2026-12-22.json)。
 - **统计口径**：Node 压力场景使用独立子进程（1 GiB 老生代上限）；通常预热 3 次、测量 15 次，浏览器 Worker 为 2 次预热、5 次测量，跨装配冷启动为 1 次预热、9 次交错新上下文，真实长文档为 1 次预热、7 次新上下文。P95 使用最近秩。默认 `compileLocal(source)` 对重复源码复用默认装配快照并返回独立普通数据副本，因此编译压力表的“首次 ms”为新进程冷编译，“稳态中位”反映重复编译路径；带 `-raised` 的场景传入显式预算，每次重新编译。RSS 为进程峰值高水位，GC 后堆为保留量。该服务器单核吞吐低于此前 Windows 开发机，不与历史 Windows 绝对毫秒数直接混比。
 
 ## 二、跨装配浏览器冷启动
 
-库侧独立打包体积（`npm run test:lite-size`，React 外部化，Vite 压缩）：`reactive-md/lite` 为 **261.56 KiB** gzip、`reactive-md/lite/compiler` 为 **200.82 KiB** gzip、`reactive-md/react/minimal` 为 **517.14 KiB** gzip。
+库侧独立打包体积（`npm run test:lite-size`，React 外部化，Vite 压缩）：`reactive-md/lite` 为 **264.44 KiB** gzip、`reactive-md/lite/compiler` 为 **201.04 KiB** gzip、`reactive-md/react/minimal` 为 **520.29 KiB** gzip。
 
 下表为五种完整应用级 Vite 生产构建（包含应用侧 React/ReactDOM）在全新浏览器上下文中的冷启动与首次交互中位数（60 节文章，9 轮交错采样；`lite-empty` 使用不含组件标签的纯正文表达式文档，其余四组使用同一份含 `<panel>` / `<slider>` / `<number>` / `<toggle>`、GFM 表格、KaTeX 公式与代码块的文档）：
 
 | 装配 | 初始 JS gzip (KiB) | 初始 CSS gzip (KiB) | 路由 | 模块就绪 P50 (ms) | 编译+挂载 P50 (ms) | 首屏挂载 P50 / P95 (ms) | 双帧 P50 / P95 (ms) | 首次交互 P50 (ms) |
 | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `lite-empty` | 327.99 | 284.88 | `js` | 207.1 | 177.2 | 381.3 / 450.0 | 409.0 / 461.1 | — |
-| `lite-minimal-js` | 583.75 | 284.88 | `js` | 382.4 | 356.5 | 735.0 / 886.4 | 798.1 / 943.0 | 60.3 |
-| `lite-minimal-v3`（无 `html`） | 632.78 | 284.88 | `rust-blocks` | 389.6 | 358.1 | 731.6 / 818.3 | 795.7 / 881.8 | 57.4 |
-| `standard-minimal` | 583.08 | 284.88 | `js` | 382.3 | 348.8 | 737.8 / 773.2 | 804.1 / 876.0 | 49.1 |
-| `standard-default` | 776.37 | 292.00 | `auto` | 482.7 | 370.8 | 853.7 / 918.5 | 926.9 / 985.3 | 55.0 |
+| `lite-empty` | 330.90 | 285.05 | `js` | 220.8 | 175.6 | 394.3 / 439.9 | 402.8 / 453.5 | — |
+| `lite-minimal-js` | 587.83 | 285.05 | `js` | 396.6 | 327.4 | 711.9 / 781.4 | 788.5 / 856.6 | 37.2 |
+| `lite-minimal-v3`（无 `html`） | 664.22 | 285.05 | `rust-blocks` | 395.5 | 364.8 | 764.6 / 911.0 | 828.8 / 998.9 | 35.8 |
+| `standard-minimal` | 586.58 | 285.05 | `js` | 393.4 | 347.2 | 733.8 / 817.6 | 796.5 / 903.5 | 41.2 |
+| `standard-default` | 807.18 | 292.17 | `auto` | 488.0 | 343.2 | 837.1 / 965.7 | 914.0 / 1063.8 | 35.9 |
 
-`standard-minimal` 与手装同能力的 `lite-minimal-js` 体积和端到端时长持平，相比 `standard-default` 减少 **193.3 KiB gzip** 初始 JS，冷启动双帧缩短 **122.8 ms（-13.2%）**。`lite-minimal-v3` 在不装 `html`（`parse5`）插件的前提下稳定命中 `rust-blocks`。
+`standard-minimal` 与手装同能力的 `lite-minimal-js` 体积和端到端时长持平，相比 `standard-default` 减少 **220.6 KiB gzip** 初始 JS，冷启动双帧缩短 **117.5 ms（-12.9%）**。`lite-minimal-v3` 在不装 `html`（`parse5`）插件的前提下稳定命中 `rust-blocks`。
 
 ## 三、真实超长文档（Compiler V3）
 
@@ -35,9 +35,9 @@
 
 | 文档 | 体积 / UTF-16 字符 | Node 冷编译 / 会话首编 (ms) | Node 稳态编辑 P50 / P95 (ms) | 路由 / 编辑路由 | Node 峰值 RSS (MiB) | 浏览器首屏 DOM P50 (ms) | 浏览器完整 DOM P50 / P95 (ms) | 浏览器双帧 P50 / P95 (ms) | 首次交互 P50 (ms) |
 | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `Long doc.reactive.md` | 803 KB / 273,631 | 36.8 / 19.7 | 3.7 / 9.8 | `rust-blocks` / `shared-edit` | 190.3 | 94.4 | 187.1 / 219.3 | 210.8 / 238.0 | — |
-| `Long md.reactive.md` | 238 KB / 164,774 | 63.7 / 150.0 | 18.5 / 31.5 | `rust-blocks` / `presentation` | 214.0 | 172.3 | 515.7 / 532.7 | 595.4 / 609.7 | — |
-| `Multi conponents.reactive.md` | 108 KB / 49,840 | 190.2 / 102.9 | 4.2 / 12.9 | `rust-blocks` / `presentation` | 196.9 | 270.3 | 573.3 / 595.6 | 757.2 / 789.1 | 32.6 |
+| `Long doc.reactive.md` | 803 KB / 273,631 | 35.2 / 25.8 | 3.3 / 3.9 | `rust-blocks` / `shared-edit` | 189.7 | 114.0 | 186.7 / 205.1 | 198.8 / 218.3 | — |
+| `Long md.reactive.md` | 238 KB / 164,774 | 100.6 / 191.6 | 24.3 / 42.0 | `rust-blocks` / `presentation` | 214.5 | 125.1 | 269.3 / 290.8 | 304.2 / 334.1 | — |
+| `Multi conponents.reactive.md` | 108 KB / 49,840 | 186.0 / 89.8 | 3.5 / 6.1 | `rust-blocks` / `presentation` | 193.0 | 280.3 | 543.8 / 646.2 | 705.1 / 826.3 | 31.1 |
 
 ## 四、全量编译与极限输入（45 场景）
 
@@ -45,51 +45,51 @@
 
 | 场景 ID | 字符 | 结果 / 节点数 | 首次 ms | 稳态中位 / P95 ms | 首次峰值 RSS MiB |
 | --- | ---: | --- | ---: | ---: | ---: |
-| plain-10000 | 10000 | 成功 / 2 | 12.14 | 0.02 / 0.05 | 75.00 |
-| plain-100000 | 100000 | 成功 / 2 | 16.45 | 0.02 / 0.06 | 73.55 |
-| plain-500000 | 500000 | 成功 / 2 | 31.50 | 0.03 / 0.07 | 79.21 |
-| plain-1000000 | 1000000 | 成功 / 2 | 36.35 | 0.02 / 0.16 | 79.82 |
-| plain-1000001 | 1000001 | local.budget.document | 10.95 | 0.35 / 0.95 | 74.49 |
-| article-10 | 1598 | 成功 / 161 | 54.57 | 0.62 / 0.71 | 75.09 |
-| article-100 | 15550 | 成功 / 1601 | 60.46 | 3.24 / 5.03 | 76.85 |
-| article-600 | 94050 | 成功 / 9601 | 225.62 | 21.46 / 34.14 | 93.33 |
-| article-2000 | 315852 | local.budget.nodes | 235.56 | 95.07 / 141.04 | 115.84 |
-| article-2000-raised | 315852 | 成功 / 32001 | 364.88 | 160.16 / 228.91 | 118.18 |
-| controls-1000 | 68779 | 成功 / 1000 | 54.00 | 7.52 / 9.08 | 80.34 |
-| controls-5000 | 352779 | 成功 / 5000 | 713.44 | 57.86 / 80.81 | 130.36 |
-| controls-10000 | 707779 | 成功 / 10000 | 1297.08 | 122.24 / 159.83 | 158.32 |
-| controls-10001 | 707852 | local.budget.nodes | 145.75 | 77.88 / 100.62 | 95.02 |
-| controls-12000 | 853779 | local.budget.nodes | 202.67 | 89.64 / 118.87 | 94.38 |
-| controls-10000-raised | 707779 | 成功 / 10000 | 1071.74 | 668.72 / 765.05 | 147.74 |
-| controls-12000-raised | 853779 | 成功 / 12000 | 1354.99 | 873.75 / 946.92 | 160.72 |
-| shared-controls-5000 | 270000 | 成功 / 5000 | 418.79 | 19.52 / 25.14 | 118.21 |
-| conflicting-controls-5000 | 329999 | local.initial.duplicate-peers | 425.06 | 165.82 / 197.88 | 119.58 |
-| expressions-1000 | 21960 | 成功 / 4001 | 56.96 | 8.37 / 18.00 | 79.87 |
-| expressions-5000 | 113960 | local.budget.nodes | 148.99 | 38.30 / 64.39 | 98.34 |
-| expressions-5000-raised | 113960 | 成功 / 20001 | 329.34 | 134.34 / 176.01 | 117.02 |
-| paragraphs-1000 | 6000 | 成功 / 2000 | 26.43 | 3.48 / 5.11 | 79.46 |
-| paragraphs-5000 | 30000 | 成功 / 10000 | 91.65 | 20.32 / 31.77 | 85.82 |
-| paragraphs-10000 | 60000 | local.budget.nodes | 78.52 | 17.58 / 35.45 | 89.06 |
-| paragraphs-20000 | 120000 | local.budget.nodes | 125.66 | 30.03 / 45.80 | 85.50 |
-| paragraphs-100000 | 600000 | local.budget.nodes | 104.06 | 35.09 / 50.84 | 87.49 |
-| paragraphs-100000-raised | 600000 | 成功 / 200000 | 1285.48 | 929.30 / 1237.80 | 242.86 |
-| formatted-paragraphs-5000 | 285000 | local.budget.nodes | 166.65 | 87.28 / 110.86 | 102.67 |
-| formatted-paragraphs-5000-raised | 285000 | 成功 / 40000 | 251.09 | 102.17 / 150.35 | 107.58 |
-| containers-50 | 956 | 成功 / 52 | 34.13 | 0.44 / 0.91 | 73.24 |
-| containers-100 | 1906 | 成功 / 102 | 42.96 | 1.43 / 1.91 | 76.78 |
-| containers-101 | 1925 | local.budget.nesting | 134.08 | 35.52 / 61.54 | 84.38 |
-| containers-1000 | 19006 | local.budget.nesting | 648.98 | 272.93 / 332.82 | 113.70 |
-| unclosed-1000 | 9004 | local.budget.nesting | 363.13 | 168.15 / 197.53 | 92.04 |
-| markdown-depth-100 | 204 | 成功 / 102 | 65.56 | 0.70 / 0.88 | 76.66 |
-| markdown-depth-500 | 1004 | 成功 / 502 | 94.69 | 1.06 / 1.84 | 81.97 |
-| markdown-depth-1000 | 2004 | 成功 / 1002 | 164.68 | 1.58 / 3.97 | 87.54 |
-| markdown-depth-1500 | 3004 | local.budget.markdown-depth | 74.30 | 12.06 / 16.09 | 83.35 |
-| markdown-depth-2000 | 4004 | local.budget.markdown-depth | 102.85 | 17.98 / 36.36 | 84.48 |
-| markdown-depth-5000 | 10004 | local.budget.markdown-depth | 171.55 | 27.23 / 40.71 | 95.54 |
-| math-1000 | 16000 | 成功 / 2000 | 70.44 | 4.04 / 10.42 | 79.25 |
-| table-1000 | 28910 | 成功 / 5008 | 118.00 | 11.15 / 14.59 | 90.79 |
-| computed-chain-1000 | 45839 | 成功 / 3 | 167.89 | 3.62 / 4.74 | 88.00 |
-| computed-chain-5000 | 237839 | 成功 / 3 | 555.80 | 15.20 / 20.47 | 123.73 |
+| plain-10000 | 10000 | 成功 / 2 | 14.82 | 0.02 / 0.07 | 76.28 |
+| plain-100000 | 100000 | 成功 / 2 | 16.49 | 0.02 / 0.05 | 73.45 |
+| plain-500000 | 500000 | 成功 / 2 | 40.55 | 0.06 / 0.27 | 81.44 |
+| plain-1000000 | 1000000 | 成功 / 2 | 36.52 | 0.03 / 0.07 | 81.43 |
+| plain-1000001 | 1000001 | local.budget.document | 11.10 | 0.34 / 0.93 | 74.74 |
+| article-10 | 1598 | 成功 / 161 | 40.34 | 0.55 / 0.79 | 75.76 |
+| article-100 | 15550 | 成功 / 1601 | 72.09 | 2.24 / 4.10 | 76.90 |
+| article-600 | 94050 | 成功 / 9601 | 177.34 | 17.79 / 23.33 | 97.68 |
+| article-2000 | 315852 | local.budget.nodes | 262.48 | 106.04 / 137.47 | 116.09 |
+| article-2000-raised | 315852 | 成功 / 32001 | 408.59 | 166.21 / 216.70 | 120.32 |
+| controls-1000 | 68779 | 成功 / 1000 | 47.69 | 6.49 / 10.88 | 83.46 |
+| controls-5000 | 352779 | 成功 / 5000 | 698.10 | 42.77 / 94.58 | 127.42 |
+| controls-10000 | 707779 | 成功 / 10000 | 1111.71 | 100.11 / 135.40 | 159.35 |
+| controls-10001 | 707852 | local.budget.nodes | 165.86 | 88.11 / 106.17 | 95.45 |
+| controls-12000 | 853779 | local.budget.nodes | 189.37 | 90.64 / 105.45 | 97.92 |
+| controls-10000-raised | 707779 | 成功 / 10000 | 1050.40 | 682.55 / 853.38 | 145.96 |
+| controls-12000-raised | 853779 | 成功 / 12000 | 1211.06 | 872.93 / 964.71 | 163.13 |
+| shared-controls-5000 | 270000 | 成功 / 5000 | 479.01 | 16.63 / 25.32 | 118.84 |
+| conflicting-controls-5000 | 329999 | local.initial.duplicate-peers | 356.54 | 175.69 / 211.71 | 116.89 |
+| expressions-1000 | 21960 | 成功 / 4001 | 46.64 | 5.48 / 13.34 | 79.05 |
+| expressions-5000 | 113960 | local.budget.nodes | 136.01 | 36.29 / 50.79 | 95.03 |
+| expressions-5000-raised | 113960 | 成功 / 20001 | 333.52 | 145.88 / 197.23 | 115.67 |
+| paragraphs-1000 | 6000 | 成功 / 2000 | 27.22 | 2.58 / 4.55 | 78.20 |
+| paragraphs-5000 | 30000 | 成功 / 10000 | 83.44 | 14.82 / 28.48 | 84.23 |
+| paragraphs-10000 | 60000 | local.budget.nodes | 69.68 | 17.88 / 37.85 | 89.64 |
+| paragraphs-20000 | 120000 | local.budget.nodes | 98.30 | 24.30 / 40.95 | 89.23 |
+| paragraphs-100000 | 600000 | local.budget.nodes | 105.94 | 26.26 / 45.61 | 89.90 |
+| paragraphs-100000-raised | 600000 | 成功 / 200000 | 1224.77 | 901.73 / 1083.88 | 240.34 |
+| formatted-paragraphs-5000 | 285000 | local.budget.nodes | 174.99 | 67.68 / 96.50 | 104.31 |
+| formatted-paragraphs-5000-raised | 285000 | 成功 / 40000 | 201.15 | 117.60 / 153.25 | 109.71 |
+| containers-50 | 956 | 成功 / 52 | 32.47 | 0.32 / 0.35 | 74.23 |
+| containers-100 | 1906 | 成功 / 102 | 42.62 | 0.52 / 0.74 | 75.14 |
+| containers-101 | 1925 | local.budget.nesting | 137.58 | 35.12 / 48.53 | 83.40 |
+| containers-1000 | 19006 | local.budget.nesting | 594.70 | 334.27 / 397.26 | 112.25 |
+| unclosed-1000 | 9004 | local.budget.nesting | 320.01 | 187.42 / 218.38 | 91.09 |
+| markdown-depth-100 | 204 | 成功 / 102 | 58.77 | 0.30 / 0.54 | 76.40 |
+| markdown-depth-500 | 1004 | 成功 / 502 | 96.33 | 1.13 / 1.47 | 84.30 |
+| markdown-depth-1000 | 2004 | 成功 / 1002 | 152.12 | 1.70 / 10.04 | 87.43 |
+| markdown-depth-1500 | 3004 | local.budget.markdown-depth | 96.63 | 13.16 / 20.45 | 83.86 |
+| markdown-depth-2000 | 4004 | local.budget.markdown-depth | 95.62 | 16.78 / 25.63 | 85.21 |
+| markdown-depth-5000 | 10004 | local.budget.markdown-depth | 183.60 | 31.32 / 51.03 | 96.20 |
+| math-1000 | 16000 | 成功 / 2000 | 76.19 | 2.76 / 12.40 | 81.65 |
+| table-1000 | 28910 | 成功 / 5008 | 137.70 | 7.05 / 15.22 | 88.55 |
+| computed-chain-1000 | 45839 | 成功 / 3 | 194.79 | 2.85 / 4.63 | 89.11 |
+| computed-chain-5000 | 237839 | 成功 / 3 | 602.49 | 12.02 / 16.91 | 121.71 |
 
 ## 五、长文增量编辑与解析管线
 
@@ -99,56 +99,56 @@
 
 | 目标块 | 单块完整 ms | 长文完整 ms | 会话中位 / P95 ms | 最终模式 | 复用块 |
 | --- | ---: | ---: | ---: | --- | ---: |
-| 普通段落，约 512 字符 | 0.66 | 7.33 | 4.73 / 11.88 | incremental | 1998 |
-| 普通段落，约 8 Ki 字符 | 0.67 | 6.24 | 4.22 / 7.58 | incremental | 1998 |
-| 格式段落，约 512 字符 | 1.52 | 8.50 | 12.78 / 31.57 | incremental | 1998 |
-| 二级标题，约 80 字符 | 0.37 | 7.89 | 4.29 / 9.79 | incremental | 2000 |
-| 无序列表，20 项 | 1.45 | 9.19 | 6.17 / 11.19 | incremental | 1998 |
-| 无序列表，100 项 | 3.29 | 12.20 | 9.90 / 30.86 | incremental | 1998 |
-| 有序列表，20 项 | 2.60 | 9.87 | 5.63 / 9.67 | incremental | 1998 |
-| Markdown 表格，20×4 | 1.38 | 10.97 | 13.49 / 37.28 | incremental | 2000 |
-| Markdown 表格，100×4 | 4.28 | 10.70 | 13.11 / 29.99 | incremental | 2000 |
-| Markdown 表格，200×4 | 7.34 | 14.04 | 15.54 / 19.88 | incremental | 2000 |
-| 块引用，10 段 | 6.59 | 11.09 | 11.17 / 22.55 | incremental | 1000 |
-| 围栏代码，60 行 | 0.41 | 6.96 | 4.40 / 11.91 | incremental | 1998 |
-| 围栏代码，300 行 | 0.94 | 8.33 | 5.22 / 21.28 | incremental | 1998 |
-| 缩进代码，60 行 | 0.38 | 8.30 | 15.94 / 46.84 | full | 0 |
-| 显示公式，20 项 | 7.17 | 13.14 | 14.83 / 25.24 | incremental | 1998 |
-| 显示公式，80 项 | 22.89 | 20.97 | 22.44 / 32.90 | incremental | 1998 |
-| 表达式段落，20 个插值 | 1.92 | 11.87 | 9.41 / 26.04 | incremental | 2000 |
-| 滑块初值修改 | 0.82 | 9.67 | 10.31 / 30.30 | incremental | 1998 |
-| Panel 内部，50 段 | 2.51 | 12.10 | 4.86 / 12.28 | incremental | 2000 |
-| ReactiveMD 表格，20×4 | 2.92 | 12.28 | 4.50 / 6.75 | incremental | 2000 |
-| 柱状图数据，20 行 | 4.61 | 15.16 | 15.38 / 29.15 | incremental | 2000 |
-| Plot 公式，1 条曲线 | 2.45 | 11.76 | 11.88 / 27.21 | incremental | 2000 |
-| Diagram 节点正文，20 节点 | 1.66 | 9.56 | 14.99 / 21.58 | incremental | 1998 |
-| 围栏定界符修改，60 行代码 | 0.34 | 8.27 | 4.98 / 13.72 | incremental | 1998 |
+| 普通段落，约 512 字符 | 0.46 | 6.48 | 3.92 / 5.22 | incremental | 1998 |
+| 普通段落，约 8 Ki 字符 | 0.68 | 5.67 | 4.03 / 9.79 | incremental | 1998 |
+| 格式段落，约 512 字符 | 2.79 | 7.77 | 12.18 / 21.59 | incremental | 1998 |
+| 二级标题，约 80 字符 | 0.70 | 6.68 | 3.53 / 13.55 | incremental | 2000 |
+| 无序列表，20 项 | 1.46 | 7.85 | 4.42 / 16.37 | incremental | 1998 |
+| 无序列表，100 项 | 3.55 | 10.83 | 12.18 / 24.98 | incremental | 1998 |
+| 有序列表，20 项 | 1.47 | 9.01 | 5.06 / 12.34 | incremental | 1998 |
+| Markdown 表格，20×4 | 1.65 | 9.84 | 13.56 / 34.67 | incremental | 2000 |
+| Markdown 表格，100×4 | 5.74 | 9.07 | 13.19 / 47.13 | incremental | 2000 |
+| Markdown 表格，200×4 | 5.93 | 11.29 | 17.03 / 34.01 | incremental | 2000 |
+| 块引用，10 段 | 6.29 | 11.88 | 10.85 / 20.22 | incremental | 1000 |
+| 围栏代码，60 行 | 0.65 | 8.59 | 5.08 / 18.40 | incremental | 1998 |
+| 围栏代码，300 行 | 0.65 | 7.98 | 4.85 / 16.70 | incremental | 1998 |
+| 缩进代码，60 行 | 0.47 | 8.01 | 17.84 / 30.79 | full | 0 |
+| 显示公式，20 项 | 6.97 | 10.08 | 9.69 / 23.00 | incremental | 1998 |
+| 显示公式，80 项 | 19.16 | 9.00 | 10.22 / 40.82 | incremental | 1998 |
+| 表达式段落，20 个插值 | 2.69 | 10.70 | 13.00 / 21.17 | incremental | 2000 |
+| 滑块初值修改 | 0.74 | 8.47 | 10.49 / 22.67 | incremental | 1998 |
+| Panel 内部，50 段 | 2.31 | 11.43 | 3.63 / 12.13 | incremental | 2000 |
+| ReactiveMD 表格，20×4 | 3.17 | 14.51 | 4.72 / 6.58 | incremental | 2000 |
+| 柱状图数据，20 行 | 2.45 | 11.48 | 10.76 / 23.98 | incremental | 2000 |
+| Plot 公式，1 条曲线 | 2.41 | 11.24 | 11.76 / 37.06 | incremental | 2000 |
+| Diagram 节点正文，20 节点 | 1.73 | 8.09 | 13.39 / 24.77 | incremental | 1998 |
+| 围栏定界符修改，60 行代码 | 0.41 | 8.02 | 5.15 / 11.42 | incremental | 1998 |
 
 ### 完整编译与会话编辑对照
 
 | 文档 | 完整中位 ms | 会话中位 ms | 首次会话 ms | 编译 / 复用块 | 路由 |
 | --- | ---: | ---: | ---: | ---: | --- |
-| paragraphs-5000 | 29.87 | 20.04 | 129.60 | 1 / 9998 | `presentation` |
-| formatted-paragraphs-1000 | 35.13 | 15.68 | 76.90 | 3 / 1996 | `shared-edit` |
-| article-600 | 61.08 | 49.92 | 183.06 | 3 / 3598 | `shared-edit` |
-| article-2000 | 148.96 | 182.61 | 293.24 | 3 / 11998 | `shared-edit` |
+| paragraphs-5000 | 25.73 | 16.24 | 149.80 | 1 / 9998 | `presentation` |
+| formatted-paragraphs-1000 | 35.29 | 12.37 | 90.20 | 3 / 1996 | `shared-edit` |
+| article-600 | 66.56 | 52.54 | 189.92 | 3 / 3598 | `shared-edit` |
+| article-2000 | 160.56 | 186.84 | 336.55 | 3 / 11998 | `shared-edit` |
 
 ### 混合解析、纯块规模与上下文恢复
 
 | 混合解析场景 | 中位 / P95 ms | 峰值 RSS MiB | 纯块场景 | 中位 / P95 ms | 峰值 RSS MiB |
 | --- | ---: | ---: | --- | ---: | ---: |
-| ordinary-1000 | 3.95 / 4.52 | 91.18 | bullet-100 | 5.71 / 8.88 | 85.22 |
-| mixed-80 | 9.46 / 16.52 | 105.85 | bullet-500 | 11.98 / 27.06 | 113.78 |
-| table-1000 | 18.95 / 34.28 | 122.02 | bullet-1500 | 37.66 / 73.21 | 138.26 |
-| component-table-500 | 9.99 / 15.03 | 92.74 | table-100 | 4.69 / 12.51 | 88.99 |
-| component-dynamic-table-500 | 6.04 / 14.62 | 92.65 | table-500 | 14.29 / 28.16 | 123.06 |
-| controls-5000 | 54.35 / 98.05 | 144.32 | table-1000 | 31.89 / 57.14 | 135.61 |
-| indented-line-16000 | 0.04 / 0.06 | 76.20 | component-table-100 | 7.98 / 22.05 | 91.11 |
-| indented-line-64000 | 0.04 / 0.06 | 78.94 | component-table-500 | 19.85 / 40.77 | 125.34 |
-| indented-line-256000 | 0.04 / 0.06 | 80.07 | — | — | — |
-| over-budget-list-50000 | 25.99 / 29.88 | 106.90 | — | — | — |
+| ordinary-1000 | 2.62 / 8.01 | 87.50 | bullet-100 | 4.30 / 16.06 | 86.34 |
+| mixed-80 | 7.78 / 14.89 | 103.69 | bullet-500 | 10.76 / 25.32 | 112.75 |
+| table-1000 | 20.44 / 35.84 | 119.64 | bullet-1500 | 33.76 / 75.01 | 141.55 |
+| component-table-500 | 7.27 / 11.36 | 93.18 | table-100 | 4.70 / 13.88 | 87.27 |
+| component-dynamic-table-500 | 3.97 / 10.59 | 92.84 | table-500 | 14.34 / 36.96 | 125.44 |
+| controls-5000 | 50.11 / 67.42 | 147.04 | table-1000 | 36.65 / 62.67 | 136.36 |
+| indented-line-16000 | 0.03 / 0.03 | 78.29 | component-table-100 | 5.86 / 15.16 | 88.52 |
+| indented-line-64000 | 0.03 / 0.08 | 77.22 | component-table-500 | 20.38 / 27.88 | 127.33 |
+| indented-line-256000 | 0.03 / 0.04 | 81.55 | — | — | — |
+| over-budget-list-50000 | 21.68 / 39.99 | 104.58 | — | — | — |
 
-连续 200 次修改组件上下文后再编辑正文：上下文编辑中位 / P95 为 **8.55 / 17.93 ms**（最大重编译 1 块），恢复正文 **12.34 ms**（重编译 1 块、复用 2,002 块）。
+连续 200 次修改组件上下文后再编辑正文：上下文编辑中位 / P95 为 **9.03 / 21.38 ms**（最大重编译 1 块），恢复正文 **6.01 ms**（重编译 1 块、复用 2,002 块）。
 
 ## 六、Worker 传输、行级补丁与运行时阶段
 
@@ -156,32 +156,32 @@
 
 | 场景 | Worker 中位 ms | 编译 ms | 编码 ms | 克隆 ms | 补丁应用 ms | 响应 B | 共享节点 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| list-equal | 29.67 | 20.00 | 8.00 | 0.09 | 2.57 | 907 | 6001 |
-| list-shift | 14.71 | 10.00 | 5.00 | 0.75 | 3.08 | 24184 | 3005 |
-| table-equal | 12.77 | 6.00 | 6.00 | 0.09 | 0.97 | 890 | 3508 |
-| table-shift | 10.74 | 6.00 | 4.00 | 0.47 | 1.47 | 12693 | 1761 |
-| dynamic-list-equal | 46.28 | 30.00 | 17.00 | 0.14 | 3.17 | 957 | 8002 |
-| dynamic-list-shift | 51.58 | 37.00 | 14.00 | 0.88 | 4.93 | 24283 | 4007 |
-| dynamic-table-equal | 14.97 | 9.00 | 5.00 | 0.10 | 1.03 | 950 | 3509 |
-| dynamic-table-shift | 16.63 | 9.00 | 5.00 | 0.45 | 1.53 | 12759 | 1762 |
-| paragraphs-equal | 0.63 | 0.00 | 0.00 | 0.06 | 0.54 | 887 | 1602 |
-| paragraphs-shift | 2.04 | 1.00 | 1.00 | 0.62 | 0.86 | 19269 | 802 |
-| list-rewrite | 53.86 | 9.00 | 45.00 | 6.42 | 10.65 | 203342 | 3004 |
+| list-equal | 28.13 | 17.00 | 10.00 | 0.14 | 3.46 | 907 | 6001 |
+| list-shift | 18.98 | 12.00 | 6.00 | 0.89 | 4.26 | 24184 | 3005 |
+| table-equal | 13.42 | 6.00 | 6.00 | 0.10 | 1.19 | 890 | 3508 |
+| table-shift | 10.59 | 6.00 | 4.00 | 0.45 | 1.56 | 12693 | 1761 |
+| dynamic-list-equal | 50.21 | 29.00 | 18.00 | 0.13 | 3.18 | 957 | 8002 |
+| dynamic-list-shift | 46.23 | 32.00 | 12.00 | 0.80 | 3.96 | 24283 | 4007 |
+| dynamic-table-equal | 18.87 | 10.00 | 6.00 | 0.13 | 1.23 | 951 | 3509 |
+| dynamic-table-shift | 19.84 | 13.00 | 5.00 | 0.48 | 1.76 | 12760 | 1762 |
+| paragraphs-equal | 0.79 | 0.00 | 0.00 | 0.08 | 0.56 | 887 | 1602 |
+| paragraphs-shift | 2.47 | 1.00 | 1.00 | 0.71 | 0.99 | 19269 | 802 |
+| list-rewrite | 60.91 | 13.00 | 47.00 | 7.20 | 12.01 | 203342 | 3004 |
 
 ### 真实浏览器模块 Worker
 
 | 场景 | Worker 中位 / P95 ms | 往返中位 / P95 ms | 结果 |
 | --- | ---: | ---: | --- |
-| article-100 | 2.10 / 3.60 | 9.80 / 16.70 | 成功 |
-| article-600 | 19.20 / 24.70 | 75.50 / 77.00 | 成功 |
-| controls-1000 | 6.10 / 7.90 | 17.80 / 22.20 | 成功 |
-| controls-5000 | 42.70 / 50.10 | 132.10 / 143.00 | 成功 |
-| controls-10000 | 79.70 / 104.10 | 233.10 / 268.60 | 成功 |
-| paragraphs-5000 | 21.00 / 23.50 | 57.80 / 65.50 | 成功 |
-| plain-1000000 | 0.60 / 1.10 | 40.00 / 44.90 | 成功 |
-| markdown-depth-500 | 1.60 / 2.40 | 4.70 / 6.70 | 成功 |
+| article-100 | 2.50 / 6.30 | 10.10 / 18.00 | 成功 |
+| article-600 | 16.00 / 21.70 | 67.70 / 82.40 | 成功 |
+| controls-1000 | 5.00 / 8.70 | 19.00 / 23.40 | 成功 |
+| controls-5000 | 40.60 / 59.30 | 127.30 / 137.10 | 成功 |
+| controls-10000 | 76.70 / 93.50 | 247.00 / 293.20 | 成功 |
+| paragraphs-5000 | 13.60 / 16.20 | 51.70 / 57.00 | 成功 |
+| plain-1000000 | 0.70 / 0.80 | 22.50 / 31.90 | 成功 |
+| markdown-depth-500 | 0.50 / 0.50 | 2.40 / 3.30 | 成功 |
 | markdown-depth-1000 | — | — | `RangeError`（原生 `postMessage` 调用栈上限） |
-| markdown-depth-2000 | 14.40 / 17.00 | 14.60 / 17.20 | `local.budget.markdown-depth` |
+| markdown-depth-2000 | 9.70 / 12.00 | 10.90 / 12.20 | `local.budget.markdown-depth` |
 
 协议恢复检查（`protocol`）全部通过，覆盖旧 Worker、乱序响应、失效基线、损坏补丁、选项切换、取消准备与并发提交。
 
@@ -189,21 +189,21 @@
 
 | 阶段 | 中位 ms | P95 ms |
 | --- | ---: | ---: |
-| compile:interactive-article | 2.1000 | 3.3000 |
-| update:runtime-set | 0.0006 | 0.0016 |
-| plot:3-curves-200-samples | 0.8450 | 1.5600 |
-| render:final | 14.1000 | 24.8000 |
-| interaction:update-plot-render | 29.3000 | 36.3000 |
-| render:footnote-list | 4.2000 | 5.9000 |
-| locality:100-sections | 12.6000 | 15.3000 |
-| locality:1-section | 5.4000 | 10.4000 |
-| locality:unreferenced | 5.1000 | 7.7000 |
-| visuals:10-tables | 36.1000 | 64.5000 |
-| visuals:1-table | 7.7000 | 14.5000 |
-| visuals:unreferenced | 4.4000 | 8.5000 |
-| charts:4-charts | 27.8000 | 39.4000 |
-| charts:1-chart | 8.9000 | 15.2000 |
-| charts:unreferenced | 3.0000 | 3.9000 |
+| compile:interactive-article | 1.9000 | 6.6000 |
+| update:runtime-set | 0.0006 | 0.0013 |
+| plot:3-curves-200-samples | 0.8750 | 1.2250 |
+| render:final | 12.9000 | 22.5000 |
+| interaction:update-plot-render | 31.4000 | 49.0000 |
+| render:footnote-list | 4.3000 | 6.4000 |
+| locality:100-sections | 12.1000 | 19.6000 |
+| locality:1-section | 5.2000 | 8.1000 |
+| locality:unreferenced | 5.0000 | 10.2000 |
+| visuals:10-tables | 37.9000 | 42.7000 |
+| visuals:1-table | 7.8000 | 9.4000 |
+| visuals:unreferenced | 4.6000 | 8.7000 |
+| charts:4-charts | 27.3000 | 33.5000 |
+| charts:1-chart | 10.4000 | 15.9000 |
+| charts:unreferenced | 3.0000 | 5.1000 |
 
 ## 七、持续编辑内存与当前边界
 
@@ -211,19 +211,19 @@
 
 | 场景 | 次数 / 规模 | GC 后保留堆 MiB | 释放会话后 MiB | 稳态堆增长 MiB | 墙钟 s |
 | --- | --- | ---: | ---: | ---: | ---: |
-| longEdit | 500 次 | 16.304 | 13.685 | -0.923 | 11.63 |
-| longRows | 500 次 | 14.446 | 12.252 | -1.013 | 5.52 |
-| cacheEviction | 260 次 | 22.862 | 13.521 | — | 4.49 |
-| rapidDocumentReset | 120 次 | 15.403 | 14.299 | — | 1.15 |
-| longText | 1,000,000 字符 | 14.548 | 14.522 | — | 0.29 |
-| manyComponents | 5,000 控件 / 352,779 字符 | 30.095 | 13.974 | — | 0.97 |
-| deepContainers | 1,000 / 1,001 层 | — | 13.692 | — | 0.42 |
+| longEdit | 500 次 | 16.404 | 13.781 | -0.987 | 13.81 |
+| longRows | 500 次 | 14.529 | 12.332 | -1.085 | 6.09 |
+| cacheEviction | 260 次 | 22.995 | 13.651 | — | 5.13 |
+| rapidDocumentReset | 120 次 | 15.589 | 14.461 | — | 1.30 |
+| longText | 1,000,000 字符 | 14.706 | 14.677 | — | 0.39 |
+| manyComponents | 5,000 控件 / 352,779 字符 | 32.265 | 14.126 | — | 1.09 |
+| deepContainers | 1,000 / 1,001 层 | — | 13.848 | — | 0.47 |
 
 ### 当前边界
 
-- **冷启动主导项**：浏览器首屏端到端耗时由模块加载与 React/Layout 主导；`standard-minimal` 相比 `standard-default` 减少 193.3 KiB gzip 初始 JS，冷启动双帧缩短 122.8 ms。
-- **超预算拒绝**：前置节点预算早停后，`paragraphs-100000`、`formatted-paragraphs-5000`、`article-2000`、`over-budget-list-50000` 等大输入拒绝均已收敛到 18–95 ms；容器嵌套超限（`containers-1000`）仍需线性扫描完整标签栈。
-- **超大文章增量窗口**：`article-2000`（315K 字符）的 3 块 `shared-edit` 增量编辑（182.61 ms）略慢于 fresh 完整编译（148.96 ms）；普通段落追加走 1 块 `presentation` 路由（`paragraphs-5000` 20.04 ms vs 29.87 ms）。
+- **冷启动主导项**：浏览器首屏端到端耗时由模块加载与 React/Layout 主导；`standard-minimal` 相比 `standard-default` 减少 220.6 KiB gzip 初始 JS，冷启动双帧缩短 117.5 ms。
+- **超预算拒绝**：前置节点预算早停后，`paragraphs-100000`、`formatted-paragraphs-5000`、`article-2000`、`over-budget-list-50000` 等大输入拒绝均已收敛到 22–106 ms；容器嵌套超限（`containers-1000`）仍需线性扫描完整标签栈。
+- **超大文章增量窗口**：`article-2000`（315K 字符）的 3 块 `shared-edit` 增量编辑（186.84 ms）略慢于 fresh 完整编译（160.56 ms）；普通段落追加走 1 块 `presentation` 路由（`paragraphs-5000` 16.24 ms vs 25.73 ms）。
 - **深层 Worker 传输**：500 层 Markdown 在当前 Chromium 156 原生 `postMessage` 可直接传输，1,000 层仍触及调用栈上限；公开调度器通过协商 `flat-v1` 扁平编码绕过此限制。
 - **跨仓阶段**：`render` 与 `cm6` 基准随 Demo 与 Editor 拆分移出本仓库，未包含在引擎矩阵中。
 
@@ -246,3 +246,4 @@ node scripts/benchmark-performance-overview.mjs --skip=render,cm6 --output=artif
 | 2026-11-20 / 2026-12-06（0.10 / `e50fb09`） | 默认同源快照缓存、孤立正文快速路径、单绑定写入验证与惰性冻结快照、控件标签增量编辑 | [overview-11-20](../../benchmarks/performance-overview-2026-11-20.json)、[overview-12-06](../../benchmarks/performance-overview-2026-12-06.json)、[cold-runtime](../../benchmarks/performance-cold-runtime-2026-12-06.json)、[control-edits](../../benchmarks/performance-control-edits-2026-12-06.json) |
 | 2026-12-13 / 2026-12-17（0.11.0–0.11.2 / `5fb5cbd`） | Checkpoint 编译器与 Rust/Wasm Compiler V3 成为默认（见[编译器 V3](compiler-v3-ch.md)）、Worker 翻译子树保留、图表延迟布局 | [overview-12-17](../../benchmarks/performance-overview-2026-12-17.json) |
 | 2026-12-20（0.12.0 候选 / Rocky 统一基线） | Lite 能力插件化、精简 `Standard (minimal)`、收窄 V3 `nativeHtml` 守卫、前置超节点预算早停、统一迁移至 Rocky Linux 基准 | [assemblies-12-20](../../benchmarks/performance-assemblies-2026-12-20.json)、[real-long-docs-12-20](../../benchmarks/performance-real-long-docs-2026-12-20.json)、[overview-12-20](../../benchmarks/performance-overview-2026-12-20.json) |
+| 2026-12-22（0.12.0 / `624f716` / Rocky 基线） | Compiler V3 HTML Islands 生成与 React 渲染、代码与公式高亮延迟、初始样式与渐进渲染精简、Worker 传输优化 | [assemblies-12-22](../../benchmarks/performance-assemblies-2026-12-22.json)、[real-long-docs-12-22](../../benchmarks/performance-real-long-docs-2026-12-22.json)、[overview-12-22](../../benchmarks/performance-overview-2026-12-22.json) |
