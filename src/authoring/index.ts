@@ -22,6 +22,18 @@ export { importLocalDataset, type DatasetImportOptions } from './dataset-import'
 export { localSignatureAt } from '../local/source/author-functions';
 export type { AuthorFunction, AuthorFunctionCall, AuthorSignatureHelp } from '../local/source/author-functions';
 export { localQuickFixForDiagnostic, type AuthorQuickFix } from '../local/source/author-fixes';
+export {
+  localDefinitionAt,
+  localDocumentSymbols,
+  localPrepareRenameAt,
+  localReferencesAt,
+} from '../local/source/author-symbols';
+export type {
+  LocalDocumentSymbol,
+  LocalSymbolKind,
+  LocalSymbolLocation,
+  LocalSymbolReference,
+} from '../local/source/author-symbols';
 export type {
   AuthorAnalysis,
   AuthorBinding,

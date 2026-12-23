@@ -61,6 +61,10 @@ export interface AuthorMacroDefinition {
   outputs: readonly string[];
   range: SourceRange;
   bodyRange: SourceRange;
+  /** Exact UTF-16 range of the macro name in `<macro name="...">`. */
+  readonly nameRange?: SourceRange;
+  /** Exact UTF-16 ranges of every `<use macro="...">` reference to this macro. */
+  readonly uses?: readonly SourceRange[];
 }
 
 export interface AuthorAnalysis {

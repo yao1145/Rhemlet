@@ -431,7 +431,7 @@ DOM-free and React-free, so it runs in a Worker or a server process.
 
 | Group | Exports |
 | --- | --- |
-| Source services | `analyzeLocalSource`, `completeLocalSource`, `renameLocalBinding`, `formatLocalSource`, `localSignatureAt`, `localQuickFixForDiagnostic` |
+| Source services | `analyzeLocalSource`, `completeLocalSource`, `renameLocalBinding`, `formatLocalSource`, `localSignatureAt`, `localQuickFixForDiagnostic`, `localDefinitionAt`, `localReferencesAt`, `localPrepareRenameAt`, `localDocumentSymbols` |
 | Catalog | `createLocalComponentCatalog`, `createLocalComponentCatalogForOptions`, `filterLocalComponentCatalog`, `localComponentCatalogGroups`, `localComponentCatalogKey`, `localComponentHelp`, `localCatalogAncestors`, `createLocalAuthoringLookup` |
 | Insertion | `insertLocalComponent`, `insertLocalComponentFromOptions`, `validateLocalComponentInsertTemplates` |
 | Schema | `LOCAL_COMPONENTS`, `LOCAL_COMPONENT_NAMES`, `getLocalComponent`, `getPropDefault`, `localComponentNames`, `suggestComponent`, `suggestAttribute`, `closestName` and the schema types |
@@ -480,6 +480,7 @@ Node adapter that reads only modules the host names explicitly, so third-party c
 | --- | --- |
 | `preflightLocalStandaloneBuild` | Validate the host entry, config key, React implementations, capabilities and resources without running Vite |
 | `buildLocalStandaloneBundle` | Produce the IIFE script, seal, resources, assets, CSS and notices |
+| `discoverLocalProjectExtensions`, `buildLocalProjectHost` | Discover `theme/` and `plugin/` entries and build Node, Webview (`__RMD_WEBVIEW_MODULES__`) and standalone host artifacts in a temporary cache |
 | `readLocalBuildHost`, `createLocalStandaloneEntrySource`, `VIRTUAL_HOST_ENTRY`, `VIRTUAL_HOST_MODULE` | Host entry loading and the generated entry module |
 | `collectLocalBuildResources`, `readLocalBuildBudgets`, `readLocalStyleResourceInputs`, `DEFAULT_LOCAL_BUILD_BUDGETS` | Resource collection and budgets |
 | `collectLocalBuildNotices` | Notice aggregation |
@@ -504,7 +505,7 @@ Directory and manual options are mutually exclusive. `loadLocalDirectoryHost` ex
 
 ### `reactive-md/pdf`
 
-**Preview.** `renderLocalPdf(html, options)` returns PDF bytes. Options cover paper format, orientation, margins, background printing and a strict mode. The CLI loads this entry on demand, so Playwright and Chromium are only required for PDF output. [PDF export](../integration/pdf-export-en.md) documents the CLI flags, the Node API and the current preview scope.
+**Preview.** `renderLocalPdf(html, options)` returns PDF bytes. `checkLocalPdfSupport(options)` checks Playwright and Chromium availability without throwing. Options cover paper format, orientation, margins, background printing, `executablePath` and a strict mode. The CLI loads this entry on demand, so Playwright and Chromium are only required for PDF output. [PDF export](../integration/pdf-export-en.md) documents the CLI flags, the Node API and the current preview scope.
 
 ## Browser runtime
 

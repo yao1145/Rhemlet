@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { prepareLocalPrintHtml, waitForLocalPrintImages } from './export/print-document';
 
 /** A problem that only the print engine can observe, with no document position. */
@@ -11,10 +12,95 @@ export interface LocalPdfOptions {
   readonly landscape?: boolean;
   readonly margin?: { readonly top?: string; readonly right?: string; readonly bottom?: string; readonly left?: string };
   readonly printBackground?: boolean;
+  /** Optional Chromium executable path passed to Playwright `chromium.launch`. */
+  readonly executablePath?: string;
   /** Treat reported problems as fatal, like the CLI's --strict. */
   readonly strict?: boolean;
   /** Called once per problem; a relaxed export still writes its PDF. */
   readonly onDiagnostic?: (diagnostic: LocalPdfDiagnostic) => void;
+}
+
+export interface LocalPdfSupportReport {
+  readonly available: boolean;
+  readonly playwrightInstalled: boolean;
+  readonly chromiumAvailable: boolean;
+  readonly executablePath?: string;
+  readonly reason?: string;
+  readonly installHint?: string;
+}
+
+const PDF_INSTALL_HINT = 'npm install playwright && npx playwright install chromium';
+
+/** Check whether Playwright and a Chromium binary are available for PDF export without throwing. */
+export async function checkLocalPdfSupport(
+  options?: { readonly executablePath?: string },
+): Promise<LocalPdfSupportReport> {
+  const requested = typeof options?.executablePath === 'string' && options.executablePath.trim().length > 0
+    ? options.executablePath.trim()
+    : undefined;
+  let chromium: { executablePath?: () => string } | undefined;
+  try {
+    const playwright = await import('playwright');
+    chromium = playwright?.chromium;
+  } catch (cause: unknown) {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    return Object.freeze({
+      available: false,
+      playwrightInstalled: false,
+      chromiumAvailable: false,
+      ...(requested ? { executablePath: requested } : {}),
+      reason: `Playwright is not installed or could not be loaded: ${detail}`,
+      installHint: PDF_INSTALL_HINT,
+    });
+  }
+  if (!chromium || typeof chromium.executablePath !== 'function') {
+    return Object.freeze({
+      available: false,
+      playwrightInstalled: false,
+      chromiumAvailable: false,
+      ...(requested ? { executablePath: requested } : {}),
+      reason: 'Loaded Playwright package does not expose chromium.executablePath().',
+      installHint: PDF_INSTALL_HINT,
+    });
+  }
+  let executablePath: string | undefined;
+  if (requested !== undefined) {
+    executablePath = requested;
+  } else {
+    try {
+      const detected = chromium.executablePath();
+      executablePath = typeof detected === 'string' && detected.length > 0 ? detected : undefined;
+    } catch (cause: unknown) {
+      const detail = cause instanceof Error ? cause.message : String(cause);
+      return Object.freeze({
+        available: false,
+        playwrightInstalled: true,
+        chromiumAvailable: false,
+        reason: `Could not resolve Chromium executable path: ${detail}`,
+        installHint: 'npx playwright install chromium',
+      });
+    }
+  }
+  if (!executablePath || !existsSync(executablePath)) {
+    return Object.freeze({
+      available: false,
+      playwrightInstalled: true,
+      chromiumAvailable: false,
+      ...(executablePath ? { executablePath } : {}),
+      reason: executablePath
+        ? `Chromium executable was not found at "${executablePath}".`
+        : 'Playwright did not report a Chromium executable path.',
+      installHint: requested !== undefined
+        ? 'Check executablePath or install Chromium with "npx playwright install chromium".'
+        : 'npx playwright install chromium',
+    });
+  }
+  return Object.freeze({
+    available: true,
+    playwrightInstalled: true,
+    chromiumAvailable: true,
+    executablePath,
+  });
 }
 
 /**
@@ -52,7 +138,13 @@ export async function renderLocalPdf(html: string, options: LocalPdfOptions = {}
   const { chromium } = await import('playwright').catch((cause: unknown) => {
     throw new Error('PDF export requires Playwright. Install it with "npm install playwright" and run "npx playwright install chromium".', { cause });
   });
-  const browser = await chromium.launch({ headless: true }).catch((cause: unknown) => {
+  const executablePath = typeof options.executablePath === 'string' && options.executablePath.trim().length > 0
+    ? options.executablePath.trim()
+    : undefined;
+  const browser = await chromium.launch({
+    headless: true,
+    ...(executablePath ? { executablePath } : {}),
+  }).catch((cause: unknown) => {
     const message = cause instanceof Error ? cause.message : String(cause);
     throw new Error(`Cannot launch Chromium for PDF export. Run "npx playwright install chromium". ${message}`, { cause });
   });

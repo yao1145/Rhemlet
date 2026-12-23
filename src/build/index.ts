@@ -48,6 +48,15 @@ export type {
 } from './resources';
 export { resolveLocalVite } from './vite';
 export type { LocalViteApi, LocalViteSource } from './vite';
+export { buildLocalProjectHost, discoverLocalProjectExtensions } from './project-host';
+export type {
+  LocalProjectDiscovery,
+  LocalProjectDiscoveryOptions,
+  LocalProjectHostBuild,
+  LocalProjectHostBuildOptions,
+  LocalProjectHostDirectoryOptions,
+  LocalProjectHostManualOptions,
+} from './project-host';
 
 /** Version of the build manifest, independent from SDK and document revisions. */
 export const LOCAL_BUILD_PROTOCOL = 'reactive-md-build/v1' as const;

@@ -39,16 +39,45 @@ export function macroDefinitions(source: string, nodes: readonly LocalNode[], re
     const opening = readTagAt(source, node.range.start);
     const closing = opening && closingTagOf(source, node, opening.end);
     if (!opening || !closing) continue;
+    const nameAttribute = opening.attrs.find(attr => attr.name === 'name' && attr.valueRange);
     definitions.set(name, {
       name,
       params: signature(node.attrs?.params).filter(param => param !== 'macro'),
       outputs: signature(node.attrs?.outputs),
       range: sortedRange(node.range),
       bodyRange: { start: opening.end, end: closing.start },
+      ...(nameAttribute?.valueRange ? { nameRange: sortedRange(nameAttribute.valueRange) } : {}),
     });
     if (definitions.size === 50) break;
   }
-  return [...definitions.values()];
+  if (definitions.size === 0) return [];
+  const usesByName = new Map<string, SourceRange[]>();
+  const visitUses = (list: readonly LocalNode[]): void => {
+    for (const node of list) {
+      if (INACTIVE_NODE_TYPES.has(node.type)) continue;
+      if (isMacroCall(node, registry)) {
+        const opening = readTagAt(source, node.range.start);
+        const macroAttr = opening?.attrs.find(attr => attr.name === 'macro' && attr.valueRange);
+        if (macroAttr?.valueRange) {
+          const macroName = decodedAttribute(source, macroAttr.valueRange).text;
+          if (definitions.has(macroName)) {
+            const listForName = usesByName.get(macroName);
+            const useRange = sortedRange(macroAttr.valueRange);
+            if (listForName) listForName.push(useRange);
+            else usesByName.set(macroName, [useRange]);
+          }
+        }
+      }
+      if (node.children?.length) visitUses(node.children);
+    }
+  };
+  visitUses(nodes);
+  return [...definitions.values()].map((definition) => {
+    const uses = usesByName.get(definition.name);
+    if (!uses?.length) return definition;
+    uses.sort((left, right) => left.start - right.start || left.end - right.end);
+    return { ...definition, uses };
+  });
 }
 
 const INACTIVE_NODE_TYPES = new Set([

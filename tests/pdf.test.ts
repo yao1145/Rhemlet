@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { checkLocalPdfSupport } from '../src/pdf';
 import { compileLocal } from '../src/local/compilation/compiler';
 import { createLocalStateFile } from '../src/local/runtime/state';
 import { createShareableHtml } from '../src/shareable';
@@ -129,5 +131,34 @@ describe('waitForLocalPrintImages', () => {
     expect(labeled).toHaveLength(1);
     expect(labeled[0].length).toBeLessThanOrEqual(120);
     expect(labeled[0].endsWith('...')).toBe(true);
+  });
+});
+
+describe('checkLocalPdfSupport', () => {
+  it('reports missing custom executablePath without throwing', async () => {
+    const missingPath = 'Z:/nonexistent-rmd-path/chromium.exe';
+    const report = await checkLocalPdfSupport({ executablePath: missingPath });
+    expect(report.available).toBe(false);
+    expect(report.chromiumAvailable).toBe(false);
+    expect(report.reason).toBeTruthy();
+    expect(report.installHint).toBeTruthy();
+    if (report.playwrightInstalled) {
+      expect(report.executablePath).toBe(missingPath);
+    }
+  });
+
+  it('returns a consistent report for the default environment', async () => {
+    const report = await checkLocalPdfSupport();
+    expect(typeof report.available).toBe('boolean');
+    expect(typeof report.playwrightInstalled).toBe('boolean');
+    expect(typeof report.chromiumAvailable).toBe('boolean');
+    expect(report.available).toBe(report.playwrightInstalled && report.chromiumAvailable);
+    if (report.available) {
+      expect(report.executablePath).toBeTruthy();
+      expect(existsSync(report.executablePath!)).toBe(true);
+    } else {
+      expect(report.reason).toBeTruthy();
+      expect(report.installHint).toBeTruthy();
+    }
   });
 });

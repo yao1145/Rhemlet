@@ -1,4 +1,5 @@
 import { builtinModules } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import type { Diagnostic } from '../local/types';
 import { buildDiagnostic } from './diagnostics';
 import { createLocalStandaloneEntrySource, VIRTUAL_HOST_ENTRY, VIRTUAL_HOST_MODULE } from './entry';
@@ -187,6 +188,9 @@ export async function buildLocalStandaloneScript(
       if (id.startsWith('node:') || NODE_BUILTINS.has(id)) throw new Error(nodeBuiltinMessage(id, importer));
       if (id === VIRTUAL_HOST_ENTRY) return `\0${VIRTUAL_HOST_ENTRY}`;
       if (id === VIRTUAL_HOST_MODULE) return hostId;
+      if (id.startsWith('file:')) {
+        try { return fileURLToPath(id); } catch { return null; }
+      }
       return null;
     },
     load(id: string): string | null {
