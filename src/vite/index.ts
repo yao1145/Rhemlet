@@ -139,6 +139,21 @@ function readOptions(value: unknown): RegistrationMode {
   return directory;
 }
 
+/**
+ * A project may map the historical React facade to its source file. Do not mix
+ * a different installed SDK into that registry. Package-wide aliases and explicit
+ * subpath overrides still resolve the narrow published entry as before.
+ */
+function useAliasedReactHost(aliases: ResolvedConfig['resolve']['alias']): boolean {
+  const facade = 'reactive-md/react', narrow = 'reactive-md/react/worker-render';
+  const matches = (find: string | RegExp, id: string) => typeof find === 'string'
+    ? id === find || id.startsWith(find + '/') : id.search(find) !== -1;
+  const old = aliases.find(alias => matches(alias.find, facade));
+  if (!old || (typeof old.find === 'string' ? old.find !== facade : matches(old.find, narrow))) return false;
+  const next = aliases.find(alias => matches(alias.find, narrow));
+  return !next || next === old || matches(next.find, facade);
+}
+
 function packageEntries(): string[] {
   let directory = dirname(fileURLToPath(import.meta.url));
   for (let depth = 0; depth < 5; depth += 1) {
@@ -308,7 +323,8 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
     const registration = createDirectoryRegistration(
       discovery,
       base,
-      { defaultPreset: mode.kind === 'directories' ? mode.defaultPreset : undefined, fonts: mode.kind === 'directories' ? mode.fonts : undefined },
+      { defaultPreset: mode.kind === 'directories' ? mode.defaultPreset : undefined,
+        fonts: mode.kind === 'directories' ? mode.fonts : undefined, useAliasedReactHost: useAliasedReactHost(config.resolve.alias) },
     );
     // The minimal variant is the same discovery through a different base
     // preset: preset identities, dependencies, order and resources are

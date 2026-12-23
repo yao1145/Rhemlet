@@ -279,6 +279,8 @@ export function discoveryMetadata(discovery: DirectoryDiscovery, label = normali
 }
 
 export interface DirectoryRegistrationOptions {
+  /** Preserve existing project-local React facade aliases; no additional dependency when installed normally. */
+  readonly useAliasedReactHost?: boolean;
   /** The prepared browser entry; never selected for SSR or offline export. */
   readonly prepared?: boolean;
   /** Select the complete (true), empty (false), or minimal base preset. */
@@ -332,7 +334,7 @@ function registrationCode(
   const readerSource = classifyLocalEntryPackage.toString().replace(/^export\s+/, '');
   const ownerSource = assertUniqueRegistration.toString().replace(/^export\s+/, '');
   return `${imports}
-import { ${options.prepared && !minimal ? 'createPreparedWorkerHost as createReactHost' : 'createReactHost'} } from "${minimal ? 'reactive-md/react/minimal' : options.prepared ? 'reactive-md/react/prepared' : 'reactive-md/react/worker-render'}";
+import { ${options.prepared && !minimal ? 'createPreparedWorkerHost as createReactHost' : 'createReactHost'} } from "${minimal ? 'reactive-md/react/minimal' : options.prepared ? 'reactive-md/react/prepared' : (options.useAliasedReactHost ? 'reactive-md/react' : 'reactive-md/react/worker-render')}";
 ${minimal ? 'import { minimalReactPresetPackage } from "reactive-md/presets/minimal/react";' : ''}
 
 const __rmdClassifyEntry = ${readerSource};
