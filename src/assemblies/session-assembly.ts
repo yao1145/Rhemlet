@@ -7,7 +7,8 @@ import type { LocalCompileOptions } from '../local/types';
 import { DEFAULT_CAPABILITY_POLICY } from '../local/configuration/capability-policy';
 import type { SemanticCapabilities, SessionAssembly } from '../local/configuration/session-assembly';
 export type { SemanticCapabilities, SessionAssembly } from '../local/configuration/session-assembly';
-import { invalidConfigKey } from './config-core';
+// The option-key wire contract needs only this identifier, never theme/CSS validation.
+import { invalidConfigKey } from '../sdk/hash';
 
 export function createSessionAssembly(
   readConfig: SessionAssembly['readConfig'],

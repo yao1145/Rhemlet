@@ -28,11 +28,11 @@ const domains: Record<string, readonly string[]> = {
     'themes/document-theme', 'local/evaluation/choice-values', 'local/evaluation/expression/internal-names',
     'local/parsing/conditional-branches', 'runtime-services/component-identity',
   ],
-  // Pure option and transport keys belong to neutral configuration. In particular
-  // do not let the Standard adapter capture flags shared with standalone Lite/GFM.
-  configuration: ['assemblies/config-core', 'assemblies/session-assembly', 'local/configuration/option-wire-flags'],
-  assembly: ['assemblies/default-config', 'assemblies/default-registry', 'assemblies/standard-option-keys'],
+  configuration: ['assemblies/config-core'],
+  // Common source projections/options are data, not the Standard config validator:
+  // keep theme/CSS protocol out of one-shot compile and default presets out of Lite/GFM.
   publication: [
+    'assemblies/session-assembly', 'local/configuration/option-wire-flags',
     'compiler/core/incremental/coordinates', 'compiler/core/incremental/control-label-edit',
     'local/source/author-functions', 'compiler/core/syntax/authored-syntax',
     'local/parsing/lexical', 'local/html/html-policy', 'local/compilation/range-identity',
@@ -42,6 +42,7 @@ const domains: Record<string, readonly string[]> = {
     'local/parsing/footnotes', 'local/parsing/heading-anchors', 'local/evaluation/expression/compile',
     'local/evaluation/math/latex', 'local/evaluation/computations', 'local/evaluation/validation',
   ],
+  assembly: ['assemblies/default-config', 'assemblies/default-registry', 'assemblies/standard-option-keys'],
   // The protocol depends on data-only leaves above, never a compiler or Worker analyzer.
   'wire-protocol': [
     'compiler/transport/worker-job-core', 'compiler/transport/compile-patch',
@@ -74,9 +75,10 @@ const domains: Record<string, readonly string[]> = {
   // Same Standard registry/runtime imports. Sharing the wrappers avoids a 188-byte
   // root ESM request and brings no new dependency to the old create-runtime path.
   'standard-runtime': ['local/runtime/runtime', 'local/runtime/retention'],
-  // The optional Worker result adapter only consumes the already-owned analyzer
-  // and immutable authored-syntax snapshot, never the compiler frontend itself.
-  'author-analysis': ['local/source/authoring-analysis', 'compiler/transport/worker-result-analysis'],
+  // The scanner owns the neutral analyzer; the Worker-only job wrapper belongs
+  // to its host. The latter must not become a dependency of the public /scan.
+  'author-analysis': ['local/source/authoring-analysis'],
+  'worker-analysis': ['compiler/transport/worker-handler-core', 'compiler/transport/worker-result-analysis'],
 };
 
 const componentDomains: Record<string, readonly string[]> = {
