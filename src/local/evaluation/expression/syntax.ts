@@ -183,7 +183,7 @@ export type Ast =
   | { kind: 'extension'; fn: InstalledExpressionFunction; args: Ast[]; start: number }
   | { kind: 'call'; name: BuiltinName; args: Ast[]; start: number };
 
-const ARITY: Readonly<Record<BuiltinName, readonly [number, number]>> = {
+export const ARITY: Readonly<Record<BuiltinName, readonly [number, number]>> = {
   abs: [1, 1], sqrt: [1, 1], floor: [1, 1], ceil: [1, 1], round: [1, 2],
   min: [1, Number.MAX_SAFE_INTEGER], max: [1, Number.MAX_SAFE_INTEGER],
   pow: [2, 2], sin: [1, 1], cos: [1, 1], tan: [1, 1],

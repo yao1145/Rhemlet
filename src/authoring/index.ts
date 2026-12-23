@@ -19,6 +19,28 @@ export {
   renameLocalBinding,
 } from '../local/source/authoring';
 export { importLocalDataset, type DatasetImportOptions } from './dataset-import';
+export {
+  LOCAL_CAPABILITY_MANIFEST_FORMAT,
+  createLocalCapabilityManifest,
+} from './capabilities';
+export type {
+  LocalCapabilityBuiltinFunction,
+  LocalCapabilityComponent,
+  LocalCapabilityComponentProp,
+  LocalCapabilityConfig,
+  LocalCapabilityConfigFlags,
+  LocalCapabilityDiagnostic,
+  LocalCapabilityExample,
+  LocalCapabilityFunctionCategory,
+  LocalCapabilityFunctions,
+  LocalCapabilityHostFunction,
+  LocalCapabilityManifest,
+  LocalCapabilityManifestOptions,
+  LocalCapabilityPresetInfo,
+  LocalCapabilityPresetLabel,
+  LocalCapabilitySyntax,
+  LocalCapabilityThemeInfo,
+} from './capabilities';
 export { localSignatureAt } from '../local/source/author-functions';
 export type { AuthorFunction, AuthorFunctionCall, AuthorSignatureHelp } from '../local/source/author-functions';
 export { localQuickFixForDiagnostic, type AuthorQuickFix } from '../local/source/author-fixes';

@@ -48,7 +48,7 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/presets/minimal` | ESM | No | No | The 19-component minimal preset |
 | `reactive-md/presets/minimal/react` | ESM | Yes | No | React implementations for the minimal preset |
 | `reactive-md/plugins/*` | ESM | Yes | No | Eight optional official component packages |
-| `reactive-md/authoring` | ESM | No | No | Analysis, completion, rename, formatting, catalog, toolbar commands |
+| `reactive-md/authoring` | ESM | No | No | Analysis, completion, rename, formatting, catalog, capability manifest, toolbar commands |
 | `reactive-md/export` | ESM | No | Partly | Export preflight, shareable HTML, bundle sealing, restoration rules |
 | `reactive-md/export-assets` | ESM | No | Yes | Locate the stylesheets, notices and runtime that an export embeds |
 | `reactive-md/build` | ESM | No | Yes | Build a standalone interactive bundle through Vite |
@@ -433,12 +433,15 @@ DOM-free and React-free, so it runs in a Worker or a server process.
 | --- | --- |
 | Source services | `analyzeLocalSource`, `completeLocalSource`, `renameLocalBinding`, `formatLocalSource`, `localSignatureAt`, `localQuickFixForDiagnostic`, `localDefinitionAt`, `localReferencesAt`, `localPrepareRenameAt`, `localDocumentSymbols` |
 | Catalog | `createLocalComponentCatalog`, `createLocalComponentCatalogForOptions`, `filterLocalComponentCatalog`, `localComponentCatalogGroups`, `localComponentCatalogKey`, `localComponentHelp`, `localCatalogAncestors`, `createLocalAuthoringLookup` |
+| Capabilities | `LOCAL_CAPABILITY_MANIFEST_FORMAT`, `createLocalCapabilityManifest` |
 | Insertion | `insertLocalComponent`, `insertLocalComponentFromOptions`, `validateLocalComponentInsertTemplates` |
 | Schema | `LOCAL_COMPONENTS`, `LOCAL_COMPONENT_NAMES`, `getLocalComponent`, `getPropDefault`, `localComponentNames`, `suggestComponent`, `suggestAttribute`, `closestName` and the schema types |
 | Native catalog | `NATIVE_COMPONENTS`, `NATIVE_COMPONENTS_ZH`, `NATIVE_COMPONENT_GROUPS`, `EXTENDED_NATIVE_COMPONENTS`, `getNativeComponentCatalog`, `renderNativeSnippet` |
 | Toolbar commands | `formatBold`, `formatItalic`, `formatStrike`, `formatInlineCode`, `formatHeading`, `formatBulletList`, `formatOrderedList`, `formatTaskList`, `formatQuote`, `indentSelection`, `outdentSelection`, `insertLink`, `insertImage`, `insertCodeBlock`, `insertTable`, `insertDivider`, `insertText`, `insertTemplate`, `readFormatState` |
 
 Pass the same `LocalCompileOptions` used for rendering, so diagnostics, host components, limits and HTML mode stay consistent. Analysis ranges refer to the source version that produced them. A host that only needs read-only analysis can import `analyzeLocalSource` from `reactive-md/scan` and skip the catalog, templates and commands above.
+
+`createLocalCapabilityManifest(options?)` returns a frozen, JSON-serializable `reactive-md-capabilities/v1` manifest describing the active versions, config keys and seal, themes, font aliases, syntax rules (including default macros, field scope and typed datasets), registered components and kernel declarations, built-in and host functions, diagnostic codes, and compiled examples.
 
 ## Export and deployment
 
@@ -596,7 +599,8 @@ Component styles are emitted as CSS files, never injected by the JavaScript entr
 | Command | Purpose | Exit codes |
 | --- | --- | --- |
 | `build <doc> -o <out>` | Compile one document into self-contained HTML or PDF, with state files, inlined images and optional project discovery | 0, 3, 4, 5 |
-| `lint [--json] [--warnings-as-errors] [--locale] <file... \| ->` | Compile and report diagnostics without changing files | 0 clean, 1 diagnostics, 2 usage or read error |
+| `capabilities [options]` | Emit a JSON capability manifest (`reactive-md-capabilities/v1`) for a preset or project | 0, 2, 3, 4 |
+| `lint [--json] [--warnings-as-errors] [--locale] [options] <file... \| ->` | Compile and report diagnostics without changing files; supports `--preset`, `--project-root`, `--theme-dir`, `--plugin-dir`, `--extensions` and `--document-expressions` | 0 clean, 1 diagnostics, 2 usage or read error |
 | `migrate <file \| ->` | Rewrite syntax revision metadata, with `--check`, `--json`, `--accept-semantic-changes` | 0, 1, 2 |
 | `check <package>` | Validate an installed preset or component package without a browser run | 0, 2, 3, 4 |
 | `init component \| preset <dir>` | Generate a runnable package scaffold | 0, 2, 4 |

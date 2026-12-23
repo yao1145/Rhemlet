@@ -1,5 +1,6 @@
 import { parseBuildArgs } from './args.mjs';
 import { runBuild } from './build.mjs';
+import { runCapabilities } from './capabilities.mjs';
 import { runCheck } from './check.mjs';
 import { EXIT, usageError } from './errors.mjs';
 import { buildHelp, mainHelp } from './help.mjs';
@@ -43,6 +44,10 @@ export async function runCli(argv, context) {
       return EXIT.OK;
     }
     return runBuild(options, context);
+  }
+
+  if (command === 'capabilities') {
+    return runCapabilities(rest, context);
   }
 
   if (command === 'lint') {

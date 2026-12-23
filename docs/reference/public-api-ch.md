@@ -48,7 +48,7 @@
 | `reactive-md/presets/minimal` | ESM | 否 | 否 | 19 个组件的精简预设 |
 | `reactive-md/presets/minimal/react` | ESM | 是 | 否 | 精简预设的 React 实现 |
 | `reactive-md/plugins/*` | ESM | 是 | 否 | 八个可选官方组件包 |
-| `reactive-md/authoring` | ESM | 否 | 否 | 分析、补全、重命名、格式化、目录、工具栏命令 |
+| `reactive-md/authoring` | ESM | 否 | 否 | 分析、补全、重命名、格式化、目录、能力清单、工具栏命令 |
 | `reactive-md/export` | ESM | 否 | 部分 | 导出预检、可分享 HTML、bundle 封印、恢复要求 |
 | `reactive-md/export-assets` | ESM | 否 | 是 | 定位导出所需的样式表、notices 与运行时 |
 | `reactive-md/build` | ESM | 否 | 是 | 通过 Vite 构建离线交互 bundle |
@@ -433,12 +433,15 @@ packs 是普通预设，可为 packed React 宿主选择一个或多个。`visua
 | --- | --- |
 | 源码服务 | `analyzeLocalSource`、`completeLocalSource`、`renameLocalBinding`、`formatLocalSource`、`localSignatureAt`、`localQuickFixForDiagnostic`、`localDefinitionAt`、`localReferencesAt`、`localPrepareRenameAt`、`localDocumentSymbols` |
 | 目录 | `createLocalComponentCatalog`、`createLocalComponentCatalogForOptions`、`filterLocalComponentCatalog`、`localComponentCatalogGroups`、`localComponentCatalogKey`、`localComponentHelp`、`localCatalogAncestors`、`createLocalAuthoringLookup` |
+| 能力清单 | `LOCAL_CAPABILITY_MANIFEST_FORMAT`、`createLocalCapabilityManifest` |
 | 插入 | `insertLocalComponent`、`insertLocalComponentFromOptions`、`validateLocalComponentInsertTemplates` |
 | 结构定义 | `LOCAL_COMPONENTS`、`LOCAL_COMPONENT_NAMES`、`getLocalComponent`、`getPropDefault`、`localComponentNames`、`suggestComponent`、`suggestAttribute`、`closestName` 及相关 schema 类型 |
 | 内置目录 | `NATIVE_COMPONENTS`、`NATIVE_COMPONENTS_ZH`、`NATIVE_COMPONENT_GROUPS`、`EXTENDED_NATIVE_COMPONENTS`、`getNativeComponentCatalog`、`renderNativeSnippet` |
 | 工具栏命令 | `formatBold`、`formatItalic`、`formatStrike`、`formatInlineCode`、`formatHeading`、`formatBulletList`、`formatOrderedList`、`formatTaskList`、`formatQuote`、`indentSelection`、`outdentSelection`、`insertLink`、`insertImage`、`insertCodeBlock`、`insertTable`、`insertDivider`、`insertText`、`insertTemplate`、`readFormatState` |
 
 传入与渲染相同的 `LocalCompileOptions`，诊断、宿主组件、资源上限与 HTML 模式才能保持一致。分析返回的范围只对生成它的那份源码有效。只需要只读分析的宿主可以从 `reactive-md/scan` 引入 `analyzeLocalSource`，不必带上这里的目录、模板和命令。
+
+`createLocalCapabilityManifest(options?)` 返回冻结、可 JSON 序列化的 `reactive-md-capabilities/v1` 能力清单，包含版本信息、配置键与装配封印、主题、字体别名、语法规则（含默认宏、字段作用域与类型化数据集）、已注册组件与内核声明、内置与宿主函数、诊断码以及可通过严格编译的示例。
 
 ## 导出与部署
 
@@ -598,7 +601,8 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 | 命令 | 用途 | 退出码 |
 | --- | --- | --- |
 | `build <doc> -o <out>` | 将单个文档编译为自包含 HTML 或 PDF，支持状态文件、内联图片与项目发现 | 0、3、4、5 |
-| `lint [--json] [--warnings-as-errors] [--locale] <file... \| ->` | 编译并报告诊断，不修改文件 | 0 干净，1 有诊断，2 用法或读取错误 |
+| `capabilities [options]` | 为指定预设或项目输出 JSON 能力清单（`reactive-md-capabilities/v1`） | 0、2、3、4 |
+| `lint [--json] [--warnings-as-errors] [--locale] [选项] <file... \| ->` | 编译并报告诊断，不修改文件；支持 `--preset`、`--project-root`、`--theme-dir`、`--plugin-dir`、`--extensions` 与 `--document-expressions` | 0 干净，1 有诊断，2 用法或读取错误 |
 | `migrate <file \| ->` | 重写语法修订元数据，支持 `--check`、`--json`、`--accept-semantic-changes` | 0、1、2 |
 | `check <package>` | 校验已安装的预设或组件包，不运行浏览器 | 0、2、3、4 |
 | `init component \| preset <dir>` | 生成可运行的包脚手架 | 0、2、4 |

@@ -9,7 +9,7 @@ export interface LocalExpressionFunction {
   readonly dependencies: readonly { readonly name: string; readonly kind: LocalValueKind }[];
 }
 
-const BUILTIN_FUNCTIONS = [
+export const BUILTIN_FUNCTIONS = [
   'abs', 'sqrt', 'floor', 'ceil', 'round', 'min', 'max', 'pow',
   'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'log',
   'len', 'contains', 'clamp', 'number', 'string',
@@ -44,7 +44,7 @@ export const VALID_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'bo
  * A bare identifier reads the variable; `name(` calls the function. The older
  * functions stay reserved and must always be called.
  */
-const VARIABLE_FUNCTION_NAMES: ReadonlySet<string> = new Set([
+export const VARIABLE_FUNCTION_NAMES: ReadonlySet<string> = new Set([
   'number', 'string', 'range', 'join', 'split', 'dateAdd', 'formatDate', 'ifBlank',
   'filter', 'map', 'sortBy', 'summarize', 'lookup', 'row', 'column',
 ]);

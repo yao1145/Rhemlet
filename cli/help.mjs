@@ -11,12 +11,14 @@ export function mainHelp(version) {
 
 Usage:
   reactive-md build <doc.reactive.md> -o <doc.html> [options]
-  reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] <file... | ->
+  reactive-md capabilities [options]
+  reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] [options] <file... | ->
   reactive-md migrate <file | -> [options]
   reactive-md check <package> [options]
   reactive-md init component <directory> [options]
   reactive-md init preset <directory> [options]
   reactive-md build --help
+  reactive-md capabilities --help
   reactive-md lint --help
   reactive-md migrate --help
   reactive-md check --help
@@ -24,18 +26,20 @@ Usage:
   reactive-md --version
 
 Commands:
-  build    Compile one local document into a single, self-contained HTML file.
-  lint     Compile documents and report diagnostics.
-  migrate  Migrate a document's syntax revision metadata.
-  check    Validate an installed preset or component package.
-  init     Create a component or preset package scaffold.
+  build         Compile one local document into a single, self-contained HTML file.
+  capabilities  Emit a JSON capability manifest for the active preset or project.
+  lint          Compile documents and report diagnostics.
+  migrate       Migrate a document's syntax revision metadata.
+  check         Validate an installed preset or component package.
+  init          Create a component or preset package scaffold.
 
-Run "reactive-md build --help", "reactive-md lint --help",
-"reactive-md migrate --help", "reactive-md check --help" or
-"reactive-md init --help" for the options and the document diagnostic format.
+Run "reactive-md build --help", "reactive-md capabilities --help",
+"reactive-md lint --help", "reactive-md migrate --help", "reactive-md check --help"
+or "reactive-md init --help" for the options and the document diagnostic format.
 "format" is not part of this release.
 
 Build ${EXIT_CODES.toLowerCase()}
+Capabilities exit codes: 0 success, 2 usage error, 3 project load/config error, 4 I/O error.
 Lint exit codes: 0 clean, 1 diagnostics, 2 usage or file-read error.
 Migrate exit codes: 0 success, 1 migration needed or blocked, 2 usage or I/O error.
 Check exit codes: 0 success, 2 usage error, 3 package check failure, 4 I/O error.

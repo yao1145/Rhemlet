@@ -1,29 +1,41 @@
 import { readFile, stat } from 'node:fs/promises';
-import { readDocumentExpressionContract } from './fs-utils.mjs';
 import { loadCore } from './package.mjs';
 import { expandLintInputs } from './glob.mjs';
+import { resolveCliCompileOptions, validateProjectOptions } from './project-options.mjs';
 
 const HELP = {
-  en: `Usage: reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] <file... | ->
+  en: `Usage: reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] [options] <file... | ->
 
 Check ReactiveMD documents with the language compiler. Use - for stdin.
-Options: --json               Print an array of file reports
+Options: --json                       Print an array of file reports
+         --preset <default|minimal|none>
+                                      Preset assembly (default: default)
+         --project-root <dir>         Discover trusted plugin/ and theme/ entries
+         --theme-dir <dir>            Custom relative theme directory under project root
+         --plugin-dir <dir>           Custom relative plugin directory under project root
+         --extensions <file>          Manual relative extensions entry under project root
          --document-expressions FILE  Read a negotiated numeric expression contract (JSON)
          --warnings-as-errors, --strict  Fail on warnings as well as errors
-         --locale en|zh       Language for messages (default: en)
-         --                   Treat remaining arguments as file paths
-         --help, -h           Show this help
+         --locale en|zh               Language for messages (default: en)
+         --                           Treat remaining arguments as file paths
+         --help, -h                   Show this help
 Exit codes: 0 clean, 1 diagnostics, 2 usage or file-read error.
 `,
-  zh: `用法：reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] <文件... | ->
+  zh: `用法：reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] [选项] <文件... | ->
 
 使用语言编译器检查 ReactiveMD 文档。用 - 读取标准输入。
-选项：--json               输出文件报告数组
+选项：--json                       输出文件报告数组
+      --preset <default|minimal|none>
+                                   预设装配（默认：default）
+      --project-root <dir>         发现受信任项目下的 plugin/ 与 theme/
+      --theme-dir <dir>            项目根目录下的自定义主题相对目录
+      --plugin-dir <dir>           项目根目录下的自定义插件相对目录
+      --extensions <file>          项目根目录下的手动扩展入口相对路径
       --document-expressions FILE  读取协商后的数值表达式契约（JSON）
       --warnings-as-errors, --strict  警告也视为失败
-      --locale en|zh       诊断消息语言（默认 en）
-      --                   其后的参数都按文件路径处理
-      --help, -h           显示此帮助
+      --locale en|zh               诊断消息语言（默认 en）
+      --                           其后的参数都按文件路径处理
+      --help, -h                   显示此帮助
 退出码：0 无问题，1 有诊断，2 用法或读取失败。
 `,
 };
@@ -88,6 +100,16 @@ function extractLocale(args) {
   return { locale, invalid, args: rest };
 }
 
+function takeValue(args, index, inlineValue) {
+  if (inlineValue !== undefined) {
+    if (!inlineValue || inlineValue.startsWith('-')) return null;
+    return { value: inlineValue, nextIndex: index };
+  }
+  const value = args[index + 1];
+  if (!value || value.startsWith('-')) return null;
+  return { value, nextIndex: index + 1 };
+}
+
 export async function runLint(rawArgs, context) {
   const { stdout, stderr } = context;
   const { locale, invalid, args } = extractLocale(rawArgs);
@@ -107,25 +129,78 @@ export async function runLint(rawArgs, context) {
   let json = false;
   let strict = false;
   let contractPath;
+  let preset;
+  let projectRoot;
+  let themeDir;
+  let pluginDir;
+  let extensions;
   let pathsOnly = false;
   const files = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (!pathsOnly && arg === '--') { pathsOnly = true; continue; }
-    if (!pathsOnly && arg === '--document-expressions') {
-      const path = args[++i];
-      if (contractPath || !path || path.startsWith('-')) { stderr.write(help); return 2; }
-      contractPath = path;
-      continue;
-    }
     if (!pathsOnly && arg === '--json') { json = true; continue; }
     if (!pathsOnly && (arg === '--warnings-as-errors' || arg === '--strict')) { strict = true; continue; }
     if (!pathsOnly && ['--help', '-h'].includes(arg)) { stdout.write(help); return 0; }
+
+    if (!pathsOnly && arg.startsWith('--')) {
+      const eq = arg.indexOf('=');
+      const flag = eq >= 0 ? arg.slice(0, eq) : arg;
+      const inlineValue = eq >= 0 ? arg.slice(eq + 1) : undefined;
+      if (flag === '--document-expressions') {
+        const next = takeValue(args, i, inlineValue);
+        if (contractPath || !next) { stderr.write(help); return 2; }
+        contractPath = next.value;
+        i = next.nextIndex;
+        continue;
+      }
+      if (flag === '--preset') {
+        const next = takeValue(args, i, inlineValue);
+        if (preset !== undefined || !next) { stderr.write(help); return 2; }
+        preset = next.value;
+        i = next.nextIndex;
+        continue;
+      }
+      if (flag === '--project-root') {
+        const next = takeValue(args, i, inlineValue);
+        if (projectRoot !== undefined || !next) { stderr.write(help); return 2; }
+        projectRoot = next.value;
+        i = next.nextIndex;
+        continue;
+      }
+      if (flag === '--theme-dir') {
+        const next = takeValue(args, i, inlineValue);
+        if (themeDir !== undefined || !next) { stderr.write(help); return 2; }
+        themeDir = next.value;
+        i = next.nextIndex;
+        continue;
+      }
+      if (flag === '--plugin-dir') {
+        const next = takeValue(args, i, inlineValue);
+        if (pluginDir !== undefined || !next) { stderr.write(help); return 2; }
+        pluginDir = next.value;
+        i = next.nextIndex;
+        continue;
+      }
+      if (flag === '--extensions') {
+        const next = takeValue(args, i, inlineValue);
+        if (extensions !== undefined || !next) { stderr.write(help); return 2; }
+        extensions = next.value;
+        i = next.nextIndex;
+        continue;
+      }
+    }
+
     if (!pathsOnly && arg.startsWith('-') && arg !== '-') {
       stderr.write(message('unknownOption', locale, arg, help));
       return 2;
     }
     files.push(arg);
+  }
+  const projectError = validateProjectOptions({ preset, projectRoot, themeDir, pluginDir, extensions });
+  if (projectError) {
+    stderr.write(`${projectError}\n${help}`);
+    return 2;
   }
   if (!files.length || files.filter(file => file === '-').length > 1) {
     stderr.write(message('supplyFiles', locale, '', help));
@@ -133,15 +208,28 @@ export async function runLint(rawArgs, context) {
   }
 
   let compileOptions;
-  if (contractPath) {
-    try {
-      compileOptions = { documentExpressions: await readDocumentExpressionContract(contractPath) };
-    } catch {
+  try {
+    const resolved = await resolveCliCompileOptions(context.packageRoot, {
+      preset,
+      projectRoot,
+      themeDir,
+      pluginDir,
+      extensions,
+      contractPath,
+    });
+    compileOptions = resolved.compileOptions;
+  } catch (error) {
+    if (contractPath && !projectRoot) {
       stderr.write(locale === 'zh' ? '无法读取文档表达式契约（最多 64 KiB 的 UTF-8 JSON 文件）。\n'
         : 'Cannot read document expression contract (expected a UTF-8 JSON file up to 64 KiB).\n');
-      return 2;
+    } else {
+      const detail = error instanceof Error ? error.message : String(error);
+      stderr.write(locale === 'zh' ? `无法加载项目或预设配置：${detail}\n`
+        : `Cannot load project or preset configuration: ${detail}\n`);
     }
+    return 2;
   }
+
   const { compileLocal, formatLocalDiagnostic } = await loadCore(context.packageRoot, ['compileLocal', 'formatLocalDiagnostic']);
   const localizeDiagnostic = (diagnostic) => ({
     ...diagnostic,

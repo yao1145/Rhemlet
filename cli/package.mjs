@@ -14,6 +14,11 @@ export const ARTIFACTS = Object.freeze({
   minimalCss: { relative: 'dist-library/reactive-md-minimal.css', label: 'minimal stylesheet build' },
   printCss: { relative: 'dist-library/reactive-md-print.css', label: 'print stylesheet build' },
   standalone: { relative: 'dist-standalone/reactive-md-standalone.js', label: 'standalone runtime build' },
+  authoring: { relative: 'dist-library/reactive-md-authoring.js', label: 'authoring build' },
+  build: { relative: 'dist-library/reactive-md-build.js', label: 'build adapter build' },
+  sdk: { relative: 'dist-library/reactive-md-sdk.js', label: 'SDK build' },
+  defaultPreset: { relative: 'dist-library/reactive-md-default-preset.js', label: 'default preset build' },
+  minimalPreset: { relative: 'dist-library/reactive-md-minimal-preset.js', label: 'minimal preset build' },
 });
 
 const BUILD_HINT = 'Run "npm run build" from a source checkout before building documents.';
@@ -71,32 +76,74 @@ export async function assertArtifact(packageRoot, key) {
 }
 
 /**
- * Import the core artifact and verify the exports this command needs.
+ * Import an artifact module and verify the exports this command needs.
  * @param {string} packageRoot
+ * @param {keyof typeof ARTIFACTS} key
  * @param {string[]} requiredExports
  */
-export async function loadCore(packageRoot, requiredExports = ['compileLocal']) {
-  await assertArtifact(packageRoot, 'core');
-  const file = artifactPath(packageRoot, 'core');
+async function loadArtifactModule(packageRoot, key, requiredExports) {
+  await assertArtifact(packageRoot, key);
+  const file = artifactPath(packageRoot, key);
   let module;
   try {
     module = await import(pathToFileURL(file).href);
   } catch (error) {
     throw new CliError(
-      `Cannot load the core build at "${file}": ${errorText(error)}. ${BUILD_HINT}`,
+      `Cannot load the ${ARTIFACTS[key].label} at "${file}": ${errorText(error)}. ${BUILD_HINT}`,
       EXIT.DOCUMENT,
       { cause: error },
     );
   }
   for (const name of requiredExports) {
-    if (typeof module?.[name] !== 'function') {
+    if (module?.[name] === undefined) {
       throw new CliError(
-        `The core build at "${file}" is missing the "${name}" export. ${BUILD_HINT}`,
+        `The ${ARTIFACTS[key].label} at "${file}" is missing the "${name}" export. ${BUILD_HINT}`,
         EXIT.DOCUMENT,
       );
     }
   }
   return module;
+}
+
+/**
+ * Import the core artifact and verify the exports this command needs.
+ * @param {string} packageRoot
+ * @param {string[]} requiredExports
+ */
+export async function loadCore(packageRoot, requiredExports = ['compileLocal']) {
+  const module = await loadArtifactModule(packageRoot, 'core', requiredExports);
+  for (const name of requiredExports) {
+    if (typeof module?.[name] !== 'function') {
+      throw new CliError(
+        `The core build at "${artifactPath(packageRoot, 'core')}" is missing the "${name}" export. ${BUILD_HINT}`,
+        EXIT.DOCUMENT,
+      );
+    }
+  }
+  return module;
+}
+
+/** @param {string} packageRoot @param {string[]} requiredExports */
+export async function loadAuthoring(packageRoot, requiredExports = ['createLocalCapabilityManifest']) {
+  return loadArtifactModule(packageRoot, 'authoring', requiredExports);
+}
+
+/** @param {string} packageRoot @param {string[]} requiredExports */
+export async function loadBuild(packageRoot, requiredExports = ['buildLocalProjectHost']) {
+  return loadArtifactModule(packageRoot, 'build', requiredExports);
+}
+
+/** @param {string} packageRoot @param {string[]} requiredExports */
+export async function loadSdk(packageRoot, requiredExports = ['createLocalConfig']) {
+  return loadArtifactModule(packageRoot, 'sdk', requiredExports);
+}
+
+/** @param {string} packageRoot @param {'default' | 'minimal'} name */
+export async function loadPreset(packageRoot, name) {
+  const key = name === 'minimal' ? 'minimalPreset' : 'defaultPreset';
+  const exportName = name === 'minimal' ? 'minimalPreset' : 'defaultPreset';
+  const mod = await loadArtifactModule(packageRoot, key, [exportName]);
+  return mod[exportName];
 }
 
 /** @param {string} packageRoot @param {keyof typeof ARTIFACTS} key */
