@@ -1,41 +1,10 @@
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { format } from 'node:util';
+import { fsFailure } from './errors.mjs';
 import { readDocumentExpressionContract } from './fs-utils.mjs';
 import { loadBuild, loadPreset, loadSdk } from './package.mjs';
 
 export const PRESET_VALUES = new Set(['default', 'minimal', 'none']);
-
-/**
- * Temporarily redirect `process.stdout.write` and `console.log`/`info`/`debug`
- * to `stderr` while executing `fn`, restoring originals unconditionally in `finally`.
- * @template T
- * @param {NodeJS.WritableStream | undefined} stderr
- * @param {() => Promise<T> | T} fn
- * @returns {Promise<T>}
- */
-export async function withRedirectedStdoutToStderr(stderr, fn) {
-  const target = stderr ?? process.stderr;
-  const originalStdoutWrite = process.stdout.write;
-  const originalLog = console.log;
-  const originalInfo = console.info;
-  const originalDebug = console.debug;
-  const writeLine = (...args) => {
-    target.write(`${format(...args)}\n`);
-  };
-  process.stdout.write = (...args) => target.write(...args);
-  console.log = writeLine;
-  console.info = writeLine;
-  console.debug = writeLine;
-  try {
-    return await fn();
-  } finally {
-    process.stdout.write = originalStdoutWrite;
-    console.log = originalLog;
-    console.info = originalInfo;
-    console.debug = originalDebug;
-  }
-}
 
 /**
  * Validate combinations of --project-root, --preset, --theme-dir, --plugin-dir and --extensions.
@@ -72,7 +41,10 @@ export function validateProjectOptions(options) {
  * @param {string} contractPath
  */
 export async function readExpressionCompileOptions(contractPath) {
-  const contract = await readDocumentExpressionContract(contractPath);
+  const contract = await readDocumentExpressionContract(contractPath).catch((error) => {
+    if (error?.syscall) throw fsFailure('Cannot read document expression contract', contractPath, error);
+    throw error;
+  });
   if (contract && typeof contract === 'object' && contract.protocol === 'reactive-md-document-expressions/v2') {
     return { documentExpressionsV2: contract };
   }
@@ -83,10 +55,9 @@ export async function readExpressionCompileOptions(contractPath) {
  * Resolve `compileOptions` and effective preset label from CLI project/preset flags.
  * @param {string} packageRoot
  * @param {{preset?: 'default'|'minimal'|'none', projectRoot?: string, themeDir?: string, pluginDir?: string, extensions?: string, contractPath?: string}} options
- * @param {NodeJS.WritableStream} [stderr]
  * @returns {Promise<{compileOptions?: Record<string, unknown>, preset?: 'default'|'minimal'|'none'|'custom'}>}
  */
-export async function resolveCliCompileOptions(packageRoot, options, stderr) {
+export async function resolveCliCompileOptions(packageRoot, options) {
   let compileOptions;
   let presetLabel;
 
@@ -116,10 +87,7 @@ export async function resolveCliCompileOptions(packageRoot, options, stderr) {
           includeWebviewBundle: false,
           includeStandaloneBundle: false,
         };
-    const project = await withRedirectedStdoutToStderr(
-      stderr,
-      () => buildLocalProjectHost(buildOptions),
-    );
+    const project = await buildLocalProjectHost(buildOptions);
     compileOptions = { ...(project.host.compileOptions ?? { config: project.host.config }) };
   } else if (options.preset === 'minimal' || options.preset === 'none') {
     const { createLocalConfig } = await loadSdk(packageRoot, ['createLocalConfig']);

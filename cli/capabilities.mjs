@@ -198,11 +198,8 @@ export async function runCapabilities(args, context) {
 
   let resolved;
   try {
-    resolved = await resolveCliCompileOptions(packageRoot, options, stderr);
+    resolved = await resolveCliCompileOptions(packageRoot, options);
   } catch (error) {
-    if (options.contractPath && !options.projectRoot && error?.code === 'ENOENT') {
-      throw new CliError(`Cannot read document expression contract: ${errorText(error)}`, EXIT.IO, { cause: error });
-    }
     if (error instanceof CliError) throw error;
     throw new CliError(`Cannot load project or preset configuration: ${errorText(error)}`, EXIT.DOCUMENT, { cause: error });
   }

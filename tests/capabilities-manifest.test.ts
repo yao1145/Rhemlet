@@ -442,7 +442,17 @@ describe('reactive-md capabilities and lint --project-root / --preset CLI', () =
     expect(noneManifest.components).toHaveLength(4);
   });
 
-  it('redirects project module console.log and stdout.write noise to stderr so CLI JSON stays valid', async () => {
+  it('reports missing contract files as I/O errors with and without project discovery', () => {
+    const missing = join(tempRoot, 'missing.json');
+    for (const flags of [[], ['--project-root', projectRoot]]) {
+      const result = runCli(['capabilities', ...flags, '--document-expressions', missing]);
+      expect(result.status, result.stderr).toBe(4);
+      expect(result.stderr).toContain('missing.json');
+      expect(result.stdout).toBe('');
+    }
+  });
+
+  it('keeps JSON valid for synchronous and late project logs', async () => {
     const noisyProject = join(tempRoot, 'noisy-project');
     await mkdir(join(noisyProject, 'plugin', 'noisy'), { recursive: true });
     await writeFile(
@@ -451,6 +461,10 @@ describe('reactive-md capabilities and lint --project-root / --preset CLI', () =
         "import { defineReactComponentPackage } from 'reactive-md/react';",
         "console.log('Project ready');",
         "console.info('Project info');",
+        "process.once('beforeExit', () => {",
+        "  console.log('Late console');",
+        "  process.stdout.write('Late raw\\n');",
+        "});",
         "process.stdout.write('Raw noise\\n');",
         "export default defineReactComponentPackage({",
         "  id: 'example/noisy-box',",
@@ -472,6 +486,8 @@ describe('reactive-md capabilities and lint --project-root / --preset CLI', () =
     expect(capsJson.components.some((entry: { name: string }) => entry.name === 'noisy-box')).toBe(true);
     expect(capsRun.stderr).toContain('Project ready');
     expect(capsRun.stderr).toContain('Raw noise');
+    expect(capsRun.stderr).toContain('Late console');
+    expect(capsRun.stderr).toContain('Late raw');
 
     const lintRun = runCli(['lint', '--json', '--strict', '--project-root', noisyProject, '-'], '<noisy-box>');
     expect(lintRun.status, lintRun.stderr).toBe(0);
@@ -481,6 +497,8 @@ describe('reactive-md capabilities and lint --project-root / --preset CLI', () =
     expect(lintJson[0].ok).toBe(true);
     expect(lintRun.stderr).toContain('Project ready');
     expect(lintRun.stderr).toContain('Raw noise');
+    expect(lintRun.stderr).toContain('Late console');
+    expect(lintRun.stderr).toContain('Late raw');
   });
 
   it('lints custom components with --project-root and enforces --preset minimal', () => {

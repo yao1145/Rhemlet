@@ -18,14 +18,22 @@ import { CliError, EXIT } from '../cli/errors.mjs';
 import { runCli } from '../cli/main.mjs';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const argv = process.argv.slice(2);
 const context = {
   packageRoot,
   stdout: process.stdout,
   stderr: process.stderr,
 };
 
+// Project callbacks can log even after runCli resolves. Reserve the original
+// writer for CLI output for the lifetime of this standalone process.
+if (argv[0] === 'capabilities' || argv[0] === 'lint') {
+  context.stdout = { write: process.stdout.write.bind(process.stdout) };
+  process.stdout.write = process.stderr.write.bind(process.stderr);
+}
+
 try {
-  process.exitCode = await runCli(process.argv.slice(2), context);
+  process.exitCode = await runCli(argv, context);
 } catch (error) {
   if (error instanceof CliError) {
     if (!error.reported) {

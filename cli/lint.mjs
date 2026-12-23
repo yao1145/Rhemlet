@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
+import { CliError, EXIT } from './errors.mjs';
 import { loadCore } from './package.mjs';
 import { expandLintInputs } from './glob.mjs';
 import { resolveCliCompileOptions, validateProjectOptions } from './project-options.mjs';
@@ -226,10 +227,10 @@ export async function runLint(rawArgs, context) {
       pluginDir,
       extensions,
       contractPath,
-    }, stderr);
+    });
     compileOptions = resolved.compileOptions;
   } catch (error) {
-    if (contractPath && !projectRoot) {
+    if ((error instanceof CliError && error.exitCode === EXIT.IO) || (contractPath && !projectRoot)) {
       stderr.write(locale === 'zh' ? '无法读取文档表达式契约（最多 64 KiB 的 UTF-8 JSON 文件）。\n'
         : 'Cannot read document expression contract (expected a UTF-8 JSON file up to 64 KiB).\n');
     } else {
