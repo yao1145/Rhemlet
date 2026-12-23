@@ -23,13 +23,18 @@ const domains: Record<string, readonly string[]> = {
   ],
   defaults: ['presets/default'],
   diagnostics: [
+    'compiler/core/diagnostics/compile-status',
     'local/source/source-context', 'local/observability-messages', 'local/configuration/diagnostic-messages',
     'themes/document-theme', 'local/evaluation/choice-values', 'local/evaluation/expression/internal-names',
     'local/parsing/conditional-branches', 'runtime-services/component-identity',
   ],
-  configuration: ['assemblies/config-core'],
-  assembly: ['assemblies/default-config', 'assemblies/default-registry'],
+  // Pure option and transport keys belong to neutral configuration. In particular
+  // do not let the Standard adapter capture flags shared with standalone Lite/GFM.
+  configuration: ['assemblies/config-core', 'assemblies/session-assembly', 'local/configuration/option-wire-flags'],
+  assembly: ['assemblies/default-config', 'assemblies/default-registry', 'assemblies/standard-option-keys'],
   publication: [
+    'compiler/core/incremental/coordinates', 'compiler/core/incremental/control-label-edit',
+    'local/source/author-functions', 'compiler/core/syntax/authored-syntax',
     'local/parsing/lexical', 'local/html/html-policy', 'local/compilation/range-identity',
     'compiler/core/publication/compiled-data', 'local/compilation/dependencies', 'local/compilation/runtime-requirement',
     'local/compilation/control-revision', 'local/compilation/presentation-revision', 'local/compilation/static-block-identity',
@@ -37,16 +42,7 @@ const domains: Record<string, readonly string[]> = {
     'local/parsing/footnotes', 'local/parsing/heading-anchors', 'local/evaluation/expression/compile',
     'local/evaluation/math/latex', 'local/evaluation/computations', 'local/evaluation/validation',
   ],
-  // Shared data-only leaves precede parser/backends. A Worker host must never
-  // download a parser merely to compare revisions, validate a DTO or key options.
-  'wire-data': [
-    'compiler/core/diagnostics/compile-status', 'compiler/core/incremental/coordinates',
-    'compiler/core/incremental/control-label-edit', 'local/source/author-functions',
-    'local/configuration/option-wire-flags', 'assemblies/session-assembly',
-  ],
-  // Place the Standard adapter after policy-neutral keys. A shared option flag
-  // must never pull rmd-assembly (and its default preset) into independent GFM/Lite.
-  'standard-wire-keys': ['assemblies/standard-option-keys'],
+  // The protocol depends on data-only leaves above, never a compiler or Worker analyzer.
   'wire-protocol': [
     'compiler/transport/worker-job-core', 'compiler/transport/compile-patch',
     'compiler/transport/author-translation', 'compiler/transport/flat-compiled-data', 'compiler/transport/worker-patch-guard',
@@ -75,6 +71,12 @@ const domains: Record<string, readonly string[]> = {
   ],
   'code-language': ['react/rendering/code/language-name'],
   highlight: ['plugins/highlight'],
+  // Same Standard registry/runtime imports. Sharing the wrappers avoids a 188-byte
+  // root ESM request and brings no new dependency to the old create-runtime path.
+  'standard-runtime': ['local/runtime/runtime', 'local/runtime/retention'],
+  // The optional Worker result adapter only consumes the already-owned analyzer
+  // and immutable authored-syntax snapshot, never the compiler frontend itself.
+  'author-analysis': ['local/source/authoring-analysis', 'compiler/transport/worker-result-analysis'],
 };
 
 const componentDomains: Record<string, readonly string[]> = {

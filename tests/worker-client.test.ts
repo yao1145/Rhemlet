@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WorkerClientScheduler, type LocalCompileOutcome } from '../src/compiler/transport/worker-client-core';
 import { LocalCompileScheduler, localCompileOptionsKey, localWorkerOptionsKey } from '../src/worker-client';
+import { localCompileOptionsKey as sessionCompileKey } from '../src/compiler/session';
 import { standardTransportKeys } from '../src/assemblies/standard-option-keys';
 import { localCompileOptionsKey as rootCompileKey } from '../src/assemblies/default-options';
 import { localWorkerOptionsKey as rootWorkerKey } from '../src/compiler/transport/worker-job';
@@ -98,6 +99,7 @@ describe('Standard browser Worker client', () => {
     expect(await outcome).toMatchObject({ mode: 'fallback', result: { ok: true, document: { source: 'hello' } } });
     for (const opts of [undefined, { strict: false }, { limits: { maxRawBodyChars: 128 } }]) {
       expect(localCompileOptionsKey(opts)).toBe(rootCompileKey(opts));
+      expect(sessionCompileKey(opts)).toBe(rootCompileKey(opts));
       expect(localWorkerOptionsKey(opts)).toBe(rootWorkerKey(opts));
     }
   });

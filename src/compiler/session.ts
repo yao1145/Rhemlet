@@ -19,5 +19,5 @@ export type { LocalIncrementalStats } from './core/session/worker-session';
 /** Explicit JavaScript checkpoint backend, independent of host Wasm support. */
 export { createCompilerV2CompileSession } from '../local/compilation/dispatch';
 export type { LocalWorkerCompileSession } from './core/session/worker-session';
-export { localCompileOptionsKey } from '../assemblies/default-options';
+export { localCompileOptionsKey } from '../assemblies/standard-option-keys';
 export { localCompileCacheKey, type LocalCompileCacheKeyOptions } from '../assemblies/compile-cache-key';
