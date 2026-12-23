@@ -330,7 +330,7 @@ function registrationCode(
   const readerSource = classifyLocalEntryPackage.toString().replace(/^export\s+/, '');
   const ownerSource = assertUniqueRegistration.toString().replace(/^export\s+/, '');
   return `${imports}
-import { createReactHost } from "${minimal ? 'reactive-md/react/minimal' : 'reactive-md/react'}";
+import { createReactHost } from "${minimal ? 'reactive-md/react/minimal' : 'reactive-md/react/worker-render'}";
 ${minimal ? 'import { minimalReactPresetPackage } from "reactive-md/presets/minimal/react";' : ''}
 
 const __rmdClassifyEntry = ${readerSource};

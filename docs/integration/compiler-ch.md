@@ -100,6 +100,12 @@ session.dispose();
 
 默认会话和 `startLocalCompileWorker` 优先使用内嵌的 Rust/Wasm 后端（V3）。如需固定使用 JavaScript（V2），可在会话选项中指定 `backend: 'v2'`，或使用 `reactive-md/compiler/v2` 提供的 `startCompilerV2Worker`。
 
+### 浏览器 Worker 客户端
+
+优先使用 Worker 的网页可以从 `reactive-md/worker-client` 导入 `LocalCompileScheduler`、`localCompileOptionsKey` 和 `localWorkerOptionsKey`；Worker 内仍使用 `startCompilerV3Worker`。客户端沿用完整结果、补丁和作者分析协议，但不需要启动时在主线程再加载一套编译器。Worker 不可用、崩溃或超时时，客户端才加载内置 Standard 回退。请通过 `onResult` / `onPendingChange` 观察结果：首次内置回退可能在 `schedule()` 返回后才完成，已经取消或被覆盖的结果不会提交。如需支持首次离线访问时的 Worker 故障，请把回退模块也纳入应用的离线预缓存。根入口调度器和 `compileLocal` 的同步行为不变。要避免提前加载编译器，同一页面也不要从根入口静态导入编译函数。
+
+已有 `LocalDocument` 时，`reactive-md/react/worker-render` 提供 Standard 原有的 `LocalDocumentView`、`createReactHost`、运行时创建/更新/通知、状态保留方法，不导入源码编译器或独立导出工具。请在应用外壳导入一次 `reactive-md/styles.css`；此精简入口不会隐式注入样式。它仍同步渲染同样的标准组件、数学和 HTML，并不是 Lite 预设或占位渲染器。使用共享分块的浏览器打包器时，请把需要源码编译、导出的功能保留在其专属路由。
+
 ### `reactive-md/compiler/v3-external`（实验）
 
 需要按内容摘要缓存独立二进制时，用下面的 Vite Worker 入口替代内嵌版。Vite 会按站点的 `base` 生成资源 URL，宿主也可提供受信任的 CDN 地址。Worker 立即接收请求，多份文档共享一次下载和模块编译。

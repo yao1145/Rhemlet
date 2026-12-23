@@ -28,7 +28,7 @@ const domains: Record<string, readonly string[]> = {
     'local/parsing/conditional-branches', 'runtime-services/component-identity',
   ],
   configuration: ['assemblies/config-core'],
-  assembly: ['assemblies/default-config', 'assemblies/default-registry'],
+  assembly: ['assemblies/default-config', 'assemblies/default-registry', 'assemblies/standard-option-keys'],
   publication: [
     'local/parsing/lexical', 'local/html/html-policy', 'local/compilation/range-identity',
     'compiler/core/publication/compiled-data', 'local/compilation/dependencies', 'local/compilation/runtime-requirement',
@@ -37,13 +37,24 @@ const domains: Record<string, readonly string[]> = {
     'local/parsing/footnotes', 'local/parsing/heading-anchors', 'local/evaluation/expression/compile',
     'local/evaluation/math/latex', 'local/evaluation/computations', 'local/evaluation/validation',
   ],
+  // Shared data-only leaves precede parser/backends. A Worker host must never
+  // download a parser merely to compare revisions, validate a DTO or key options.
+  'wire-data': [
+    'compiler/core/diagnostics/compile-status', 'compiler/core/incremental/coordinates',
+    'compiler/core/incremental/control-label-edit', 'local/source/author-functions',
+    'local/configuration/option-wire-flags', 'assemblies/session-assembly',
+  ],
+  'wire-protocol': [
+    'compiler/transport/worker-job-core', 'compiler/transport/compile-patch',
+    'compiler/transport/author-translation', 'compiler/transport/flat-compiled-data', 'compiler/transport/worker-patch-guard',
+  ],
   html: ['plugins/html', 'local/html/html', 'local/html/extended-fragment', 'local/parsing/parser-html'],
   math: ['plugins/math', 'local/evaluation/math/display', 'local/evaluation/math/plot-service'],
   planner: ['plugins/planner', 'local/parsing/parser-planner'],
   commonmark: ['compiler/core/semantics/compiler-core'],
   gfm: ['plugins/gfm'],
   planning: ['assemblies/standard-services'],
-  tracking: ['assemblies/session-assembly', 'assemblies/create-session-assembly', 'assemblies/single-pass', 'compiler/core/semantics/tracked', 'local/parsing/parse-cache'],
+  tracking: ['assemblies/create-session-assembly', 'assemblies/single-pass', 'compiler/core/semantics/tracked', 'local/parsing/parse-cache'],
   parser: ['local/parsing/parser', 'compiler/core/semantics/document-compile'],
   wasm: ['compiler/frontends/wasm/wasm'],
   incremental: ['compiler/frontends/javascript/frontend'],

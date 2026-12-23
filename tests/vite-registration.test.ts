@@ -131,7 +131,7 @@ describe('directory registration source', () => {
     const registration = createDirectoryRegistration(discovery(), 'style-id');
     expect(registration.code).toContain('import * as __rmdPlugin0 from "/root/plugin/a/index.ts";');
     expect(registration.code).toContain('import * as __rmdPlugin1 from "/root/plugin/b/index.ts";');
-    expect(registration.code).toContain('import { createReactHost } from "reactive-md/react";');
+    expect(registration.code).toContain('import { createReactHost } from "reactive-md/react/worker-render";');
     expect(registration.code).toContain('[...(pkg.resources ?? []), ...entry.resources]');
     expect(registration.code).toContain('__rmdAssertUnique(components, themeOwners)');
     expect(registration.code).toContain('export let discovery');

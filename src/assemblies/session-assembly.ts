@@ -2,7 +2,7 @@ import { MAX_LOCAL_HOST_COMPONENTS } from '../contracts/limits';
 import { declaresExpressions, readDocumentExpressionOption } from '../sdk/document-expressions';
 import { localFontAvailabilityKey } from '../contracts/font-aliases';
 import { embeddingKey } from '../local/configuration/embedding';
-import { LOCAL_HTML_FLAGS, LOCAL_RECOVERY_STRATEGY_VERSION } from '../local/configuration/options-core';
+import { LOCAL_HTML_FLAGS, LOCAL_RECOVERY_STRATEGY_VERSION } from '../local/configuration/option-wire-flags';
 import type { LocalCompileOptions } from '../local/types';
 import { DEFAULT_CAPABILITY_POLICY } from '../local/configuration/capability-policy';
 import type { SemanticCapabilities, SessionAssembly } from '../local/configuration/session-assembly';

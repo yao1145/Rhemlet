@@ -134,6 +134,10 @@
       "types": "./dist-library/types/compiler/v2.d.ts",
       "import": "./dist-library/reactive-md-compiler-v2.js"
     },
+    "./worker-client": {
+      "types": "./dist-library/types/worker-client.d.ts",
+      "import": "./dist-library/reactive-md-worker-client.js"
+    },
     "./compiler/v3": {
       "types": "./dist-library/types/compiler/v3.d.ts",
       "import": "./dist-library/reactive-md-compiler-v3.js"
@@ -343,6 +347,10 @@
     ".": {
       "types": "./dist-library/types/index.d.ts",
       "import": "./dist-library/reactive-md.js"
+    },
+    "./react/worker-render": {
+      "types": "./dist-library/types/react/worker-render.d.ts",
+      "import": "./dist-library/reactive-md-worker-render.js"
     },
     "./react": {
       "types": "./dist-library/types/react/index.d.ts",

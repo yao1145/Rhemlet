@@ -1,6 +1,8 @@
 import { withFinalStatus } from '../core/session/source-phase';
 import type { SessionAssembly } from '../../local/configuration/session-assembly';
 import { cacheAuthorAnalysis, translateAuthorAnalysis, compactProsePatch } from './author-translation';
+import { analyzeWorkerResult } from './worker-result-analysis';
+import { isPatchEdit } from './worker-patch-guard';
 import type { AuthorAnalysis } from '../../local/source/authoring';
 import type {
   AnalysisFrame,
@@ -18,10 +20,8 @@ import {
   encodeLocalResultPatchWithCost,
   LOCAL_RESULT_PATCH_PROTOCOL,
   type LocalResultPatch,
-  type LocalSourceEdit,
 } from './compile-patch';
 import {
-  analyzeWorkerResult,
   compilePhaseMetrics,
   LOCAL_COMPILE_PREPARATION_DELAY_MS,
   workerOptionsKey,
@@ -150,14 +150,7 @@ function isControlMessage(value: unknown): value is LocalCompileWorkerControlMes
   );
 }
 
-export function isPatchEdit(value: unknown): value is LocalSourceEdit {
-  if (!value || typeof value !== 'object') return false;
-  const edit = value as { from?: unknown; to?: unknown; insert?: unknown };
-  return typeof edit.from === 'number' && Number.isSafeInteger(edit.from)
-    && typeof edit.to === 'number' && Number.isSafeInteger(edit.to)
-    && edit.from >= 0 && edit.to >= edit.from
-    && typeof edit.insert === 'string';
-}
+export { isPatchEdit } from './worker-patch-guard';
 
 /** Backend-neutral transport; compatibility and external entries import no embedded binary. */
 export interface WorkerAssembly {

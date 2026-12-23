@@ -100,6 +100,12 @@ On a successful hybrid revision (`route: 'rust-hybrid'`), Wasm supplies the unaf
 
 The default session and `startLocalCompileWorker` prefer the bundled Rust/Wasm backend (V3). To pin JavaScript (V2), set `backend: 'v2'` in session options or use `startCompilerV2Worker` from `reactive-md/compiler/v2`.
 
+### Browser Worker client
+
+On a Worker-first page, import `LocalCompileScheduler`, `localCompileOptionsKey` and `localWorkerOptionsKey` from `reactive-md/worker-client`. Use the usual `startCompilerV3Worker` inside the Worker. The client exchanges the same complete results, patches and author analysis, but does not require a second main-thread compiler at startup. If the Worker is missing, crashes or times out, it loads the built-in Standard fallback on demand. Observe `onResult`/`onPendingChange`; the first built-in fallback may complete after `schedule()` returns, and cancelled or superseded results are not delivered. Include the fallback chunks in the application’s offline precache if Worker failure must work on the first offline visit. The root scheduler and `compileLocal` keep their existing synchronous behavior. Do not also statically import a compiler from the root on the same page if the purpose is to avoid its startup cost.
+
+For an already compiled `LocalDocument`, `reactive-md/react/worker-render` provides Standard’s original `LocalDocumentView`, `createReactHost`, runtime creation/update/notification and state retention functions without importing source compilation or standalone export. Import `reactive-md/styles.css` once in your application shell; this narrow entry intentionally does not inject styles. It uses the same synchronous Standard views (including math, HTML and all components), so it is not a Lite preset or a placeholder renderer. Keep source-based rendering and export behind their own routes when your browser bundler uses shared chunks.
+
 ### `reactive-md/compiler/v3-external` (experimental)
 
 To cache Wasm independently, use this Vite Worker instead of the embedded entry. Vite resolves the asset under the configured `base`; the host can also supply a trusted CDN URL. The Worker accepts messages immediately and shares one download and module compilation across documents.
