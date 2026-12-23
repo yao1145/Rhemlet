@@ -441,7 +441,7 @@ packs 是普通预设，可为 packed React 宿主选择一个或多个。`visua
 
 传入与渲染相同的 `LocalCompileOptions`，诊断、宿主组件、资源上限与 HTML 模式才能保持一致。分析返回的范围只对生成它的那份源码有效。只需要只读分析的宿主可以从 `reactive-md/scan` 引入 `analyzeLocalSource`，不必带上这里的目录、模板和命令。
 
-`createLocalCapabilityManifest(options?)` 返回冻结、可 JSON 序列化的 `reactive-md-capabilities/v1` 能力清单，包含版本信息、配置键与装配封印、主题、字体别名、语法规则（含默认宏、字段作用域与类型化数据集）、已注册组件与内核声明、内置与宿主函数、诊断码以及可通过严格编译的示例。
+`createLocalCapabilityManifest(options?)` 返回冻结、可 JSON 序列化的 `reactive-md-capabilities/v1` 能力清单，包含版本信息、配置键与装配封印、主题、字体别名、语法规则（含默认宏、字段作用域与类型化数据集）、已注册组件与内核声明、内置函数（含结构化 `parameters` 与 `returns`）、宿主函数（保留 `version` 与带类型的 `dependencies`）、诊断码以及按协议生成的严格编译示例。省略 `compileOptions.config` 时，`options.preset` 会解析对应配置；与配置冲突或传入未注册的 `options.theme` 时抛出 `TypeError`。
 
 ## 导出与部署
 

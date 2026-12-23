@@ -441,7 +441,7 @@ DOM-free and React-free, so it runs in a Worker or a server process.
 
 Pass the same `LocalCompileOptions` used for rendering, so diagnostics, host components, limits and HTML mode stay consistent. Analysis ranges refer to the source version that produced them. A host that only needs read-only analysis can import `analyzeLocalSource` from `reactive-md/scan` and skip the catalog, templates and commands above.
 
-`createLocalCapabilityManifest(options?)` returns a frozen, JSON-serializable `reactive-md-capabilities/v1` manifest describing the active versions, config keys and seal, themes, font aliases, syntax rules (including default macros, field scope and typed datasets), registered components and kernel declarations, built-in and host functions, diagnostic codes, and compiled examples.
+`createLocalCapabilityManifest(options?)` returns a frozen, JSON-serializable `reactive-md-capabilities/v1` manifest describing the active versions, config keys and seal, themes, font aliases, syntax rules (including default macros, field scope and typed datasets), registered components and kernel declarations, built-in functions (with structured `parameters` and `returns`), host functions (preserving `version` and typed `dependencies`), diagnostic codes, and protocol-aware compiled examples. `options.preset` resolves the corresponding config when `compileOptions.config` is omitted and throws `TypeError` on conflicting configs or unregistered `options.theme` values.
 
 ## Export and deployment
 

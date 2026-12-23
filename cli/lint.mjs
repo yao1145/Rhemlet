@@ -53,6 +53,10 @@ const MESSAGES = {
     en: (value, help) => `Invalid --locale value: ${value}. Use en or zh.\n${help}`,
     zh: (value, help) => `--locale 的值无效：${value}。请使用 en 或 zh。\n${help}`,
   },
+  missingValue: {
+    en: (flag, help) => `Option ${flag} requires a non-empty value.\n${help}`,
+    zh: (flag, help) => `选项 ${flag} 需要非空值。\n${help}`,
+  },
   readFailed: {
     en: (detail) => `Cannot read input: ${detail}`,
     zh: (detail) => `无法读取输入：${detail}`,
@@ -149,42 +153,48 @@ export async function runLint(rawArgs, context) {
       const inlineValue = eq >= 0 ? arg.slice(eq + 1) : undefined;
       if (flag === '--document-expressions') {
         const next = takeValue(args, i, inlineValue);
-        if (contractPath || !next) { stderr.write(help); return 2; }
+        if (!next) { stderr.write(message('missingValue', locale, flag, help)); return 2; }
+        if (contractPath) { stderr.write(help); return 2; }
         contractPath = next.value;
         i = next.nextIndex;
         continue;
       }
       if (flag === '--preset') {
         const next = takeValue(args, i, inlineValue);
-        if (preset !== undefined || !next) { stderr.write(help); return 2; }
+        if (!next) { stderr.write(message('missingValue', locale, flag, help)); return 2; }
+        if (preset !== undefined) { stderr.write(help); return 2; }
         preset = next.value;
         i = next.nextIndex;
         continue;
       }
       if (flag === '--project-root') {
         const next = takeValue(args, i, inlineValue);
-        if (projectRoot !== undefined || !next) { stderr.write(help); return 2; }
+        if (!next) { stderr.write(message('missingValue', locale, flag, help)); return 2; }
+        if (projectRoot !== undefined) { stderr.write(help); return 2; }
         projectRoot = next.value;
         i = next.nextIndex;
         continue;
       }
       if (flag === '--theme-dir') {
         const next = takeValue(args, i, inlineValue);
-        if (themeDir !== undefined || !next) { stderr.write(help); return 2; }
+        if (!next) { stderr.write(message('missingValue', locale, flag, help)); return 2; }
+        if (themeDir !== undefined) { stderr.write(help); return 2; }
         themeDir = next.value;
         i = next.nextIndex;
         continue;
       }
       if (flag === '--plugin-dir') {
         const next = takeValue(args, i, inlineValue);
-        if (pluginDir !== undefined || !next) { stderr.write(help); return 2; }
+        if (!next) { stderr.write(message('missingValue', locale, flag, help)); return 2; }
+        if (pluginDir !== undefined) { stderr.write(help); return 2; }
         pluginDir = next.value;
         i = next.nextIndex;
         continue;
       }
       if (flag === '--extensions') {
         const next = takeValue(args, i, inlineValue);
-        if (extensions !== undefined || !next) { stderr.write(help); return 2; }
+        if (!next) { stderr.write(message('missingValue', locale, flag, help)); return 2; }
+        if (extensions !== undefined) { stderr.write(help); return 2; }
         extensions = next.value;
         i = next.nextIndex;
         continue;
@@ -197,7 +207,7 @@ export async function runLint(rawArgs, context) {
     }
     files.push(arg);
   }
-  const projectError = validateProjectOptions({ preset, projectRoot, themeDir, pluginDir, extensions });
+  const projectError = validateProjectOptions({ preset, projectRoot, themeDir, pluginDir, extensions, contractPath });
   if (projectError) {
     stderr.write(`${projectError}\n${help}`);
     return 2;
@@ -216,7 +226,7 @@ export async function runLint(rawArgs, context) {
       pluginDir,
       extensions,
       contractPath,
-    });
+    }, stderr);
     compileOptions = resolved.compileOptions;
   } catch (error) {
     if (contractPath && !projectRoot) {

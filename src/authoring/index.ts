@@ -32,6 +32,7 @@ export type {
   LocalCapabilityDiagnostic,
   LocalCapabilityExample,
   LocalCapabilityFunctionCategory,
+  LocalCapabilityFunctionParameter,
   LocalCapabilityFunctions,
   LocalCapabilityHostFunction,
   LocalCapabilityManifest,

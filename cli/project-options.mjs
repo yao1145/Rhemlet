@@ -1,16 +1,60 @@
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
+import { format } from 'node:util';
 import { readDocumentExpressionContract } from './fs-utils.mjs';
 import { loadBuild, loadPreset, loadSdk } from './package.mjs';
 
 export const PRESET_VALUES = new Set(['default', 'minimal', 'none']);
 
 /**
+ * Temporarily redirect `process.stdout.write` and `console.log`/`info`/`debug`
+ * to `stderr` while executing `fn`, restoring originals unconditionally in `finally`.
+ * @template T
+ * @param {NodeJS.WritableStream | undefined} stderr
+ * @param {() => Promise<T> | T} fn
+ * @returns {Promise<T>}
+ */
+export async function withRedirectedStdoutToStderr(stderr, fn) {
+  const target = stderr ?? process.stderr;
+  const originalStdoutWrite = process.stdout.write;
+  const originalLog = console.log;
+  const originalInfo = console.info;
+  const originalDebug = console.debug;
+  const writeLine = (...args) => {
+    target.write(`${format(...args)}\n`);
+  };
+  process.stdout.write = (...args) => target.write(...args);
+  console.log = writeLine;
+  console.info = writeLine;
+  console.debug = writeLine;
+  try {
+    return await fn();
+  } finally {
+    process.stdout.write = originalStdoutWrite;
+    console.log = originalLog;
+    console.info = originalInfo;
+    console.debug = originalDebug;
+  }
+}
+
+/**
  * Validate combinations of --project-root, --preset, --theme-dir, --plugin-dir and --extensions.
- * @param {{preset?: string, projectRoot?: string, themeDir?: string, pluginDir?: string, extensions?: string}} options
+ * @param {{preset?: string, projectRoot?: string, themeDir?: string, pluginDir?: string, extensions?: string, contractPath?: string}} options
  * @returns {string | undefined} Error message when invalid, or undefined when valid.
  */
 export function validateProjectOptions(options) {
+  for (const [flag, value] of [
+    ['--preset', options.preset],
+    ['--project-root', options.projectRoot],
+    ['--theme-dir', options.themeDir],
+    ['--plugin-dir', options.pluginDir],
+    ['--extensions', options.extensions],
+    ['--document-expressions', options.contractPath],
+  ]) {
+    if (value !== undefined && String(value).length === 0) {
+      return `Option ${flag} requires a non-empty value.`;
+    }
+  }
   if (options.preset !== undefined && !PRESET_VALUES.has(options.preset)) {
     return `Invalid --preset value: "${options.preset}". Use default, minimal, or none.`;
   }
@@ -39,9 +83,10 @@ export async function readExpressionCompileOptions(contractPath) {
  * Resolve `compileOptions` and effective preset label from CLI project/preset flags.
  * @param {string} packageRoot
  * @param {{preset?: 'default'|'minimal'|'none', projectRoot?: string, themeDir?: string, pluginDir?: string, extensions?: string, contractPath?: string}} options
+ * @param {NodeJS.WritableStream} [stderr]
  * @returns {Promise<{compileOptions?: Record<string, unknown>, preset?: 'default'|'minimal'|'none'|'custom'}>}
  */
-export async function resolveCliCompileOptions(packageRoot, options) {
+export async function resolveCliCompileOptions(packageRoot, options, stderr) {
   let compileOptions;
   let presetLabel;
 
@@ -71,9 +116,11 @@ export async function resolveCliCompileOptions(packageRoot, options) {
           includeWebviewBundle: false,
           includeStandaloneBundle: false,
         };
-    const project = await buildLocalProjectHost(buildOptions);
+    const project = await withRedirectedStdoutToStderr(
+      stderr,
+      () => buildLocalProjectHost(buildOptions),
+    );
     compileOptions = { ...(project.host.compileOptions ?? { config: project.host.config }) };
-    if (options.preset !== undefined) presetLabel = options.preset;
   } else if (options.preset === 'minimal' || options.preset === 'none') {
     const { createLocalConfig } = await loadSdk(packageRoot, ['createLocalConfig']);
     const presets = options.preset === 'minimal' ? [await loadPreset(packageRoot, 'minimal')] : [];

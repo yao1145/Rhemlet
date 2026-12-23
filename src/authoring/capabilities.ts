@@ -1,5 +1,5 @@
 import { localCompileOptionsKey, readLocalCompileOptions } from '../assemblies/default-options';
-import { getDefaultLocalConfig } from '../assemblies/default-config';
+import { createLocalConfig, getDefaultLocalConfig } from '../assemblies/default-config';
 import {
   BUILTIN_FUNCTIONS,
   RESERVED_NAMES,
@@ -19,7 +19,6 @@ import { LOCAL_DIAGNOSTIC_CODES, localDiagnosticTemplate } from '../local/config
 import { ARITY } from '../local/evaluation/expression/syntax';
 import { MAX_TRANSFORM_DEPTH, MAX_TRANSFORM_ITERATIONS } from '../local/evaluation/expression/values';
 import { MAX_FIELD_NAME } from '../local/evaluation/structured';
-import { authorFunctions } from '../local/source/author-functions';
 import { LOCAL_SYNTAX_VERSION, type LocalCompileOptions, type LocalValue } from '../local/types';
 import { defaultPreset } from '../presets/default';
 import { minimalPreset } from '../presets/minimal';
@@ -201,10 +200,20 @@ export type LocalCapabilityFunctionCategory =
   | 'dataset'
   | 'transform';
 
+export interface LocalCapabilityFunctionParameter {
+  readonly name: string;
+  readonly type: string;
+  readonly optional?: boolean;
+  readonly variadic?: boolean;
+  readonly defaultValue?: LocalValue;
+}
+
 export interface LocalCapabilityBuiltinFunction {
   readonly name: BuiltinName;
   readonly category: LocalCapabilityFunctionCategory;
   readonly signature: string;
+  readonly parameters: readonly LocalCapabilityFunctionParameter[];
+  readonly returns: string;
   readonly minArity: number;
   /** `null` indicates a variadic function with no fixed upper arity bound. */
   readonly maxArity: number | null;
@@ -214,11 +223,12 @@ export interface LocalCapabilityBuiltinFunction {
 
 export interface LocalCapabilityHostFunction {
   readonly name: string;
+  readonly version: string;
   readonly protocol: 'reactive-md-document-expressions/v1' | 'reactive-md-document-expressions/v2';
   readonly parameters: readonly { readonly name: string; readonly kind: 'number' }[];
   readonly result: 'number';
   readonly signature: string;
-  readonly dependencies: readonly string[];
+  readonly dependencies: readonly { readonly name: string; readonly kind: string }[];
 }
 
 export interface LocalCapabilityFunctions {
@@ -257,65 +267,421 @@ export interface LocalCapabilityManifest {
 interface BuiltinMetadata {
   readonly category: LocalCapabilityFunctionCategory;
   readonly signature: string;
+  readonly parameters: readonly LocalCapabilityFunctionParameter[];
+  readonly returns: string;
   readonly returnColumns?: readonly string[];
 }
 
 const BUILTIN_METADATA: Readonly<Record<BuiltinName, BuiltinMetadata>> = {
-  abs: { category: 'math', signature: 'abs(x)' },
-  sqrt: { category: 'math', signature: 'sqrt(x)' },
-  floor: { category: 'math', signature: 'floor(x)' },
-  ceil: { category: 'math', signature: 'ceil(x)' },
-  round: { category: 'math', signature: 'round(x, digits?)' },
-  min: { category: 'math', signature: 'min(x, ...ys)' },
-  max: { category: 'math', signature: 'max(x, ...ys)' },
-  pow: { category: 'math', signature: 'pow(base, exponent)' },
-  sin: { category: 'math', signature: 'sin(x)' },
-  cos: { category: 'math', signature: 'cos(x)' },
-  tan: { category: 'math', signature: 'tan(x)' },
-  asin: { category: 'math', signature: 'asin(x)' },
-  acos: { category: 'math', signature: 'acos(x)' },
-  atan: { category: 'math', signature: 'atan(x)' },
-  exp: { category: 'math', signature: 'exp(x)' },
-  log: { category: 'math', signature: 'log(x)' },
-  len: { category: 'conversion', signature: 'len(value)' },
-  contains: { category: 'conversion', signature: 'contains(container, target)' },
-  clamp: { category: 'math', signature: 'clamp(value, min, max)' },
-  number: { category: 'conversion', signature: 'number(value)' },
-  string: { category: 'conversion', signature: 'string(value)' },
-  sum: { category: 'array', signature: 'sum(numbers)' },
-  average: { category: 'array', signature: 'average(numbers)' },
-  minOf: { category: 'array', signature: 'minOf(numbers)' },
-  maxOf: { category: 'array', signature: 'maxOf(numbers)' },
-  range: { category: 'array', signature: 'range(start, end, step?)' },
-  join: { category: 'array', signature: 'join(items, separator?)' },
-  split: { category: 'array', signature: 'split(text, separator)' },
-  formatNumber: { category: 'format', signature: 'formatNumber(value, digits?, locale?, style?)' },
-  formatPercent: { category: 'format', signature: 'formatPercent(value, digits?, locale?)' },
-  formatScientific: { category: 'format', signature: 'formatScientific(value, digits?, locale?)' },
-  formatCurrency: { category: 'format', signature: 'formatCurrency(value, currency?, digits?, locale?)' },
-  trim: { category: 'string', signature: 'trim(text)' },
-  lower: { category: 'string', signature: 'lower(text)' },
-  upper: { category: 'string', signature: 'upper(text)' },
-  startsWith: { category: 'string', signature: 'startsWith(text, prefix)' },
-  endsWith: { category: 'string', signature: 'endsWith(text, suffix)' },
-  replace: { category: 'string', signature: 'replace(text, search, replacement)' },
-  slice: { category: 'string', signature: 'slice(text, start, end?)' },
-  ifBlank: { category: 'string', signature: 'ifBlank(value, fallback)' },
-  dateCompare: { category: 'date', signature: 'dateCompare(left, right)' },
-  dateDiff: { category: 'date', signature: 'dateDiff(start, end, unit?)' },
-  dateAdd: { category: 'date', signature: 'dateAdd(date, amount, unit?)' },
-  formatDate: { category: 'date', signature: 'formatDate(date, format?)' },
-  filter: { category: 'transform', signature: 'filter(source, condition)' },
-  map: { category: 'transform', signature: 'map(source, projection)' },
-  sortBy: { category: 'transform', signature: 'sortBy(source, key, dir?)' },
+  abs: {
+    category: 'math',
+    signature: 'abs(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  sqrt: {
+    category: 'math',
+    signature: 'sqrt(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  floor: {
+    category: 'math',
+    signature: 'floor(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  ceil: {
+    category: 'math',
+    signature: 'ceil(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  round: {
+    category: 'math',
+    signature: 'round(x, digits?)',
+    parameters: [
+      { name: 'x', type: 'number' },
+      { name: 'digits', type: 'number', optional: true, defaultValue: 0 },
+    ],
+    returns: 'number',
+  },
+  min: {
+    category: 'math',
+    signature: 'min(x, ...ys)',
+    parameters: [
+      { name: 'x', type: 'number' },
+      { name: 'ys', type: 'number', optional: true, variadic: true },
+    ],
+    returns: 'number',
+  },
+  max: {
+    category: 'math',
+    signature: 'max(x, ...ys)',
+    parameters: [
+      { name: 'x', type: 'number' },
+      { name: 'ys', type: 'number', optional: true, variadic: true },
+    ],
+    returns: 'number',
+  },
+  pow: {
+    category: 'math',
+    signature: 'pow(base, exponent)',
+    parameters: [
+      { name: 'base', type: 'number' },
+      { name: 'exponent', type: 'number' },
+    ],
+    returns: 'number',
+  },
+  sin: {
+    category: 'math',
+    signature: 'sin(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  cos: {
+    category: 'math',
+    signature: 'cos(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  tan: {
+    category: 'math',
+    signature: 'tan(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  asin: {
+    category: 'math',
+    signature: 'asin(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  acos: {
+    category: 'math',
+    signature: 'acos(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  atan: {
+    category: 'math',
+    signature: 'atan(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  exp: {
+    category: 'math',
+    signature: 'exp(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  log: {
+    category: 'math',
+    signature: 'log(x)',
+    parameters: [{ name: 'x', type: 'number' }],
+    returns: 'number',
+  },
+  len: {
+    category: 'conversion',
+    signature: 'len(value)',
+    parameters: [{ name: 'value', type: 'string | string[] | number[] | table' }],
+    returns: 'number',
+  },
+  contains: {
+    category: 'conversion',
+    signature: 'contains(container, target)',
+    parameters: [
+      { name: 'container', type: 'string | string[] | number[]' },
+      { name: 'target', type: 'string | number' },
+    ],
+    returns: 'boolean',
+  },
+  clamp: {
+    category: 'math',
+    signature: 'clamp(value, lower, upper)',
+    parameters: [
+      { name: 'value', type: 'number' },
+      { name: 'lower', type: 'number' },
+      { name: 'upper', type: 'number' },
+    ],
+    returns: 'number',
+  },
+  number: {
+    category: 'conversion',
+    signature: 'number(value)',
+    parameters: [{ name: 'value', type: 'string' }],
+    returns: 'number',
+  },
+  string: {
+    category: 'conversion',
+    signature: 'string(value)',
+    parameters: [{ name: 'value', type: 'string | number | boolean | null' }],
+    returns: 'string',
+  },
+  sum: {
+    category: 'array',
+    signature: 'sum(numbers)',
+    parameters: [{ name: 'numbers', type: 'number[]' }],
+    returns: 'number',
+  },
+  average: {
+    category: 'array',
+    signature: 'average(numbers)',
+    parameters: [{ name: 'numbers', type: 'number[]' }],
+    returns: 'number | null',
+  },
+  minOf: {
+    category: 'array',
+    signature: 'minOf(numbers)',
+    parameters: [{ name: 'numbers', type: 'number[]' }],
+    returns: 'number | null',
+  },
+  maxOf: {
+    category: 'array',
+    signature: 'maxOf(numbers)',
+    parameters: [{ name: 'numbers', type: 'number[]' }],
+    returns: 'number | null',
+  },
+  range: {
+    category: 'array',
+    signature: 'range(start, end, step?)',
+    parameters: [
+      { name: 'start', type: 'number' },
+      { name: 'end', type: 'number' },
+      { name: 'step', type: 'number', optional: true, defaultValue: 1 },
+    ],
+    returns: 'number[]',
+  },
+  join: {
+    category: 'array',
+    signature: 'join(items, separator?)',
+    parameters: [
+      { name: 'items', type: 'string[] | number[]' },
+      { name: 'separator', type: 'string', optional: true, defaultValue: ',' },
+    ],
+    returns: 'string',
+  },
+  split: {
+    category: 'array',
+    signature: 'split(text, separator)',
+    parameters: [
+      { name: 'text', type: 'string' },
+      { name: 'separator', type: 'string' },
+    ],
+    returns: 'string[]',
+  },
+  formatNumber: {
+    category: 'format',
+    signature: 'formatNumber(value, digits?, locale?, grouping?)',
+    parameters: [
+      { name: 'value', type: 'number | null' },
+      { name: 'digits', type: 'number', optional: true, defaultValue: 2 },
+      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
+      { name: 'grouping', type: 'boolean', optional: true, defaultValue: true },
+    ],
+    returns: 'string',
+  },
+  formatPercent: {
+    category: 'format',
+    signature: 'formatPercent(value, digits?, locale?)',
+    parameters: [
+      { name: 'value', type: 'number | null' },
+      { name: 'digits', type: 'number', optional: true, defaultValue: 0 },
+      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
+    ],
+    returns: 'string',
+  },
+  formatScientific: {
+    category: 'format',
+    signature: 'formatScientific(value, digits?, locale?)',
+    parameters: [
+      { name: 'value', type: 'number | null' },
+      { name: 'digits', type: 'number', optional: true, defaultValue: 2 },
+      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
+    ],
+    returns: 'string',
+  },
+  formatCurrency: {
+    category: 'format',
+    signature: 'formatCurrency(value, currency?, digits?, locale?)',
+    parameters: [
+      { name: 'value', type: 'number | null' },
+      { name: 'currency', type: 'string', optional: true, defaultValue: 'USD' },
+      { name: 'digits', type: 'number', optional: true, defaultValue: 2 },
+      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
+    ],
+    returns: 'string',
+  },
+  trim: {
+    category: 'string',
+    signature: 'trim(text)',
+    parameters: [{ name: 'text', type: 'string' }],
+    returns: 'string',
+  },
+  lower: {
+    category: 'string',
+    signature: 'lower(text)',
+    parameters: [{ name: 'text', type: 'string' }],
+    returns: 'string',
+  },
+  upper: {
+    category: 'string',
+    signature: 'upper(text)',
+    parameters: [{ name: 'text', type: 'string' }],
+    returns: 'string',
+  },
+  startsWith: {
+    category: 'string',
+    signature: 'startsWith(text, search)',
+    parameters: [
+      { name: 'text', type: 'string' },
+      { name: 'search', type: 'string' },
+    ],
+    returns: 'boolean',
+  },
+  endsWith: {
+    category: 'string',
+    signature: 'endsWith(text, search)',
+    parameters: [
+      { name: 'text', type: 'string' },
+      { name: 'search', type: 'string' },
+    ],
+    returns: 'boolean',
+  },
+  replace: {
+    category: 'string',
+    signature: 'replace(text, search, replacement)',
+    parameters: [
+      { name: 'text', type: 'string' },
+      { name: 'search', type: 'string' },
+      { name: 'replacement', type: 'string' },
+    ],
+    returns: 'string',
+  },
+  slice: {
+    category: 'string',
+    signature: 'slice(text, start, end?)',
+    parameters: [
+      { name: 'text', type: 'string' },
+      { name: 'start', type: 'number' },
+      { name: 'end', type: 'number', optional: true },
+    ],
+    returns: 'string',
+  },
+  ifBlank: {
+    category: 'string',
+    signature: 'ifBlank(text, fallback)',
+    parameters: [
+      { name: 'text', type: 'string' },
+      { name: 'fallback', type: 'string' },
+    ],
+    returns: 'string',
+  },
+  dateCompare: {
+    category: 'date',
+    signature: 'dateCompare(left, right)',
+    parameters: [
+      { name: 'left', type: 'string' },
+      { name: 'right', type: 'string' },
+    ],
+    returns: 'number',
+  },
+  dateDiff: {
+    category: 'date',
+    signature: 'dateDiff(left, right, unit?)',
+    parameters: [
+      { name: 'left', type: 'string' },
+      { name: 'right', type: 'string' },
+      { name: 'unit', type: 'string', optional: true, defaultValue: 'days' },
+    ],
+    returns: 'number',
+  },
+  dateAdd: {
+    category: 'date',
+    signature: 'dateAdd(date, amount, unit?)',
+    parameters: [
+      { name: 'date', type: 'string' },
+      { name: 'amount', type: 'number' },
+      { name: 'unit', type: 'string', optional: true, defaultValue: 'days' },
+    ],
+    returns: 'string',
+  },
+  formatDate: {
+    category: 'date',
+    signature: 'formatDate(date, locale?)',
+    parameters: [
+      { name: 'date', type: 'string' },
+      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
+    ],
+    returns: 'string',
+  },
+  filter: {
+    category: 'transform',
+    signature: 'filter(source, condition)',
+    parameters: [
+      { name: 'source', type: 'string[] | number[] | table' },
+      { name: 'condition', type: 'boolean' },
+    ],
+    returns: 'string[] | number[] | table',
+  },
+  map: {
+    category: 'transform',
+    signature: 'map(source, projection)',
+    parameters: [
+      { name: 'source', type: 'string[] | number[] | table' },
+      { name: 'projection', type: 'string | number' },
+    ],
+    returns: 'string[] | number[]',
+  },
+  sortBy: {
+    category: 'transform',
+    signature: 'sortBy(source, key, order?)',
+    parameters: [
+      { name: 'source', type: 'string[] | number[] | table' },
+      { name: 'key', type: 'string | number' },
+      { name: 'order', type: "'asc' | 'desc'", optional: true, defaultValue: 'asc' },
+    ],
+    returns: 'string[] | number[] | table',
+  },
   summarize: {
     category: 'transform',
     signature: 'summarize(table, groupColumnLiteral, measureColumnLiteral)',
+    parameters: [
+      { name: 'table', type: 'table' },
+      { name: 'groupColumnLiteral', type: 'string' },
+      { name: 'measureColumnLiteral', type: 'string' },
+    ],
+    returns: 'table',
     returnColumns: ['group', 'count', 'sum', 'average'],
   },
-  lookup: { category: 'dataset', signature: 'lookup(dataset, keyLiteral, columnLiteral?)' },
-  row: { category: 'dataset', signature: 'row(dataset, key)' },
-  column: { category: 'dataset', signature: 'column(dataset, columnName)' },
+  lookup: {
+    category: 'dataset',
+    signature: 'lookup(dataset, selectorLiteral, columnLiteral?)',
+    parameters: [
+      { name: 'dataset', type: 'dataset' },
+      { name: 'selectorLiteral', type: 'string | number' },
+      { name: 'columnLiteral', type: 'string | number', optional: true },
+    ],
+    returns: 'string | string[] | null',
+  },
+  row: {
+    category: 'dataset',
+    signature: 'row(dataset, selector)',
+    parameters: [
+      { name: 'dataset', type: 'dataset' },
+      { name: 'selector', type: 'string | number' },
+    ],
+    returns: 'string[]',
+  },
+  column: {
+    category: 'dataset',
+    signature: 'column(dataset, selector)',
+    parameters: [
+      { name: 'dataset', type: 'dataset' },
+      { name: 'selector', type: 'string | number' },
+    ],
+    returns: 'string[]',
+  },
 };
 
 const DEFAULT_THEME_INFO: LocalCapabilityThemeInfo = {
@@ -341,18 +707,65 @@ function presetNameFromId(id: string): string {
   return slash >= 0 && slash < id.length - 1 ? id.slice(slash + 1) : id;
 }
 
-function inferPresetLabel(
+const PRESET_LABELS = new Set<LocalCapabilityPresetLabel>(['default', 'minimal', 'none', 'custom']);
+
+function inferConfigPresetLabel(
   compileOptions: LocalCompileOptions | undefined,
   resolvedConfig: LocalConfig,
-  explicit?: LocalCapabilityPresetLabel,
 ): LocalCapabilityPresetLabel {
-  if (explicit !== undefined) return explicit;
-  if (compileOptions?.config === undefined) return 'default';
+  const hasHostComponents = Array.isArray(compileOptions?.hostComponents) && compileOptions.hostComponents.length > 0;
+  if (compileOptions?.config === undefined) {
+    return hasHostComponents ? 'custom' : 'default';
+  }
   const { presets } = resolvedConfig;
   if (presets.length === 0) return 'none';
   if (presets.length === 1 && presets[0].id === defaultPreset.id) return 'default';
   if (presets.length === 1 && presets[0].id === minimalPreset.id) return 'minimal';
   return 'custom';
+}
+
+function resolvePresetCompileOptions(
+  compileOptions: LocalCompileOptions | undefined,
+  explicitPreset: LocalCapabilityPresetLabel | undefined,
+): LocalCompileOptions | undefined {
+  if (explicitPreset === undefined) return compileOptions;
+  if (!PRESET_LABELS.has(explicitPreset)) {
+    throw new TypeError(`Invalid preset "${String(explicitPreset)}". Use default, minimal, none, or custom.`);
+  }
+  const hasConfig = compileOptions?.config !== undefined;
+  const hasHostComponents = Array.isArray(compileOptions?.hostComponents) && compileOptions.hostComponents.length > 0;
+  if (explicitPreset === 'custom') {
+    if (!hasConfig && !hasHostComponents) {
+      throw new TypeError('Preset "custom" requires compileOptions.config or compileOptions.hostComponents.');
+    }
+    return compileOptions;
+  }
+  if (hasConfig) return compileOptions;
+  if (explicitPreset === 'default') return compileOptions;
+  const presets = explicitPreset === 'minimal' ? [minimalPreset] : [];
+  const config = createLocalConfig({ presets });
+  return { ...compileOptions, config };
+}
+
+function resolvePresetLabel(
+  compileOptions: LocalCompileOptions | undefined,
+  resolvedConfig: LocalConfig,
+  explicit?: LocalCapabilityPresetLabel,
+): LocalCapabilityPresetLabel {
+  const inferred = inferConfigPresetLabel(compileOptions, resolvedConfig);
+  if (explicit === undefined) return inferred;
+  if (explicit === inferred) return explicit;
+  const hasConfig = compileOptions?.config !== undefined;
+  const hasHostComponents = Array.isArray(compileOptions?.hostComponents) && compileOptions.hostComponents.length > 0;
+  if (explicit === 'custom' && (hasHostComponents || (hasConfig && resolvedConfig.components.length > 0))) {
+    return 'custom';
+  }
+  if (explicit === 'default' && !hasConfig && hasHostComponents) {
+    return 'default';
+  }
+  throw new TypeError(
+    `Capability manifest preset "${explicit}" contradicts compileOptions.config preset "${inferred}".`,
+  );
 }
 
 function buildThemes(resolvedConfig: LocalConfig): LocalCapabilityThemeInfo[] {
@@ -422,7 +835,7 @@ function buildSyntax(): LocalCapabilitySyntax {
           bindsItemAndIndex: true,
         },
         sortBy: {
-          signature: 'sortBy(source, key, dir?)',
+          signature: 'sortBy(source, key, order?)',
           directions: ['asc', 'desc'],
           stable: true,
           preservesTable: true,
@@ -532,6 +945,8 @@ function buildBuiltinFunctions(): LocalCapabilityBuiltinFunction[] {
       name,
       category: meta.category,
       signature: meta.signature,
+      parameters: meta.parameters.map((param) => ({ ...param })),
+      returns: meta.returns,
       minArity,
       maxArity: max === Number.MAX_SAFE_INTEGER ? null : max,
       reusableAsBindingName: VARIABLE_FUNCTION_NAMES.has(name),
@@ -647,8 +1062,33 @@ function buildExamples(
 
   if (hostFunctions.length > 0) {
     const fn = hostFunctions[0];
-    const deps = fn.dependencies.map((name) => `<const name="${name}" value="{{ 1 }}">`);
-    const args = fn.parameters.map(() => '1').join(', ');
+    const hasNumber = componentByName.has('number');
+    const deps = fn.dependencies.map((dep) => (
+      hasNumber
+        ? `<number bind="${dep.name}" label="${dep.name}" initial="10">`
+        : `<const name="${dep.name}" value="{{ 10 }}">`
+    ));
+    const args = fn.parameters.map((_, index) => String(index + 1)).join(', ');
+    const call = `${fn.name}(${args})`;
+    const body = fn.protocol === 'reactive-md-document-expressions/v1'
+      ? [`Result: {{ ${call} }}`]
+      : (() => {
+          const depNames = new Set(fn.dependencies.map((dep) => dep.name));
+          let resultName = 'result';
+          let suffix = 1;
+          while (depNames.has(resultName)) {
+            resultName = `output${suffix === 1 ? '' : suffix}`;
+            suffix += 1;
+          }
+          if (!schemaByName.has('computed')) {
+            return [`Result: {{ ${call} }}`];
+          }
+          return [
+            `<computed name="${resultName}" value="{{ ${call} }}">`,
+            '',
+            `Result: {{ ${resultName} }}`,
+          ];
+        })();
     examples.push({
       id: 'host-function',
       title: zh ? '宿主表达式函数' : 'Host expression function',
@@ -657,9 +1097,8 @@ function buildExamples(
         : `Call the negotiated host function ${fn.name}.`,
       source: [
         ...deps,
-        `<computed name="result" value="{{ ${fn.name}(${args}) }}">`,
-        '',
-        `Result: {{ result }}`,
+        ...(deps.length > 0 ? [''] : []),
+        ...body,
       ].join('\n'),
     });
   }
@@ -694,32 +1133,43 @@ function buildExamples(
 export function createLocalCapabilityManifest(
   options: LocalCapabilityManifestOptions = {},
 ): LocalCapabilityManifest {
-  const compileOptions = options.compileOptions;
+  const effectiveCompileOptions = resolvePresetCompileOptions(options.compileOptions, options.preset);
   const locale: EditorLocale = options.locale === 'zh' ? 'zh' : 'en';
   const theme = options.theme;
   const includeExamples = options.includeExamples !== false;
   const includeDiagnostics = options.includeDiagnostics !== false;
 
-  const check = readLocalCompileOptions(compileOptions);
+  const check = readLocalCompileOptions(effectiveCompileOptions);
   if (!check.ok) {
     throw new Error(`Invalid compile options for capability manifest: ${check.message}`);
   }
 
   const resolvedConfig = check.config ?? getDefaultLocalConfig();
-  const preset = inferPresetLabel(compileOptions, resolvedConfig, options.preset);
+  const preset = resolvePresetLabel(effectiveCompileOptions, resolvedConfig, options.preset);
+  const themes = buildThemes(resolvedConfig);
+  if (theme !== undefined && !themes.some((entry) => entry.name === theme)) {
+    throw new TypeError(
+      `Unknown theme "${theme}". Registered themes: ${themes.map((entry) => entry.name).join(', ')}.`,
+    );
+  }
   const aliases = activeLocalFontAliases(resolvedConfig, theme);
-  const hostFunctions: LocalCapabilityHostFunction[] = check.documentExpressions
-    ? authorFunctions(check.documentExpressions).map((fn) => ({
-        name: fn.name,
-        protocol: fn.protocol,
-        parameters: fn.parameters.map((param) => ({ name: param.name, kind: param.kind })),
-        result: fn.result,
-        signature: fn.signature,
-        dependencies: [...fn.dependencies],
-      }))
+  const contract = check.documentExpressions;
+  const hostFunctions: LocalCapabilityHostFunction[] = contract
+    ? contract.functions.map((fn) => {
+        const parameters = 'parameter' in fn ? [fn.parameter] : fn.parameters;
+        return {
+          name: fn.name,
+          version: fn.version,
+          protocol: contract.protocol,
+          parameters: parameters.map((param) => ({ name: param.name, kind: param.kind })),
+          result: fn.result,
+          signature: `${fn.name}(${parameters.map((param) => `${param.name}: ${param.kind}`).join(', ')}): ${fn.result}`,
+          dependencies: fn.dependencies.map((dep) => ({ name: dep.name, kind: dep.kind })),
+        };
+      })
     : [];
 
-  const { components, catalog } = buildComponents(compileOptions, locale, theme, check.componentByName);
+  const { components, catalog } = buildComponents(effectiveCompileOptions, locale, theme, check.componentByName);
   const schemaNames = new Set(check.schemaByName.keys());
 
   const manifest: LocalCapabilityManifest = {
@@ -730,7 +1180,7 @@ export function createLocalCapabilityManifest(
     locale,
     config: {
       preset,
-      compileOptionsKey: localCompileOptionsKey(compileOptions),
+      compileOptionsKey: localCompileOptionsKey(effectiveCompileOptions),
       hostConfigKey: resolvedConfig.key,
       assemblySeal: localAssemblySeal(resolvedConfig),
       presets: resolvedConfig.presets.map((entry) => ({
@@ -739,7 +1189,7 @@ export function createLocalCapabilityManifest(
         version: entry.version,
         digest: entry.digest,
       })),
-      themes: buildThemes(resolvedConfig),
+      themes,
       fonts: [...localTextFontChoices(aliases)],
       flags: {
         enableCss: check.html.enableCss,

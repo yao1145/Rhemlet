@@ -52,18 +52,47 @@ Exit codes: 0 success, 2 usage error, 3 project load/config error, 4 I/O error.
 `,
 };
 
-function readFlagValue(args, index, flag, inlineValue) {
-  if (inlineValue !== undefined) return { value: inlineValue, nextIndex: index };
+function readFlagValue(args, index, flag, inlineValue, locale) {
+  if (inlineValue !== undefined) {
+    if (inlineValue === '') {
+      throw new CliError(
+        locale === 'zh' ? `选项 ${flag} 需要非空值。` : `Option ${flag} requires a non-empty value.`,
+        EXIT.USAGE,
+      );
+    }
+    return { value: inlineValue, nextIndex: index };
+  }
   const value = args[index + 1];
-  if (value === undefined || value.startsWith('-')) {
-    throw new CliError(`Option ${flag} requires a value.`, EXIT.USAGE);
+  if (value === undefined || value === '' || value.startsWith('-')) {
+    throw new CliError(
+      locale === 'zh' ? `选项 ${flag} 需要非空值。` : `Option ${flag} requires a non-empty value.`,
+      EXIT.USAGE,
+    );
   }
   return { value, nextIndex: index + 1 };
 }
 
+function peekLocale(args) {
+  let locale = 'en';
+  for (let i = 0; i < args.length; i += 1) {
+    const raw = args[i];
+    if (raw === '--locale') {
+      const value = args[i + 1];
+      if (value === 'en' || value === 'zh') locale = value;
+      i += 1;
+      continue;
+    }
+    if (raw.startsWith('--locale=')) {
+      const value = raw.slice('--locale='.length);
+      if (value === 'en' || value === 'zh') locale = value;
+    }
+  }
+  return locale;
+}
+
 function parseCapabilitiesArgs(args) {
   const options = {
-    locale: 'en',
+    locale: peekLocale(args),
     includeExamples: true,
     includeDiagnostics: true,
     help: false,
@@ -83,47 +112,48 @@ function parseCapabilitiesArgs(args) {
       continue;
     }
     const eq = raw.indexOf('=');
-    const flag = eq >= 0 && raw.startsWith('--') ? raw.slice(0, eq) : raw;
-    const inlineValue = eq >= 0 && raw.startsWith('--') ? raw.slice(eq + 1) : undefined;
+    const hasInline = eq >= 0 && (raw.startsWith('--') || raw.startsWith('-o='));
+    const flag = hasInline ? raw.slice(0, eq) : raw;
+    const inlineValue = hasInline ? raw.slice(eq + 1) : undefined;
 
     if (flag === '--preset') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       options.preset = next.value;
       i = next.nextIndex;
       continue;
     }
     if (flag === '--project-root') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       options.projectRoot = next.value;
       i = next.nextIndex;
       continue;
     }
     if (flag === '--theme-dir') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       options.themeDir = next.value;
       i = next.nextIndex;
       continue;
     }
     if (flag === '--plugin-dir') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       options.pluginDir = next.value;
       i = next.nextIndex;
       continue;
     }
     if (flag === '--extensions') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       options.extensions = next.value;
       i = next.nextIndex;
       continue;
     }
     if (flag === '--document-expressions') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       options.contractPath = next.value;
       i = next.nextIndex;
       continue;
     }
     if (flag === '--locale') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       if (next.value !== 'en' && next.value !== 'zh') {
         throw new CliError(`Invalid --locale value: "${next.value}". Use en or zh.`, EXIT.USAGE);
       }
@@ -132,18 +162,21 @@ function parseCapabilitiesArgs(args) {
       continue;
     }
     if (flag === '--theme') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       options.theme = next.value;
       i = next.nextIndex;
       continue;
     }
     if (flag === '-o' || flag === '--output') {
-      const next = readFlagValue(args, i, flag, inlineValue);
+      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
       options.output = next.value;
       i = next.nextIndex;
       continue;
     }
-    throw new CliError(`Unknown option: ${raw}`, EXIT.USAGE);
+    throw new CliError(
+      options.locale === 'zh' ? `未知选项：${raw}` : `Unknown option: ${raw}`,
+      EXIT.USAGE,
+    );
   }
   const projectError = validateProjectOptions(options);
   if (projectError) throw new CliError(projectError, EXIT.USAGE);
@@ -165,7 +198,7 @@ export async function runCapabilities(args, context) {
 
   let resolved;
   try {
-    resolved = await resolveCliCompileOptions(packageRoot, options);
+    resolved = await resolveCliCompileOptions(packageRoot, options, stderr);
   } catch (error) {
     if (options.contractPath && !options.projectRoot && error?.code === 'ENOENT') {
       throw new CliError(`Cannot read document expression contract: ${errorText(error)}`, EXIT.IO, { cause: error });
@@ -174,13 +207,25 @@ export async function runCapabilities(args, context) {
     throw new CliError(`Cannot load project or preset configuration: ${errorText(error)}`, EXIT.DOCUMENT, { cause: error });
   }
 
+  if (options.theme !== undefined) {
+    const configThemes = resolved.compileOptions?.config?.themes ?? [];
+    const registered = [...new Set(['default', ...configThemes.map((entry) => entry.name)])];
+    if (!registered.includes(options.theme)) {
+      const msg = options.locale === 'zh'
+        ? `未知主题 "${options.theme}"。已注册主题：${registered.join(', ')}。`
+        : `Unknown theme "${options.theme}". Registered themes: ${registered.join(', ')}.`;
+      stderr.write(`${msg}\n`);
+      return EXIT.USAGE;
+    }
+  }
+
   const { createLocalCapabilityManifest } = await loadAuthoring(packageRoot, ['createLocalCapabilityManifest']);
   let manifest;
   try {
     manifest = createLocalCapabilityManifest({
       ...(resolved.compileOptions ? { compileOptions: resolved.compileOptions } : {}),
       locale: options.locale,
-      ...(options.theme ? { theme: options.theme } : {}),
+      ...(options.theme !== undefined ? { theme: options.theme } : {}),
       ...(resolved.preset ? { preset: resolved.preset } : {}),
       includeExamples: options.includeExamples,
       includeDiagnostics: options.includeDiagnostics,
