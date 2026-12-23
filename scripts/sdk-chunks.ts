@@ -28,7 +28,7 @@ const domains: Record<string, readonly string[]> = {
     'local/parsing/conditional-branches', 'runtime-services/component-identity',
   ],
   configuration: ['assemblies/config-core'],
-  assembly: ['assemblies/default-config', 'assemblies/default-registry', 'assemblies/standard-option-keys'],
+  assembly: ['assemblies/default-config', 'assemblies/default-registry'],
   publication: [
     'local/parsing/lexical', 'local/html/html-policy', 'local/compilation/range-identity',
     'compiler/core/publication/compiled-data', 'local/compilation/dependencies', 'local/compilation/runtime-requirement',
@@ -44,6 +44,9 @@ const domains: Record<string, readonly string[]> = {
     'compiler/core/incremental/control-label-edit', 'local/source/author-functions',
     'local/configuration/option-wire-flags', 'assemblies/session-assembly',
   ],
+  // Place the Standard adapter after policy-neutral keys. A shared option flag
+  // must never pull rmd-assembly (and its default preset) into independent GFM/Lite.
+  'standard-wire-keys': ['assemblies/standard-option-keys'],
   'wire-protocol': [
     'compiler/transport/worker-job-core', 'compiler/transport/compile-patch',
     'compiler/transport/author-translation', 'compiler/transport/flat-compiled-data', 'compiler/transport/worker-patch-guard',
