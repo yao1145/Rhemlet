@@ -3,7 +3,9 @@ import { existsSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import vm from 'node:vm';
+import { build as viteBuild } from 'vite';
 import * as react from 'react';
 import * as reactJsxRuntime from 'react/jsx-runtime';
 import * as reactDom from 'react-dom';
@@ -176,6 +178,49 @@ describe('discoverLocalProjectExtensions & buildLocalProjectHost', () => {
     expect(built.webviewBundle).toBeDefined();
     const webviewPayload = executeWebviewBundle(built.webviewBundle!);
     expect(webviewPayload.host.config.registry.some((item) => item.name === 'discount-selector')).toBe(true);
+    expect(built.standaloneBundle || built.standaloneDiagnostics?.length).toBeTruthy();
+  }, 60_000);
+
+  it('forwards the resolved vite facade to standaloneBundle and honors resolveExternal', async () => {
+    const root = join(tempRoot, 'injected-project');
+    await mkdir(root, { recursive: true });
+    await writeFile(
+      join(root, 'extensions.ts'),
+      [
+        "import { createReactHost } from 'reactive-md/react';",
+        "export const host = createReactHost({ presets: ['default'] });",
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const req = createRequire(import.meta.url);
+    const resolvedSpecifiers: string[] = [];
+    let viteFactoryCalls = 0;
+
+    const built = await buildLocalProjectHost({
+      projectRoot: root,
+      extensions: './extensions.ts',
+      includeStandaloneBundle: true,
+      vite: async () => {
+        viteFactoryCalls += 1;
+        return { build: (config: unknown) => viteBuild(config as Parameters<typeof viteBuild>[0]) };
+      },
+      resolveExternal: (specifier) => {
+        resolvedSpecifiers.push(specifier);
+        if (specifier === 'reactive-md/react') {
+          return join(REPO_ROOT, 'dist-library', 'reactive-md-react.js');
+        }
+        if (specifier === 'react' || specifier.startsWith('react/')) {
+          return req.resolve(specifier);
+        }
+        return null;
+      },
+    });
+
+    expect(viteFactoryCalls).toBe(1);
+    expect(resolvedSpecifiers).toContain('reactive-md/react');
+    expect(built.host).toBeDefined();
     expect(built.standaloneBundle || built.standaloneDiagnostics?.length).toBeTruthy();
   }, 60_000);
 });

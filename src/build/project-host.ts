@@ -49,6 +49,8 @@ export interface LocalProjectHostDirectoryOptions {
   readonly includeWebviewBundle?: boolean;
   readonly includeStandaloneBundle?: boolean;
   readonly vite?: LocalViteSource;
+  /** Optional resolver mapping external bare specifiers to file paths or `file:` URLs. */
+  readonly resolveExternal?: (specifier: string) => string | null;
 }
 
 export interface LocalProjectHostManualOptions {
@@ -62,6 +64,8 @@ export interface LocalProjectHostManualOptions {
   readonly includeWebviewBundle?: boolean;
   readonly includeStandaloneBundle?: boolean;
   readonly vite?: LocalViteSource;
+  /** Optional resolver mapping external bare specifiers to file paths or `file:` URLs. */
+  readonly resolveExternal?: (specifier: string) => string | null;
 }
 
 export type LocalProjectHostBuildOptions =
@@ -183,11 +187,31 @@ interface PackageLocation {
   readonly exports: Readonly<Record<string, unknown>>;
 }
 
-let cachedPackage: PackageLocation | undefined;
+let cachedPackage: PackageLocation | null | undefined;
 
-function locateReactiveMdPackage(): PackageLocation {
-  if (cachedPackage) return cachedPackage;
-  let directory = dirname(fileURLToPath(import.meta.url));
+function currentModuleFileUrl(): string | null {
+  try {
+    const url = import.meta?.url;
+    return typeof url === 'string' && url.startsWith('file:') ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function locateReactiveMdPackage(): PackageLocation | null {
+  if (cachedPackage !== undefined) return cachedPackage;
+  const moduleUrl = currentModuleFileUrl();
+  if (!moduleUrl) {
+    cachedPackage = null;
+    return null;
+  }
+  let directory: string;
+  try {
+    directory = dirname(fileURLToPath(moduleUrl));
+  } catch {
+    cachedPackage = null;
+    return null;
+  }
   for (let depth = 0; depth < 6; depth += 1) {
     const candidate = join(directory, 'package.json');
     if (existsSync(candidate)) {
@@ -203,11 +227,11 @@ function locateReactiveMdPackage(): PackageLocation {
     if (parent === directory) break;
     directory = parent;
   }
-  throw new Error('Cannot locate the installed reactive-md package root.');
+  cachedPackage = null;
+  return null;
 }
 
-function resolveReactiveMdExport(specifier: string): string | null {
-  const pkg = locateReactiveMdPackage();
+function resolvePackageExport(pkg: PackageLocation, specifier: string): string | null {
   const subpath = specifier === 'reactive-md' ? '.' : `./${specifier.slice('reactive-md/'.length)}`;
   const target = pkg.exports[subpath];
   if (typeof target === 'string') return pathToFileURL(resolve(pkg.root, target)).href;
@@ -217,12 +241,44 @@ function resolveReactiveMdExport(specifier: string): string | null {
   return null;
 }
 
-function resolveExternalModuleUrl(specifier: string, projectRoot: string): string | null {
-  if (specifier === 'reactive-md' || specifier.startsWith('reactive-md/')) {
-    return resolveReactiveMdExport(specifier);
+function resolveExternalModuleUrl(
+  specifier: string,
+  projectRoot: string,
+  customResolver?: (specifier: string) => string | null,
+): string | null {
+  if (customResolver) {
+    const custom = customResolver(specifier);
+    if (custom !== null) {
+      if (custom.startsWith('file:')) return custom;
+      return isAbsolute(custom) ? pathToFileURL(custom).href : custom;
+    }
   }
   const projectPackage = join(projectRoot, 'package.json');
-  for (const anchor of [projectPackage, import.meta.url]) {
+  if (specifier === 'reactive-md' || specifier.startsWith('reactive-md/')) {
+    const ownPackage = locateReactiveMdPackage();
+    if (ownPackage) {
+      const resolved = resolvePackageExport(ownPackage, specifier);
+      if (resolved) return resolved;
+    }
+    try {
+      const req = createRequire(projectPackage);
+      try {
+        const pkgJsonPath = req.resolve('reactive-md/package.json');
+        const metadata = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as { exports?: unknown };
+        if (isRecord(metadata.exports)) {
+          const resolved = resolvePackageExport({ root: dirname(pkgJsonPath), exports: metadata.exports }, specifier);
+          if (resolved) return resolved;
+        }
+      } catch { /* Fall back to direct Node resolution. */ }
+      return pathToFileURL(req.resolve(specifier)).href;
+    } catch {
+      return null;
+    }
+  }
+  const anchors = [projectPackage];
+  const moduleUrl = currentModuleFileUrl();
+  if (moduleUrl) anchors.push(moduleUrl);
+  for (const anchor of anchors) {
     try {
       const req = createRequire(anchor);
       return pathToFileURL(req.resolve(specifier)).href;
@@ -319,10 +375,11 @@ interface HostBuildInput {
   readonly manualEntry?: string;
   readonly registration?: DirectoryRegistrationSource;
   readonly watchFiles: Set<string>;
+  readonly resolveExternal?: (specifier: string) => string | null;
 }
 
 async function buildNodeHostCode(input: HostBuildInput, vite: LocalViteApi): Promise<string> {
-  const { projectRoot, entryRoot, manualEntry, registration, watchFiles } = input;
+  const { projectRoot, entryRoot, manualEntry, registration, watchFiles, resolveExternal } = input;
   const entry = registration ? VIRTUAL_REGISTRATION : normalize(manualEntry ?? '');
   const result = await vite.build({
     root: projectRoot,
@@ -338,7 +395,7 @@ async function buildNodeHostCode(input: HostBuildInput, vite: LocalViteApi): Pro
         if (id === VIRTUAL_NODE_HOST) return RESOLVED(VIRTUAL_NODE_HOST);
         if (registration && id === VIRTUAL_REGISTRATION) return RESOLVED(VIRTUAL_REGISTRATION);
         if (EXTERNAL_PACKAGE.test(id)) {
-          const resolved = resolveExternalModuleUrl(id, projectRoot);
+          const resolved = resolveExternalModuleUrl(id, projectRoot, resolveExternal);
           if (resolved) return { id: resolved, external: true };
         }
         return null;
@@ -496,6 +553,7 @@ export async function buildLocalProjectHost(
       manualEntry,
       registration,
       watchFiles,
+      resolveExternal: options.resolveExternal,
     }, vite);
     const hostEntry = join(tempDir, 'index.mjs');
     await writeFile(hostEntry, hostCode, 'utf8');
@@ -515,7 +573,7 @@ export async function buildLocalProjectHost(
       try {
         const built = await buildLocalStandaloneBundle({
           entry: hostEntry,
-          vite: options.vite,
+          vite,
         });
         standaloneBundle = discovery
           ? mergeDiscoveredAssets(built, discovery.assets)

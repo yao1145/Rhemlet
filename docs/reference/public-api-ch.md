@@ -480,7 +480,7 @@ Node 适配器，只读取宿主显式指定的模块，第三方代码始终是
 | --- | --- |
 | `preflightLocalStandaloneBuild` | 在不运行 Vite 的情况下校验宿主入口、配置键、React 实现、能力与资源 |
 | `buildLocalStandaloneBundle` | 产出 IIFE 脚本、封印、资源、资产、CSS 与 notices |
-| `discoverLocalProjectExtensions`、`buildLocalProjectHost` | 发现 `theme/` 与 `plugin/` 入口，并在临时缓存中构建 Node、Webview（`__RMD_WEBVIEW_MODULES__`）与离线宿主产物 |
+| `discoverLocalProjectExtensions`、`buildLocalProjectHost` | 发现 `theme/` 与 `plugin/` 入口，并在临时缓存中构建 Node、Webview（`__RMD_WEBVIEW_MODULES__`）与离线宿主产物；支持可选的 `vite` 与 `resolveExternal` 回调 |
 | `readLocalBuildHost`、`createLocalStandaloneEntrySource`、`VIRTUAL_HOST_ENTRY`、`VIRTUAL_HOST_MODULE` | 宿主入口加载与生成的入口模块 |
 | `collectLocalBuildResources`、`readLocalBuildBudgets`、`readLocalStyleResourceInputs`、`DEFAULT_LOCAL_BUILD_BUDGETS` | 资源收集与预算 |
 | `collectLocalBuildNotices` | notices 汇总 |
@@ -505,7 +505,7 @@ Node 适配器，只读取宿主显式指定的模块，第三方代码始终是
 
 ### `reactive-md/pdf`
 
-**预览。** `renderLocalPdf(html, options)` 返回 PDF 字节。`checkLocalPdfSupport(options)` 检测 Playwright 与 Chromium 可用性且不抛异常。选项覆盖纸张、方向、页边距、背景打印、`executablePath` 与严格模式。CLI 按需加载该入口，只有输出 PDF 时才需要 Playwright 与 Chromium。[PDF 导出](../integration/pdf-export-ch.md)介绍 CLI 参数、Node API 与当前的预览范围。
+**预览。** `renderLocalPdf(html, options)` 返回 PDF 字节。`checkLocalPdfSupport(options)` 检测 Playwright 与 Chromium 可用性且不抛异常。两者均支持可选的 `playwright` 驱动或异步加载函数（`LocalPlaywrightSource`），在缺少 `playwright` 时回退到 `playwright-core`。选项覆盖纸张、方向、页边距、背景打印、`executablePath` 与严格模式。CLI 按需加载该入口，只有输出 PDF 时才需要 Playwright 与 Chromium。[PDF 导出](../integration/pdf-export-ch.md)介绍 CLI 参数、Node API 与当前的预览范围。
 
 ## 浏览器运行时
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { checkLocalPdfSupport } from '../src/pdf';
+import { checkLocalPdfSupport, renderLocalPdf, type LocalPlaywrightApi } from '../src/pdf';
 import { compileLocal } from '../src/local/compilation/compiler';
 import { createLocalStateFile } from '../src/local/runtime/state';
 import { createShareableHtml } from '../src/shareable';
@@ -160,5 +160,96 @@ describe('checkLocalPdfSupport', () => {
       expect(report.reason).toBeTruthy();
       expect(report.installHint).toBeTruthy();
     }
+  });
+
+  it('accepts an injected playwright driver or async loader with custom executablePath', async () => {
+    const driverWithoutExecutablePath: LocalPlaywrightApi = {
+      chromium: {
+        launch: async () => { throw new Error('not called'); },
+      },
+    };
+    const directReport = await checkLocalPdfSupport({
+      playwright: driverWithoutExecutablePath,
+      executablePath: process.execPath,
+    });
+    expect(directReport).toEqual({
+      available: true,
+      playwrightInstalled: true,
+      chromiumAvailable: true,
+      executablePath: process.execPath,
+    });
+
+    const fallbackReport = await checkLocalPdfSupport({
+      playwright: async () => ({
+        chromium: {
+          launch: async () => { throw new Error('not called'); },
+          executablePath: () => 'Z:/nonexistent-default-chromium/chrome.exe',
+        },
+      }),
+      executablePath: process.execPath,
+    });
+    expect(fallbackReport.available).toBe(true);
+    expect(fallbackReport.executablePath).toBe(process.execPath);
+
+    const missingMethodReport = await checkLocalPdfSupport({
+      playwright: driverWithoutExecutablePath,
+    });
+    expect(missingMethodReport.available).toBe(false);
+    expect(missingMethodReport.playwrightInstalled).toBe(true);
+    expect(missingMethodReport.chromiumAvailable).toBe(false);
+    expect(missingMethodReport.reason).toMatch(/executablePath/);
+  });
+
+  it('reports invalid or failing injected playwright sources without throwing', async () => {
+    const throwingReport = await checkLocalPdfSupport({
+      playwright: async () => { throw new Error('bundle driver unavailable'); },
+    });
+    expect(throwingReport.available).toBe(false);
+    expect(throwingReport.playwrightInstalled).toBe(false);
+    expect(throwingReport.chromiumAvailable).toBe(false);
+    expect(throwingReport.reason).toContain('bundle driver unavailable');
+
+    const invalidReport = await checkLocalPdfSupport({
+      playwright: {} as LocalPlaywrightApi,
+    });
+    expect(invalidReport.available).toBe(false);
+    expect(invalidReport.playwrightInstalled).toBe(false);
+    expect(invalidReport.reason).toMatch(/chromium\.launch/);
+  });
+
+  it('renders PDF bytes via an injected playwright source and forwards executablePath', async () => {
+    const launchCalls: unknown[] = [];
+    let closed = false;
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    const driver: LocalPlaywrightApi = {
+      chromium: {
+        launch: async (opts) => {
+          launchCalls.push(opts);
+          return {
+            newContext: async () => ({
+              route: async () => {},
+              newPage: async () => ({
+                emulateMedia: async () => {},
+                setContent: async () => {},
+                evaluate: async () => [],
+                pdf: async () => pdfBytes,
+              }),
+            }),
+            close: async () => { closed = true; },
+          };
+        },
+      },
+    };
+    const result = await renderLocalPdf('<!doctype html><html><body><p>Hello</p></body></html>', {
+      playwright: async () => driver,
+      executablePath: `  ${process.execPath}  `,
+    });
+    expect(result).toBe(pdfBytes);
+    expect(launchCalls).toEqual([{ headless: true, executablePath: process.execPath }]);
+    expect(closed).toBe(true);
+
+    await expect(renderLocalPdf('<!doctype html><html><body></body></html>', {
+      playwright: async () => { throw new Error('missing injected driver'); },
+    })).rejects.toThrow(/missing injected driver/);
   });
 });

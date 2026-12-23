@@ -1,6 +1,18 @@
 import { existsSync } from 'node:fs';
 import { prepareLocalPrintHtml, waitForLocalPrintImages } from './export/print-document';
 
+/** Minimal structural Playwright surface accepted by `reactive-md/pdf`. */
+export interface LocalPlaywrightChromium {
+  launch(options?: { readonly headless?: boolean; readonly executablePath?: string }): Promise<any>;
+  executablePath?(): string;
+}
+
+export interface LocalPlaywrightApi {
+  readonly chromium: LocalPlaywrightChromium;
+}
+
+export type LocalPlaywrightSource = LocalPlaywrightApi | (() => Promise<LocalPlaywrightApi>);
+
 /** A problem that only the print engine can observe, with no document position. */
 export interface LocalPdfDiagnostic {
   readonly code: 'local.pdf.image-decode';
@@ -14,6 +26,8 @@ export interface LocalPdfOptions {
   readonly printBackground?: boolean;
   /** Optional Chromium executable path passed to Playwright `chromium.launch`. */
   readonly executablePath?: string;
+  /** Optional injected Playwright driver or async loader. */
+  readonly playwright?: LocalPlaywrightSource;
   /** Treat reported problems as fatal, like the CLI's --strict. */
   readonly strict?: boolean;
   /** Called once per problem; a relaxed export still writes its PDF. */
@@ -31,17 +45,51 @@ export interface LocalPdfSupportReport {
 
 const PDF_INSTALL_HINT = 'npm install playwright && npx playwright install chromium';
 
+function isPlaywrightApi(value: unknown): value is LocalPlaywrightApi {
+  if (typeof value !== 'object' || value === null) return false;
+  const chromium = (value as { chromium?: unknown }).chromium;
+  return typeof chromium === 'object' && chromium !== null && typeof (chromium as { launch?: unknown }).launch === 'function';
+}
+
+async function resolvePlaywright(source?: LocalPlaywrightSource): Promise<LocalPlaywrightApi> {
+  if (source !== undefined) {
+    const candidate = typeof source === 'function' ? await source() : source;
+    if (!isPlaywrightApi(candidate)) {
+      throw new Error('Injected Playwright driver must expose chromium.launch().');
+    }
+    return candidate;
+  }
+  let playwrightError: unknown;
+  try {
+    const mod = await import('playwright');
+    if (isPlaywrightApi(mod)) return mod;
+    playwrightError = new Error('Loaded playwright package does not expose chromium.launch().');
+  } catch (cause: unknown) {
+    playwrightError = cause;
+  }
+  const coreSpecifier = 'playwright-core';
+  try {
+    const mod = await import(coreSpecifier);
+    if (isPlaywrightApi(mod)) return mod;
+    throw new Error('Loaded playwright-core package does not expose chromium.launch().');
+  } catch (coreCause: unknown) {
+    const first = playwrightError instanceof Error ? playwrightError.message : String(playwrightError);
+    const second = coreCause instanceof Error ? coreCause.message : String(coreCause);
+    throw new Error(`Playwright is not installed or could not be loaded (playwright: ${first}; playwright-core: ${second}).`, { cause: coreCause });
+  }
+}
+
 /** Check whether Playwright and a Chromium binary are available for PDF export without throwing. */
 export async function checkLocalPdfSupport(
-  options?: { readonly executablePath?: string },
+  options?: { readonly executablePath?: string; readonly playwright?: LocalPlaywrightSource },
 ): Promise<LocalPdfSupportReport> {
   const requested = typeof options?.executablePath === 'string' && options.executablePath.trim().length > 0
     ? options.executablePath.trim()
     : undefined;
-  let chromium: { executablePath?: () => string } | undefined;
+  let chromium: LocalPlaywrightChromium;
   try {
-    const playwright = await import('playwright');
-    chromium = playwright?.chromium;
+    const playwright = await resolvePlaywright(options?.playwright);
+    chromium = playwright.chromium;
   } catch (cause: unknown) {
     const detail = cause instanceof Error ? cause.message : String(cause);
     return Object.freeze({
@@ -49,17 +97,7 @@ export async function checkLocalPdfSupport(
       playwrightInstalled: false,
       chromiumAvailable: false,
       ...(requested ? { executablePath: requested } : {}),
-      reason: `Playwright is not installed or could not be loaded: ${detail}`,
-      installHint: PDF_INSTALL_HINT,
-    });
-  }
-  if (!chromium || typeof chromium.executablePath !== 'function') {
-    return Object.freeze({
-      available: false,
-      playwrightInstalled: false,
-      chromiumAvailable: false,
-      ...(requested ? { executablePath: requested } : {}),
-      reason: 'Loaded Playwright package does not expose chromium.executablePath().',
+      reason: detail,
       installHint: PDF_INSTALL_HINT,
     });
   }
@@ -67,6 +105,15 @@ export async function checkLocalPdfSupport(
   if (requested !== undefined) {
     executablePath = requested;
   } else {
+    if (typeof chromium.executablePath !== 'function') {
+      return Object.freeze({
+        available: false,
+        playwrightInstalled: true,
+        chromiumAvailable: false,
+        reason: 'Loaded Playwright driver does not expose chromium.executablePath().',
+        installHint: PDF_INSTALL_HINT,
+      });
+    }
     try {
       const detected = chromium.executablePath();
       executablePath = typeof detected === 'string' && detected.length > 0 ? detected : undefined;
@@ -135,8 +182,14 @@ function printMargins(margin: LocalPdfOptions['margin']): string[] {
 /** Print self-contained static HTML using a caller-installed Chromium. */
 export async function renderLocalPdf(html: string, options: LocalPdfOptions = {}): Promise<Uint8Array> {
   const margins = printMargins(options.margin);
-  const { chromium } = await import('playwright').catch((cause: unknown) => {
-    throw new Error('PDF export requires Playwright. Install it with "npm install playwright" and run "npx playwright install chromium".', { cause });
+  const { chromium } = await resolvePlaywright(options.playwright).catch((cause: unknown) => {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(
+      options.playwright !== undefined
+        ? `PDF export could not load the injected Playwright driver: ${detail}`
+        : 'PDF export requires Playwright. Install it with "npm install playwright" and run "npx playwright install chromium".',
+      { cause },
+    );
   });
   const executablePath = typeof options.executablePath === 'string' && options.executablePath.trim().length > 0
     ? options.executablePath.trim()
@@ -150,21 +203,21 @@ export async function renderLocalPdf(html: string, options: LocalPdfOptions = {}
   });
   try {
     const context = await browser.newContext({ javaScriptEnabled: false, offline: true, serviceWorkers: 'block' });
-    await context.route('**/*', (route) => route.abort());
+    await context.route('**/*', (route: { abort(): unknown }) => route.abort());
     const page = await context.newPage();
     await page.emulateMedia({ media: 'print' });
     // A native document otherwise lives in a sandboxed srcdoc frame, which
     // Chromium prints as one clipped viewport. Lift it before printing.
     await page.setContent(prepareLocalPrintHtml(html), { waitUntil: 'load' });
     if (margins.length > 0) {
-      await page.evaluate(css => {
+      await page.evaluate((css: string) => {
         const style = document.createElement('style');
         style.textContent = css;
         document.head.append(style);
       }, `@page { ${margins.join(' ')} }`);
     }
-    const broken = await page.evaluate(waitForLocalPrintImages);
-    const diagnostics: LocalPdfDiagnostic[] = broken.map((label) => ({
+    const broken = await page.evaluate(waitForLocalPrintImages) as readonly string[];
+    const diagnostics: LocalPdfDiagnostic[] = broken.map((label: string) => ({
       code: 'local.pdf.image-decode',
       message: `Image "${label}" could not be decoded by Chromium; it is missing from the PDF.`,
     }));
@@ -179,7 +232,7 @@ export async function renderLocalPdf(html: string, options: LocalPdfOptions = {}
       landscape: options.landscape,
       margin: options.margin,
       printBackground: options.printBackground ?? true,
-    });
+    }) as Uint8Array;
   } finally {
     await browser.close();
   }
