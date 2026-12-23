@@ -15,13 +15,19 @@ const galleries = { gallery: 'GalleryView', 'gallery-item': 'GalleryItemView' } 
 const structural = { column: 'ColumnView', option: 'OptionView', edge: 'EdgeView' } as const;
 const dataVisuals = { table: 'TableView', timeline: 'TimelineView' } as const;
 
+type ViewService = 'math' | 'html' | 'highlight';
+const declaredServices = new Map<string, readonly ViewService[]>();
+/** The implementation manifest is authoritative only for stock views; unknown/custom views are conservative. */
+export const stockViewServices = (name: string): readonly ViewService[] | undefined => declaredServices.get(name);
+
 const loaders = new Map<string, () => Promise<LocalComponentRender>>();
 
 // The document already has the default manifests and stylesheet. Share each
 // pending implementation import across all components that need the module.
-function register<Module>(load: () => Promise<Module>, exports: Readonly<Record<string, keyof Module>>): void {
+function register<Module>(load: () => Promise<Module>, exports: Readonly<Record<string, keyof Module>>, services: readonly ViewService[] = []): void {
   let pending: Promise<Module> | undefined;
   for (const [name, exportName] of Object.entries(exports)) {
+    declaredServices.set(name, services);
     loaders.set(name, async () => {
       pending ??= load().catch((error: unknown) => {
         pending = undefined;
@@ -32,6 +38,9 @@ function register<Module>(load: () => Promise<Module>, exports: Readonly<Record<
   }
 }
 
+register(() => import('./controls/number'), { number: 'NumberView' });
+register(() => import('./controls/numeric-sliders'), { slider: 'SliderView' });
+register(() => import('./layout/panel'), { panel: 'PanelView' });
 register(() => import('./controls/controls'), controls);
 register(() => import('./controls/boolean-views'), { toggle: 'ToggleView', checkbox: 'CheckboxView' });
 register(() => import('./controls/date'), { date: 'DateView' });
@@ -45,7 +54,7 @@ register(() => import('./gallery/gallery'), galleries);
 register(() => import('./table/data-table'), { 'data-table': 'DataTableView' });
 register(() => import('./shared/data-visuals'), dataVisuals);
 register(() => import('./shared/chart-view'), { chart: 'ChartView' });
-register(() => import('./shared/plot-view'), { plot: 'PlotView' });
+register(() => import('./shared/plot-view'), { plot: 'PlotView' }, ['math']);
 register(() => import('./shared/diagram-view'), { diagram: 'DiagramView', node: 'NodeView' });
 
 export function loadDefaultComponentView(name: string): Promise<LocalComponentRender> | undefined {

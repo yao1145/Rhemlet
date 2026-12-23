@@ -27,6 +27,9 @@ declare module 'virtual:reactive-md/host' {
     readonly assets: readonly import('reactive-md/build').LocalBuildAsset[];
   } | undefined;
 }
+declare module 'virtual:reactive-md/prepared-host' {
+  export { host, config, reactConfig, resources, css, notices, discovery, extensions } from 'virtual:reactive-md/host';
+}
 declare module 'virtual:reactive-md/bundle' {
   const bundle: import('reactive-md/build').LocalStandaloneBuild | {
     readonly error: string;

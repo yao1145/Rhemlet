@@ -279,6 +279,8 @@ export function discoveryMetadata(discovery: DirectoryDiscovery, label = normali
 }
 
 export interface DirectoryRegistrationOptions {
+  /** The prepared browser entry; never selected for SSR or offline export. */
+  readonly prepared?: boolean;
   /** Select the complete (true), empty (false), or minimal base preset. */
   readonly defaultPreset?: boolean | 'minimal';
   readonly fonts?: import('../contracts/font-aliases').LocalFontAliases;
@@ -304,7 +306,7 @@ export function createDirectoryRegistration(
     code: registrationCode(discovery, styleId, options, normalize),
     // The normal page/HMR uses absolute diagnostic names and a host-specific
     // style marker. A standalone file owns its own document and can move.
-    forExport: () => registrationCode(discovery, 'export', options, discovery.projectPath),
+    forExport: () => registrationCode(discovery, 'export', { ...options, prepared: false }, discovery.projectPath),
     files: Object.freeze(discovery.files.map(normalize)),
   });
 }
@@ -330,7 +332,7 @@ function registrationCode(
   const readerSource = classifyLocalEntryPackage.toString().replace(/^export\s+/, '');
   const ownerSource = assertUniqueRegistration.toString().replace(/^export\s+/, '');
   return `${imports}
-import { createReactHost } from "${minimal ? 'reactive-md/react/minimal' : 'reactive-md/react/worker-render'}";
+import { ${options.prepared && !minimal ? 'createPreparedWorkerHost as createReactHost' : 'createReactHost'} } from "${minimal ? 'reactive-md/react/minimal' : options.prepared ? 'reactive-md/react/prepared' : 'reactive-md/react/worker-render'}";
 ${minimal ? 'import { minimalReactPresetPackage } from "reactive-md/presets/minimal/react";' : ''}
 
 const __rmdClassifyEntry = ${readerSource};

@@ -65,6 +65,8 @@ async function verifyWorkerClientStartupGraph(entry = 'worker-client') {
     const source = await readFile(file, 'utf8');
     assert.doesNotMatch(source, /AGFzbQEAAA|\/\/ src\/(?:compiler\/frontends\/(?:wasm|javascript)\/|local\/compilation\/(?:compiler|dispatch)\.ts)/,
       'A compiler/backend entered ' + entry + ' through ' + relative(file));
+    if (entry === 'prepared-view') assert.doesNotMatch(source, /\/\/ src\/(?:components\/(?:controls|plot|gallery|diagram|uiarc)\/|plugins\/(?:math|html|planner|gfm|highlight)\.ts)|katex\.renderToString/,
+      'A rich implementation entered the plain prepared startup graph through ' + relative(file));
     if (entry === 'worker-client') assert.doesNotMatch(source, /\/\/ src\/plugins\/(?:math|html|planner|gfm|highlight)\.ts/,
       'A rich language service entered the Worker browser host through ' + relative(file));
     for (const { specifier, dynamic, typeOnly } of moduleDependencies(source, path.basename(file))) {
@@ -80,6 +82,7 @@ async function verifyWorkerClientStartupGraph(entry = 'worker-client') {
 
 await verifyWorkerClientStartupGraph();
 await verifyWorkerClientStartupGraph('worker-render');
+await verifyWorkerClientStartupGraph('prepared-view');
 
 async function inspectRuntimeGraph(entry, label) {
   const files = [];

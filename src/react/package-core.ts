@@ -7,7 +7,7 @@ import { LOCAL_COMPONENT_PROTOCOL, LOCAL_REACT_PRESET_PROTOCOL, type LocalCompon
 import type { LocalStyleResource, LocalThemePackage } from '../sdk/theme';
 import { readLocalExportResources } from '../export/resources';
 import { LOCAL_STYLE_LAYER_ORDER } from '../themes/contract';
-import { createReactConfigWithDefaults, type LocalReactConfig } from './sdk-core';
+import { createReactConfigWithDefaults, createDeferredReactConfigWithDefaults, type CreateDeferredLocalReactConfigOptions, type LocalReactConfig } from './sdk-core';
 import { defineReactComponent, type LocalReactComponent, type LocalReactComponentImplementation } from './component-api';
 
 export interface LocalPackageNotice {
@@ -217,7 +217,11 @@ function selectLocalResources(
 }
 
 /** Compose packages once for compiler, renderer, authoring and export. */
-export function createReactHostWithBase(input: LocalReactHostInput, base: LocalReactPresetPackage): LocalReactHost {
+export function createReactHostWithBase(
+  input: LocalReactHostInput,
+  base: Pick<LocalReactPresetPackage, 'preset' | 'components'>,
+  deferred?: Pick<CreateDeferredLocalReactConfigOptions, 'resolver' | 'resolveSync'>,
+): LocalReactHost {
   const presetInputs = input.presets;
   const semanticPresets = (presetInputs ?? ['default']).map((preset) => preset === 'default' ? base.preset : preset.preset);
   const presetComponents = presetInputs === undefined
@@ -235,10 +239,11 @@ export function createReactHostWithBase(input: LocalReactHostInput, base: LocalR
     themes: [...packages.flatMap(item => item.themes ?? []), ...(input.themes ?? [])],
     ...(input.fonts === undefined ? {} : { fonts: input.fonts }),
   });
-  const reactConfig = createReactConfigWithDefaults(
-    config, { components: [...presetComponents, ...components] },
-    presetInputs === undefined || presetInputs.includes('default') ? base.components : [],
-  );
+  const installed = { components: [...presetComponents, ...components] };
+  const defaults = presetInputs === undefined || presetInputs.includes('default') ? base.components : [];
+  const reactConfig = deferred
+    ? createDeferredReactConfigWithDefaults(config, { ...installed, ...deferred }, defaults)
+    : createReactConfigWithDefaults(config, installed, defaults);
   const resources = selectLocalResources(
     config,
     packages.flatMap(item => item.resources ?? []),

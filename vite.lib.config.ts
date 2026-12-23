@@ -126,6 +126,7 @@ export default defineConfig({
         'reactive-md': fileURLToPath(new URL('./src/index.ts', import.meta.url)),
         'reactive-md-observability': fileURLToPath(new URL('./src/observability.ts', import.meta.url)),
         'reactive-md-worker-pool': fileURLToPath(new URL('./src/local/transport/worker-pool.ts', import.meta.url)),
+        'reactive-md-prepared-view': fileURLToPath(new URL('./src/react/prepared.tsx', import.meta.url)),
         'reactive-md-worker-render': fileURLToPath(new URL('./src/react/worker-render.ts', import.meta.url)),
         'reactive-md-react': fileURLToPath(new URL('./src/react/library.ts', import.meta.url)),
         'reactive-md-react-runtime': fileURLToPath(new URL('./src/react/runtime/index.ts', import.meta.url)),

@@ -106,6 +106,12 @@ session.dispose();
 
 已有 `LocalDocument` 时，`reactive-md/react/worker-render` 提供 Standard 原有的 `LocalDocumentView`、`createReactHost`、运行时创建/更新/通知、状态保留方法，不导入源码编译器或独立导出工具。请在应用外壳导入一次 `reactive-md/styles.css`；此精简入口不会隐式注入样式。它仍同步渲染同样的标准组件、数学和 HTML，并不是 Lite 预设或占位渲染器。使用共享分块的浏览器打包器时，请把需要源码编译、导出的功能保留在其专属路由。
 
+#### 根据已编译文档准备标准视图（实验性，仅浏览器）
+
+使用 Vite 时，从 `virtual:reactive-md/prepared-host` 导入 `host`，避免同一个页面再静态导入完整 Standard host。从 `reactive-md/react/prepared` 导入 `prepareWorkerDocument` 和 `PreparedDocumentView`，并在应用入口导入一次 `reactive-md/styles.css`。自定义宿主也可以调用 `createPreparedWorkerHost`。此入口保持完整预设，根据已编译的文档判断需求，而不匹配原文字符串。纯文本无需加载富内容服务即可同步渲染。首次遇到新组合时，会同时请求实际使用的数学、HTML、高亮及标准组件实现，包括初始隐藏分支；遇到未知扩展或不透明组件时保守地准备全部能力。应当在这些模块和实际正文就绪后记录就绪时间，不能把加载提示算作已完成。
+
+每次收到 Worker 结果时递增版本号，并调用 `prepareWorkerDocument(document, host)`。同步结果可立即应用；异步结果就绪后，仅在版本号仍然匹配时发布。以同一版本文档的 runtime 渲染 `<PreparedDocumentView prepared={prepared} runtime={runtime} />`。分块下载失败时保留上一版并提示重试，不要绕过 Standard 的 HTML 策略。命中已加载服务时也可同步返回。原有 Standard、SSR、导出和独立运行入口不变。首次离线使用需要提前缓存所有可达的视图与回退分块。复杂文档在冷网络上可能增加往返，应同时对照完整 DOM、首次有效交互和传输体积。
+
 ### `reactive-md/compiler/v3-external`（实验）
 
 需要按内容摘要缓存独立二进制时，用下面的 Vite Worker 入口替代内嵌版。Vite 会按站点的 `base` 生成资源 URL，宿主也可提供受信任的 CDN 地址。Worker 立即接收请求，多份文档共享一次下载和模块编译。

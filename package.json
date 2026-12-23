@@ -348,6 +348,10 @@
       "types": "./dist-library/types/index.d.ts",
       "import": "./dist-library/reactive-md.js"
     },
+    "./react/prepared": {
+      "types": "./dist-library/types/react/prepared.d.ts",
+      "import": "./dist-library/reactive-md-prepared-view.js"
+    },
     "./react/worker-render": {
       "types": "./dist-library/types/react/worker-render.d.ts",
       "import": "./dist-library/reactive-md-worker-render.js"

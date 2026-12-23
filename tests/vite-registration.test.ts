@@ -141,6 +141,15 @@ describe('directory registration source', () => {
     expect(registration.files).toEqual(['/root/theme/paper/theme.css', '/root/plugin/a/index.ts']);
   });
 
+  it('keeps optional prepared presentation separate from the eager Standard and offline host', () => {
+    const opt = createDirectoryRegistration(discovery(), 'prepared-marker', { prepared: true });
+    expect(opt.code).toContain('createPreparedWorkerHost as createReactHost');
+    expect(opt.code).toContain('"reactive-md/react/prepared"');
+    expect(opt.code).not.toContain('"reactive-md/react/worker-render"');
+    expect(opt.forExport()).toContain('"reactive-md/react/worker-render"');
+    expect(createDirectoryRegistration(discovery(), 'ordinary-marker').forExport()).not.toContain('reactive-md/react/prepared');
+  });
+
   it('keeps the normal host and refresh payload absolute, with portable labels only in exports', () => {
     const snapshot = discovery();
     const { code, files, forExport } = createDirectoryRegistration(snapshot, 'project-marker');
