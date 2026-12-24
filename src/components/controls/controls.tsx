@@ -145,7 +145,9 @@ export function ChoicesView(context: LocalComponentContext) {
                 data-rmd-part="segment"
                 data-local-static-value={selected ? '' : undefined}
               >
-                {view.renderInline(option.content.children, visible)}
+                <span className="local-choice-text">
+                  {view.renderInline(option.content.children, visible)}
+                </span>
               </span>
             );
           })}

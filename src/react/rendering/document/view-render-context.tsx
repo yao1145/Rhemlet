@@ -576,8 +576,29 @@ export function HtmlDetailsView({ node, visible, renderInlineNodes, safeHtmlProp
     return (
       <div className="local-accordion" role="group" aria-label={groupLabel}>
         <section className="local-disclosure local-static-disclosure local-html-details" {...safeHtmlProps(local, node)}>
-          <h3 className="local-disclosure-heading">{summaryContent}</h3>
-          <div className="local-disclosure-panel">{render(body, visible)}</div>
+          <h3 className="local-disclosure-heading">
+            <span className="local-disclosure-trigger local-static-disclosure-trigger">
+              <span className="local-disclosure-label">{summaryContent}</span>
+              <svg
+                className="local-chevron is-open"
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </span>
+          </h3>
+          <div className="local-disclosure-panel">
+            <div className="local-disclosure-body">{render(body, visible)}</div>
+          </div>
         </section>
       </div>
     );

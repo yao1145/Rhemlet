@@ -369,8 +369,29 @@ export function DisclosureView(context: LocalComponentContext) {
   if (mode === 'static') {
     return (
       <section {...authorRoot()} className="local-disclosure local-static-disclosure">
-        <h3 className="local-disclosure-heading">{label}</h3>
-        <div className="local-disclosure-panel">{view.render()}</div>
+        <h3 className="local-disclosure-heading">
+          <span className="local-disclosure-trigger local-static-disclosure-trigger">
+            <span className="local-disclosure-label">{label}</span>
+            <svg
+              className="local-chevron is-open"
+              viewBox="0 0 24 24"
+              width="17"
+              height="17"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+        </h3>
+        <div className="local-disclosure-panel">
+          <div className="local-disclosure-body">{view.render()}</div>
+        </div>
       </section>
     );
   }

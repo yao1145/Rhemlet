@@ -1023,12 +1023,34 @@ function renderNode(
     case 'details': {
       if (!('runtime' in env)) {
         const { summary, body } = splitHtmlDetailsChildren(node.children ?? []);
+        const summaryContent = summary
+          ? <span {...safeHtmlProps(env, summary)}>{renderInlineNodes(env, summary.children, visible)}</span>
+          : env.t('Details', '折叠内容');
         return <div key={key} className="local-accordion" role="group" aria-label={env.t('Accordion', '折叠面板')}>
           <section className="local-disclosure local-static-disclosure local-html-details" {...safeHtmlProps(env, node)}>
-            <h3 className="local-disclosure-heading">{summary
-              ? <span {...safeHtmlProps(env, summary)}>{renderInlineNodes(env, summary.children, visible)}</span>
-              : env.t('Details', '折叠内容')}</h3>
-            <div className="local-disclosure-panel">{renderNodes(env, body, visible)}</div>
+            <h3 className="local-disclosure-heading">
+              <span className="local-disclosure-trigger local-static-disclosure-trigger">
+                <span className="local-disclosure-label">{summaryContent}</span>
+                <svg
+                  className="local-chevron is-open"
+                  viewBox="0 0 24 24"
+                  width="17"
+                  height="17"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </h3>
+            <div className="local-disclosure-panel">
+              <div className="local-disclosure-body">{renderNodes(env, body, visible)}</div>
+            </div>
           </section>
         </div>;
       }
@@ -1074,13 +1096,32 @@ function renderNode(
               <span
                 className="md-task-marker"
                 role="img"
+                data-checked={node.checked ? '' : undefined}
                 aria-label={
                   node.checked
                     ? env.t('Completed', '已完成')
                     : env.t('Not completed', '未完成')
                 }
               >
-                {node.checked ? '✓' : '☐'}
+                {node.checked ? (
+                  <svg
+                    className="local-static-check-icon"
+                    viewBox="0 0 18 18"
+                    width="14"
+                    height="14"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path
+                      d="M4.25 9.25 7.25 12.25 13.75 5.75"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                ) : null}
               </span>
             ) : (
               <input

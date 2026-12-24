@@ -14,7 +14,7 @@ When calling `createShareableHtml` directly, render `staticMarkup` with the same
 
 The first rendered pass is static. After the embedded runtime hydrates it, controls become interactive. With JavaScript disabled the same static values, tables, formulas and charts remain readable. Refreshing restores the exported baseline; the reader's changes are not persisted.
 
-**Static HTML** (`--mode static`) contains read-only values and no executable script cargo. It is intended for archives, static sites and email attachments. Interactive action buttons, form widgets and the reset action are removed.
+**Static HTML** (`--mode static`) renders the document with read-only visual controls, disclosures, syntax-highlighted code blocks, formulas, and visuals without executable scripts or interactive `<input>`, `<select>`, `<textarea>`, and `<button>` elements. Action chrome such as copy buttons and panel reset controls is omitted, making the output suited to archives, static sites, email attachments, and PDF printing.
 
 **Static PDF** (preview) prints the static HTML through Chromium. All three formats use the same React renderer and evaluate conditional content, interpolations, tables, formulas, and charts against the selected state. [PDF export](pdf-export-en.md) covers the print engine, CLI flags and the current preview scope.
 

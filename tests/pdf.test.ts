@@ -282,7 +282,34 @@ describe('print stylesheet contract', () => {
     const svgHeightRule = /\.md-document\s+svg:not\(([\s\S]*?)\)\s*\{([\s\S]*?)\}/.exec(printCss);
     expect(svgHeightRule).not.toBeNull();
     expect(svgHeightRule?.[1]).toContain('.katex svg');
+    expect(svgHeightRule?.[1]).toContain('.local-chevron');
     expect(svgHeightRule?.[2]).toContain('height: auto !important;');
     expect(printCss).toMatch(/\.md-document\s+\.katex\s+svg\s*\{[^}]*max-width:\s*none\s*!important;/);
+  });
+
+  it('preserves card, alert, legend, table, and task checkbox parity in print', () => {
+    expect(printCss).toContain('--control-selected: #1f5ae8 !important;');
+    expect(printCss).toContain('--surface-subtle: #faf9f7 !important;');
+    expect(printCss).toContain('--info-line: #cad9f9 !important;');
+
+    const cardRule = /\.md-document\s+:is\(\.md-card,\s*\.md-panel,\s*\.md-alert[\s\S]*?\)\s*\{([\s\S]*?)\}/.exec(printCss);
+    expect(cardRule).not.toBeNull();
+    expect(cardRule?.[1]).not.toMatch(/background:\s*#ffffff\s*!important/);
+    expect(cardRule?.[1]).toContain('print-color-adjust: exact;');
+
+    expect(printCss).toMatch(/\.md-document\s+\.local-visual-sort-button\s*\{[^}]*display:\s*inline\s*!important;/);
+    expect(printCss).toMatch(/\.md-document\s+\.local-visual-legend-item\s*\{[^}]*display:\s*inline-flex\s*!important;/);
+    expect(printCss).toMatch(/\.md-document\s+\.local-visual-swatch\s*\{[^}]*print-color-adjust:\s*exact;/);
+    expect(printCss).toMatch(/\.md-document\s+\.md-table\s+thead\s+th\s*\{[^}]*background:\s*var\(--surface-subtle\)\s*!important;/);
+    expect(printCss).toMatch(/\.md-document\s+\.md-inline-code\s*\{[^}]*border:\s*0;/);
+    expect(printCss).toMatch(/\.md-document\s+\.md-task-checkbox\s*\{[^}]*accent-color:\s*var\(--control-selected\);/);
+  });
+
+  it('preserves syntax highlight colors in code-block print styles', () => {
+    const codeBlockCss = readFileSync(new URL('../src/react/rendering/code/code-block.css', import.meta.url), 'utf8');
+    const printBlock = /@media print\s*\{([\s\S]*)\}\s*\}/.exec(codeBlockCss)?.[1] ?? '';
+    expect(printBlock).toContain('print-color-adjust: exact;');
+    expect(printBlock).not.toContain('color: var(--code-ink) !important');
+    expect(printBlock).toMatch(/\.md-document\s+\.md-code-block\s+\.hljs[\s\S]*print-color-adjust:\s*exact;/);
   });
 });

@@ -214,10 +214,12 @@
 }
 
 .md-document .local-disclosure-trigger {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
+  width: 100%;
   min-height: var(--control-height-lg);
   padding: 10px 0;
   border: 0;
@@ -236,16 +238,28 @@
     color var(--motion-fast) var(--ease-standard);
 }
 
+.md-document .local-static-disclosure-trigger {
+  cursor: default;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .md-document .local-disclosure-trigger:hover {
     background: transparent;
     color: var(--ink-soft);
+  }
+
+  .md-document .local-static-disclosure-trigger:hover {
+    color: var(--ink);
   }
 }
 
 .md-document .local-disclosure-trigger:active {
   background: transparent;
   color: var(--ink-soft);
+}
+
+.md-document .local-static-disclosure-trigger:active {
+  color: var(--ink);
 }
 
 .md-document .local-disclosure-trigger[aria-expanded="true"] {

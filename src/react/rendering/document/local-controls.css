@@ -579,11 +579,31 @@
 }
 
 .local-document .md-task-marker {
-  display: inline-block;
-  min-width: 1.2em;
-  margin-inline-end: var(--space-1);
-  color: var(--ink-soft);
-  font-family: var(--font-mono);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--rmd-uiarc-checkbox-size, 18px);
+  block-size: var(--rmd-uiarc-checkbox-size, 18px);
+  margin: 0 var(--space-2) 0 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--rmd-uiarc-checkbox-radius);
+  background-color: var(--surface);
+  color: var(--control-selected-ink, var(--surface));
+  vertical-align: -4px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.local-document .md-task-marker[data-checked] {
+  border-color: transparent;
+  background-color: var(--control-selected, var(--accent));
+}
+
+.local-document .md-task-marker .local-static-check-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
 }
 
 /* Print-only values stay out of the screen layout; print.css reveals them
@@ -751,16 +771,8 @@
 
 @media print {
   .local-document .md-task-checkbox {
-    -webkit-appearance: auto;
-    appearance: auto;
-    width: auto;
-    height: auto;
-    margin: 0 var(--space-1) 0 0;
-    border: 0;
-    background: none;
-    -webkit-mask: none;
-    mask: none;
-    vertical-align: -1px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 }

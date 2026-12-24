@@ -35,6 +35,16 @@ PDF builds use static mode. `--pdf-paper`, `--pdf-landscape`, `--pdf-margin` and
 
 Prepare the HTML with `renderLocalStaticDocument` and `createShareableHtml`. [Shareable documents and static export](shareable-export-en.md) documents that pipeline.
 
+## Print layout and visual parity
+
+`renderLocalPdf` disables Chromium's default headers and footers (`displayHeaderFooter: false`), clears `document.title`, and strips `reactive-md-*` and `generator` meta tags before printing. `reactive-md/print.css` clears all `@page` margin boxes (`content: ""`) while keeping `18mm 16mm` page margins, so browser print dialogs produce header- and footer-free pages as well.
+
+Static HTML and PDF output match the default light-theme presentation across components:
+
+- **Form controls and disclosures**: sliders, range sliders, text/number/date fields, toggles, checkboxes, selects, segmented and pill choices, radio groups, multi-selects, checklists, counters, timers, coordinate planes, quizzes, disclosures/details, and Markdown task lists render as read-only visual elements without `<input>`, `<select>`, `<textarea>`, or `<button>` tags.
+- **Math and syntax-highlighted code**: KaTeX inline and display equations retain full SVG geometry (radicals, overbraces, extensible and chemistry arrows) and wrap long display equations to page width; fenced code blocks retain syntax-highlight colors and language headers while omitting copy buttons.
+- **Surfaces, visuals, and pagination**: `<card>`, `<alert>`, badges, charts, plots, timelines, and legend swatches print with their light-theme fills and palette (`print-color-adjust: exact`), while print rules keep control labels attached to fields and visual titles attached to their figures.
+
 ## Preview scope
 
 - Page layout and pagination follow Chromium's print engine, including its CSS print limitations.

@@ -234,6 +234,8 @@ describe('static rendering mode', () => {
       expect(html).toContain('local-static-checkbox');
       expect(html).toContain('data-rmd-part="trigger"');
       expect(html).toContain('local-choice-list');
+      expect(html).toMatch(/<span[^>]*class="local-choice"[^>]*><span class="local-choice-text">(?:<span>)*Small(?:<\/span>)*<\/span><\/span>/);
+      expect(html).toMatch(/<span[^>]*class="local-choice is-selected"[^>]*><span class="local-choice-text">(?:<span>)*Medium(?:<\/span>)*<\/span><\/span>/);
       expect(html).toContain('is-selected');
       expect(html).toContain('local-static-radio');
       expect(html).toContain('local-counter-row');

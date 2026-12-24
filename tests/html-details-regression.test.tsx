@@ -309,14 +309,24 @@ describe('HTML details rendering', () => {
     expect(Object.hasOwn(attributes(panel), 'hidden')).toBe(expected === 'false');
   });
 
-  it('renders static mode without a trigger and with every panel visible', () => {
+  it('renders static mode without a button trigger and with every panel visible', () => {
     const { tree, markup } = render(
       '<details open><summary>Read <strong>more</strong></summary>\n\nBody\n</details>',
       'static',
     );
     const [details] = presentation(tree);
 
-    expect(markup).not.toContain('local-disclosure-trigger');
+    expect(markup).not.toContain('<button');
+    const staticTriggers = collect(
+      tree,
+      (item) => item.tagName === 'span' && classNames(item).includes('local-static-disclosure-trigger'),
+    );
+    expect(staticTriggers).toHaveLength(1);
+    expect(classNames(staticTriggers[0])).toContain('local-disclosure-trigger');
+    expect(
+      collect(staticTriggers[0], (item) => item.tagName === 'svg' && classNames(item).includes('local-chevron') && classNames(item).includes('is-open')),
+    ).toHaveLength(1);
+    expect(collect(tree, (item) => classNames(item).includes('local-disclosure-body'))).toHaveLength(1);
     expect(details).toMatchObject({
       label: 'Read more',
       expanded: null,

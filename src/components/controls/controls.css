@@ -843,9 +843,22 @@
 }
 
 .local-document .local-static-control .local-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   cursor: default;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
+}
+
+.local-document .local-static-control .local-choice-text {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .local-document .local-static-control .local-choice-list[data-unselected]::before,
@@ -863,6 +876,8 @@
 }
 
 .local-document .local-static-control .local-radio-option {
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
   cursor: default;
 }
 
@@ -993,16 +1008,8 @@
 
 @media print {
   .local-document .md-task-checkbox {
-    -webkit-appearance: auto;
-    appearance: auto;
-    width: auto;
-    height: auto;
-    margin: 0 var(--space-1) 0 0;
-    border: 0;
-    background: none;
-    -webkit-mask: none;
-    mask: none;
-    vertical-align: -1px;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 }

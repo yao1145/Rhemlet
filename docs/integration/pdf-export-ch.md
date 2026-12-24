@@ -35,6 +35,16 @@ PDF 构建使用静态模式。`--pdf-paper`、`--pdf-landscape`、`--pdf-margin
 
 HTML 由 `renderLocalStaticDocument` 与 `createShareableHtml` 生成，流程见[分享与静态导出](shareable-export-ch.md)。
 
+## 打印版式与视觉一致性
+
+`renderLocalPdf` 在打印前关闭 Chromium 默认页眉页脚（`displayHeaderFooter: false`），清空 `document.title`，并移除 `reactive-md-*` 与 `generator` 元信息标签。`reactive-md/print.css` 在保留 `18mm 16mm` 页边距的同时将全部 `@page` 页边盒设为 `content: ""`，使浏览器打印对话框同样输出无页眉页脚、无 RMD 标记的干净页面。
+
+静态 HTML 与 PDF 导出在各组件上与默认浅色主题渲染保持一致：
+
+- **表单控件与折叠面板**：滑块、区间滑块、文本/数字/日期输入框、开关、复选框、下拉选择、分段与胶囊选择器、单选组、多选列表、核对清单、计数器、计时器、二维坐标、测验、`<disclosure>`/`<details>` 与 Markdown 任务列表均以只读视觉形态呈现，不包含 `<input>`、`<select>`、`<textarea>` 或 `<button>` 交互标签。
+- **数学公式与代码高亮**：KaTeX 行内与块级公式完整保留 SVG 几何形态（根号、上下括号、长箭头、化学反应箭头），超长块级公式按页宽自动换行；围栏代码块保留语法高亮配色与语言顶栏，仅隐藏复制按钮。
+- **卡片底色、可视化与分页**：`<card>`、`<alert>`、徽章、图表、函数图像、时间轴与图例色块按默认浅色主题色板精确打印（`print-color-adjust: exact`）；分页规则保持控件标签与输入框、可视化标题与主体在同一页内。
+
 ## 预览范围
 
 - 版式与分页遵循 Chromium 打印引擎，包括其 CSS 打印限制。

@@ -165,13 +165,21 @@
   font-weight: var(--weight-semibold);
 }
 @media print {
-  .md-document .md-code-block-toolbar {
-    display: none !important;
-  }
-
   .md-document .md-code-block {
     border-color: var(--line);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-card);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .md-document .md-code-block-toolbar {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .md-document .md-code-block-copy,
+  .md-document .md-code-block-feedback {
+    display: none !important;
   }
 
   .md-document .md-code-block > .md-code {
@@ -181,10 +189,8 @@
 
   .md-document .md-code-block .hljs,
   .md-document .md-code-block .hljs * {
-    background: transparent !important;
-    color: var(--code-ink) !important;
-    font-style: normal !important;
-    font-weight: inherit !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
 }
@@ -193,4 +199,4 @@
 
 /* Tokens */
 
-/* Paper: no toolbar and one readable ink colour for every token. */
+/* Paper: keep the language header and syntax highlighting; hide copy controls. */

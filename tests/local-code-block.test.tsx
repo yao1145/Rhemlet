@@ -232,11 +232,20 @@ describe('CodeBlockView stylesheet', () => {
     }
   });
 
-  it('gives the copy button a 44px hit area and hides the toolbar in print', () => {
+  it('gives the copy button a 44px hit area, hides copy controls, and preserves syntax highlighting in print', () => {
     expect(css).toContain('min-width: 44px');
     expect(css).toContain('min-height: 44px');
-    expect(css).toContain('@media print');
-    expect(css).toContain('.md-document .md-code-block-toolbar');
+
+    const printBlock = /@media print\s*\{([\s\S]*)\}\s*\}\s*$/.exec(css)?.[1] ?? '';
+    expect(printBlock).toBeTruthy();
+    expect(printBlock).toMatch(
+      /\.md-document\s+\.md-code-block-copy,\s*\.md-document\s+\.md-code-block-feedback\s*\{[^}]*display:\s*none\s*!important;/,
+    );
+    expect(printBlock).toMatch(/\.md-document\s+\.md-code-block-toolbar\s*\{[^}]*print-color-adjust:\s*exact;/);
+    expect(printBlock).not.toMatch(/\.md-document\s+\.md-code-block-toolbar\s*\{[^}]*display:\s*none/);
+    expect(printBlock).toMatch(/\.md-document\s+\.md-code-block\s+\.hljs[\s\S]*print-color-adjust:\s*exact;/);
+    expect(printBlock).not.toContain('color: var(--code-ink) !important');
+    expect(printBlock).toContain('border-radius: var(--radius-card)');
   });
 });
 
