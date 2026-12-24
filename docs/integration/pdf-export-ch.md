@@ -44,6 +44,7 @@ HTML 由 `renderLocalStaticDocument` 与 `createShareableHtml` 生成，流程�
 - **表单控件与折叠面板**：滑块、区间滑块、文本/数字/日期输入框、开关、复选框、下拉选择、分段与胶囊选择器、单选组、多选列表、核对清单、计数器、计时器、二维坐标、测验、`<disclosure>`/`<details>` 与 Markdown 任务列表均以只读视觉形态呈现，不包含 `<input>`、`<select>`、`<textarea>` 或 `<button>` 交互标签。
 - **数学公式与代码高亮**：KaTeX 行内与块级公式完整保留 SVG 几何形态（根号、上下括号、长箭头、化学反应箭头），超长块级公式按页宽自动换行；围栏代码块保留语法高亮配色与语言顶栏，仅隐藏复制按钮。
 - **卡片底色、可视化与分页**：`<card>`、`<alert>`、徽章、图表、函数图像、时间轴与图例色块按默认浅色主题色板精确打印（`print-color-adjust: exact`）；分页规则保持控件标签与输入框、可视化标题与主体在同一页内。
+- **干净正文输出**：`prepareLocalPrintHtml` 与 `reactive-md/print.css` 会移除引擎配置/扩展告警横幅、编译或初始化错误面板、未知或不可用组件占位、组件加载提示、字段/校验错误以及行内错误回退源码（`data-local-fallback`）。承载作者内容本身的源码回退——HTML 文档源码回退（`data-html-fallback="document"`）与扩展 HTML 片段源码块（`data-extended-html="fallback"`）——予以保留；作者的 `<alert>`/`.md-alert` 提示框以及正文中提到的诊断标识符也照常输出。
 
 ## 预览范围
 

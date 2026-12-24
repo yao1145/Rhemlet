@@ -196,48 +196,99 @@ function expandExtendedPrintFrames(root: PParent): boolean {
   return changed;
 }
 
+const PRINT_DIAGNOSTIC_CLASSES = new Set([
+  'local-extension-error', 'local-error', 'component-error', 'local-host-unavailable',
+  'local-component-loading', 'field-error', 'local-validation-hint', 'reactive-md-standalone-error',
+]);
+const PRINT_DIAGNOSTIC_ATTRIBUTES = [
+  'data-local-extension-error', 'data-rmd-extension-error', 'data-local-fallback',
+  'data-rmd-component-load', 'data-reactive-md-error', 'data-rmd-external-slot',
+];
+// Fast gate only; DOM matching below decides what is removed so prose or code
+// quoting a class/attribute name never triggers serialization or removal.
+const PRINT_DIAGNOSTIC_HINT = new RegExp([
+  ...PRINT_DIAGNOSTIC_CLASSES, ...PRINT_DIAGNOSTIC_ATTRIBUTES, 'local-inactive',
+].join('|'), 'i');
+
+function isPrintDiagnosticElement(element: PElement): boolean {
+  if (PRINT_DIAGNOSTIC_CLASSES.size > 0
+    && classTokens(element).some(token => PRINT_DIAGNOSTIC_CLASSES.has(token))) return true;
+  if (hasClass(element, 'local-inactive') && hasClass(element, 'md-document')) return true;
+  return PRINT_DIAGNOSTIC_ATTRIBUTES.some(name => attribute(element, name) !== undefined);
+}
+
+function stripPrintDiagnostics(parent: PParent): number {
+  let removed = 0;
+  const kept: PChild[] = [];
+  for (const node of parent.childNodes) {
+    if (isElement(node)) {
+      if (isPrintDiagnosticElement(node)) {
+        removed += 1;
+        continue;
+      }
+      if (node.tagName === 'template') removed += stripPrintDiagnostics(templateContent(node));
+      removed += stripPrintDiagnostics(node);
+    }
+    kept.push(node);
+  }
+  if (removed > 0) parent.childNodes = kept;
+  return removed;
+}
+
 /**
  * Move a static native document out of its preview frame so Chromium can
- * paginate the body. Keep the author's HTML and body attributes, along with
- * the export's print styles and restrictions on resource loading.
+ * paginate the body, and remove engine diagnostic/status chrome from the print
+ * output. Keep the author's HTML and body attributes, along with the export's
+ * print styles and restrictions on resource loading. Clean HTML that needs no
+ * promotion is returned byte-for-byte.
  */
 export function prepareLocalPrintHtml(html: string): string {
   const hasNativeFrame = html.includes(NATIVE_WRAPPER_CLASS) && html.includes(NATIVE_FRAME_CLASS);
-  if (!hasNativeFrame && !html.includes(FRAGMENT_FRAME_CLASS)) return html;
+  const hasFragmentFrame = html.includes(FRAGMENT_FRAME_CLASS);
+  if (!hasNativeFrame && !hasFragmentFrame && !PRINT_DIAGNOSTIC_HINT.test(html)) return html;
+
   const parsed = parse(html, { scriptingEnabled: false });
   const shell = firstElement(parsed, 'html');
   const head = shell && firstElement(shell, 'head');
   const body = shell && firstElement(shell, 'body');
-  if (!head || !body || !isStaticEngineShell(head)) return html;
 
-  const markup = nativeFrame(body);
-  if (!markup || !ENGINE_DOCTYPE.test(markup)) {
-    const root = body.childNodes.find(node => isElement(node) && hasClass(node, EXPORT_ROOT_CLASS));
-    return root && isElement(root) && expandExtendedPrintFrames(root) ? serialize(parsed, { scriptingEnabled: false }) : html;
+  if (hasNativeFrame && head && body && isStaticEngineShell(head)) {
+    const markup = nativeFrame(body);
+    if (markup && ENGINE_DOCTYPE.test(markup)) {
+      const native = parse(markup, { scriptingEnabled: false });
+      const root = firstElement(native, 'html');
+      const nativeHead = root && firstElement(root, 'head');
+      const nativeBody = root && firstElement(root, 'body');
+      if (nativeHead && nativeBody && hasContentSecurityPolicy(nativeHead)) {
+        const policy = defaultTreeAdapter.createElement('meta', head.namespaceURI, [
+          { name: 'http-equiv', value: 'Content-Security-Policy' },
+          {
+            name: 'content',
+            value: "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; "
+              + "frame-src about: data: blob:; base-uri 'none'; form-action 'none'",
+          },
+        ]);
+        // The native sanitizer has already applied the author's CSS grant. The
+        // print page also needs the export stylesheet, including the default @page.
+        const styles = head.childNodes.filter(node => isElement(node) && node.tagName === 'style');
+        const nativeStyles = nativeHead.childNodes.filter(node => isElement(node) && node.tagName === 'style');
+        const metadata = head.childNodes.filter(node => isElement(node) && (node.tagName === 'meta' || node.tagName === 'title')
+          && attribute(node, 'http-equiv')?.toLowerCase() !== 'refresh');
+        nativeHead.childNodes = [policy, ...metadata, ...styles, ...scrub(nativeStyles)];
+        nativeBody.childNodes = scrub(nativeBody.childNodes);
+        stripPrintDiagnostics(nativeBody);
+        return serialize(native, { scriptingEnabled: false });
+      }
+    }
   }
-  const native = parse(markup, { scriptingEnabled: false });
-  const root = firstElement(native, 'html');
-  const nativeHead = root && firstElement(root, 'head');
-  const nativeBody = root && firstElement(root, 'body');
-  if (!nativeHead || !nativeBody || !hasContentSecurityPolicy(nativeHead)) return html;
 
-  const policy = defaultTreeAdapter.createElement('meta', head.namespaceURI, [
-    { name: 'http-equiv', value: 'Content-Security-Policy' },
-    {
-      name: 'content',
-      value: "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; "
-        + "frame-src about: data: blob:; base-uri 'none'; form-action 'none'",
-    },
-  ]);
-  // The native sanitizer has already applied the author's CSS grant. The
-  // print page also needs the export stylesheet, including the default @page.
-  const styles = head.childNodes.filter(node => isElement(node) && node.tagName === 'style');
-  const nativeStyles = nativeHead.childNodes.filter(node => isElement(node) && node.tagName === 'style');
-  const metadata = head.childNodes.filter(node => isElement(node) && (node.tagName === 'meta' || node.tagName === 'title')
-    && attribute(node, 'http-equiv')?.toLowerCase() !== 'refresh');
-  nativeHead.childNodes = [policy, ...metadata, ...styles, ...scrub(nativeStyles)];
-  nativeBody.childNodes = scrub(nativeBody.childNodes);
-  return serialize(native, { scriptingEnabled: false });
+  let changed = stripPrintDiagnostics(parsed) > 0;
+  const root = body?.childNodes.find(node => isElement(node) && hasClass(node, EXPORT_ROOT_CLASS));
+  if ((hasNativeFrame || hasFragmentFrame) && head && body && isStaticEngineShell(head)
+    && root && isElement(root)) {
+    changed = expandExtendedPrintFrames(root) || changed;
+  }
+  return changed ? serialize(parsed, { scriptingEnabled: false }) : html;
 }
 
 /**

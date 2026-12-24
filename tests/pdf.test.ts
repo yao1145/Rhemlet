@@ -1,9 +1,13 @@
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { checkLocalPdfSupport, renderLocalPdf, type LocalPlaywrightApi } from '../src/pdf';
 import { compileLocal } from '../src/local/compilation/compiler';
+import { createLocalRuntime } from '../src/local/runtime/runtime';
 import { createLocalStateFile } from '../src/local/runtime/state';
 import { createShareableHtml } from '../src/shareable';
+import { LocalDocumentView } from '../src/react';
 import type { LocalCompileOptions } from '../src/local/types';
 import { prepareLocalPrintHtml, waitForLocalPrintImages } from '../src/export/print-document';
 import { sanitizeLocalHtmlDocument } from '../src/local/html/html';
@@ -94,6 +98,118 @@ describe('prepareLocalPrintHtml', () => {
     expect(prepared).not.toContain('<script');
     expect(prepared).not.toContain('example.test');
     expect(prepared).not.toContain('srcdoc');
+  });
+
+  it('removes engine diagnostic and status chrome while preserving body and author alerts', () => {
+    const document = compile('# Clean title\n\nBody copy');
+    const mismatched = { ...document, componentConfigKey: 'different-config-key' };
+    const runtime = createLocalRuntime(mismatched);
+    let rendered: string;
+    try {
+      rendered = renderToString(createElement(LocalDocumentView, { document: mismatched, runtime, mode: 'static' }));
+    } finally {
+      runtime.dispose();
+    }
+    expect(rendered).toContain('local-extension-error');
+    expect(rendered).toContain('Body copy');
+
+    const diagnosticChrome = [
+      '<p class="local-extension-error" role="alert">Only a static alert</p>',
+      '<div class="local-inactive md-document" role="alert"><p class="local-inactive-title">The document contains syntax errors</p><ul class="local-inactive-list"><li>1:2</li></ul></div>',
+      '<pre data-local-fallback="">{{ broken }}</pre>',
+      '<span class="local-error" role="alert">Cannot compute</span>',
+      '<span class="component-error">Unknown component "x"</span>',
+      '<span class="local-host-component local-host-unavailable" data-local-host-component="x">Component unavailable</span>',
+      '<span class="local-component-loading" data-rmd-component-load="loading">Loading component…</span>',
+      '<span data-rmd-external-slot="slot">Content unavailable</span>',
+      '<span class="field-error" role="alert">Enter a valid number</span>',
+      '<span class="local-validation-hint" data-local-validation="failed" role="status">Validation failed.</span>',
+      '<div class="local-inactive reactive-md-standalone-error" data-reactive-md-error="">Standalone failed</div>',
+    ].join('');
+    const staticMarkup = `${rendered}${diagnosticChrome}<div class="md-alert" role="alert">Author callout</div>`;
+    const html = createShareableHtml({
+      title: 'Clean PDF',
+      source: document.source,
+      state: createLocalStateFile(document, document.initialState),
+      staticMarkup,
+      css: 'body { color: black; }',
+      mode: 'static',
+    });
+    const prepared = prepareLocalPrintHtml(html);
+    expect(prepared).toContain('Clean title');
+    expect(prepared).toContain('Body copy');
+    expect(prepared).toContain('Author callout');
+    for (const text of [
+      'The document compiler configuration differs',
+      'Only a static alert',
+      'The document contains syntax errors',
+      '{{ broken }}',
+      'Cannot compute',
+      'Unknown component',
+      'Component unavailable',
+      'Loading component…',
+      'Content unavailable',
+      'Enter a valid number',
+      'Validation failed.',
+      'Standalone failed',
+    ]) {
+      expect(prepared).not.toContain(text);
+    }
+  });
+
+  it('removes diagnostic chrome promoted from native srcdoc frames and keeps marker names in prose', () => {
+    const source = '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"></head><body><article class="md-document">'
+      + '<p>Notes about local-sdk-unavailable and data-rmd-extension-error=</p>'
+      + '<div class="local-extension-error" data-rmd-extension-error="secret detail">Recompile with the same host.config</div>'
+      + '<p>Ending paragraph</p></article></body></html>';
+    const escaped = source.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+    const document = compile('Prose');
+    const html = createShareableHtml({
+      title: 'Print',
+      source: document.source,
+      state: createLocalStateFile(document, document.initialState),
+      staticMarkup: `<div class="reactive-md-native-document"><iframe class="reactive-md-native-frame" sandbox="" srcdoc="${escaped}"></iframe></div>`,
+      css: 'body { color: black; }',
+      mode: 'static',
+    });
+    const prepared = prepareLocalPrintHtml(html);
+    expect(prepared).toContain('Notes about local-sdk-unavailable and data-rmd-extension-error=');
+    expect(prepared).toContain('Ending paragraph');
+    expect(prepared).not.toContain('Recompile with the same host.config');
+    expect(prepared).not.toContain('data-rmd-extension-error="secret detail"');
+    expect(prepared).not.toContain('secret detail');
+
+    const proseOnly = '<!doctype html><html><head></head><body><p>Explain local-error, field-error and data-local-fallback=</p></body></html>';
+    expect(prepareLocalPrintHtml(proseOnly)).toBe(proseOnly);
+  });
+
+  it('passes diagnostic-free HTML to Playwright even when print styles are omitted', async () => {
+    let setContentHtml = '';
+    const driver: LocalPlaywrightApi = {
+      chromium: {
+        launch: async () => ({
+          newContext: async () => ({
+            route: async () => {},
+            newPage: async () => ({
+              emulateMedia: async () => {},
+              setContent: async (html: string) => { setContentHtml = html; },
+              evaluate: async () => [],
+              pdf: async () => new Uint8Array([0x25, 0x50, 0x44, 0x46]),
+            }),
+          }),
+          close: async () => {},
+        }),
+      },
+    };
+    await renderLocalPdf(
+      '<!doctype html><html><head></head><body><div class="md-document">'
+      + '<div class="local-extension-error" role="alert"><p>Configuration differs</p></div>'
+      + '<h1>Real heading</h1></div></body></html>',
+      { playwright: driver },
+    );
+    expect(setContentHtml).toContain('Real heading');
+    expect(setContentHtml).not.toContain('Configuration differs');
+    expect(setContentHtml).not.toContain('local-extension-error');
   });
 });
 
@@ -303,6 +419,27 @@ describe('print stylesheet contract', () => {
     expect(printCss).toMatch(/\.md-document\s+\.md-table\s+thead\s+th\s*\{[^}]*background:\s*var\(--surface-subtle\)\s*!important;/);
     expect(printCss).toMatch(/\.md-document\s+\.md-inline-code\s*\{[^}]*border:\s*0;/);
     expect(printCss).toMatch(/\.md-document\s+\.md-task-checkbox\s*\{[^}]*accent-color:\s*var\(--control-selected\);/);
+  });
+
+  it('hides engine diagnostic and status nodes in print media', () => {
+    const hideRule = /\.md-document\.local-inactive[\s\S]*?display:\s*none !important;/.exec(printCss)?.[0] ?? '';
+    expect(hideRule).not.toBe('');
+    for (const selector of [
+      '.local-extension-error',
+      '[data-local-extension-error]',
+      '[data-rmd-extension-error]',
+      '[data-local-fallback]',
+      '.local-error',
+      '.component-error',
+      '.local-host-unavailable',
+      '.local-component-loading',
+      '[data-rmd-component-load]',
+      '[data-rmd-external-slot]',
+      '.field-error',
+      '.local-validation-hint',
+    ]) {
+      expect(hideRule).toContain(selector);
+    }
   });
 
   it('preserves syntax highlight colors in code-block print styles', () => {

@@ -589,7 +589,26 @@
     border: 1px solid var(--line);
   }
 
-  .md-document .field-error {
+  /* Engine diagnostics, recovery source snippets, and component status
+     placeholders are screen-only UI, never document content on paper. */
+  .md-document.local-inactive,
+  .md-document :is(
+    .local-extension-error,
+    .local-inactive,
+    [data-local-extension-error],
+    [data-rmd-extension-error],
+    [data-local-fallback],
+    .local-error,
+    .component-error,
+    .local-host-unavailable,
+    .local-component-loading,
+    [data-rmd-component-load],
+    [data-rmd-external-slot],
+    .field-error,
+    .local-validation-hint,
+    .reactive-md-standalone-error,
+    [data-reactive-md-error]
+  ) {
     display: none !important;
   }
 }

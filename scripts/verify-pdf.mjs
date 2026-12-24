@@ -147,6 +147,29 @@ try {
     console.log('PASS A4 and Letter, explicit margins, and plain text containing diagnostic identifiers');
   }
 
+  const cleanProbeDoc = compileLocal('# Probe\n\nCleanPdfBodyMarker');
+  assert.ok(cleanProbeDoc.ok, JSON.stringify(cleanProbeDoc.diagnostics));
+  const cleanProbeHtml = createShareableHtml({
+    title: 'Clean probe',
+    source: cleanProbeDoc.document.source,
+    mode: 'static',
+    css: 'body { color: black; }',
+    staticMarkup: '<article class="md-document">'
+      + '<div class="local-extension-error" role="alert" data-local-extension-error="">The document compiler configuration differs from the installed renderer. Recompile with the same host.config.</div>'
+      + '<p class="local-extension-error" role="alert">Standalone static alert marker</p>'
+      + '<span class="local-error" role="alert">Cannot compute probe error</span>'
+      + '<span class="local-host-unavailable">Host component probe unavailable</span>'
+      + '<p>CleanPdfBodyMarker</p><div class="md-alert" role="alert">AuthorCalloutKept</div></article>',
+    state: createLocalStateFile(cleanProbeDoc.document, cleanProbeDoc.document.initialState),
+  });
+  const cleanProbePdf = join(directory, 'clean-probe.pdf');
+  writeFileSync(cleanProbePdf, await renderLocalPdf(cleanProbeHtml));
+  const cleanProbeText = readPdf(cleanProbePdf);
+  assert.match(cleanProbeText, /CleanPdfBodyMarker/);
+  assert.match(cleanProbeText, /AuthorCalloutKept/);
+  assert.doesNotMatch(cleanProbeText, /compiler configuration differs|Standalone static alert marker|Cannot compute probe error|Host component probe unavailable/);
+  console.log('PASS PDF output omits engine diagnostic banners and component error chrome');
+
   const broken = join(directory, 'broken.reactive.md');
   writeFileSync(broken, '# Broken image\n\n![Broken raster](broken.png)');
   writeFileSync(join(directory, 'broken.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
