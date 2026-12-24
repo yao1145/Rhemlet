@@ -216,6 +216,14 @@ export async function renderLocalPdf(html: string, options: LocalPdfOptions = {}
         document.head.append(style);
       }, `@page { ${margins.join(' ')} }`);
     }
+    // Clear document title and strip engine-specific meta tags so no RMD
+    // markers or fallback title leak into PDF metadata or browser headers.
+    await page.evaluate(() => {
+      document.title = '';
+      for (const meta of document.querySelectorAll('meta[name^="reactive-md-"], meta[name="generator"]')) {
+        meta.remove();
+      }
+    });
     const broken = await page.evaluate(waitForLocalPrintImages) as readonly string[];
     const diagnostics: LocalPdfDiagnostic[] = broken.map((label: string) => ({
       code: 'local.pdf.image-decode',
@@ -232,6 +240,7 @@ export async function renderLocalPdf(html: string, options: LocalPdfOptions = {}
       landscape: options.landscape,
       margin: options.margin,
       printBackground: options.printBackground ?? true,
+      displayHeaderFooter: false,
     }) as Uint8Array;
   } finally {
     await browser.close();

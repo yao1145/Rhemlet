@@ -2,7 +2,6 @@ import { useId, type ChangeEvent } from 'react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
   useAuthorComponentRoot,
-  StaticValue,
   PrintValue,
   FieldError,
   accentStyle,
@@ -30,7 +29,22 @@ export function ToggleView(context: LocalComponentContext) {
   const stateLabel = checked ? t('On', '开') : t('Off', '关');
 
   if (mode === 'static') {
-    return <StaticValue authorRoot={authorRoot()} className="md-toggle local-toggle" label={label} value={stateLabel} />;
+    return (
+      <div
+        className="md-control md-toggle local-toggle local-static-control"
+        {...authorRoot(accentStyle(localColor(content)))}
+        data-rmd-component="toggle"
+        data-disabled={disabled || undefined}
+      >
+        <div className="md-toggle-label local-static-toggle-row">
+          <span className="local-static-switch" data-checked={checked ? '' : undefined} aria-hidden="true">
+            <span className="local-static-switch-thumb" />
+          </span>
+          <span>{label}</span>
+          <span className="local-static-sr" data-local-static-value="">{stateLabel}</span>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -72,7 +86,26 @@ export function CheckboxView(context: LocalComponentContext) {
   const stateLabel = checked ? t('Checked', '已勾选') : t('Unchecked', '未勾选');
 
   if (mode === 'static') {
-    return <StaticValue authorRoot={authorRoot()} className="local-checkbox" label={label} value={stateLabel} />;
+    return (
+      <div
+        className="md-control local-checkbox local-static-control"
+        {...authorRoot(accentStyle(localColor(content)))}
+        data-rmd-component="checkbox"
+        data-disabled={disabled || undefined}
+      >
+        <div className="md-toggle-label local-static-toggle-row">
+          <span className="local-static-checkbox" data-checked={checked ? '' : undefined} aria-hidden="true">
+            {checked ? (
+              <svg className="local-static-check-icon" viewBox="0 0 18 18" width="14" height="14" fill="none" aria-hidden="true">
+                <path d="M4.25 9.25 7.25 12.25 13.75 5.75" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            ) : null}
+          </span>
+          <span>{label}</span>
+          <span className="local-static-sr" data-local-static-value="">{stateLabel}</span>
+        </div>
+      </div>
+    );
   }
 
   return (

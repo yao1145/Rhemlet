@@ -4,7 +4,6 @@ import {
 } from 'react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
-  StaticValue,
   PrintValue,
   FieldError,
   accentStyle,
@@ -25,6 +24,7 @@ import {
   useWriter,
 } from '../../react/component-utils';
 import { Slider } from '../uiarc/slider/slider';
+import sliderStyles from '../uiarc/slider/slider.module.css';
 
 /** Plain numeric text: no digit wheels, and no binary noise from repeated steps. */
 function sliderNumber(value: number): string {
@@ -58,13 +58,43 @@ export function SliderView(context: LocalComponentContext) {
   const invalid = Boolean(validation.invalid || storedProblem || constraintError);
 
   if (mode === 'static') {
+    const percent = max > min ? clamp(((value - min) / (max - min)) * 100, 0, 100) : 0;
     return (
-      <StaticValue
-        authorRoot={authorRoot()}
-        className="md-slider local-slider"
-        label={label}
-        value={readout}
-      />
+      <div
+        className="md-control md-slider local-slider local-static-control"
+        {...authorRoot(accentStyle(localColor(content)))}
+        data-rmd-stock-slider=""
+        data-rmd-part="control"
+        data-disabled={disabled || undefined}
+      >
+        <div
+          className={[sliderStyles.root, 'local-slider-arc'].join(' ')}
+          data-rmd-component="slider"
+          data-rmd-part="root"
+          data-rmd-slider="arc"
+          data-disabled={disabled || undefined}
+          data-invalid={invalid || undefined}
+        >
+          <div className={sliderStyles.header} data-rmd-part="header">
+            <span className={sliderStyles.label} data-rmd-part="label">{label}</span>
+            <span className={sliderStyles.readout} data-rmd-part="readout">
+              <span className="md-slider-value" data-local-static-value="">{readout}</span>
+            </span>
+          </div>
+          <div className={sliderStyles.body}>
+            <div className={sliderStyles.control} data-rmd-part="control">
+              <div className={sliderStyles.track} data-rmd-part="track">
+                <div className={sliderStyles.fill} data-rmd-part="fill" style={{ '--from': 0, '--to': percent } as CSSProperties} />
+              </div>
+              <div className={sliderStyles.thumbs} data-rmd-part="thumbs">
+                <div className={sliderStyles.thumbLayer} data-rmd-part="thumb-layer" style={{ '--at': percent } as CSSProperties}>
+                  <div className={sliderStyles.thumb} data-rmd-part="thumb" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -145,11 +175,48 @@ export function RangeSliderView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <StaticValue authorRoot={authorRoot()}
-        className="local-range-slider"
-        label={label}
-        value={rangeSummary}
-      />
+      <div
+        className="md-control local-range-slider local-static-control"
+        {...authorRoot({
+          ...(accentStyle(localColor(content)) ?? {}),
+          '--local-range-start': startPercent,
+          '--local-range-end': endPercent,
+        } as CSSProperties)}
+        data-rmd-part="control"
+        data-disabled={disabled || undefined}
+      >
+        <div
+          className={[sliderStyles.root, 'local-slider-arc'].join(' ')}
+          data-rmd-component="slider"
+          data-rmd-part="root"
+          data-rmd-slider="arc"
+          data-disabled={disabled || undefined}
+          data-invalid={validation.invalid || undefined}
+        >
+          <div className={sliderStyles.header} data-rmd-part="header">
+            <span className={sliderStyles.label} data-rmd-part="label">{label}</span>
+            <span className={sliderStyles.readout} data-rmd-part="readout">
+              <span className="md-slider-value">{`${start} – ${end}`}</span>
+            </span>
+          </div>
+          <div className={sliderStyles.body}>
+            <div className={sliderStyles.control} data-rmd-part="control">
+              <div className={sliderStyles.track} data-rmd-part="track">
+                <div className={sliderStyles.fill} data-rmd-part="fill" style={{ '--from': startPercent, '--to': endPercent } as CSSProperties} />
+              </div>
+              <div className={sliderStyles.thumbs} data-rmd-part="thumbs">
+                <div className={sliderStyles.thumbLayer} data-rmd-part="thumb-layer" style={{ '--at': startPercent } as CSSProperties}>
+                  <div className={sliderStyles.thumb} data-rmd-part="thumb" />
+                </div>
+                <div className={sliderStyles.thumbLayer} data-rmd-part="thumb-layer" style={{ '--at': endPercent } as CSSProperties}>
+                  <div className={sliderStyles.thumb} data-rmd-part="thumb" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <span className="local-static-sr" data-local-static-value="">{rangeSummary}</span>
+      </div>
     );
   }
 

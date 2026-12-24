@@ -1,7 +1,7 @@
-import { useId, type ChangeEvent, type CompositionEvent } from 'react';
+import { useId, type CSSProperties, type ChangeEvent, type CompositionEvent } from 'react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
-  currentValue, displayValue, FieldError, numberAttr, PrintValue, rawAttr, readBooleanAttr, staticText, StaticValue, textAttr,
+  currentValue, displayValue, EMPTY_STATIC_VALUE, FieldError, numberAttr, PrintValue, rawAttr, readBooleanAttr, staticText, textAttr,
   useAuthorComponentRoot, useComponentView, useDisabled, useSourceAttributes, useValidationField, useWriter,
 } from '../../react/component-utils';
 import { textProblem } from '../../react/field-validation';
@@ -81,13 +81,25 @@ function TextFieldView({
   });
 
   if (mode === 'static') {
+    const isEmpty = display.trim() === '';
+    const shownText = isEmpty ? (placeholder || EMPTY_STATIC_VALUE) : display;
     return (
-      <StaticValue authorRoot={authorRoot()}
-        className={className}
-        label={label}
-        value={staticText(display)}
-        multiline={multiline}
-      />
+      <div
+        {...authorRoot()}
+        className={`md-control local-static-control ${className}`}
+        data-rmd-component={multiline ? 'textarea' : 'input'}
+        data-disabled={disabled || undefined}
+      >
+        <span className="md-label">{label}</span>
+        <div
+          className={`md-text-input local-static-input${multiline ? ' local-static-textarea' : ''}`}
+          data-local-static-value=""
+          data-empty={isEmpty ? '' : undefined}
+          style={multiline && rows ? ({ '--local-static-rows': rows } as CSSProperties) : undefined}
+        >
+          {shownText}
+        </div>
+      </div>
     );
   }
 

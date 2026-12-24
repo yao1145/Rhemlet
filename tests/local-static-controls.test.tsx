@@ -225,6 +225,22 @@ describe('static rendering mode', () => {
       expect(html).toContain('Step 2 of 2');
       expect(html).toContain('Step two body.');
 
+      // Static mode preserves the visual structure of interactive controls.
+      expect(html).toContain('data-rmd-slider="arc"');
+      expect(html).toContain('data-rmd-part="track"');
+      expect(html).toContain('local-static-input');
+      expect(html).toContain('local-static-textarea');
+      expect(html).toContain('local-static-switch');
+      expect(html).toContain('local-static-checkbox');
+      expect(html).toContain('data-rmd-part="trigger"');
+      expect(html).toContain('local-choice-list');
+      expect(html).toContain('is-selected');
+      expect(html).toContain('local-static-radio');
+      expect(html).toContain('local-counter-row');
+      expect(html).toContain('local-counter-value');
+      expect(html).toContain('local-coordinate-svg');
+      expect(html).toContain('local-coordinate-dot');
+
       // Conditional content still follows the runtime.
       expect(html).toContain('Conditional body.');
       const conditionalTag = /<div class="local-if md-if"[^>]*>/.exec(html)?.[0] ?? '';

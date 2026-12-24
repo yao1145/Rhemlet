@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { CalendarDays, ChevronDown } from 'lucide-react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
   currentValue,
@@ -8,7 +9,6 @@ import {
   rawAttr,
   readBooleanAttr,
   staticText,
-  StaticValue,
   textAttr,
   useAuthorComponentRoot,
   useComponentView,
@@ -19,6 +19,7 @@ import {
   useWriter,
 } from '../../react/component-utils';
 import { DatePicker } from '../uiarc/date-picker/date-picker';
+import dateStyles from '../uiarc/date-picker/date-picker.module.css';
 
 const DATE_VALUE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -71,7 +72,42 @@ export function DateView(context: LocalComponentContext) {
   const problem = missingProblem ?? rangeProblem;
 
   if (mode === 'static') {
-    return <StaticValue authorRoot={authorRoot()} className="local-date" label={label} value={staticText(value)} />;
+    const parsed = parseDateValue(value);
+    const formatted = parsed
+      ? new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }).format(parsed)
+      : null;
+    const shown = formatted ?? staticText(value);
+    return (
+      <div
+        {...authorRoot()}
+        className="md-control local-date local-date-picker local-static-control"
+        data-rmd-part="control"
+        data-date-value={value || undefined}
+        data-disabled={disabled || undefined}
+      >
+        <div className={dateStyles.field} data-rmd-component="date-picker" data-rmd-part="field">
+          <span className={dateStyles.label} data-rmd-part="label">{label}</span>
+          <div className={dateStyles.anchor} data-rmd-part="anchor">
+            <div
+              className={dateStyles.trigger}
+              data-rmd-part="trigger"
+              data-disabled={disabled || undefined}
+            >
+              <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span className={dateStyles.valueText} data-rmd-part="value">
+                <span className={parsed ? dateStyles.value : dateStyles.placeholder}>{shown}</span>
+              </span>
+              <ChevronDown className={dateStyles.chevron} data-rmd-part="chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
+            </div>
+          </div>
+          <span className="local-static-sr" data-local-static-value="">{staticText(value)}</span>
+        </div>
+      </div>
+    );
   }
 
   const message = disabledInvalid || constraintError

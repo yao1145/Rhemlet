@@ -1,15 +1,26 @@
 @layer rmd.reset, rmd.defaults, rmd.components, rmd.themes, rmd.overrides;
 
 /* Optional print styles for local documents. Import after styles.css.
-   Interactive documents keep their form controls on screen, but the print
-   output must show the current runtime values as static text without relying
-   on JavaScript. Each control therefore emits a .local-print-value node that
-   is hidden on screen (local.css) and revealed here while the widget is
-   hidden. Static documents already contain only read-only summaries. */
+   Interactive documents keep their visual controls on paper (sliders,
+   toggles, checkboxes, selects, dates, choices, counters, coordinate planes,
+   and quizzes) while hiding only non-value chrome, action buttons, and
+   popovers. Static documents already contain read-only summaries. */
 
-/* A4/Letter independent margins: the printer owns the paper size. */
+/* A4/Letter independent margins: the printer owns the paper size. Empty
+   strings in every margin box suppress Chromium's default date, title, URL,
+   and page-number headers/footers while keeping real margins on every page. */
 @page {
   margin: 18mm 16mm;
+  @top-left-corner { content: ""; }
+  @top-left { content: ""; }
+  @top-center { content: ""; }
+  @top-right { content: ""; }
+  @top-right-corner { content: ""; }
+  @bottom-left-corner { content: ""; }
+  @bottom-left { content: ""; }
+  @bottom-center { content: ""; }
+  @bottom-right { content: ""; }
+  @bottom-right-corner { content: ""; }
 }
 
 @layer rmd.overrides {
@@ -22,6 +33,7 @@
        host theme supplies dark values. Keep code blocks light to avoid large
        ink-heavy areas. */
     color-scheme: light !important;
+    --paper: #ffffff !important;
     --surface: #ffffff !important;
     --document-bg: #ffffff !important;
     --surface-subtle: #f8faff !important;
@@ -36,6 +48,23 @@
     --accent-hover: #2748d8 !important;
     --accent-soft: #eef2ff !important;
     --accent-line: #d7e0f1 !important;
+    --accent-ink: #ffffff !important;
+    --accent-text: #365cf5 !important;
+    --formula-ink: #111111 !important;
+    --control-track: #eef2fa !important;
+    --control-thumb: #ffffff !important;
+    --control-selected: #17233d !important;
+    --control-selected-ink: #ffffff !important;
+    --coordinate-surface: #f8faff !important;
+    --coordinate-grid: #dce3ef !important;
+    --coordinate-axis: #45536f !important;
+    --coordinate-point: #365cf5 !important;
+    --pu-segmented-track: #f5f7fb !important;
+    --pu-segmented-thumb: #ffffff !important;
+    --pu-chip-bg: #f7f6f4 !important;
+    --pu-chip-selected-bg: #eef2ff !important;
+    --pu-rail-track: #dce3ef !important;
+    --rmd-uiarc-check-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2018%2018'%3E%3Cpath%20d='M4.25%209.25%207.25%2012.25%2013.75%205.75'%20fill='none'%20stroke='%23ffffff'%20stroke-width='1.75'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E") !important;
     --info: #365cf5 !important;
     --info-soft: #eef2ff !important;
     --success: #167875 !important;
@@ -61,6 +90,15 @@
     --code-bg: #f5f7fb !important;
     --code-bg-deep: #eef2fa !important;
     --code-ink: #17233d !important;
+    --md-code-token-comment: #6a7482 !important;
+    --md-code-token-keyword: #1f5ae8 !important;
+    --md-code-token-string: #18794e !important;
+    --md-code-token-number: #9a6700 !important;
+    --md-code-token-title: #1a4fd0 !important;
+    --md-code-token-attr: #b0355e !important;
+    --md-code-token-meta: #6a4fb6 !important;
+    --md-code-token-addition: #18794e !important;
+    --md-code-token-deletion: #c4323f !important;
 
     max-width: none;
     width: auto;
@@ -74,12 +112,6 @@
     print-color-adjust: exact;
   }
 
-  /* Remove document chrome that only makes sense on screen. */
-  .md-document button,
-  .md-document input:is([type="button"], [type="submit"], [type="reset"]) {
-    display: none !important;
-  }
-
   /* Visual sortable headers and legends are action buttons on screen but
      carry essential labels. Print them as plain text. */
   .md-document :is(.local-visual-sort-button, .local-visual-legend-item) {
@@ -91,64 +123,250 @@
     cursor: default;
   }
 
-  /* Built-ins provide print summaries; external native fields retain their
-     current values and browser rendering. */
-  .md-document .md-control:has(.local-print-value) :is(input, select, textarea, button):not(.md-task-checkbox) {
+  /* Keep interactive controls visually rendered on paper; hide only
+     non-value action chrome, popovers, native proxies, and screen-only
+     plain-text print fallbacks. */
+  .md-document .local-print-value,
+  .md-document :is(
+    .local-panel-reset,
+    .local-counter-reset,
+    .local-timer-controls,
+    .local-multi-toolbar,
+    .local-quiz-actions,
+    .local-steps-prev,
+    .local-steps-next,
+    [data-radix-popper-content-wrapper],
+    [data-rmd-date-popover],
+    input[data-rmd-native-proxy],
+    .local-tooltip:not(.local-static-tooltip) .local-tooltip-bubble
+  ) {
     display: none !important;
   }
 
-  /* Open menus and calendar popovers never belong on paper. */
-  .md-document [data-radix-popper-content-wrapper],
-  .md-document [data-rmd-date-popover] {
-    display: none !important;
+  /* Expand multi-select lists so every option prints without clipping. */
+  .md-document .local-multi-list {
+    max-height: none !important;
+    overflow: visible !important;
   }
 
-  :where(.md-document :is(input, select, textarea):not([data-rmd-appearance="custom"])) {
+  :where(.md-document :is(input, select, textarea):not([data-rmd-appearance="custom"], [type="checkbox"], [type="radio"], [type="range"])) {
     box-shadow: none;
     background-color: transparent;
     color: var(--ink);
+  }
+
+  .md-document textarea {
+    resize: none !important;
+  }
+
+  /* Give Mafs coordinate planes and plots crisp axes and grid lines on white paper. */
+  .md-document :is(.local-mafs-coordinate, .local-mafs-plot) .MafsView {
+    --mafs-fg: #17233d !important;
+    --mafs-origin-color: #45536f !important;
+    --mafs-line-color: #b8c4d9 !important;
+    --grid-line-subdivision-color: #dce3ef !important;
+    --mafs-axis-stroke-width: 1.5px !important;
+    color: #17233d !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .md-document :is(.local-mafs-coordinate, .local-mafs-plot) .MafsView * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .md-document .md-task-checkbox {
     accent-color: #17233d;
   }
 
-  /* Reveal the pre-rendered current values. */
-  .md-document .local-print-value {
-    display: inline !important;
-    margin-inline-start: 0.35em;
-    color: var(--ink) !important;
-    font-size: inherit;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
+  /* Preserve custom visual appearance for switches, ranges, progress, and
+     meters in print (overriding the forced-colors/print native fallback in
+     native-selection.css). */
+  .md-document :is(
+    input,
+    select,
+    textarea,
+    progress,
+    meter,
+    [data-rmd-slider="arc"],
+    [data-rmd-slider="arc"] *,
+    .local-choice,
+    .local-coordinate-surface,
+    .local-coordinate-svg,
+    .local-coordinate-svg *,
+    .md-toggle-label input,
+    .local-checklist-item input,
+    .local-multi-option input,
+    .local-radio-option input
+  ) {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
-  .md-document .local-print-value.local-print-block {
-    display: block !important;
-    margin: 0.35em 0 0;
+  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rmd-appearance="custom"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: 40px;
+    block-size: 22px;
+    margin: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-pill);
+    background-color: var(--control-track);
+    background-image: radial-gradient(
+      circle at center,
+      var(--control-thumb) 0 8px,
+      color-mix(in srgb, var(--ink) 18%, var(--line)) 8.5px 9px,
+      transparent 9.5px
+    );
+    background-repeat: no-repeat;
+    background-position: left center;
+    background-size: 20px 20px;
+    box-shadow: none;
   }
 
-  /* Avoid duplicating values that remain visible around a hidden widget. */
-  .md-document .local-slider .md-slider-value,
-  .md-document .local-range-row,
-  .md-document .local-counter-row,
-  .md-document .local-timer-controls,
-  .md-document .local-timer-value,
-  .md-document .local-coordinate-pad,
-  .md-document .local-coordinate-fields,
-  .md-document .local-multi-toolbar,
-  .md-document .local-multi-list,
-  .md-document .local-multi-count,
-  .md-document .local-choice-list,
-  .md-document .local-tablist,
-  .md-document .local-radiogroup .local-radio-option,
-  .md-document .local-radio-group .local-radio-option,
-  .md-document .local-quiz-options .local-radio-option,
-  .md-document .local-checklist .local-checklist-item,
-  .md-document .local-disclosure-trigger,
-  .md-document .local-tooltip:not(.local-static-tooltip) .local-tooltip-bubble {
-    display: none !important;
+  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rmd-appearance="custom"]):checked {
+    border-color: transparent;
+    background-color: var(--control-selected);
+    background-image: radial-gradient(
+      circle at center,
+      var(--control-selected-ink) 0 8px,
+      transparent 8.5px
+    );
+    background-position: right center;
+  }
+
+  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rmd-appearance="custom"]):indeterminate {
+    background-color: var(--control-track);
+    background-image:
+      linear-gradient(
+        90deg,
+        transparent 0 7px,
+        var(--ink-soft) 7px 13px,
+        transparent 13px 20px
+      ),
+      radial-gradient(
+        circle at center,
+        var(--control-thumb) 0 8px,
+        color-mix(in srgb, var(--ink) 18%, var(--line)) 8.5px 9px,
+        transparent 9.5px
+      );
+    background-position: left center, left center;
+    background-size: 20px 20px, 20px 20px;
+  }
+
+  .md-document input[type="range"]:not([data-rmd-appearance="custom"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    block-size: var(--control-height);
+    background: transparent;
+    accent-color: var(--control-selected);
+  }
+
+  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-webkit-slider-runnable-track {
+    height: var(--rmd-native-range-track-height, var(--space-2));
+    border-radius: var(--rmd-native-range-track-radius, var(--radius-pill));
+    background: var(--rmd-native-range-track-background, var(--control-track));
+  }
+
+  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    inline-size: var(--rmd-native-range-thumb-width);
+    block-size: var(--rmd-native-range-thumb-height);
+    margin-top: calc(
+      (var(--rmd-native-range-track-height, var(--space-2)) - var(--rmd-native-range-thumb-height)) / 2
+    );
+    border: var(--rmd-native-range-thumb-border-width) solid
+      var(--rmd-native-range-thumb-border-color, color-mix(in srgb, var(--ink) 18%, var(--line)));
+    border-radius: var(--rmd-native-range-thumb-radius);
+    background: var(--rmd-native-range-thumb-background, var(--control-thumb));
+    box-shadow: none;
+  }
+
+  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-moz-range-track {
+    height: var(--rmd-native-range-track-height, var(--space-2));
+    border: 0;
+    border-radius: var(--rmd-native-range-track-radius, var(--radius-pill));
+    background: var(--rmd-native-range-track-background, var(--control-track));
+  }
+
+  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-moz-range-progress {
+    height: var(--rmd-native-range-track-height, var(--space-2));
+    border-radius: var(--rmd-native-range-track-radius, var(--radius-pill));
+    background: var(--rmd-native-range-fill-background, var(--accent));
+  }
+
+  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-moz-range-thumb {
+    box-sizing: border-box;
+    inline-size: var(--rmd-native-range-thumb-width);
+    block-size: var(--rmd-native-range-thumb-height);
+    border: var(--rmd-native-range-thumb-border-width) solid
+      var(--rmd-native-range-thumb-border-color, color-mix(in srgb, var(--ink) 18%, var(--line)));
+    border-radius: var(--rmd-native-range-thumb-radius);
+    background: var(--rmd-native-range-thumb-background, var(--control-thumb));
+    box-shadow: none;
+  }
+
+  .md-document progress:not([data-rmd-appearance="custom"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    block-size: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+    background: var(--control-track);
+  }
+
+  .md-document progress:not([data-rmd-appearance="custom"])::-webkit-progress-bar {
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--control-track);
+  }
+
+  .md-document progress:not([data-rmd-appearance="custom"])::-webkit-progress-value {
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+  }
+
+  .md-document progress:not([data-rmd-appearance="custom"])::-moz-progress-bar {
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+  }
+
+  .md-document meter:not([data-rmd-appearance="custom"]) {
+    block-size: var(--space-2);
+    border: 0;
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+    background: var(--control-track);
+  }
+
+  .md-document meter:not([data-rmd-appearance="custom"])::-webkit-meter-bar {
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--control-track);
+  }
+
+  .md-document meter:not([data-rmd-appearance="custom"])::-webkit-meter-optimum-value {
+    border-radius: var(--radius-pill);
+    background: var(--success);
+  }
+
+  .md-document meter:not([data-rmd-appearance="custom"])::-webkit-meter-suboptimum-value {
+    border-radius: var(--radius-pill);
+    background: var(--warning);
+  }
+
+  .md-document meter:not([data-rmd-appearance="custom"])::-webkit-meter-even-less-good-value {
+    border-radius: var(--radius-pill);
+    background: var(--danger);
+  }
+
+  .md-document meter:not([data-rmd-appearance="custom"])::-moz-meter-bar {
+    border-radius: var(--radius-pill);
   }
 
   /* Static summaries remain readable in print as well. */
@@ -196,9 +414,57 @@
     page-break-inside: avoid;
   }
 
-  .md-document :is(svg, canvas, .local-visual, .local-visual-figure) {
+  .md-document :is(canvas, .local-visual, .local-visual-figure) {
     max-width: 100% !important;
     height: auto !important;
+  }
+
+  /* Exclude KaTeX glyph/stretch SVGs and small inline UI icons so radicals,
+     braces, extensible arrows, checkmarks, and chevrons keep their geometry. */
+  .md-document svg:not(
+    .katex svg,
+    .local-math svg,
+    .local-static-check-icon,
+    [data-rmd-part="trigger"] svg,
+    [data-rmd-part="chevron"] svg,
+    [data-rmd-part="chevron"],
+    .md-control svg,
+    .local-static-control svg
+  ) {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+
+  /* Protect KaTeX SVG geometry, ink, and wrapping in print. */
+  .md-document .katex,
+  .md-document .katex * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .md-document .katex {
+    color: var(--formula-ink, var(--ink)) !important;
+  }
+
+  .md-document .katex svg {
+    max-width: none !important;
+  }
+
+  .md-document .local-math-display {
+    overflow: visible !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .md-document .local-math-block {
+    width: auto !important;
+    max-width: 100% !important;
+    min-width: 100%;
+  }
+
+  .md-document .local-math-block .katex-display > .katex {
+    max-width: 100%;
+    white-space: normal;
   }
 
   /* Headings stay with the content that follows them. */

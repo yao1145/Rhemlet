@@ -1,7 +1,7 @@
 import { useId, type ChangeEvent } from 'react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
-  currentValue, FieldError, numberAttr, numberConstraint, PrintValue, staticText, StaticValue, textAttr,
+  currentValue, FieldError, numberAttr, numberConstraint, PrintValue, staticText, textAttr,
   useAuthorComponentRoot, useDisabled, useSourceAttributes, useValidationField, useWriter,
 } from '../../react/component-utils';
 import { useDraftField, useSubmissionField } from '../../react/use-draft-field';
@@ -90,13 +90,24 @@ export function NumberView(context: LocalComponentContext) {
   ].filter(Boolean).join(' · ');
 
   if (mode === 'static') {
+    const isEmpty = display.trim() === '';
     return (
-      <StaticValue authorRoot={authorRoot()}
-        className="local-number"
-        label={label}
-        value={staticText(display)}
-        hint={hint}
-      />
+      <div
+        {...authorRoot()}
+        className="md-control local-static-control local-number"
+        data-rmd-component="number"
+        data-disabled={disabled || undefined}
+      >
+        <span className="md-label">{label}</span>
+        <div
+          className="md-text-input local-static-input local-static-number"
+          data-local-static-value=""
+          data-empty={isEmpty ? '' : undefined}
+        >
+          {staticText(display)}
+        </div>
+        {hint ? <span className="md-hint">{hint}</span> : null}
+      </div>
     );
   }
 

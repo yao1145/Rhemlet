@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { LocalComponentContext } from '../../react/component-api';
 import { useAuthorComponentRoot,
-  StaticValue,
   PrintValue,
   FieldError,
   accentStyle,
@@ -120,16 +119,6 @@ export function CoordinateView(context: LocalComponentContext) {
 
   const coordinateSummary = `X: ${x} · Y: ${y}`;
 
-  if (mode === 'static') {
-    return (
-      <StaticValue authorRoot={authorRoot()}
-        className="local-coordinate"
-        label={label}
-        value={coordinateSummary}
-      />
-    );
-  }
-
   const projectX = (value: number) => xRange.max > xRange.min
     ? 40 + ((value - xRange.min) / (xRange.max - xRange.min)) * 320 : 200;
   const projectY = (value: number) => yRange.max > yRange.min
@@ -138,11 +127,77 @@ export function CoordinateView(context: LocalComponentContext) {
   const pointY = projectY(y);
   const axisX = projectX(clamp(0, xRange.min, xRange.max));
   const axisY = projectY(clamp(0, yRange.min, yRange.max));
+  const labelY = pointY <= axisY
+    ? (pointY < 62 ? pointY + 28 : pointY - 18)
+    : (pointY > 340 ? pointY - 18 : pointY + 28);
   const gridValues = (range: typeof xRange) => {
     const stride = range.step * Math.max(1, Math.ceil((range.max - range.min) / (range.step * 10)));
     const count = Math.min(11, Math.floor((range.max - range.min) / stride) + 1);
     return Array.from({ length: count }, (_, index) => range.min + index * stride);
   };
+
+  const svgPlane = (
+    <svg className="local-coordinate-svg" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
+      <defs>
+        <marker id={`${domId}-coordinate-arrow`} markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto" viewBox="0 0 8 8">
+          <path className="local-coordinate-arrow" d="M1 1 L6 4 L1 7" />
+        </marker>
+      </defs>
+      <g className="local-coordinate-grid">
+        <rect x="40" y="40" width="320" height="320" />
+        {gridValues(xRange).map((value, index) => <line key={`x-${index}`} x1={projectX(value)} y1="40" x2={projectX(value)} y2="360" />)}
+        {gridValues(yRange).map((value, index) => <line key={`y-${index}`} x1="40" y1={projectY(value)} x2="360" y2={projectY(value)} />)}
+      </g>
+      <g className="local-coordinate-axes">
+        <line className="local-coordinate-horizontal" x1="26" y1={axisY} x2="372" y2={axisY} markerEnd={`url(#${domId}-coordinate-arrow)`} />
+        <line className="local-coordinate-vertical" x1={axisX} y1="374" x2={axisX} y2="24" markerEnd={`url(#${domId}-coordinate-arrow)`} />
+      </g>
+      <g className="local-coordinate-axis-label">
+        <text x="358" y={axisY - 14}>x</text>
+        <text x={axisX + 12} y="40">y</text>
+      </g>
+      <g className="local-coordinate-projection">
+        <line x1={pointX} y1={pointY} x2={pointX} y2={axisY} />
+        <line x1={pointX} y1={pointY} x2={axisX} y2={pointY} />
+      </g>
+      <circle className="local-coordinate-dot" cx={pointX} cy={pointY} r="10" />
+      <text className="local-coordinate-value" x={pointX} y={labelY}
+        textAnchor={pointX < 80 ? 'start' : pointX > 320 ? 'end' : 'middle'}>{`(${x}, ${y})`}</text>
+    </svg>
+  );
+
+  if (mode === 'static') {
+    return (
+      <div
+        className="local-coordinate local-static-control"
+        {...authorRoot(accentStyle(localColor(content)))}
+        role="group"
+        aria-label={label}
+        data-rmd-component="coordinate"
+        data-disabled={disabled || undefined}
+      >
+        <span className="md-label">{label}</span>
+        <div className="local-coordinate-surface">
+          <div className="local-coordinate-pad local-static-coordinate-pad">
+            {svgPlane}
+          </div>
+        </div>
+        <div className="local-coordinate-fields">
+          <div className="local-number-field">
+            <span className="md-label">X</span>
+            <div className="md-text-input local-static-input local-static-number">{x}</div>
+          </div>
+          <div className="local-number-field">
+            <span className="md-label">Y</span>
+            <div className="md-text-input local-static-input local-static-number">{y}</div>
+          </div>
+        </div>
+        <span className="local-static-sr" data-local-static-value="">
+          {coordinateSummary}
+        </span>
+      </div>
+    );
+  }
 
   const pointValue = (event: ReactPointerEvent<HTMLDivElement>) => {
     const rect = padRef.current?.getBoundingClientRect();
@@ -267,35 +322,7 @@ export function CoordinateView(context: LocalComponentContext) {
               accent={accent}
               onMove={moveTo}
             />
-          ) : (
-            <svg className="local-coordinate-svg" viewBox="0 0 400 400" aria-hidden="true" focusable="false">
-              <defs>
-                <marker id={`${domId}-coordinate-arrow`} markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto" viewBox="0 0 8 8">
-                  <path className="local-coordinate-arrow" d="M1 1 L6 4 L1 7" />
-                </marker>
-              </defs>
-              <g className="local-coordinate-grid">
-                <rect x="40" y="40" width="320" height="320" />
-                {gridValues(xRange).map((value, index) => <line key={`x-${index}`} x1={projectX(value)} y1="40" x2={projectX(value)} y2="360" />)}
-                {gridValues(yRange).map((value, index) => <line key={`y-${index}`} x1="40" y1={projectY(value)} x2="360" y2={projectY(value)} />)}
-              </g>
-              <g className="local-coordinate-axes">
-                <line className="local-coordinate-horizontal" x1="26" y1={axisY} x2="372" y2={axisY} markerEnd={`url(#${domId}-coordinate-arrow)`} />
-                <line className="local-coordinate-vertical" x1={axisX} y1="374" x2={axisX} y2="24" markerEnd={`url(#${domId}-coordinate-arrow)`} />
-              </g>
-              <g className="local-coordinate-axis-label">
-                <text x="358" y={axisY - 14}>x</text>
-                <text x={axisX + 12} y="40">y</text>
-              </g>
-              <g className="local-coordinate-projection">
-                <line x1={pointX} y1={pointY} x2={pointX} y2={axisY} />
-                <line x1={pointX} y1={pointY} x2={axisX} y2={pointY} />
-              </g>
-              <circle className="local-coordinate-dot" cx={pointX} cy={pointY} r="10" />
-              <text className="local-coordinate-value" x={pointX} y={pointY > 330 ? pointY - 22 : pointY + 30}
-                textAnchor={pointX < 80 ? 'start' : pointX > 320 ? 'end' : 'middle'}>{`(${x}, ${y})`}</text>
-            </svg>
-          )}
+          ) : svgPlane}
         </div>
       </div>
       <div className="local-coordinate-fields">

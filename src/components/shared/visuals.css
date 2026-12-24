@@ -983,6 +983,33 @@ table.local-visual-table:where(.md-document, .md-document *) {
     color: #111;
   }
 
+  .local-math .katex:where(.md-document, .md-document *),
+  .local-math .katex *:where(.md-document, .md-document *) {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .local-math .katex svg:where(.md-document, .md-document *) {
+    max-width: none;
+  }
+
+  .local-math-display:where(.md-document, .md-document *) {
+    overflow: visible;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .local-math-block:where(.md-document, .md-document *) {
+    width: auto;
+    max-width: 100%;
+    min-width: 100%;
+  }
+
+  .local-math-block .katex-display > .katex:where(.md-document, .md-document *) {
+    max-width: 100%;
+    white-space: normal;
+  }
+
   /* Wide tables may break across pages; the header repeats because the
      native table structure is preserved. */
   .local-visual-table-scroll:where(.md-document, .md-document *) {

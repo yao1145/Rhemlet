@@ -10,8 +10,18 @@ import { renderLocalPdf } from 'reactive-md/pdf';
 import { renderLocalStaticDocument } from 'reactive-md/react/server';
 
 const cli = fileURLToPath(new URL('./bin/reactive-md.mjs', import.meta.resolve('reactive-md/package.json')));
+const screenCss = readFileSync(new URL(import.meta.resolve('reactive-md/styles.css')), 'utf8');
+const mathCss = readFileSync(new URL(import.meta.resolve('reactive-md/styles/math.css')), 'utf8');
 const printCss = readFileSync(new URL(import.meta.resolve('reactive-md/print.css')), 'utf8');
 const directory = mkdtempSync(join(tmpdir(), 'reactive-md-pdf-check-'));
+
+async function loadPlaywright() {
+  try {
+    return await import('playwright');
+  } catch {
+    return await import('playwright-core');
+  }
+}
 
 function cliPdf(input, name, ...flags) {
   const output = join(directory, name + '.pdf');
@@ -149,6 +159,101 @@ try {
   assert.match(strict.stderr, /local\.pdf\.image-decode/);
   assert.ok(!existsSync(strict.output), 'Strict failure wrote a PDF');
   console.log('PASS corrupt images warn by default and stop strict export');
+
+  const richSource = [
+    '# LaTeX and Static Controls',
+    '',
+    'Inline root: $\\sqrt{a^2+b^2}$.',
+    '',
+    '$$\\sqrt{\\frac{a^2+b^2}{c^2+d^2}}$$',
+    '',
+    '$$\\overbrace{a+b}^{2} = \\underbrace{x+y}_{2}$$',
+    '',
+    '$$A \\xrightarrow{\\text{step}} B$$',
+    '',
+    '$$\\ce{2H2 + O2 -> 2H2O}$$',
+    '',
+    '<slider bind="gain" label="Gain" initial="45" min="0" max="100">',
+    '',
+    '<input bind="author" label="Author" initial="Ada Lovelace">',
+    '',
+    '<toggle bind="enabled" label="Enabled" initial="true">',
+    '',
+    '<coordinate bind-x="px" bind-y="py" label="Point" initial-x="2" initial-y="-1" x-min="-5" x-max="5" y-min="-5" y-max="5">',
+  ].join('\n');
+  const richCompiled = compileLocal(richSource);
+  assert.ok(richCompiled.ok, JSON.stringify(richCompiled.diagnostics));
+  const richRuntime = createLocalRuntime(richCompiled.document);
+  try {
+    const richRendered = renderLocalStaticDocument({
+      document: richCompiled.document,
+      runtime: richRuntime,
+    });
+    assert.ok(richRendered.ok, JSON.stringify(richRendered.diagnostics));
+    const richHtml = createShareableHtml({
+      title: 'Reactive MD',
+      source: richSource,
+      mode: 'static',
+      css: [screenCss, mathCss, printCss].join('\n'),
+      staticMarkup: richRendered.markup,
+      state: createLocalStateFile(richCompiled.document, richRuntime.snapshot().state),
+    });
+    const richPdf = join(directory, 'latex-controls.pdf');
+    writeFileSync(richPdf, await renderLocalPdf(richHtml));
+    const richText = readPdf(richPdf);
+    assert.match(richText, /Ada Lovelace/);
+    assert.match(richText, /Gain/);
+    assert.doesNotMatch(richText, /Reactive MD|about:blank|about:srcdoc/);
+
+    const { chromium } = await loadPlaywright();
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const context = await browser.newContext({ javaScriptEnabled: false, offline: true, serviceWorkers: 'block' });
+      const page = await context.newPage();
+      await page.emulateMedia({ media: 'print' });
+      await page.setContent(richHtml, { waitUntil: 'load' });
+      await page.evaluate(() => {
+        document.title = '';
+      });
+      const geometry = await page.evaluate(() => {
+        const katexSvgs = [...document.querySelectorAll('.katex svg')].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { width: r.width, height: r.height };
+        });
+        const tracks = [...document.querySelectorAll('[data-rmd-part="track"]')].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { width: r.width, height: r.height };
+        });
+        const thumbs = [...document.querySelectorAll('[data-rmd-part="thumb"]')].map((el) => {
+          const r = el.getBoundingClientRect();
+          return { width: r.width, height: r.height };
+        });
+        return { katexSvgs, tracks, thumbs };
+      });
+      assert.ok(geometry.katexSvgs.length > 0, 'Expected at least one .katex svg element');
+      for (const box of geometry.katexSvgs) {
+        assert.ok(box.width > 0 && box.height > 0, `Collapsed .katex svg bounding box: ${JSON.stringify(box)}`);
+      }
+      assert.ok(geometry.tracks.length > 0, 'Expected a static slider track');
+      assert.ok(geometry.thumbs.length > 0, 'Expected a static slider thumb');
+      for (const box of [...geometry.tracks, ...geometry.thumbs]) {
+        assert.ok(box.width > 0 && box.height > 0, `Collapsed slider part bounding box: ${JSON.stringify(box)}`);
+      }
+      const headerFooterPdf = join(directory, 'latex-header-footer.pdf');
+      writeFileSync(headerFooterPdf, await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        displayHeaderFooter: true,
+      }));
+      const headerFooterText = readPdf(headerFooterPdf);
+      assert.doesNotMatch(headerFooterText, /Reactive MD|about:blank|about:srcdoc/);
+    } finally {
+      await browser.close();
+    }
+    console.log('PASS LaTeX SVG geometry, static slider parts, and clean PDF headers/footers');
+  } finally {
+    richRuntime.dispose();
+  }
 } finally {
   const name = relative(tmpdir(), directory);
   assert.ok(name.startsWith('reactive-md-pdf-check-') && !isAbsolute(name));

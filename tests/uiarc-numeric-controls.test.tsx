@@ -103,18 +103,26 @@ describe('default theme UIArc slider', () => {
     expect(html).toContain('Start: 20 · End: 60');
   });
 
-  it('leaves static mode on the existing static value markup', () => {
+  it('renders non-interactive UIArc slider visuals in static mode', () => {
     const html = render('<slider bind="n" label="Level" initial="3">', { mode: 'static' });
+    expect(html).toContain('data-rmd-slider="arc"');
+    expect(html).toContain('data-rmd-part="track"');
+    expect(html).toContain('data-rmd-part="fill"');
+    expect(html).toContain('data-rmd-part="thumb"');
     expect(html).toContain('data-local-static-value="">3');
-    expect(html).not.toContain('data-rmd-slider="arc"');
     expect(html).not.toContain('role="slider"');
+    expect(html).not.toMatch(/<input\b/);
 
     const range = render(
       '<range-slider label="Span" bind-start="lo" bind-end="hi" initial-start="20" initial-end="60">',
       { mode: 'static' },
     );
+    expect(range).toContain('data-rmd-slider="arc"');
     expect(range).toContain('data-local-static-value="">Start: 20 · End: 60');
-    expect(range).not.toContain('data-rmd-slider="arc"');
+    expect(range).toContain('20 – 60');
+    expect(range.match(/data-rmd-part="thumb"/g)).toHaveLength(2);
+    expect(range).not.toContain('role="slider"');
+    expect(range).not.toMatch(/<input\b/);
   });
 });
 

@@ -1,10 +1,12 @@
 import { useId } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
-  accentStyle, currentValue, FieldError, LocalError, localColor, optionLabel, PrintValue, staticText, StaticValue, textAttr,
+  accentStyle, currentValue, FieldError, LocalError, localColor, optionLabel, PrintValue, staticText, textAttr,
   useAuthorComponentRoot, useComponentView, useDisabled, useValidationField, useWriter,
 } from '../../react/component-utils';
 import { Select as UiarcSelect } from '../uiarc/select/select';
+import selectStyles from '../uiarc/select/select.module.css';
 import { dynamicOptions, EmptyOptions } from './options';
 
 export function SelectView(context: LocalComponentContext) {
@@ -41,11 +43,33 @@ export function SelectView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <StaticValue authorRoot={authorRoot()}
-        className="md-select local-select"
-        label={label}
-        value={staticText(activeLabel)}
-      />
+      <div
+        className="md-control md-select local-select local-static-control"
+        {...authorRoot(accentStyle(localColor(content)))}
+        data-rmd-part="control"
+        data-disabled={disabled || undefined}
+      >
+        <div className={selectStyles.field} data-rmd-component="select" data-rmd-part="field">
+          <label data-rmd-part="label">{label}</label>
+          <div
+            className={selectStyles.trigger}
+            data-rmd-part="trigger"
+            data-disabled={disabled || undefined}
+          >
+            <span className={selectStyles.valueText} data-rmd-part="value">
+              <span
+                data-local-static-value=""
+                data-placeholder={activeLabel ? undefined : ''}
+              >
+                {staticText(activeLabel)}
+              </span>
+            </span>
+            <span className={selectStyles.chevron} data-rmd-part="chevron" aria-hidden="true">
+              <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+          </div>
+        </div>
+      </div>
     );
   }
 

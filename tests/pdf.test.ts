@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { checkLocalPdfSupport, renderLocalPdf, type LocalPlaywrightApi } from '../src/pdf';
 import { compileLocal } from '../src/local/compilation/compiler';
 import { createLocalStateFile } from '../src/local/runtime/state';
@@ -219,6 +219,7 @@ describe('checkLocalPdfSupport', () => {
 
   it('renders PDF bytes via an injected playwright source and forwards executablePath', async () => {
     const launchCalls: unknown[] = [];
+    const pdfCalls: unknown[] = [];
     let closed = false;
     const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
     const driver: LocalPlaywrightApi = {
@@ -232,7 +233,10 @@ describe('checkLocalPdfSupport', () => {
                 emulateMedia: async () => {},
                 setContent: async () => {},
                 evaluate: async () => [],
-                pdf: async () => pdfBytes,
+                pdf: async (opts: unknown) => {
+                  pdfCalls.push(opts);
+                  return pdfBytes;
+                },
               }),
             }),
             close: async () => { closed = true; },
@@ -246,10 +250,39 @@ describe('checkLocalPdfSupport', () => {
     });
     expect(result).toBe(pdfBytes);
     expect(launchCalls).toEqual([{ headless: true, executablePath: process.execPath }]);
+    expect(pdfCalls).toEqual([
+      expect.objectContaining({ displayHeaderFooter: false }),
+    ]);
     expect(closed).toBe(true);
 
     await expect(renderLocalPdf('<!doctype html><html><body></body></html>', {
       playwright: async () => { throw new Error('missing injected driver'); },
     })).rejects.toThrow(/missing injected driver/);
+  });
+});
+
+describe('print stylesheet contract', () => {
+  const printCss = readFileSync(new URL('../src/print.css', import.meta.url), 'utf8');
+
+  it('suppresses browser headers and footers with empty @page margin boxes', () => {
+    const pageBlock = /@page\s*\{([\s\S]*?)\n\}/.exec(printCss)?.[1] ?? '';
+    for (const box of [
+      '@top-left',
+      '@top-center',
+      '@top-right',
+      '@bottom-left',
+      '@bottom-center',
+      '@bottom-right',
+    ]) {
+      expect(pageBlock).toMatch(new RegExp(`${box}\\s*\\{\\s*content:\\s*"";\\s*\\}`));
+    }
+  });
+
+  it('preserves KaTeX SVG geometry in print media', () => {
+    const svgHeightRule = /\.md-document\s+svg:not\(([\s\S]*?)\)\s*\{([\s\S]*?)\}/.exec(printCss);
+    expect(svgHeightRule).not.toBeNull();
+    expect(svgHeightRule?.[1]).toContain('.katex svg');
+    expect(svgHeightRule?.[2]).toContain('height: auto !important;');
+    expect(printCss).toMatch(/\.md-document\s+\.katex\s+svg\s*\{[^}]*max-width:\s*none\s*!important;/);
   });
 });

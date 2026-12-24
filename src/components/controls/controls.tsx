@@ -16,7 +16,6 @@ import type {
 import { rmdMotion } from '../uiarc/rmd-motion';
 import { dynamicOptions, EmptyOptions } from './options';
 import { useAuthorComponentRoot,
-  StaticValue,
   PrintValue,
   FieldError,
   LocalError,
@@ -53,6 +52,25 @@ export { DateView } from './date';
 /* --------------------------------------------------------------- choices */
 
 export { SelectView } from './select';
+
+function StaticCheckboxMark({ checked }: { checked: boolean }) {
+  return (
+    <span className="local-static-checkbox" data-checked={checked ? '' : undefined} aria-hidden="true">
+      {checked ? (
+        <svg className="local-static-check-icon" viewBox="0 0 18 18" focusable="false">
+          <path
+            d="M4.25 9.25 7.25 12.25 13.75 5.75"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : null}
+    </span>
+  );
+}
 
 export function ChoicesView(context: LocalComponentContext) {
   const authorRoot = useAuthorComponentRoot(context);
@@ -102,11 +120,37 @@ export function ChoicesView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <StaticValue authorRoot={authorRoot()}
-        className="local-choices"
-        label={label}
-        value={staticText(selectedLabel)}
-      />
+      <div
+        className="md-control local-choices local-static-control"
+        {...authorRoot(accentStyle(localColor(content)))}
+        data-rmd-component="choices"
+        data-disabled={disabled || undefined}
+      >
+        <span className="md-label">{label}</span>
+        <div
+          className="local-choice-list"
+          data-rmd-part="list"
+          data-rmd-segments={segmented ? '' : undefined}
+          data-unselected={selectedIndex < 0 ? '' : undefined}
+          aria-disabled={disabled || undefined}
+          style={segmented ? ({ '--pu-choice-index': activeIndex } as CSSProperties) : undefined}
+        >
+          {options.map((option) => {
+            const selected = option.value === current;
+            return (
+              <span
+                key={option.content.id}
+                className={`local-choice${selected ? ' is-selected' : ''}`}
+                data-rmd-appearance="custom"
+                data-rmd-part="segment"
+                data-local-static-value={selected ? '' : undefined}
+              >
+                {view.renderInline(option.content.children, visible)}
+              </span>
+            );
+          })}
+        </div>
+      </div>
     );
   }
 
@@ -211,11 +255,29 @@ export function RadioGroupView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <StaticValue authorRoot={authorRoot()}
-        className="local-radio-group"
-        label={label}
-        value={staticText(selectedLabel)}
-      />
+      <div
+        className="md-control local-radio-group local-static-control"
+        {...authorRoot(accentStyle(localColor(content)))}
+        data-rmd-component="radio-group"
+        data-disabled={disabled || undefined}
+        role="group"
+        aria-label={label}
+      >
+        <span className="md-label local-static-group-label">{label}</span>
+        {options.map((option) => {
+          const checked = current === option.value;
+          return (
+            <div className={`local-radio-option${checked ? ' is-selected' : ''}`} key={option.content.id}>
+              <span className="local-static-radio" data-checked={checked ? '' : undefined} aria-hidden="true">
+                {checked ? <span className="local-static-radio-dot" /> : null}
+              </span>
+              <span data-local-static-value={checked ? '' : undefined}>
+                {view.renderInline(option.content.children, visible)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     );
   }
 
@@ -285,25 +347,26 @@ export function ChecklistView(context: LocalComponentContext) {
   if (mode === 'static') {
     return (
       <div
-        className="local-checklist local-static-checklist"
+        className="local-checklist local-static-checklist local-static-control"
         {...authorRoot(accentStyle(localColor(content)))}
+        data-rmd-component="checklist"
+        data-disabled={disabled || undefined}
         role="group"
         aria-label={label}
       >
-        <span className="md-label">{label}</span>
-        <ul className="local-static-list">
-          {items.map((item) => {
-            const checked = selected.includes(item.id);
-            return (
-              <li key={item.id} className="local-static-list-item">
-                <span className="local-static-state">{stateFor(checked)}</span>
-                <span className={`local-static-item${checked ? ' is-checked' : ''}`}>
-                  {view.renderInline(item.content.children, visible)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <span className="md-label local-static-group-label">{label}</span>
+        {items.map((item) => {
+          const checked = selected.includes(item.id);
+          return (
+            <div className={`local-checklist-item${checked ? ' is-checked' : ''}`} key={item.id}>
+              <StaticCheckboxMark checked={checked} />
+              <span className="local-static-sr">{stateFor(checked)}</span>
+              <span className={`local-checklist-text${checked ? ' is-checked' : ''}`}>
+                {view.renderInline(item.content.children, visible)}
+              </span>
+            </div>
+          );
+        })}
       </div>
     );
   }
@@ -389,7 +452,35 @@ export function CounterView(context: LocalComponentContext) {
   const canIncrease = max === undefined || value + safeStep <= max + tolerance;
 
   if (mode === 'static') {
-    return <StaticValue authorRoot={authorRoot()} className="local-counter" label={label} value={String(value)} />;
+    return (
+      <div
+        {...authorRoot()}
+        className="local-counter local-static-control"
+        role="group"
+        aria-label={label}
+        data-rmd-component="counter"
+        data-disabled={disabled || undefined}
+      >
+        <span className="md-label">{label}</span>
+        <div className="local-counter-row">
+          <span
+            className="md-button md-button-secondary local-counter-button local-static-counter-btn"
+            data-disabled={disabled || !canDecrease ? '' : undefined}
+            aria-hidden="true"
+          >
+            −
+          </span>
+          <span className="local-counter-value" data-local-static-value="">{value}</span>
+          <span
+            className="md-button md-button-secondary local-counter-button local-static-counter-btn"
+            data-disabled={disabled || !canIncrease ? '' : undefined}
+            aria-hidden="true"
+          >
+            +
+          </span>
+        </div>
+      </div>
+    );
   }
 
   const change = (direction: 1 | -1) => {
@@ -523,11 +614,18 @@ export function TimerView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <StaticValue authorRoot={authorRoot()}
-        className="local-timer"
-        label={label}
-        value={formatSeconds(remaining, t)}
-      />
+      <div
+        {...authorRoot()}
+        className="local-timer local-static-control"
+        role="group"
+        aria-label={label}
+        data-rmd-component="timer"
+      >
+        <div className="local-timer-head">
+          <span className="md-label">{label}</span>
+          <span className="local-timer-value" data-local-static-value="">{formatSeconds(remaining, t)}</span>
+        </div>
+      </div>
     );
   }
 
@@ -710,12 +808,38 @@ export function MultiSelectView(context: LocalComponentContext) {
   }
 
   if (mode === 'static') {
+    const chosen = new Set(selected);
     return (
-      <StaticValue authorRoot={authorRoot()}
-        className="local-multi-select"
-        label={label}
-        value={staticText(selectedLabels.join(', '))}
-      />
+      <div
+        className="local-multi-select local-static-control"
+        {...authorRoot(accentStyle(localColor(content)))}
+        role="group"
+        aria-label={label}
+        data-rmd-component="multi-select"
+        data-disabled={disabled || undefined}
+      >
+        <span className="md-label local-static-group-label">{label}</span>
+        <div className="local-multi-list" role="group" aria-label={label}>
+          {options.map((option) => {
+            const checked = chosen.has(option.value);
+            return (
+              <div
+                key={option.content.id}
+                className={`local-multi-option${checked ? ' is-selected' : ''}`}
+              >
+                <StaticCheckboxMark checked={checked} />
+                <span>{view.renderInline(option.content.children, visible)}</span>
+              </div>
+            );
+          })}
+        </div>
+        <span className="local-multi-count">
+          {t(`${selected.length} of ${max} selected`, `已选 ${selected.length}/${max}`)}
+        </span>
+        <span className="local-static-sr" data-local-static-value="">
+          {staticText(selectedLabels.join(', '))}
+        </span>
+      </div>
     );
   }
 
@@ -842,18 +966,30 @@ export function QuizView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <div {...authorRoot()} className="local-quiz local-static-quiz" role="group" aria-label={label}>
-        <span className="md-label">{label}</span>
+      <div
+        {...authorRoot()}
+        className="local-quiz local-static-quiz local-static-control"
+        role="group"
+        aria-label={label}
+        data-rmd-component="quiz"
+        data-disabled={disabled || undefined}
+      >
+        <span className="md-label local-static-group-label">{label}</span>
         {type === 'choice' ? (
-          <ul className="local-static-list local-static-quiz-options">
+          <div className="local-quiz-options">
             {options.map((option) => (
-              <li key={option.content.id} className="local-static-list-item">
-                {view.renderInline(option.content.children, visible)}
-              </li>
+              <div key={option.content.id} className="local-radio-option">
+                <span className="local-static-radio" aria-hidden="true" />
+                <span>{view.renderInline(option.content.children, visible)}</span>
+              </div>
             ))}
-          </ul>
+          </div>
         ) : (
-          <span className="local-static-value">{t('Numeric answer', '数字作答')}</span>
+          <div className="local-quiz-number">
+            <div className="md-text-input local-quiz-input local-static-input" data-empty="">
+              {t('Numeric answer', '数字作答')}
+            </div>
+          </div>
         )}
       </div>
     );
