@@ -83,7 +83,7 @@ try {
   await page.evaluate(() => window.streamingHarness.extend());
   await expect(page.locator('#phase')).toHaveText('streaming');
   await expect(article).toHaveAttribute('data-render-mode', 'static');
-  await expect(article.locator('.local-number .local-static-value')).toHaveText('7');
+  await expect(article.locator('.local-number [data-local-static-value]')).toHaveText('7');
   await expect(article.locator('.local-interpolation').first()).toHaveText('7');
   await expect(article.locator('[data-local-fallback]').last()).toContainText('Still writing');
   await expect(page.locator('#transient-calls')).toHaveText('3');
