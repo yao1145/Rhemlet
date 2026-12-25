@@ -12,5 +12,5 @@ export const standardAssembly = createSessionAssembly(
   standardServices, readLocalConfig, readLocalCompileOptionsWithCapabilities, getLocalComponentDefinition,
 );
 export const readLocalCompileOptions: SessionAssembly['readOptions'] = standardAssembly.readOptions;
-export const localCompileOptionsKey: SessionAssembly['compileKey'] = standardAssembly.compileKey;
+export { localCompileOptionsKey } from './standard-option-keys';
 export const localRuntimeOptionsKey: SessionAssembly['runtimeKey'] = standardAssembly.runtimeKey;

@@ -23,13 +23,18 @@ const domains: Record<string, readonly string[]> = {
   ],
   defaults: ['presets/default'],
   diagnostics: [
+    'compiler/core/diagnostics/compile-status',
     'local/source/source-context', 'local/observability-messages', 'local/configuration/diagnostic-messages',
     'themes/document-theme', 'local/evaluation/choice-values', 'local/evaluation/expression/internal-names',
     'local/parsing/conditional-branches', 'runtime-services/component-identity',
   ],
   configuration: ['assemblies/config-core'],
-  assembly: ['assemblies/default-config', 'assemblies/default-registry'],
+  // Common source projections/options are data, not the Standard config validator:
+  // keep theme/CSS protocol out of one-shot compile and default presets out of Lite/GFM.
   publication: [
+    'assemblies/session-assembly', 'local/configuration/option-wire-flags',
+    'compiler/core/incremental/coordinates', 'compiler/core/incremental/control-label-edit',
+    'local/source/author-functions', 'compiler/core/syntax/authored-syntax',
     'local/parsing/lexical', 'local/html/html-policy', 'local/compilation/range-identity',
     'compiler/core/publication/compiled-data', 'local/compilation/dependencies', 'local/compilation/runtime-requirement',
     'local/compilation/control-revision', 'local/compilation/presentation-revision', 'local/compilation/static-block-identity',
@@ -37,13 +42,19 @@ const domains: Record<string, readonly string[]> = {
     'local/parsing/footnotes', 'local/parsing/heading-anchors', 'local/evaluation/expression/compile',
     'local/evaluation/math/latex', 'local/evaluation/computations', 'local/evaluation/validation',
   ],
+  assembly: ['assemblies/default-config', 'assemblies/default-registry', 'assemblies/standard-option-keys'],
+  // The protocol depends on data-only leaves above, never a compiler or Worker analyzer.
+  'wire-protocol': [
+    'compiler/transport/worker-job-core', 'compiler/transport/compile-patch',
+    'compiler/transport/author-translation', 'compiler/transport/flat-compiled-data', 'compiler/transport/worker-patch-guard',
+  ],
   html: ['plugins/html', 'local/html/html', 'local/html/extended-fragment', 'local/parsing/parser-html'],
   math: ['plugins/math', 'local/evaluation/math/display', 'local/evaluation/math/plot-service'],
   planner: ['plugins/planner', 'local/parsing/parser-planner'],
   commonmark: ['compiler/core/semantics/compiler-core'],
   gfm: ['plugins/gfm'],
   planning: ['assemblies/standard-services'],
-  tracking: ['assemblies/session-assembly', 'assemblies/create-session-assembly', 'assemblies/single-pass', 'compiler/core/semantics/tracked', 'local/parsing/parse-cache'],
+  tracking: ['assemblies/create-session-assembly', 'assemblies/single-pass', 'compiler/core/semantics/tracked', 'local/parsing/parse-cache'],
   parser: ['local/parsing/parser', 'compiler/core/semantics/document-compile'],
   wasm: ['compiler/frontends/wasm/wasm'],
   incremental: ['compiler/frontends/javascript/frontend'],
@@ -61,6 +72,13 @@ const domains: Record<string, readonly string[]> = {
   ],
   'code-language': ['react/rendering/code/language-name'],
   highlight: ['plugins/highlight'],
+  // Same Standard registry/runtime imports. Sharing the wrappers avoids a 188-byte
+  // root ESM request and brings no new dependency to the old create-runtime path.
+  'standard-runtime': ['local/runtime/runtime', 'local/runtime/retention'],
+  // The scanner owns the neutral analyzer; the Worker-only job wrapper belongs
+  // to its host. The latter must not become a dependency of the public /scan.
+  'author-analysis': ['local/source/authoring-analysis'],
+  'worker-analysis': ['compiler/transport/worker-handler-core', 'compiler/transport/worker-result-analysis'],
 };
 
 const componentDomains: Record<string, readonly string[]> = {

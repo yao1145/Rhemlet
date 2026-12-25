@@ -24,7 +24,7 @@ const stableEntries = [
   './plugins/forms', './plugins/network', './plugins/navigation', './plugins/data',
   './plugins/chart', './plugins/plot', './plugins/diagram', './plugins/gallery',
   './react', './react/unstyled', './react/minimal', './react/server', './react/runtime',
-  './react/packed', './react/static', './react/static/server', './worker-pool',
+  './react/packed', './react/static', './react/static/server', './worker-client', './react/worker-render', './react/prepared', './worker-pool',
   ...['controls', 'layout', 'data', 'visuals'].map(name => `./presets/default/packs/react/${name}`),
   './presets/default/packs/styles', './presets/default/packs/react/component/*',
   './presets/default/packs/css/resources/*.css',
@@ -762,6 +762,17 @@ export const kinds: Record<AuthorCompletion['kind'], string> = {
   writeFileSync(join(consumer, 'diagnostics.ts'), `
 import { compileLocal, type Diagnostic } from 'reactive-md';
 import { createDiagnosticReport, type LocalObserver } from 'reactive-md/observability';
+import { LocalCompileScheduler as BrowserWorkerClient, localCompileOptionsKey, localWorkerOptionsKey } from 'reactive-md/worker-client';
+import { createLocalRuntime as previewRuntime, LocalDocumentView as PreviewView } from 'reactive-md/react/worker-render';
+import { createPreparedWorkerHost, prepareWorkerDocument, PreparedDocumentView, type PreparedWorkerDocument } from 'reactive-md/react/prepared';
+const sourceForPreparation = compileLocal('# Real document');
+if (sourceForPreparation.ok) {
+  const accepted: PreparedWorkerDocument = await prepareWorkerDocument(sourceForPreparation.document, createPreparedWorkerHost());
+  void accepted.document.nodes;
+}
+void previewRuntime; void PreviewView; void PreparedDocumentView;
+const browser = new BrowserWorkerClient({ createWorker: () => { throw new Error('offline'); }, onResult(outcome) { void outcome.result; } });
+browser.dispose(); void localWorkerOptionsKey(); void localCompileOptionsKey();
 
 const labels: Record<Diagnostic['severity'], string> = { warning: 'Warning', error: 'Error' };
 function oldHostSeverity(diagnostic: Diagnostic): 'warning' | 'error' {

@@ -51,6 +51,7 @@ export interface ReactiveMdExtensionsOptions {
 export type ReactiveMdViteOptions = ReactiveMdDirectoryOptions | ReactiveMdExtensionsOptions;
 
 const HOST = 'virtual:reactive-md/host';
+const PREPARED_HOST = 'virtual:reactive-md/prepared-host';
 const BUNDLE = 'virtual:reactive-md/bundle';
 const REGISTRATION = 'virtual:reactive-md/registration';
 const MINIMAL_HOST = 'virtual:reactive-md-minimal-host';
@@ -59,7 +60,7 @@ const MINIMAL_REGISTRATION = 'virtual:reactive-md/registration-minimal';
 const RESOLVED = (id: string): string => `\0${id}`;
 /** Virtual modules a dependency edit must rebuild before the page reloads. */
 const VIRTUAL_MODULES: readonly string[] = [
-  HOST, BUNDLE, REGISTRATION, MINIMAL_HOST, MINIMAL_BUNDLE, MINIMAL_REGISTRATION,
+  HOST, PREPARED_HOST, BUNDLE, REGISTRATION, MINIMAL_HOST, MINIMAL_BUNDLE, MINIMAL_REGISTRATION,
 ];
 const PLUGIN_ENTRY = /^index\.(?:ts|tsx|js|jsx|mts|mjs)$/;
 const normalize = (file: string): string => file.replaceAll('\\', '/');
@@ -136,6 +137,21 @@ function readOptions(value: unknown): RegistrationMode {
     ...(fonts ? { fonts } : {}),
   };
   return directory;
+}
+
+/**
+ * A project may map the historical React facade to its source file. Do not mix
+ * a different installed SDK into that registry. Package-wide aliases and explicit
+ * subpath overrides still resolve the narrow published entry as before.
+ */
+function useAliasedReactHost(aliases: ResolvedConfig['resolve']['alias']): boolean {
+  const facade = 'reactive-md/react', narrow = 'reactive-md/react/worker-render';
+  const matches = (find: string | RegExp, id: string) => typeof find === 'string'
+    ? id === find || id.startsWith(find + '/') : id.search(find) !== -1;
+  const old = aliases.find(alias => matches(alias.find, facade));
+  if (!old || (typeof old.find === 'string' ? old.find !== facade : matches(old.find, narrow))) return false;
+  const next = aliases.find(alias => matches(alias.find, narrow));
+  return !next || next === old || matches(next.find, facade);
 }
 
 function packageEntries(): string[] {
@@ -307,7 +323,8 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
     const registration = createDirectoryRegistration(
       discovery,
       base,
-      { defaultPreset: mode.kind === 'directories' ? mode.defaultPreset : undefined, fonts: mode.kind === 'directories' ? mode.fonts : undefined },
+      { defaultPreset: mode.kind === 'directories' ? mode.defaultPreset : undefined,
+        fonts: mode.kind === 'directories' ? mode.fonts : undefined, useAliasedReactHost: useAliasedReactHost(config.resolve.alias) },
     );
     // The minimal variant is the same discovery through a different base
     // preset: preset identities, dependencies, order and resources are
@@ -496,7 +513,7 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
       }).catch(() => { /* The next load reports the discovery error. */ });
     },
     resolveId(id) {
-      if (id === HOST || id === BUNDLE) return RESOLVED(id);
+      if (id === HOST || id === PREPARED_HOST || id === BUNDLE) return RESOLVED(id);
       if (mode.kind !== 'directories') return null;
       if (id === REGISTRATION) return RESOLVED(id);
       if (includeMinimal && (id === MINIMAL_HOST || id === MINIMAL_BUNDLE || id === MINIMAL_REGISTRATION)) {
@@ -505,6 +522,15 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
       return null;
     },
     async load(id) {
+      if (id === RESOLVED(PREPARED_HOST)) {
+        // Manual hosts may own arbitrary render adapters; use their actual host
+        // and let IR preparation classify all such components conservatively.
+        if (mode.kind === 'manual') return `export * from ${JSON.stringify(HOST)};`;
+        const current = await snapshot();
+        for (const file of current.discovery.files) if (existsSync(file)) this.addWatchFile(normalize(file));
+        return createDirectoryRegistration(current.discovery, 'prepared-' + createHash('sha256').update(config.root).digest('hex').slice(0, 16),
+          { defaultPreset: mode.defaultPreset, fonts: mode.fonts, prepared: true }).code;
+      }
       if (id === RESOLVED(HOST)) {
         if (mode.kind === 'manual') {
           this.addWatchFile(manualEntry as string);
@@ -574,7 +600,7 @@ if(import.meta.hot)import.meta.hot.accept(next=>{if(next)bundle=next.default;});
       if (mode.kind === 'manual') {
         if (!watched.has(normalize(context.file))) return;
         pending = undefined;
-        for (const id of [HOST, BUNDLE]) {
+        for (const id of [HOST, PREPARED_HOST, BUNDLE]) {
           const module = context.server.moduleGraph.getModuleById(RESOLVED(id));
           if (module) context.server.moduleGraph.invalidateModule(module);
         }

@@ -7,7 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'vite';
-import { moduleSpecifiers } from './module-specifiers.mjs';
+import { moduleDependencies, moduleSpecifiers } from './module-specifiers.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = path.join(root, 'dist-library');
@@ -52,6 +52,37 @@ function requireFile(file, label) {
 function relative(file) {
   return path.relative(root, file).split(path.sep).join('/');
 }
+
+// Source-level imports can be clean while an SDK chunk co-locates a data-only
+// helper with a compiler. Follow the actual published static ESM graph.
+async function verifyWorkerClientStartupGraph(entry = 'worker-client') {
+  const first = path.join(dist, 'reactive-md-' + entry + '.js');
+  const seen = new Set(), pending = [first], deferred = new Set();
+  while (pending.length) {
+    const file = pending.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const source = await readFile(file, 'utf8');
+    assert.doesNotMatch(source, /AGFzbQEAAA|\/\/ src\/(?:compiler\/frontends\/(?:wasm|javascript)\/|local\/compilation\/(?:compiler|dispatch)\.ts)/,
+      'A compiler/backend entered ' + entry + ' through ' + relative(file));
+    if (entry === 'prepared-view') assert.doesNotMatch(source, /\/\/ src\/(?:components\/(?:controls|plot|gallery|diagram|uiarc)\/|plugins\/(?:math|html|planner|gfm|highlight)\.ts)|katex\.renderToString/,
+      'A rich implementation entered the plain prepared startup graph through ' + relative(file));
+    if (entry === 'worker-client') assert.doesNotMatch(source, /\/\/ src\/plugins\/(?:math|html|planner|gfm|highlight)\.ts/,
+      'A rich language service entered the Worker browser host through ' + relative(file));
+    for (const { specifier, dynamic, typeOnly } of moduleDependencies(source, path.basename(file))) {
+      if (typeOnly || !specifier.startsWith('.') || !specifier.endsWith('.js')) continue;
+      const next = path.resolve(path.dirname(file), specifier);
+      requireFile(next, 'Worker client dependency');
+      if (dynamic) deferred.add(next);
+      else pending.push(next);
+    }
+  }
+  if (entry === 'worker-client') assert.ok([...deferred].some(file => !seen.has(file)), 'Browser client lost its independently loadable fallback');
+}
+
+await verifyWorkerClientStartupGraph();
+await verifyWorkerClientStartupGraph('worker-render');
+await verifyWorkerClientStartupGraph('prepared-view');
 
 async function inspectRuntimeGraph(entry, label) {
   const files = [];

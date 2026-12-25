@@ -87,6 +87,28 @@ describe('ReactiveMD Vite adapter', () => {
     expect(() => reactiveMd(null as never)).toThrow(/must be an object/);
   });
 
+  it('respects facade source overrides without reintroducing a wide import into ordinary installs', async () => {
+    const root = createFixture();
+    const old = 'reactive-md/react', narrow = old + '/worker-render', dest = join(root, 'custom.ts');
+    const exact = { find: /^reactive-md\/react$/, replacement: dest };
+    const coversPackage = { find: 'reactive-md', replacement: join(root, 'sdk') };
+    const child = { find: narrow, replacement: join(root, 'worker.ts') };
+    const cases = [
+      [[], narrow], [[exact], old], [[{ find: old, replacement: dest }], old],
+      [[coversPackage], narrow], [[exact, coversPackage], old], [[coversPackage, exact], narrow],
+      [[child, exact], narrow],
+    ] as const;
+    try {
+      for (const [aliases, expected] of cases) {
+        const plugin = reactiveMd();
+        await resolveConfig({ root, configFile: false, plugins: [plugin], resolve: { alias: [...aliases] } }, 'serve');
+        const load = plugin.load as (this: { addWatchFile(file: string): void }, id: string) => Promise<string>;
+        const registration = await load.call({ addWatchFile() {} }, REGISTRATION);
+        expect(registration).toContain('import { createReactHost } from "' + expected + '";');
+      }
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
   it('generates one registration module from the default directories', async () => {
     const root = createFixture();
     try {

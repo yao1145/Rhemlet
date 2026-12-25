@@ -3,6 +3,7 @@ import { localComponentDigest } from '../sdk/manifest';
 import type { LocalComponentDefinition } from '../sdk/types';
 import type { LocalSourcePhase } from '../local/types';
 import { defineReactComponent, type LocalReactComponent } from './component-api';
+import { isStockView, markStockView } from './stock-view';
 
 export type LocalReactComponentResolver = (input: {
   readonly name: string;
@@ -220,6 +221,7 @@ export class LocalComponentLoader extends SharedComponentLoader<LocalComponentDe
 
 function validatedImplementation(definition: LocalComponentDefinition, component: LocalReactComponent): LocalReactComponent | null {
   const digest = localComponentDigest(definition);
-  return component.digest === digest && localComponentDigest(component.definition) === digest
-    ? defineReactComponent(definition, component) : null;
+  if (component.digest !== digest || localComponentDigest(component.definition) !== digest) return null;
+  const checked = defineReactComponent(definition, component);
+  return isStockView(component) ? markStockView(checked) : checked;
 }

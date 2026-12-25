@@ -6,7 +6,7 @@ export { createLocalCompileSession, LocalCompileSession } from './compilation/di
 export type { CompilerBackend, CompilerSelection, CompilerInvocation, CompilerReport } from './compilation/backend';
 export type { LocalIncrementalStats } from '../compiler/core/session/worker-session';
 /** Public re-export of the default-assembly option key; see src/local/README.md. */
-export { localCompileOptionsKey } from '../assemblies/default-options';
+export { localCompileOptionsKey } from '../assemblies/standard-option-keys';
 export { localCompileCacheKey, type LocalCompileCacheKeyOptions } from '../assemblies/compile-cache-key';
 export {
   formatLocalDiagnostic,

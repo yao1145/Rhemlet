@@ -131,7 +131,7 @@ describe('directory registration source', () => {
     const registration = createDirectoryRegistration(discovery(), 'style-id');
     expect(registration.code).toContain('import * as __rmdPlugin0 from "/root/plugin/a/index.ts";');
     expect(registration.code).toContain('import * as __rmdPlugin1 from "/root/plugin/b/index.ts";');
-    expect(registration.code).toContain('import { createReactHost } from "reactive-md/react";');
+    expect(registration.code).toContain('import { createReactHost } from "reactive-md/react/worker-render";');
     expect(registration.code).toContain('[...(pkg.resources ?? []), ...entry.resources]');
     expect(registration.code).toContain('__rmdAssertUnique(components, themeOwners)');
     expect(registration.code).toContain('export let discovery');
@@ -139,6 +139,15 @@ describe('directory registration source', () => {
     expect(registration.code).not.toContain('node:fs');
     expect(registration.code).not.toContain("from 'node:");
     expect(registration.files).toEqual(['/root/theme/paper/theme.css', '/root/plugin/a/index.ts']);
+  });
+
+  it('keeps optional prepared presentation separate from the eager Standard and offline host', () => {
+    const opt = createDirectoryRegistration(discovery(), 'prepared-marker', { prepared: true });
+    expect(opt.code).toContain('createPreparedWorkerHost as createReactHost');
+    expect(opt.code).toContain('"reactive-md/react/prepared"');
+    expect(opt.code).not.toContain('"reactive-md/react/worker-render"');
+    expect(opt.forExport()).toContain('"reactive-md/react/worker-render"');
+    expect(createDirectoryRegistration(discovery(), 'ordinary-marker').forExport()).not.toContain('reactive-md/react/prepared');
   });
 
   it('keeps the normal host and refresh payload absolute, with portable labels only in exports', () => {

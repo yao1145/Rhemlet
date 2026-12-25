@@ -57,6 +57,9 @@
       "reactive-md/compiler/v3-external": [
         "./src/compiler/v3-external.ts"
       ],
+      "reactive-md/worker-client": [
+        "./src/worker-client.ts"
+      ],
       "reactive-md/worker-pool": [
         "./src/local/transport/worker-pool.ts"
       ],
@@ -65,6 +68,12 @@
       ],
       "reactive-md/react": [
         "./src/react/index.ts"
+      ],
+      "reactive-md/react/prepared": [
+        "./src/react/prepared.tsx"
+      ],
+      "reactive-md/react/worker-render": [
+        "./src/react/worker-render.ts"
       ],
       "reactive-md/react/runtime": [
         "./src/react/runtime/index.ts"

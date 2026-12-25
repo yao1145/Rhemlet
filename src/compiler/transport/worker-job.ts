@@ -1,7 +1,9 @@
+import { standardTransportKeys } from '../../assemblies/standard-option-keys';
+import { snapshotWorkerOptions, workerOptionsKey } from './worker-job-core';
 import { standardAssembly } from '../../assemblies/default-options';
 import type { AuthorAnalysis } from '../../local/source/authoring';
 import type { LocalCompileOptions, LocalCompileResult } from '../../local/types';
-import { analyzeWorkerResult, snapshotWorkerOptions, workerOptionsKey } from './worker-job-core';
+import { analyzeWorkerResult } from './worker-result-analysis';
 
 export {
   compilePhaseMetrics, LOCAL_COMPILE_DELAY_MS, LOCAL_COMPILE_PREPARATION_DELAY_MS, messageOf, now, safeDuration,
@@ -11,10 +13,10 @@ export function analyzeResult(source: string, options: LocalCompileOptions | und
   return analyzeWorkerResult(assembly, source, options, result);
 }
 
-export function snapshotCompileOptions(options: LocalCompileOptions | undefined, assembly = standardAssembly) {
+export { standardTransportKeys };
+export function snapshotCompileOptions(options: LocalCompileOptions | undefined, assembly = standardTransportKeys) {
   return snapshotWorkerOptions(assembly, options);
 }
-
-export function localWorkerOptionsKey(options?: LocalCompileOptions, assembly = standardAssembly) {
+export function localWorkerOptionsKey(options?: LocalCompileOptions, assembly = standardTransportKeys) {
   return workerOptionsKey(assembly, options);
 }
