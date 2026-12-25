@@ -633,6 +633,31 @@ try {
       colorScheme: 'light',
       serviceWorkers: 'block',
     });
+    // Register before any document script so buffered and early LCP entries are observed.
+    await context.addInitScript(() => {
+      const state = { supported: false, count: 0, last: null };
+      window.__lcpState = state;
+      if (typeof PerformanceObserver !== 'undefined'
+        && Array.isArray(PerformanceObserver.supportedEntryTypes)
+        && PerformanceObserver.supportedEntryTypes.includes('largest-contentful-paint')) {
+        try {
+          const observer = new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              state.count += 1;
+              state.last = {
+                startTime: entry.startTime,
+                size: typeof entry.size === 'number' ? entry.size : null,
+                tag: entry.element?.tagName ? entry.element.tagName.toLowerCase() : null,
+              };
+            }
+          });
+          observer.observe({ type: 'largest-contentful-paint', buffered: true });
+          state.supported = true;
+        } catch (error) {
+          state.error = String(error);
+        }
+      }
+    });
     try {
       const page = await context.newPage();
       page.setDefaultTimeout(60_000);
@@ -647,6 +672,34 @@ try {
       const benchError = await page.evaluate(() => window.__benchError);
       assert.ok(!benchError, `${assembly.id} failed in browser: ${benchError}`);
       const timing = await page.evaluate(() => window.__benchResult);
+      // LCP read point: right after __benchResult is published (mount + 2 rAF),
+      // before any synthetic input can end LCP observation.
+      const lcp = await page.evaluate(async () => {
+        // LCP observer notifications are delivered after paint. Yield full
+        // painted frames until the last entry is present and stable, without
+        // dispatching any user input (input would end LCP observation).
+        const nextPaint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+        const deadline = performance.now() + 5000;
+        while (!window.__lcpState?.last && performance.now() < deadline) await nextPaint();
+        if (window.__lcpState?.last) {
+          let lastSeen = window.__lcpState.last.startTime;
+          let stable = 0;
+          while (stable < 3 && performance.now() < deadline) {
+            await nextPaint();
+            const cur = window.__lcpState.last ? window.__lcpState.last.startTime : null;
+            if (cur === lastSeen) stable += 1;
+            else { lastSeen = cur; stable = 0; }
+          }
+        }
+        return {
+          supported: window.__lcpState?.supported ?? false,
+          count: window.__lcpState?.count ?? 0,
+          last: window.__lcpState?.last ?? null,
+          readAtMs: performance.now(),
+        };
+      });
+      const lcpMs = lcp.last && Number.isFinite(lcp.last.startTime) ? lcp.last.startTime : null;
+      assert.ok(Number.isFinite(lcpMs) && lcpMs > 0, `${assembly.id} missing positive LCP before interaction: ${JSON.stringify(lcp)}`);
 
       let interactionMs = null;
       if (assembly.interactive) {
@@ -682,7 +735,15 @@ try {
       }
 
       assert.deepEqual(errors, [], `${assembly.id} emitted browser errors: ${errors.join('; ')}`);
-      return { ...timing, interactionMs };
+      return {
+        ...timing,
+        interactionMs,
+        lcpMs,
+        lcpSize: lcp.last?.size ?? null,
+        lcpElement: lcp.last?.tag ?? null,
+        lcpEntryCount: lcp.count,
+        lcpReadAtMs: lcp.readAtMs,
+      };
     } finally {
       await context.close();
     }
@@ -712,6 +773,7 @@ try {
     'compileAndMountMs',
     'totalToMountMs',
     'totalToTwoFramesMs',
+    'lcpMs',
     'interactionMs',
   ];
 
@@ -734,6 +796,7 @@ try {
       fallbackReasons: [...new Set(rows.map((r) => r.fallbackReason).filter(Boolean))],
       fallbackCodeUnitsMax: Math.max(...rows.map((r) => r.fallbackCodeUnits ?? 0)),
       stats,
+      lcp: stats.lcpMs,
       samples: rows,
     };
     tableRows.push({
@@ -745,6 +808,8 @@ try {
       compileMountP50: stats.compileAndMountMs?.medianMs,
       mountP50: stats.totalToMountMs?.medianMs,
       twoFramesP50: stats.totalToTwoFramesMs?.medianMs,
+      lcpP50: stats.lcpMs?.medianMs,
+      lcpP95: stats.lcpMs?.p95Ms,
       interactP50: stats.interactionMs?.medianMs ?? 'n/a',
     });
   }
@@ -767,6 +832,9 @@ try {
     docs: {
       plainChars: plainDoc.length,
       interactiveChars: interactiveDoc.length,
+    },
+    methodology: {
+      lcp: 'PerformanceObserver({ type: "largest-contentful-paint", buffered: true }) registered via context.addInitScript before document scripts. Read begins immediately after window.__benchResult is published (mount + two requestAnimationFrames) and before any synthetic interaction input; because LCP observer notifications are delivered asynchronously after paint, the read helper yields post-paint frames (rAF + setTimeout 0) until the last LCP entry is present and unchanged across 3 painted frames (5s cap, still before any user input). lcpMs is that final last entry startTime in ms relative to navigation performance.timeOrigin (same clock as totalToTwoFramesMs). stats.lcpMs (also exposed as assemblies[id].lcp) summarizes lcpMs with the shared { n, medianMs, p95Ms, minMs, maxMs } helper (nearest-rank P50/P95).',
     },
     assemblies: assembliesReport,
   };
