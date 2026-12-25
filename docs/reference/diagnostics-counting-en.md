@@ -79,7 +79,8 @@ Length limits include the boundary value; larger inputs are rejected. Independen
 
 | Resource | Limit and unit | Scope |
 | --- | --- | --- |
-| Document source | 1,000,000 UTF-16 code units | Original source for one compilation |
+| Document body | 1,000,000 UTF-16 code units | Each inline Markdown image data URL counts as a short reference. Diagnostics use original source offsets |
+| Base64 images | 16 MiB per image, 128 MiB total | Decoded bytes of PNG, JPEG, GIF and WebP images. Code samples and ordinary links count as body text |
 | Syntax nodes | Default 10,000 nodes | All constructions during one parse, including intermediate nodes; configurable per call |
 | Interactive macro definitions and signatures | 50 definitions per document, 20 parameters and 20 outputs per definition | Documents that use interaction macros |
 | Interactive macro expansion | 200 instances per document, 8 levels per call chain | Includes nested calls. Syntax node and text budgets also apply to the expanded result |

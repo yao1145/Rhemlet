@@ -452,7 +452,8 @@ All images are rejected by default, including relative paths; they load only whe
 
 | Limit | Value |
 | --- | --- |
-| Source per document | 1,000,000 characters |
+| Document body with short references for inline Markdown images | 1,000,000 UTF-16 code units |
+| Base64 raster images | 16 MiB per image, 128 MiB total after decoding |
 | Raw body source per `raw-body` component | 100,000 UTF-16 code units by default; host may raise `limits.maxRawBodyChars` to 1,000,000 |
 | Syntax nodes created cumulatively during parsing | 10,000 by default, configurable per call by the host |
 | A single string value, attribute or template | 100,000 characters |

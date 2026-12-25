@@ -215,6 +215,7 @@ export interface RenderEnv {
   rootRef: RefObject<HTMLElement | null>;
   urlPolicy?: LocalUrlPolicy;
   imageResolver?: LocalImageResolver;
+  inlineImageBlobs?: boolean;
   /** Client-only host payload and renderer; both stay out of the worker. */
   hostData?: LocalHostData;
   hostRenderer?: LocalHostRenderer;

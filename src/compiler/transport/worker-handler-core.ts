@@ -76,6 +76,7 @@ interface WorkerState {
   result: LocalCompileResult;
   deep: boolean;
   flatResults: boolean;
+  reuseSource: boolean;
   /**
    * Phase declared by the request that produced this state, exactly as the
    * client sent it. Absent for legacy clients and therefore implicitly final;
@@ -429,6 +430,11 @@ function startCompileContext(
         }
         return analysis;
       } : undefined;
+      if (state.reuseSource && response.result.ok && state.source.length > 100_000
+        && response.result.document.source === state.source) {
+        response.sourceOmitted = true;
+        response.result = { ...response.result, document: { ...response.result.document, source: '' } };
+      }
       if(state.deep&&state.flatResults&&response.ok){
         const {result,...header}=response;
         const flat:LocalCompileFlatResponse={...header,flatResult:encodeFlatCompiledData(result)};
@@ -502,6 +508,7 @@ function startCompileContext(
             result,
             deep: needsFlatCompileResult(result),
             flatResults: full.flatResults===FLAT_COMPILED_DATA_PROTOCOL,
+            reuseSource: full.reuseSource === true,
             ...(sourcePhase === undefined ? {} : { sourcePhase }),
           };
           if (respondFull(full, revision, compileMs, negotiated, full.includeAuthorAnalysis === true,
@@ -626,6 +633,7 @@ function startCompileContext(
         result,
         deep: needsFlatCompileResult(result, !state.deep && baseResult.ok ? baseResult.document.nodes : undefined),
         flatResults: state.flatResults,
+        reuseSource: state.reuseSource,
         ...(state.sourcePhase === undefined ? {} : { sourcePhase: state.sourcePhase }),
       };
       let encoding: ReturnType<typeof encodeLocalResultPatchWithCost> = null;

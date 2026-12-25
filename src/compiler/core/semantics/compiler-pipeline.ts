@@ -263,6 +263,9 @@ export function compileLocalWithParser(
   }
   diagnostics.push(...parsed.diagnostics);
   const recoveries = parsed.recoveries;
+  if (!parsed.nodes.length && diagnostics.some(d => d.phase === 'resource' && d.severity === 'error')) {
+    return withRecoveries({ ok: false, diagnostics }, recoveries);
+  }
   // Never evaluate const declarations or construct an executable document
   // after an explicit syntax-version mismatch or malformed version header.
   if (diagnostics.some(item => item.severity === 'error' && item.code.startsWith('local.version.'))) {

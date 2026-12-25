@@ -382,7 +382,9 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
   const policy = envelopePolicy(interactive, optionCheck.html);
 
   let script = options.runtimeScript ?? '';
-  if (interactive && options.compileOptions?.sourcePhase !== 'streaming' && script.includes(OFFLINE_IR_PIN)) {
+  // The offline IR repeats the entire source, including inline image bytes.
+  if (interactive && options.compileOptions?.sourcePhase !== 'streaming' && script.includes(OFFLINE_IR_PIN)
+    && !/\]\([ \t]*<?data:image\//i.test(options.source)) {
     const compiled = projection ?? compileLocal(options.source, payload.compileOptions);
     const sealed = sealOfflineIr(compiled, options.source, payload.compileOptions);
     if (sealed) {

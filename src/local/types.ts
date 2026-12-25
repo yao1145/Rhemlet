@@ -73,6 +73,8 @@ export interface LocalNode {
   start?: number;
   checked?: boolean | null;
   url?: string;
+  /** Original data URL span for an inline Markdown raster image. */
+  inlineImageRange?: SourceRange;
   title?: string | null;
   alt?: string;
   /** Rendered width of an HTML `<img>`, in CSS pixels. */

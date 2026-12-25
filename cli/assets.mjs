@@ -298,6 +298,7 @@ export async function collectInlineAssets({ document, inputPath, assetRoot }) {
   let totalBytes = 0;
 
   for (const node of imageNodes) {
+    if (node.inlineImageRange) continue;
     const classified = classifyAssetUrl(node.url);
     if (!classified.ok) {
       throw assetFailure(node.url, classified.message);
@@ -385,11 +386,12 @@ export function createAssetPolicy(byUrl) {
     /** @param {string} url @param {'image' | 'link'} kind */
     urlPolicy(url, kind) {
       if (kind === 'link') return true;
-      return kind === 'image' && typeof url === 'string' && images.has(url);
+      return kind === 'image' && typeof url === 'string' && (/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(url) || images.has(url));
     },
     /** @param {string} url */
     imageResolver(url) {
-      return typeof url === 'string' ? images.get(url) ?? null : null;
+      if (typeof url !== 'string') return null;
+      return /^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(url) ? url : images.get(url) ?? null;
     },
   };
 }

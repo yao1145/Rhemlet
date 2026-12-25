@@ -237,7 +237,7 @@ Streaming compilation does not change the document security model:
 
 ### Performance expectations
 
-Every accepted streaming snapshot compiles the complete source. Regions that cannot be interpreted safely are degraded to literal text through up to six stabilization passes, followed by one whole-source literal compile when damage persists; this path does not promise block-level incremental cost. The scheduler throttles and coalesces snapshots, and `final` queues immediately. Source still respects the 1,000,000-character limit and compile budgets; longer snapshots cost more per compile. Measure input-to-preview latency and compile volume on long documents, then tune the host's submission window accordingly; do not call a compile entry per token. The repository benchmark `npm run bench:streaming` reports, for a 15.5 KB / 227-block document in 64-character chunks, p50 ≈ 15–23 ms and p95 ≈ 33–53 ms per streaming snapshot across runs, exact final equality with one-shot compilation, and about 31 coalesced submissions under a 150 ms window. Treat these numbers as a baseline, not a cross-machine SLO.
+Every accepted streaming snapshot compiles the complete source. Regions that cannot be interpreted safely are degraded to literal text through up to six stabilization passes, followed by one whole-source literal compile when damage persists; this path does not promise block-level incremental cost. The scheduler throttles and coalesces snapshots, and `final` queues immediately. The body still respects the 1,000,000-character limit and compile budgets; longer snapshots cost more per compile. Measure input-to-preview latency and compile volume on long documents, then tune the host's submission window accordingly; do not call a compile entry per token. The repository benchmark `npm run bench:streaming` reports, for a 15.5 KB / 227-block document in 64-character chunks, p50 ≈ 15–23 ms and p95 ≈ 33–53 ms per streaming snapshot across runs, exact final equality with one-shot compilation, and about 31 coalesced submissions under a 150 ms window. Treat these numbers as a baseline, not a cross-machine SLO.
 
 ## Strict parsing and local recovery
 
@@ -325,7 +325,7 @@ if (result.ok) {
 - Success: `{ ok: true; document: LocalDocument; diagnostics: Diagnostic[] }`
 - Failure: `{ ok: false; diagnostics: Diagnostic[] }`
 
-Syntax problems are returned through diagnostics; the current build accepts only `local-draft-4`. An explicit older revision directive is rejected with a `local.version.*` diagnostic; an unversioned source keeps current-revision behavior. The source limit is 1,000,000 characters. `document` is a current runtime object and should not be treated as a persistence format.
+Syntax problems are returned through diagnostics; the current build accepts only `local-draft-4`. An explicit older revision directive is rejected with a `local.version.*` diagnostic; an unversioned source keeps current-revision behavior. The body limit is 1,000,000 characters, counting inline Markdown images as short references. `document` is a current runtime object and should not be treated as a persistence format.
 
 Hosts can set the syntax node budget for a single compilation:
 
@@ -645,7 +645,9 @@ The policy receives the raw URL with leading and trailing whitespace removed, an
 
 A single string is limited to 100,000 characters, an array to 10,000 items, and the total string length within an array to 100,000 characters. Email validation uses a length-limited linear check. The runtime rejects writes over a limit and keeps the last valid state.
 
-A single document source is limited to 1,000,000 characters. There are at most 100 diagnostics, and a single message is at most 2,000 characters.
+A document body can contain 1,000,000 characters. Base64 images can each contain 16 MiB of decoded data, up to 128 MiB in total. There are at most 100 diagnostics, and a single message is at most 2,000 characters.
+
+For browser previews, enable `inlineImageBlobs` on `LocalDocumentView` and allow `blob:` in the `img-src` policy. Large images decode near the viewport. Replacing or unmounting an image releases its temporary URL. HTML exports use the default data URLs.
 
 Each plot component has at most 16 curves; the whole document requests at most 20,000 curve sample points, including hidden regions. Plotting computation is also limited by a shared execution budget of 2,000,000 steps. A document has at most 100 validation rules. Generated `data-table` rows, columns and text have per-table and whole-document budgets described in the [syntax specification](../reference/local-interaction-syntax-en.md). Documents over a limit receive diagnostics; expression and math rendering also have their own depth and token budgets.
 

@@ -155,6 +155,8 @@ export interface LocalDocumentViewProps {
   staticFirst?: boolean;
   /** Trusted image URL mapping; only called after the image URL passed validation. */
   imageResolver?: LocalImageResolver;
+  /** Use temporary blob URLs for large inline raster images in client previews. Requires img-src blob:. */
+  inlineImageBlobs?: boolean;
   /** JSON-safe host data keyed by `${kind}:${ref}`; never enters the worker. */
   hostData?: LocalHostData;
   /** Client-only renderer for hostComponent nodes; never enters the worker. */
@@ -373,6 +375,7 @@ function LocalDocumentViewLocal({
   staticFirst = false,
   recoverRenderErrors = false,
   imageResolver,
+  inlineImageBlobs,
   hostData,
   hostRenderer,
   reactConfig,
@@ -788,6 +791,7 @@ function LocalDocumentViewLocal({
       rootRef,
       urlPolicy,
       imageResolver,
+      inlineImageBlobs,
       hostData,
       hostRenderer: extensionContractsValid ? hostRenderer : undefined,
       extensionRenderer,
@@ -808,7 +812,7 @@ function LocalDocumentViewLocal({
       registerRenderIssue: recoverRenderErrors ? registerRenderIssue : undefined,
       isLongProse,
     }),
-    [runtime, stableComponentKeys, trace, viewNetwork, views, policy, allowedFrameOrigins, componentStyles, dispatchAuthorAction, rootRef, urlPolicy, imageResolver, hostData, hostRenderer, extensionContractsValid, extensionRenderer, componentRenderer, definitions, t, locale, renderedMode, dependencyIndex, subscriptions, blockSubscriptions, footnotes, sourceNavigation, readSourceNode, reuseTranslated, validation, report, recoverRenderErrors, registerRenderIssue, isLongProse],
+    [runtime, stableComponentKeys, trace, viewNetwork, views, policy, allowedFrameOrigins, componentStyles, dispatchAuthorAction, rootRef, urlPolicy, imageResolver, inlineImageBlobs, hostData, hostRenderer, extensionContractsValid, extensionRenderer, componentRenderer, definitions, t, locale, renderedMode, dependencyIndex, subscriptions, blockSubscriptions, footnotes, sourceNavigation, readSourceNode, reuseTranslated, validation, report, recoverRenderErrors, registerRenderIssue, isLongProse],
   );
 
   // A new heading slug invalidates link targets, not every stationary

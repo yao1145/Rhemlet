@@ -38,7 +38,7 @@ export interface LocalStreamingTrackedCompile {
  * can be repaired by later source and is therefore transient.
  */
 function isDefiniteDiagnostic(diagnostic: Diagnostic, source: string): boolean {
-  if (typeof source !== 'string' || source.length > MAX_LOCAL_DOCUMENT_LENGTH) return true;
+  if (typeof source !== 'string') return true;
   // Warnings never make a compile fail; they are collected as transient.
   if (diagnostic.severity !== 'error') return false;
   const code = diagnostic.code;

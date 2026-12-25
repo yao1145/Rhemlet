@@ -1,5 +1,6 @@
 import type { LocalCompileOptions, SourceRange } from '../types';
 import { MAX_LOCAL_DOCUMENT_LENGTH } from '../../contracts/limits';
+import { mayContainInlineImages } from '../../compiler/core/syntax/inline-images';
 import type { LocalOptionCheck } from '../configuration/options-core';
 import { readLocalCompileOptions } from '../../assemblies/default-options';
 import { parseDocumentSyntax, type ParsedLocal } from '../../compiler/core/syntax/document-parser';
@@ -26,7 +27,7 @@ export function parseLocal(
   rowPlans?: InlinePlanLookup,
   literalRanges?: readonly SourceRange[],
 ): ParsedLocal {
-  if (typeof source !== 'string' || source.length > MAX_LOCAL_DOCUMENT_LENGTH) {
+  if (typeof source !== 'string' || (source.length > MAX_LOCAL_DOCUMENT_LENGTH && !mayContainInlineImages(source))) {
     return parseDocumentSyntax(source, undefined as unknown as LocalOptionCheck, context, cache, rowPlans, literalRanges);
   }
   return parseDocumentSyntax(source, readLocalCompileOptions(options), context, cache, rowPlans, literalRanges);

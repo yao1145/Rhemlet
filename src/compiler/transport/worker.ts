@@ -46,6 +46,8 @@ export interface LocalCompileRequest {
   sourceRevision?: number;
   /** Opt into depth-independent full results. Absent on legacy clients. */
   flatResults?: typeof FLAT_COMPILED_DATA_PROTOCOL;
+  /** Client can restore a large document's source from the matching request. */
+  reuseSource?: boolean;
   /** Return authoring data from the same compiled document. Off by default. */
   includeAuthorAnalysis?: boolean;
   previewFirst?: boolean;
@@ -180,6 +182,7 @@ export type LocalCompileResponse =
       sourceRevision?: number;
       ok: true;
       result: LocalCompileResult;
+      sourceOmitted?: true;
       /** Echoed for data-only document calls, even when source validation failed. */
       documentExpressionKey?: string;
       duration: number;
@@ -749,6 +752,7 @@ export class LocalCompileScheduler {
           protocol: LOCAL_RESULT_PATCH_PROTOCOL,
           revision,
           flatResults: FLAT_COMPILED_DATA_PROTOCOL,
+          reuseSource: true,
           // Legacy final jobs keep the historical wire shape; a declared phase
           // (including an explicit `final`) is sent and echoed.
           ...(job.sourcePhase === 'streaming' || job.explicitPhase ? { sourcePhase: job.sourcePhase } : {}),
@@ -988,6 +992,9 @@ export class LocalCompileScheduler {
         }
       } else {
         const full = response as Extract<LocalCompileResponse, { ok: true }>;
+        if (full.sourceOmitted && full.result?.ok && full.result.document?.source === '') {
+          full.result = { ...full.result, document: { ...full.result.document, source: job.source } };
+        }
         if (!isCompileResult(full.result)) {
           failure = 'The compile worker returned an invalid result';
         } else if (!documentContractMatches(job.options, full.result)) {

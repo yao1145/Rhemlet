@@ -15,8 +15,10 @@
  * `limits.maxRawBodyChars`.
  */
 
-/** Original source length for one compilation, in UTF-16 code units. */
+/** Markdown body length after substituting inline raster image references. */
 export const MAX_LOCAL_DOCUMENT_LENGTH = 1_000_000;
+export const MAX_INLINE_IMAGE_BYTES = 16 * 1024 * 1024;
+export const MAX_INLINE_TOTAL_BYTES = 128 * 1024 * 1024;
 /** Cumulative `LocalNode` constructions during one parse, including intermediates. */
 export const DEFAULT_MAX_LOCAL_SYNTAX_NODES = 10_000;
 /**

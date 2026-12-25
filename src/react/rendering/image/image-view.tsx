@@ -8,7 +8,52 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { decodeBase64 } from '../../../contracts/base64';
 import { useLocalize } from '../../localization';
+
+/** Decode large images near the viewport. Keep each object URL until the
+ * image changes or unmounts, including across unrelated document edits. */
+export function InlineImagePreview(props: Parameters<typeof ZoomableImage>[0]) {
+  const { src } = props;
+  const placeholder = useRef<HTMLSpanElement>(null);
+  const [ready, setReady] = useState<{ source: string; url: string }>();
+  useEffect(() => {
+    let url: string | undefined;
+    let disposed = false;
+    const load = () => {
+      if (disposed || url) return;
+      try {
+        const bytes = decodeBase64(src.slice(src.indexOf(',') + 1));
+        const type = src.slice(5, src.indexOf(';'));
+        url = URL.createObjectURL(new Blob([bytes], { type }));
+      } catch {
+        // Fall back to the validated data URL when native decoding fails.
+      }
+      setReady({ source: src, url: url ?? src });
+    };
+    let observer: IntersectionObserver | undefined;
+    if (placeholder.current && typeof IntersectionObserver !== 'undefined') {
+      setReady(undefined);
+      observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          observer?.disconnect();
+          load();
+        }
+      }, { rootMargin: '400px' });
+      observer.observe(placeholder.current);
+    } else {
+      load();
+    }
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [src]);
+  return ready?.source === src
+    ? <ZoomableImage {...props} src={ready.url} />
+    : <span ref={placeholder}>{props.alt}</span>;
+}
 
 /**
  * A Markdown image that opens its original source in a native modal dialog.
@@ -164,6 +209,7 @@ export function ZoomableImage({
       alt={alt}
       title={title}
       loading="lazy"
+      decoding={src.startsWith('data:image/') ? 'async' : undefined}
       referrerPolicy="no-referrer"
       {...triggerProps}
     />

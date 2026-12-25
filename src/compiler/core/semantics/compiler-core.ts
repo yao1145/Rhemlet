@@ -1,4 +1,5 @@
 import { parseDocumentSyntax, type ParsedLocal } from '../syntax/document-parser';
+import { mayContainInlineImages } from '../syntax/inline-images';
 import {
   LOCAL_SYNTAX_VERSION,
   type LocalCompileOptions,
@@ -52,7 +53,7 @@ export function compileLocalCore(
   mark?: (name: string) => void,
   literalRanges?: readonly SourceRange[],
 ): LocalCompileResult {
-  if (typeof source !== 'string' || source.length > MAX_LOCAL_DOCUMENT_LENGTH) {
+  if (typeof source !== 'string' || (source.length > MAX_LOCAL_DOCUMENT_LENGTH && !mayContainInlineImages(source))) {
     // Keep source-shape diagnostics consistent with direct syntax queries.
     const shape = parseDocumentSyntax(source, optionCheck);
     return {

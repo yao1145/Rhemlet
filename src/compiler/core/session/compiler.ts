@@ -30,6 +30,7 @@ import { parseDocumentSyntax, type ParsedLocal } from '../syntax/document-parser
 import { DocumentNodePublisher, editDocumentSyntax, editDocumentBlock, preserveDocumentPublication, retainPresentationEdit } from '../incremental/document-edit';
 import { editNestedControlLabel, nestedNumericControls } from '../incremental/nested-control-label';
 import { SourceText } from '../syntax/source-text';
+import { mayContainInlineImages } from '../syntax/inline-images';
 import { editTableRow } from '../incremental/table-edit';
 import { localDiagnosticDetails } from '../../../local/configuration/diagnostics';
 import { findSyntaxNodeOverflow, lowerSyntax } from '../syntax/syntax';
@@ -114,7 +115,7 @@ export interface RevisionSession {
   cacheStats(): { parse?: LocalParseCache['stats']; semantic?: LocalSemanticCache['stats'] };
   advancePresentation?(text: string, leaf: LocalNode): boolean;
   compile(collectPerformance?: boolean): RevisionResult;
-  edit(from: number, to: number, insert: string, collectPerformance?: boolean, publication?: LocalCompileResult): RevisionResult;
+  edit(from: number, to: number, insert: string, collectPerformance?: boolean, publication?: LocalCompileResult, snapshot?: string): RevisionResult;
 }
 
 interface DocumentSyntax {
@@ -266,6 +267,7 @@ function createSession(
     : undefined;
   const invalidSource = typeof initial === 'string' ? undefined : { value: initial };
   let source = SourceText.from(invalidSource ? '' : initial);
+  let hasInlineImages = !invalidSource && mayContainInlineImages(initial);
   let revision = replay?.revision;
   let authored = replay?.parsed;
   let documentResult: RevisionResult | undefined;
@@ -329,7 +331,7 @@ function createSession(
     if (!checked.ok) return { result: invalidOptionsResult(checked) };
     const semantic = semanticServices();
     let parsed: ParsedLocal | undefined;
-    const result = compileLocalCore(text, options, checked, { ...semantic, parser, sourceIndex: retain ? undefined : projection?.sourceIndex }, tree => {
+    const result = compileLocalCore(text, options, checked, { ...semantic, parser, sourceIndex: retain || hasInlineImages ? undefined : projection?.sourceIndex }, tree => {
       // Semantic compilation can remove declaration nodes and rebuild children.
       // Retain authored syntax before semantic stages can rewrite it.
       parsed = canEditDocument && !tree.diagnostics.length
@@ -417,7 +419,7 @@ function createSession(
     }
     if (retain && checked.ok) {
       const work = initialTree ? text.length * 64 : parsed?.work?.parseWork;
-      documentEditWork = canEditDocument && parsed && !parsed.diagnostics.length && !parsed.recoveries?.length
+      documentEditWork = !hasInlineImages && canEditDocument && parsed && !parsed.diagnostics.length && !parsed.recoveries?.length
         && !recovered?.literalRanges.length && !published.transientDiagnostics?.length
         ? work : undefined;
       if (documentEditWork !== undefined && parsed) {
@@ -448,7 +450,7 @@ function createSession(
     previous?: SyntaxRevision, edit?: SourceEdit, before?: ProseSnapshot, controls?: typeof retainedControls,
     nested?: typeof retainedNested, profile = false, original?: SourceText, publication?: LocalCompileResult,
   ): RevisionResult {
-    if (invalidSource || !checked.ok || !blockOptions || source.length > MAX_LOCAL_DOCUMENT_LENGTH || documentResult) {
+    if (invalidSource || !checked.ok || !blockOptions || hasInlineImages || source.length > MAX_LOCAL_DOCUMENT_LENGTH || documentResult) {
       return compileDocument(profile);
     }
     // A definition edit can change a paragraph anywhere in the document.
@@ -701,15 +703,21 @@ function createSession(
       retainedProse = undefined;
       return true;
     }),
-    edit(from, to, insert, profile, publication) {
+    edit(from, to, insert, profile, publication, snapshot) {
       authored = undefined;
       if (invalidSource) throw new TypeError('Document source must be a string.');
-      const updated = source.replace(from, to, insert);
+      // Reuse the incoming flat string for large documents. Joining pieces
+      // would allocate another complete copy of every embedded image.
+      const updated = snapshot && snapshot.length > MAX_LOCAL_DOCUMENT_LENGTH
+        ? SourceText.from(snapshot) : source.replace(from, to, insert);
       if (updated === source) return run(undefined, undefined, undefined, undefined, undefined, profile);
       const change = sourceChange(source.slice(from, to), insert);
       if (change.oldTo === change.from && change.newTo === change.from) return run(undefined, undefined, undefined, undefined, undefined, profile);
       const original = source;
       source = updated;
+      hasInlineImages = source.length > MAX_LOCAL_DOCUMENT_LENGTH || mayContainInlineImages(
+        updated.slice(Math.max(0, from - 32), from + insert.length + 32),
+      ) || (hasInlineImages && mayContainInlineImages(updated.toString()));
       const previous = revision;
       const before = retainedProse;
       let edit = {
@@ -738,7 +746,7 @@ function createSession(
       retainedProse = undefined;
       retainedControls = undefined;
       retainedNested = undefined;
-      if (checked.ok && documentEditWork !== undefined && (previousDocument?.ok || documentSyntax)
+      if (!hasInlineImages && checked.ok && documentEditWork !== undefined && (previousDocument?.ok || documentSyntax)
         && source.length <= MAX_LOCAL_DOCUMENT_LENGTH
         && edit.to - edit.from + edit.inserted <= 512) {
         // Leave room for each changed string's contribution to the document

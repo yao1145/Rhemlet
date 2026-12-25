@@ -97,8 +97,8 @@ function imageCallbacks(images: Readonly<Record<string, string>> | undefined): {
   }
   if (verified.size === 0) return {};
   return {
-    urlPolicy: (url, kind) => kind === 'link' || verified.has(url),
-    imageResolver: (url) => verified.get(url) ?? null,
+    urlPolicy: (url, kind) => kind === 'link' || /^data:image\//i.test(url) || verified.has(url),
+    imageResolver: (url) => /^data:image\//i.test(url) ? url : verified.get(url) ?? null,
   };
 }
 

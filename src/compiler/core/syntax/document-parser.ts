@@ -1,4 +1,5 @@
 import { unified } from 'unified';
+import { mayContainInlineImages, parseInlineImages } from './inline-images';
 import remarkParse from 'remark-parse';
 import type { LocalParserCapabilities } from '../../../local/parsing/parser-capabilities';
 import type {
@@ -205,6 +206,21 @@ export function normalizeSourceRanges(
 
 /** A lexical pass shields code before recognizing local tags, interpolation and math. */
 export function parseDocumentSyntax(
+  source: string,
+  optionCheck: LocalOptionCheck,
+  context?: SourceContext,
+  cache?: ParseSessionCache,
+  rowPlans?: InlinePlanLookup,
+  literalRanges?: readonly SourceRange[],
+): ParsedLocal {
+  if (typeof source === 'string' && mayContainInlineImages(source)) {
+    return parseInlineImages(source, cache, literalRanges, (body, ranges) =>
+      parseBody(body, optionCheck, undefined, cache, undefined, ranges));
+  }
+  return parseBody(source, optionCheck, context, cache, rowPlans, literalRanges);
+}
+
+function parseBody(
   source: string,
   optionCheck: LocalOptionCheck,
   context?: SourceContext,

@@ -5,8 +5,8 @@ import { normalizePath } from 'vite';
 // from the JS backend and host-Wasm entry, and the optional HTML/math stack
 // out of the minimal compiler. Every module still has one ESM identity.
 const domains: Record<string, readonly string[]> = {
+  base: ['contracts/base64', 'contracts/limits', 'sdk/version', 'local/types', 'local/observability-core', 'local/source/source-change', 'runtime-services/identity'],
   backend: ['local/compilation/backend'],
-  base: ['contracts/limits', 'sdk/version', 'local/types', 'local/observability-core', 'local/source/source-change', 'runtime-services/identity'],
   contracts: [
     'contracts/component-kernel', 'contracts/data-equal', 'contracts/dependency-index',
     'contracts/html-names', 'contracts/color-values',

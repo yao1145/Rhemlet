@@ -1,4 +1,5 @@
 import { MAX_LOCAL_DOCUMENT_LENGTH } from '../../contracts/limits';
+import { mayContainInlineImages } from '../../compiler/core/syntax/inline-images';
 import { createLocalCompileSession } from '../compilation/dispatch';
 import type { CompilerSelection } from '../compilation/backend';
 import { compileTraceStatus } from '../../compiler/core/diagnostics/compile-status';
@@ -325,10 +326,14 @@ export function createLocalCompilePool(options: LocalCompilePoolOptions): LocalC
     let applyMs: number | undefined;
     try {
       const applyStarted = options.observer?.onTrace && ('patch' in frame || 'flatResult' in frame) ? now() : undefined;
-      const decoded = 'patch' in frame
+      let decoded = 'patch' in frame
         ? (flight.baseline && frame.baseRevision === flight.baseline.revision
           ? applyLocalResultPatch(flight.baseline.result, frame.patch) : null)
         : 'flatResult' in frame ? decodeFlatCompiledData(frame.flatResult) : frame.result;
+      if ('sourceOmitted' in frame && frame.sourceOmitted && isCompileResult(decoded)
+        && decoded.ok && decoded.document.source === '' && request) {
+        decoded = { ...decoded, document: { ...decoded.document, source: request.source } };
+      }
       if (applyStarted !== undefined) applyMs = safeDuration(now() - applyStarted);
       if (!isCompileResult(decoded) || !Number.isFinite(frame.duration) || frame.duration < 0
         || (decoded.ok && decoded.document.source !== (request?.source ?? ''))
@@ -379,7 +384,7 @@ export function createLocalCompilePool(options: LocalCompilePoolOptions): LocalC
       ? { ...correlation, baseRevision: baseline.revision, optionsKey: task.optionsKey, targetLength: task.request.source.length,
         edit: diffSourceEdit(baseline.result.document.source, task.request.source) ?? { from: 0, to: 0, insert: '' } }
       : { ...correlation, source: task?.request.source ?? '', sourcePhase: task?.request.sourcePhase ?? 'final',
-        options: task?.request.options, flatResults: FLAT_COMPILED_DATA_PROTOCOL };
+        options: task?.request.options, flatResults: FLAT_COMPILED_DATA_PROTOCOL, reuseSource: true };
     slot.flight = { task, id, baseline, started: now(), timeout: setTimeout(() => workerFailed(slot, 'worker-timeout'), timeoutMs) };
     reportIdle(slot);
     if (closed || slot.flight?.id !== id) return;
@@ -480,7 +485,7 @@ export function createLocalCompilePool(options: LocalCompilePoolOptions): LocalC
       }
       // Reject an oversized source before it occupies the queue or crosses the
       // Worker boundary; the compiler would only reject it after both copies exist.
-      if (input.source.length > MAX_LOCAL_DOCUMENT_LENGTH) {
+      if (input.source.length > MAX_LOCAL_DOCUMENT_LENGTH && !mayContainInlineImages(input.source)) {
         return Promise.reject(new LocalCompilePoolTaskError('source-too-large'));
       }
       if (!Number.isSafeInteger(revision) || revision < 0 || revision <= (revisions.get(documentId) ?? -1)) {

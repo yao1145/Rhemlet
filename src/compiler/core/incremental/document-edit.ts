@@ -45,6 +45,7 @@ export function relocate(node: LocalNode, edit: SourceEdit, delta: number): Loca
   const next = { ...node, range };
   if (node.children?.length) next.children = node.children.map(child => relocate(child, edit, delta));
   if (node.macroUseRange) next.macroUseRange = move(node.macroUseRange, edit.from, edit.to, delta);
+  if (node.inlineImageRange) next.inlineImageRange = move(node.inlineImageRange, edit.from, edit.to, delta);
   if (node.syntheticBoundary) next.syntheticBoundary = move(node.syntheticBoundary, edit.from, edit.to, delta);
   if (node.fallback) next.fallback = { ...node.fallback, range: move(node.fallback.range, edit.from, edit.to, delta) };
   if (node.type === 'tableRow' && !staticBlockIdentity(node)) markStaticBlock(node, {});
@@ -71,7 +72,7 @@ function sameShiftedNode(left: LocalNode, right: LocalNode, edit: SourceEdit, de
   return keys.every(key => {
     if (!Object.hasOwn(right, key)) return false;
     if (key === 'range') return true;
-    if (key === 'macroUseRange' || key === 'syntheticBoundary') {
+    if (key === 'macroUseRange' || key === 'syntheticBoundary' || key === 'inlineImageRange') {
       const range = left[key];
       return sameField(range && move(range, edit.from, edit.to, delta), right[key]);
     }

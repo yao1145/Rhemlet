@@ -71,6 +71,14 @@ export const LOCAL_DIAGNOSTIC_MESSAGES = {
     en: 'Document exceeds the {limit}-character limit.',
     zh: '文档超过 {limit} 个字符的上限。',
   },
+  'budget.inlineImage': {
+    en: 'Inline image exceeds {limit} MiB.',
+    zh: '单张内嵌图片超过 {limit} MiB。',
+  },
+  'budget.inlineTotal': {
+    en: 'Combined inline images exceed {limit} MiB.',
+    zh: '内嵌图片总大小超过 {limit} MiB。',
+  },
   'budget.syntaxNodes': {
     en: 'Syntax nodes exceed the limit of {limit}.',
     zh: '语法节点数量超过上限 {limit}。',
@@ -784,6 +792,8 @@ export const LOCAL_DIAGNOSTIC_TEMPLATE_ALIASES = {
   'local.options.invalid.limits-unknown': 'options.unknownLimit',
   'local.options.invalid.host-components': 'options.hostComponents',
   'local.budget.document': 'budget.document',
+  'local.budget.inlineImage': 'budget.inlineImage',
+  'local.budget.inlineTotal': 'budget.inlineTotal',
   'local.budget.nodes': 'budget.syntaxNodes',
   'local.budget.parse-work': 'budget.parseWork',
   'local.budget.markdown-depth': 'budget.markdownDepth',

@@ -31,7 +31,7 @@ import { footnoteLabelText, type LocalFootnoteEntry } from '../../../local/parsi
 import type { LocalHostComponentContext, LocalHostPropValue } from '../render-types';
 import { LocalReactExtensionMissingError } from '../../sdk-core';
 import { CodeBlockCore } from '../code/code-block-core';
-import { ZoomableImage } from '../image/image-view';
+import { InlineImagePreview, ZoomableImage } from '../image/image-view';
 import { DocumentMath } from '../math-view-core';
 import type { Localize } from '../../localization';
 import { ExtendedHtmlFragmentCore } from './ExtendedHtmlFragmentCore';
@@ -911,6 +911,21 @@ function renderInterpolation(env: RenderEnv, node: LocalNode, key: string): Reac
   }
 }
 
+function inlineImageSource(env: ProjectionEnv, node: LocalNode): string | null {
+  const range = node.inlineImageRange;
+  if (!range) return null;
+  const source = 'runtime' in env ? env.runtime.document.source : env.source;
+  const url = source.slice(range.start, range.end);
+  // Keep arbitrary data URLs out of the general URL policy. Only accept
+  // raster signatures on image spans published by the Markdown parser.
+  if (!/^data:image\/(?:png;base64,iVBORw0KGgo|jpeg;base64,\/9j\/|gif;base64,R0lGOD[lh]|webp;base64,UklGR)/i.test(url)) return null;
+  try {
+    return !env.urlPolicy || env.urlPolicy(url, 'image') ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 function renderNode(
   env: ProjectionEnv,
   node: LocalNode,
@@ -1176,7 +1191,9 @@ function renderNode(
     }
 
     case 'image': {
-      const accepted = safeUrl(node.url, 'image', env.urlPolicy);
+      const accepted = node.inlineImageRange
+        ? inlineImageSource(env, node)
+        : safeUrl(node.url, 'image', env.urlPolicy);
       let src = accepted;
       // The host resolver is a post-validation mapping only. A thrown error,
       // a non-string or an empty result rejects the image instead of falling
@@ -1198,8 +1215,11 @@ function renderNode(
           </span>
         );
       }
+      const ImageView = 'runtime' in env && env.inlineImageBlobs && env.mode === 'interactive'
+        && node.inlineImageRange && src === accepted && src.length >= 64 * 1024
+        ? InlineImagePreview : ZoomableImage;
       return (
-        <ZoomableImage
+        <ImageView
           key={key}
           src={src}
           alt={node.alt ?? ''}
