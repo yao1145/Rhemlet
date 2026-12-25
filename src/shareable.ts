@@ -254,6 +254,15 @@ body.reactive-md-export {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .reactive-md-export-root { max-width: 840px; margin: 0 auto; }
+.reactive-md-export-root .md-document { background-color: transparent; }
+@media screen {
+  :root:has(.reactive-md-export-root .md-document[data-color-scheme="dark"]),
+  body.reactive-md-export:has(.md-document[data-color-scheme="dark"]) {
+    color-scheme: dark;
+    background: #141517;
+    color: #f5f7fb;
+  }
+}
 @media print {
   :root, html, body.reactive-md-export { background: #fff !important; }
   body.reactive-md-export { min-height: 0; padding: 0 !important; }
