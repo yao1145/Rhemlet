@@ -8,8 +8,8 @@
 
 | 包 | 版本 | 职责 |
 | --- | --- | --- |
-| `reactive-md` | `0.12.1` | 编译器、运行时、作者服务、SDK、React 与 SSR 渲染、导出、构建适配 |
-| `reactive-md-editor` | `0.5.1` | CodeMirror 6 源码编辑器、工具栏、编辑器侧导航 |
+| `reactive-md` | `0.12.2` | 编译器、运行时、作者服务、SDK、React 与 SSR 渲染、导出、构建适配 |
+| `reactive-md-editor` | `0.5.2` | CodeMirror 6 源码编辑器、工具栏、编辑器侧导航 |
 | `reactive-md-demo` | 私有 | 站点、示例与部署，不提供对外接口 |
 
 引擎只提供 ESM 入口，Node 侧要求 Node.js 22.12 或更新版本。React 19 与 Vite 8 都是可选 peer，各自只服务一部分入口。
@@ -24,7 +24,10 @@
 | `reactive-md/compiler/session` | ESM | 否 | 否 | 有状态的逐文档编译会话，复用未变块并可销毁 |
 | `reactive-md/scan` | ESM | 否 | 否 | 只读源码分析，返回标记、绑定与 UTF-16 范围 |
 | `reactive-md/worker-pool` | ESM | 否 | 否 | 通过有界 Worker 队列编译多份文档 |
+| `reactive-md/worker-client` | ESM | 否 | 否 | 以 Worker 优先的 Standard 编译调度器，按需异步加载回退 |
 | `reactive-md/react` | ESM | 是 | 否 | React 文档渲染器与组件开发接口 |
+| `reactive-md/react/worker-render` | ESM | 是 | 否 | 面向已编译文档的 Standard 渲染器与运行时辅助，不引入源码编译器 |
+| `reactive-md/react/prepared` | ESM | 是 | 否 | 实验性浏览器 IR 预准备 Standard 视图与宿主 |
 | `reactive-md/react/code-highlights` | ESM | 否 | 否 | 可选的 Worker 代码块高亮预处理，仅供渲染器使用 |
 | `reactive-md/react/unstyled` | ESM | 是 | 否 | 同一渲染器，但不产生样式表副作用 |
 | `reactive-md/react/minimal` | ESM | 是 | 否 | 精简版 19 组件渲染器，内置 GFM、KaTeX、同步代码高亮与 JS 会话 |
@@ -98,11 +101,19 @@
 
 ### `reactive-md/worker-pool`
 
-`createLocalCompilePool()` 接收 `{ documentId, revision, source, options, sourcePhase, priority }`，每份文档的 revision 递增。超过文档长度上限的源码在入队前即以 `source-too-large` 拒绝。默认 `latest` 策略以 `superseded` 拒绝被取代的任务；同一文档的新 final 会取代较早的待处理 final，新流式快照只取代较早的流式快照并排在 final 之后。需要逐个处理 revision 时使用 `all`，并处理队列满时的 `backpressure`。文档永久关闭后调用 `release(documentId)`：取消该文档待处理的任务，并清除其 revision 链和基线，之后可复用同一 ID。协商支持 `patch-v1` 的 Worker 可复用同一文档的兼容最终稿基线；基线被回收时，池会以完整源码重试。传入 `LocalObserver` 可读取池事件，再将结果的 trace ID、文档 ID 和 revision 作为 `trace` 传给 React 视图，即可关联装载与挂载事件。
+`createLocalCompilePool()` 接收 `{ documentId, revision, source, options, sourcePhase, priority }`，每份文档的 revision 递增。超过文档正文长度上限（内嵌 Markdown Base64 图片按短引用计数）的源码在入队前即以 `source-too-large` 拒绝。默认 `latest` 策略以 `superseded` 拒绝被取代的任务；同一文档的新 final 会取代较早的待处理 final，新流式快照只取代较早的流式快照并排在 final 之后。需要逐个处理 revision 时使用 `all`，并处理队列满时的 `backpressure`。文档永久关闭后调用 `release(documentId)`：取消该文档待处理的任务，并清除其 revision 链和基线，之后可复用同一 ID。协商支持 `patch-v1` 的 Worker 可复用同一文档的兼容最终稿基线；基线被回收时，池会以完整源码重试。传入 `LocalObserver` 可读取池事件，再将结果的 trace ID、文档 ID 和 revision 作为 `trace` 传给 React 视图，即可关联装载与挂载事件。
+
+池会在完整 Worker 请求中设置 `reuseSource: true`。对超过 100,000 个 UTF-16 代码单元的文档，支持该字段的 Worker 可以返回 `sourceOmitted: true` 与空的 `document.source`，池与调度器在结果校验前用对应请求中的源码补回。未声明 `reuseSource` 的对端照常收到完整文档。
 
 基础优先级限在 `[-10, 10]`，默认值为 `0`，每排队 100 毫秒加一分。`setPriority` 更新该文档已排队的请求，正在运行的任务继续执行。
 
 滚动时可调用 `pool.hold()` 暂停派发文档编译，包括全量重试和本地 fallback。已派发的任务可以完成，池的预热和空闲回收继续运行。池仍按原有策略和容量接收、替换和取消任务。调用 `pool.resume()` 后，按现有优先级和排队时长恢复派发。两个方法都可重复调用。
+
+### `reactive-md/worker-client`
+
+以 Worker 优先的 Standard 编译客户端，不在页面启动模块图中引入编译器。值导出包括 `LocalCompileScheduler`、`compileFailureDiagnostic`、`localCompileOptionsKey`、`localWorkerOptionsKey`、`LOCAL_COMPILE_DELAY_MS` 与 `LOCAL_COMPILE_PREPARATION_DELAY_MS`，同时导出调度器选项和 Worker 协议类型。Worker 内部使用编译器 Worker 入口的 `startCompilerV3Worker`。
+
+调度器与 Worker 交换完整结果、`patch-v1` 补丁、扁平结果和可选的作者分析。Worker 无法创建、崩溃或超过 `timeoutMs`（默认 30,000 ms）时，它会按需动态导入内置 Standard 会话回退。与根入口 `LocalCompileScheduler` 不同，首次内置回退结果是异步的，可能在 `schedule()` 返回后才完成。请通过 `onResult` 与 `onPendingChange` 观察结果（用 `onModeChange` 观察 `'worker'` 到 `'fallback'` 切换）；已取消或被取代的结果不会派发。需要在首次离线访问时恢复 Worker 故障时，请预缓存回退分块；若目标是省去编译器启动开销，同一页面不要再静态导入根入口编译器。根入口 `reactive-md` 的调度器与 `compileLocal` 行为不变。见[编译器与 Worker 接入](../integration/compiler-ch.md)。
 
 ### `reactive-md`
 
@@ -132,6 +143,8 @@
 `LocalCompileOptions.sourcePhase` 把快照标记为 `streaming` 或 `final`；会话接受 `compile(source, options?, phase?)` 和 `compileShared(source, options?, phase?)`，`LocalCompileScheduler.schedule(source, options?, hint?, phase?)` 使用同一阶段，`final` 跳过防抖。显式阶段结果增加 `status`（`partial`、`valid`、`recovered`、`failed`），流式结果还可带 `transientDiagnostics`；暂态诊断不会出现在 `diagnostics` 中。Worker 的完整请求与响应在声明了阶段时回显 `sourcePhase`（请求字段或 options 对象均可）；未声明阶段的旧客户端省略该字段。`LocalCompileOutcome.sourcePhase` 报告该阶段，修订号保持单调递增，流式结果永不建立补丁基线。一次性 `compileLocal` 与编译器入口仍只做最终编译。
 
 `LocalCompileOptions.htmlIslands` 启用 Compiler V3 HTML island 生成器。取值为 `true` 或包含 `includeCodeBlocks`、`locale` 与 `staticMode` 的对象时，连续的静态 Markdown 区段会成为经清理、分块的 `htmlIsland` 节点并附带 `islandMeta`；响应式语法、组件、公式、原生 HTML 与有歧义的行内 Markdown 保留为 React 节点。`LocalReactiveDocument` 在未启用源码导航、URL 策略、图片解析、跟踪、流式编译与嵌入时，于 V3 下默认启用 island；传入 `htmlIslands: false` 可保留完整 React 节点树。V2 忽略该选项。
+
+语法确认属于 `data:image/(png|jpeg|gif|webp);base64,` 的 Markdown 位图图片目标会在 Markdown 语法解析前替换为短 `rmd-image:N` 引用。`MAX_LOCAL_DOCUMENT_LENGTH`（1,000,000 个 UTF-16 代码单元）以及语法节点、解析工作量预算作用于替换后的正文；解码后的字节数另由 `reactive-md/contracts` 中的 `MAX_INLINE_IMAGE_BYTES`（单张 16 MiB）与 `MAX_INLINE_TOTAL_BYTES`（合计 128 MiB）约束，超限报告 `local.budget` 诊断，消息键为 `local.budget.inlineImage` 或 `local.budget.inlineTotal`。图片节点不写入 `url`，而是记录指向原文的 `inlineImageRange?: SourceRange`；发布的节点与诊断范围都换算回原文 UTF-16 偏移。代码块、转义构造和普通链接按正文计数。`LocalDocumentView` 接受 `inlineImageBlobs?: boolean`，在浏览器交互预览中把长度达到 65,536 字符且校验通过的位图 data URL 在视口附近解码为 Blob 对象 URL（需要 CSP `img-src` 允许 `blob:`）；HTML 导出仍使用 data URL。见[本地模式集成](../integration/local-integration-ch.md)。
 
 宏文档可用 `captureLocalMacroState(runtime)` 保存私有控件值。有编译文档与快照时，可调用 `createLocalMacroStateFile(document, snapshot.state)`。这两种方式都生成 `reactive-md-macro-state/v1` 文件。调用 `applyLocalState(runtime, state, { macroState })` 可在同一事务中恢复普通参数与宏私有状态。恢复要求源码的 UTF-16LE SHA-256 摘要、编译配置和全部宏私有绑定匹配。
 
@@ -208,6 +221,16 @@ for (const token of analysis.tokens) console.log(token.kind, token.range);
 | 适配工具 | `useComponentView`、`useWriter`、`useDisabled`、`useResetToken`、`useSourceAttributes`、`useValidationField`、`useValidationHint`、`formatNumber`、`snapToStep` 等 `component-utils` 成员 |
 
 `LocalReactiveDocument` 还接受 `sourcePhase?: 'streaming' | 'final'` 和 `onTransientDiagnostics?: (diagnostics: Diagnostic[]) => void`。流式期间以静态模式渲染并暂缓副作用，`final` 恢复宿主交互模式。见[流式源码编译](../integration/local-integration-ch.md#流式源码编译)。渲染器属性见[本地模式集成](../integration/local-integration-ch.md)。两个组件都不接受 `className`、`style` 或子元素。
+
+### `reactive-md/react/worker-render`
+
+Standard 面向已编译 `LocalDocument`（包括 `reactive-md/worker-client` 结果）的渲染侧入口。导出 `LocalDocumentView`（以完整 Standard 视图渲染 `document`）、`createReactHost`、`createLocalRuntime`、`updateLocalRuntime`、`notifyLocalRuntime`、`planLocalStateRetention`、`applyLocalStateRetention` 以及相关的 props、运行时、状态保留和节点类型。它不导出 `LocalReactiveDocument`、源码编译、Worker 服务端或导出 API，模块依赖图也不包含这些模块。请在应用外壳导入一次 `reactive-md/styles.css`，本入口不注入样式。渲染同步进行，使用与 `reactive-md/react` 相同的 Standard 组件、公式与 HTML 视图。
+
+### `reactive-md/react/prepared`
+
+实验性的浏览器 IR 预准备 Standard 入口。导出 `prepareWorkerDocument(document, host?)`、`PreparedDocumentView`、`createPreparedWorkerHost`、`createLocalRuntime`、`updateLocalRuntime`、`notifyLocalRuntime`、`planLocalStateRetention`、`applyLocalStateRetention`，以及 `PreparedWorkerDocument` 和宿主类型。`createPreparedWorkerHost(input?)` 保持与即时加载 Standard 宿主相同的默认预设、配置和资源，同时按需加载内置组件实现。
+
+`prepareWorkerDocument` 检查编译后的 IR（含初始隐藏分支）而不是源码字符串，并同时请求所需的 math、HTML、highlight 服务与实际用到的内置组件视图。纯正文或已预热的组合同步返回；其他组合返回 Promise。未知或不透明扩展以及缺少逐组件契约的快照走保守的即时加载路径。每次收到 Worker 结果时递增令牌，只在令牌仍然匹配时发布 prepared 值，再用同一文档的运行时渲染 `<PreparedDocumentView prepared={prepared} runtime={runtime} />`。分块加载失败时保留上一版并报告或重试。使用 Vite 时从 `virtual:reactive-md/prepared-host` 导入 `host`，避免同一页面再静态导入即时加载的 Standard 宿主。原有 Standard、SSR、导出与独立运行入口不变。
 
 ### `reactive-md/react/unstyled`
 
@@ -387,7 +410,7 @@ SDK、语言核心与组件包共用的纯跨阶段类型和辅助函数。该�
 
 | 分组 | 导出 |
 | --- | --- |
-| 资源上限 | `MAX_LOCAL_DOCUMENT_LENGTH`、`DEFAULT_MAX_LOCAL_RAW_BODY_CHARS`、`MAX_LOCAL_RAW_BODY_CHARS`、`MAX_LOCAL_HOST_COMPONENTS`、绘图与数据表上限、`isLocalEmail` |
+| 资源上限 | `MAX_LOCAL_DOCUMENT_LENGTH`、`MAX_INLINE_IMAGE_BYTES`、`MAX_INLINE_TOTAL_BYTES`、`DEFAULT_MAX_LOCAL_RAW_BODY_CHARS`、`MAX_LOCAL_RAW_BODY_CHARS`、`MAX_LOCAL_HOST_COMPONENTS`、绘图与数据表上限、`isLocalEmail` |
 | 组件内核 | `KernelComponentSchema`、`NormalizedComponent`、`normalizeComponent`、`kernelStructure`、`kernelRules`、`kernelAttributeIssues`、`kernelNumericConstraints` 及相关绑定与值类型 |
 | Schema、值与名称 | `SourceRange`、`LocalValue`、`LocalValueKind`、`LocalHostBindingSchema`、`LOCAL_KERNEL_DECLARATIONS`、`localize`、`defaultLocalize`、`isLocalColor`、`LOCAL_HTML_NAMES`、`localHtmlAlign` |
 
@@ -441,7 +464,9 @@ packs 是普通预设，可为 packed React 宿主选择一个或多个。`visua
 
 传入与渲染相同的 `LocalCompileOptions`，诊断、宿主组件、资源上限与 HTML 模式才能保持一致。分析返回的范围只对生成它的那份源码有效。只需要只读分析的宿主可以从 `reactive-md/scan` 引入 `analyzeLocalSource`，不必带上这里的目录、模板和命令。
 
-`createLocalCapabilityManifest(options?)` 返回冻结、可 JSON 序列化的 `reactive-md-capabilities/v1` 能力清单，包含版本信息、配置键与装配封印、主题、字体别名、语法规则（含默认宏、字段作用域与类型化数据集）、已注册组件与内核声明、内置函数（含结构化 `parameters` 与 `returns`）、宿主函数（保留 `version` 与带类型的 `dependencies`）、诊断码以及按协议生成的严格编译示例。省略 `compileOptions.config` 时，`options.preset` 会解析对应配置；与配置冲突或传入未注册的 `options.theme` 时抛出 `TypeError`。
+`createLocalCapabilityManifest(options?)` 返回冻结、可 JSON 序列化的 `reactive-md-capabilities/v1` 能力清单，包含版本信息、配置键与装配封印、主题、字体别名、语法规则（含默认宏、字段作用域与类型化数据集）、已注册组件与内核声明、内置函数（含结构化 `parameters` 与 `returns`）、宿主函数（保留 `version` 与带类型的 `dependencies`）、诊断码以及按协议生成的严格编译示例。省略 `compileOptions.config` 时，`options.preset` 会解析对应配置；与配置冲突或传入未注册的 `options.theme` 时抛出 `TypeError`。其他选项包括 `locale`（`'en'` 或 `'zh'`）以及 `includeExamples`、`includeDiagnostics` 开关。
+
+符号导航接收 `AuthorAnalysis`（偏移量使用对应源码的 UTF-16 代码单元），返回纯数据范围：`localDefinitionAt(analysis, offset)` 返回恰有一个声明的绑定或宏 `nameRange` 的声明位置，对多声明绑定和没有源码声明位置的宿主函数返回 `undefined`；`localReferencesAt(analysis, offset, { includeDeclaration })` 返回按位置排序、去重的绑定或宏引用（或函数调用点，`isDeclaration` 为 `false`），`includeDeclaration` 默认为 `true`；`localPrepareRenameAt(analysis, offset)` 只对唯一声明的绑定返回 `{ name, range }`；`localDocumentSymbols(analysis, document?)` 汇总 `document.nodes` 中的标题（跳过代码、公式、回退、注释、raw-body 与作者脚本/样式子树）、宏、已声明绑定和被调用的宿主函数，按 `range.start` 排序。类型导出包括 `LocalSymbolKind`（`'binding' | 'macro' | 'function' | 'heading'`）、`LocalSymbolLocation`、`LocalSymbolReference` 与 `LocalDocumentSymbol`。`AuthorAnalysis.macros` 条目（`AuthorMacroDefinition`）新增可选的 `nameRange` 与 `uses` 范围，分别对应宏名属性和 `<use macro="...">` 引用。
 
 ## 导出与部署
 
@@ -490,6 +515,8 @@ Node 适配器，只读取宿主显式指定的模块，第三方代码始终是
 | `resolveLocalVite`、`LocalViteApi` | 可选 Vite peer 解析 |
 | `LocalBuildError`、`LOCAL_BUILD_PROTOCOL` | 诊断与 `reactive-md-build/v1` |
 
+`discoverLocalProjectExtensions(projectRoot, { themeDir?, pluginDir? })` 解析规范化后的项目与 `theme`/`plugin` 目录路径（默认 `theme` 和 `plugin`），返回冻结的 `LocalProjectDiscovery`，包含发现的文件、插件、主题和资源。`buildLocalProjectHost(options)` 在 Vite dev server 生命周期之外为受信任项目构建宿主。目录模式选项接收 `projectRoot`、可选的 `themeDir`/`pluginDir`、`defaultPreset`（`true`、`false` 或 `'minimal'`）与 `fonts`；手动模式接收 `projectRoot` 和 `extensions`（与 `themeDir`、`pluginDir`、`defaultPreset`、`fonts` 互斥）。入口和目录路径必须是 `projectRoot` 内的相对路径。临时 Node ESM 宿主文件写入 `cacheDir` 或 `os.tmpdir()` 下新建的 `rmd-project-host-` 目录，并在返回前删除，绝不写入 `projectRoot`。返回值包含 `mode`（`'directories'` 或 `'manual'`）、`projectRoot`、导入得到的 `host`、可选的 `discovery`、排序后的 `watchFiles`，以及可选的 `webviewBundle`（IIFE 全局 `ReactiveMDProjectHost`，从 `globalThis.__RMD_WEBVIEW_MODULES__` 读取外部依赖）、`standaloneBundle` 和 `standaloneDiagnostics`（收集 `local.extension.export-capability` 失败而不是抛错）。Node 宿主中的 `reactive-md` 与 `react`/`react-dom` 导入保持外部化，通过项目的 `createRequire` 与 `reactive-md` 包 `exports` 解析；当 `import.meta.url` 不是 `file:` URL 时也能在 CJS 安全的前提下解析锚点。可传入 `vite`（`LocalViteSource`）或 `resolveExternal(specifier)`（把裸说明符映射为文件路径或 `file:` URL）自定义解析。
+
 ### `reactive-md/vite` 与 `reactive-md/vite/client`
 
 `reactiveMd(options)` 注册一个 Vite 插件。
@@ -504,7 +531,9 @@ Node 适配器，只读取宿主显式指定的模块，第三方代码始终是
 
 目录选项与手动选项互斥。`loadLocalDirectoryHost` 让宿主在插件生命周期之外拿到同一份发现结果。
 
-`reactive-md/vite/client` 声明四个虚拟模块：`virtual:reactive-md/host`、`virtual:reactive-md/bundle`、`virtual:reactive-md-minimal-host`、`virtual:reactive-md-minimal-bundle`。host 模块导出 `host`、`config`、`reactConfig`、`resources`、`css`、`notices`、`discovery`，手动模式下还有 `extensions`。bundle 模块默认导出 `LocalStandaloneBuild` 或 `{ error, diagnostics }`。
+`reactive-md/vite/client` 声明五个虚拟模块：`virtual:reactive-md/host`、`virtual:reactive-md/prepared-host`、`virtual:reactive-md/bundle`、`virtual:reactive-md-minimal-host` 与 `virtual:reactive-md-minimal-bundle`。host 模块导出 `host`、`config`、`reactConfig`、`resources`、`css`、`notices`、`discovery` 和 `extensions`（`discovery` 与 `extensions` 的取值随模式而定）。bundle 模块默认导出 `LocalStandaloneBuild` 或 `{ error, diagnostics }`。插件还会解析内部注册虚拟模块，并在受监听文件变化时使 host、prepared-host 和 bundle 模块失效。
+
+`virtual:reactive-md/prepared-host` 导出的名称与 `virtual:reactive-md/host` 相同。非 minimal 目录模式下，其 `host` 由 `reactive-md/react/prepared` 的 `createPreparedWorkerHost` 创建；手动模式下它重导出 `virtual:reactive-md/host`；minimal 目录模式使用 `reactive-md/react/minimal`。SSR、导出和离线 standalone 构建永不选用 prepared host。非 minimal 目录模式下，`virtual:reactive-md/host` 从 `reactive-md/react/worker-render` 导入 `createReactHost`，让普通页面宿主避开源码编译器。例外是已存在的 `resolve.alias` 条目为精确字符串 `find: 'reactive-md/react'`（或匹配 `reactive-md/react` 但不匹配 `reactive-md/react/worker-render` 的正则），且没有被针对 `reactive-md/react/worker-render` 的独立别名覆盖：此时保持从 `reactive-md/react` 导入，使项目本地的 React facade 源码别名留在同一个 SDK 上。包级别名和没有该 facade 别名的普通安装仍使用 `reactive-md/react/worker-render`。
 
 ### `reactive-md/pdf`
 
@@ -640,8 +669,9 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 
 | 常量 | 值 | 作用范围 |
 | --- | --- | --- |
-| 包版本 | `0.12.1` | 引擎发布 |
+| 包版本 | `0.12.2` | 引擎发布 |
 | SDK 契约 | `0.7.0`（`LOCAL_SDK_VERSION`） | 组件、预设与配置清单 |
+| 能力清单 | `reactive-md-capabilities/v1`（`LOCAL_CAPABILITY_MANIFEST_FORMAT`） | 能力清单 JSON |
 | 语法修订 | `local-draft-4`（`LOCAL_SYNTAX_VERSION`） | 文档源码 |
 | 状态文件 | `reactive-md-state/v1`（`LOCAL_STATE_FORMAT`） | 导出的参数 |
 | 宏状态 | `reactive-md-macro-state/v1`（`LOCAL_MACRO_STATE_FORMAT`） | 对应确切源码和编译配置的私有控件值 |
@@ -654,7 +684,7 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 | 诊断报告 | `reactive-md-diagnostic/v1` | 诊断报告的格式版本 |
 | 组件协议 | `reactive-md-component/v1`、`component-protocol-3` | 组件贡献 |
 | 主题协议 | `reactive-md-theme-1` | 文档主题 |
-| 编辑器包 | `0.5.1` | 编辑器发布，peer `reactive-md: ^0.12.1` |
+| 编辑器包 | `0.5.2` | 编辑器发布，peer `reactive-md: ^0.12.2` |
 
 每个常量独立演进：一次包发布可以引入新的 HTML 信封而不动语法修订，新的主题协议也不会改变 SDK 契约。
 

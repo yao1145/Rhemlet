@@ -13,13 +13,13 @@
 | [development/](development/) | 维护者使用的架构、性能与发布校验文档 |
 | [releases/](releases/) | 各版本发布记录 |
 
-0.12.1 为静态 Markdown 区段新增 Compiler V3 HTML islands，延迟代码与公式高亮，拆分 core、math 与 visuals 样式表，并改进渐进渲染与 Worker 传输。变更见 [0.12.1 发布说明](releases/release-0.12.1-ch.md)，上一版本见 [0.12.0 发布说明](releases/release-0.12.0-ch.md)。
+0.12.2 新增能力清单与 capabilities CLI、支持项目配置的 lint、符号导航、Worker 优先与 IR 预准备 Standard 浏览器入口、PDF 支持检测与打印版式一致性，并将内嵌 Base64 图片拆分为独立预算。变更见 [0.12.2 发布说明](releases/release-0.12.2-ch.md)，上一版本见 [0.12.1 发布说明](releases/release-0.12.1-ch.md)。
 
 ## 从这里开始
 
 - **编写文档**：先读[入门指南](guides/local-guide-ch.md)，再查语法参考；可运行的示例见 [examples/local](../examples/local/README-ch.md)。
 - **接入项目**：先查[公开接口参考](reference/public-api-ch.md)确认入口，再读[本地模式集成](integration/local-integration-ch.md)；独立项目示例见 [examples/integration](../examples/integration/README-ch.md)。
-- 升级前请参阅[兼容性](compatibility/compatibility-ch.md)和目标版本的发布记录。主文档适用于 0.12.1。
+- 升级前请参阅[兼容性](compatibility/compatibility-ch.md)和目标版本的发布记录。主文档适用于 0.12.2。
 
 ## 入门
 
@@ -93,6 +93,7 @@
 
 | 版本 | 中文 |
 | --- | --- |
+| 0.12.2 | [中文](releases/release-0.12.2-ch.md) |
 | 0.12.1 | [中文](releases/release-0.12.1-ch.md) |
 | 0.12.0 | [中文](releases/release-0.12.0-ch.md) |
 | 0.11.3 | [中文](releases/release-0.11.3-ch.md) |

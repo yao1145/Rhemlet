@@ -8,8 +8,8 @@ Three packages exist. Each has its own version and release workflow.
 
 | Package | Version | Responsibility |
 | --- | --- | --- |
-| `reactive-md` | `0.12.1` | Compiler, runtime, authoring services, SDK, React and SSR rendering, export, build adapters |
-| `reactive-md-editor` | `0.5.1` | CodeMirror 6 source editor, toolbar, editor-side navigation |
+| `reactive-md` | `0.12.2` | Compiler, runtime, authoring services, SDK, React and SSR rendering, export, build adapters |
+| `reactive-md-editor` | `0.5.2` | CodeMirror 6 source editor, toolbar, editor-side navigation |
 | `reactive-md-demo` | private | Website, examples and deployment. No public API |
 
 The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. React 19 and Vite 8 are optional peers, each used by a subset of the entries.
@@ -24,7 +24,10 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/compiler/session` | ESM | No | No | Stateful per-document compile session with block reuse and disposal |
 | `reactive-md/scan` | ESM | No | No | Read-only source analysis returning tokens, bindings and UTF-16 ranges |
 | `reactive-md/worker-pool` | ESM | No | No | Compile multiple documents with a bounded Worker queue |
+| `reactive-md/worker-client` | ESM | No | No | Worker-first Standard compile scheduler with on-demand asynchronous fallback |
 | `reactive-md/react` | ESM | Yes | No | React document renderer and component development API |
+| `reactive-md/react/worker-render` | ESM | Yes | No | Standard renderer and runtime helpers for already compiled documents, without the source compiler |
+| `reactive-md/react/prepared` | ESM | Yes | No | Experimental browser IR-prepared Standard views and prepared host |
 | `reactive-md/react/code-highlights` | ESM | No | No | Optional, renderer-only Worker hints for fenced code |
 | `reactive-md/react/unstyled` | ESM | Yes | No | The same renderer without the stylesheet side effect |
 | `reactive-md/react/minimal` | ESM | Yes | No | Streamlined 19-component renderer with GFM, KaTeX, code highlighting, and JS sessions |
@@ -98,11 +101,19 @@ Enable `allowExternalSlots` for `<external slot="references" />`. The host can s
 
 ### `reactive-md/worker-pool`
 
-`createLocalCompilePool()` accepts `{ documentId, revision, source, options, sourcePhase, priority }`. Revisions increase per document. A source beyond the document length limit is rejected as `source-too-large` before it enters the queue. The default `latest` policy rejects replaced tasks with `LocalCompilePoolTaskError.kind === 'superseded'`. A newer final supersedes an older pending final for the same document; a newer streaming snapshot only supersedes older streaming snapshots and queues behind a final. Use `all` for ordered delivery and handle `backpressure` when its queue fills. Call `release(documentId)` when a document is permanently closed; it cancels that document's pending tasks and forgets its revision chain and baselines so the ID can be reused. A Worker that negotiates `patch-v1` can reuse a compatible final baseline for the same document. The pool retries with full source if the Worker no longer holds the baseline. Pass a `LocalObserver` to read pool events, then forward an outcome's trace ID, document ID and revision as `trace` on the React view to correlate loading and mount events.
+`createLocalCompilePool()` accepts `{ documentId, revision, source, options, sourcePhase, priority }`. Revisions increase per document. A source beyond the document body length limit (counting inline Markdown Base64 images as short references) is rejected as `source-too-large` before it enters the queue. The default `latest` policy rejects replaced tasks with `LocalCompilePoolTaskError.kind === 'superseded'`. A newer final supersedes an older pending final for the same document; a newer streaming snapshot only supersedes older streaming snapshots and queues behind a final. Use `all` for ordered delivery and handle `backpressure` when its queue fills. Call `release(documentId)` when a document is permanently closed; it cancels that document's pending tasks and forgets its revision chain and baselines so the ID can be reused. A Worker that negotiates `patch-v1` can reuse a compatible final baseline for the same document. The pool retries with full source if the Worker no longer holds the baseline. Pass a `LocalObserver` to read pool events, then forward an outcome's trace ID, document ID and revision as `trace` on the React view to correlate loading and mount events.
+
+The pool sets `reuseSource: true` on full Worker requests. For documents longer than 100,000 UTF-16 code units, a supporting Worker can answer with `sourceOmitted: true` and an empty `document.source`; the pool and scheduler restore the source from the matching request before validation. Peers that omit `reuseSource` receive complete documents as before.
 
 Base priority is clamped to `[-10, 10]` and defaults to `0`. Each 100 ms of queue time adds one point. `setPriority` updates the document's queued requests and leaves in-flight work running.
 
 Call `pool.hold()` while scrolling to pause dispatch of document compiles, including full retries and local fallback. Already dispatched work may finish, and pool warmup and idle recycling continue. The pool still accepts, supersedes and cancels queued requests under the normal policy and capacity. `pool.resume()` resumes dispatch with the existing priorities and queue age. Both calls are idempotent.
+
+### `reactive-md/worker-client`
+
+Worker-first Standard compile client that keeps the compiler out of the page's startup module graph. Value exports are `LocalCompileScheduler`, `compileFailureDiagnostic`, `localCompileOptionsKey`, `localWorkerOptionsKey`, `LOCAL_COMPILE_DELAY_MS` and `LOCAL_COMPILE_PREPARATION_DELAY_MS`; scheduler option and Worker protocol types are also exported. Use `startCompilerV3Worker` from the compiler Worker entry inside the Worker.
+
+The scheduler exchanges complete results, `patch-v1` patches, flat results and optional author analysis with the Worker. If the Worker cannot be created, crashes or times out (`timeoutMs`, default 30,000 ms), it dynamically imports a built-in Standard session fallback. Unlike the root `LocalCompileScheduler`, the first built-in fallback result is asynchronous and can arrive after `schedule()` returns. Observe `onResult` and `onPendingChange` (and `onModeChange` for `'worker'` to `'fallback'` transitions); cancelled or superseded results are never delivered. Precache the fallback chunks when first-visit offline recovery must work, and avoid statically importing the root compiler on the same page when the goal is to skip its startup cost. The root `reactive-md` scheduler and `compileLocal` keep their existing behavior. See [compiler and Worker integration](../integration/compiler-en.md).
 
 ### `reactive-md`
 
@@ -132,6 +143,8 @@ Use this entry when a host compiles, runs and persists documents in memory. `com
 `LocalCompileOptions.sourcePhase` marks a snapshot as `streaming` or `final`; sessions accept `compile(source, options?, phase?)` and `compileShared(source, options?, phase?)`, and `LocalCompileScheduler.schedule(source, options?, hint?, phase?)` takes the same phase, with `final` bypassing the debounce. Explicit phases add `status` (`partial`, `valid`, `recovered`, `failed`), and streaming results may add `transientDiagnostics`; transient diagnostics never appear in `diagnostics`. Worker full requests and responses echo `sourcePhase` when a phase was declared (on the request or the options object); phase-less legacy jobs omit it. `LocalCompileOutcome.sourcePhase` reports it, revisions stay monotonic, and streaming results never become patch baselines. One-shot `compileLocal` and the compiler entries remain final-only.
 
 `LocalCompileOptions.htmlIslands` enables the Compiler V3 HTML island emitter. The value `true` or an options object with `includeCodeBlocks`, `locale` and `staticMode` turns contiguous static Markdown runs into sanitized, chunked `htmlIsland` nodes with `islandMeta`; reactive syntax, components, math, raw HTML and ambiguous inline Markdown remain React nodes. `LocalReactiveDocument` enables islands by default under V3 when source navigation, URL policy, image resolution, tracing, streaming and embedding are not active; pass `htmlIslands: false` to keep the full React node tree. V2 ignores the option.
+
+Confirmed Markdown raster image destinations using `data:image/(png|jpeg|gif|webp);base64,` are substituted with short `rmd-image:N` references before Markdown syntax parsing. `MAX_LOCAL_DOCUMENT_LENGTH` (1,000,000 UTF-16 code units) and syntax-node/parse-work budgets apply to that substituted body, while decoded bytes are bounded separately by `MAX_INLINE_IMAGE_BYTES` (16 MiB per image) and `MAX_INLINE_TOTAL_BYTES` (128 MiB total) from `reactive-md/contracts`; limit errors report `local.budget` with message keys `local.budget.inlineImage` or `local.budget.inlineTotal`. Image nodes omit `url` and carry `inlineImageRange?: SourceRange` into the original source; all published node and diagnostic ranges refer to original UTF-16 offsets. Code blocks, escaped constructs and ordinary links count as body text. `LocalDocumentView` accepts `inlineImageBlobs?: boolean` to decode accepted inline data URLs of at least 65,536 characters into Blob object URLs near the viewport in interactive browser previews (requires `blob:` in CSP `img-src`); HTML export keeps data URLs. See [local mode integration](../integration/local-integration-en.md).
 
 Use `captureLocalMacroState(runtime)` to save a macro document's private controls, or pass a compiled document and snapshot to `createLocalMacroStateFile(document, snapshot.state)`. Both produce a `reactive-md-macro-state/v1` file. Call `applyLocalState(runtime, state, { macroState })` to restore public parameters and private controls in one transaction. Restoration requires the exact UTF-16LE source digest, compilation configuration, and complete private binding set.
 
@@ -208,6 +221,16 @@ The entry returns data only: completion, rename, formatting, insertion templates
 | Adapter utilities | `useComponentView`, `useWriter`, `useDisabled`, `useResetToken`, `useSourceAttributes`, `useValidationField`, `useValidationHint`, `formatNumber`, `snapToStep` and the other `component-utils` helpers |
 
 `LocalReactiveDocument` also accepts `sourcePhase?: 'streaming' | 'final'` and `onTransientDiagnostics?: (diagnostics: Diagnostic[]) => void`. While streaming it renders in static mode and defers side effects; `final` restores the host's interaction mode. See [Streaming source compilation](../integration/local-integration-en.md#streaming-source-compilation). Renderer props are described in [Local mode integration](../integration/local-integration-en.md). Neither component accepts `className`, `style` or children.
+
+### `reactive-md/react/worker-render`
+
+Presentation side of Standard for an already compiled `LocalDocument`, including results from `reactive-md/worker-client`. Exports `LocalDocumentView` (rendering `document` with the full Standard views), `createReactHost`, `createLocalRuntime`, `updateLocalRuntime`, `notifyLocalRuntime`, `planLocalStateRetention`, `applyLocalStateRetention`, and the related props, runtime, state-retention and node types. It does not export `LocalReactiveDocument`, source compilation, Worker server or export APIs, and its module graph excludes them. Import `reactive-md/styles.css` once in the application shell; this entry injects no CSS. Rendering is synchronous and uses the same Standard components, math and HTML views as `reactive-md/react`.
+
+### `reactive-md/react/prepared`
+
+Experimental browser-only IR-prepared Standard entry. Exports `prepareWorkerDocument(document, host?)`, `PreparedDocumentView`, `createPreparedWorkerHost`, `createLocalRuntime`, `updateLocalRuntime`, `notifyLocalRuntime`, `planLocalStateRetention` and `applyLocalStateRetention`, plus `PreparedWorkerDocument` and host types. `createPreparedWorkerHost(input?)` keeps the default preset, config and resources of the eager Standard host while loading stock component implementations on demand.
+
+`prepareWorkerDocument` inspects compiled IR (including initially hidden branches), not source strings, and requests required math, HTML and highlight services together with the stock component views actually used. Plain prose or already warmed combinations return synchronously; other combinations return a promise. Unknown or opaque extensions and snapshots lacking per-component contracts take the conservative eager path. Store a monotonically increasing token per Worker result and publish the prepared value only while its token is still current, then render `<PreparedDocumentView prepared={prepared} runtime={runtime} />` with a runtime for the same document. Keep the previous document and report or retry on chunk load failure. With Vite, import `host` from `virtual:reactive-md/prepared-host` so the page does not also statically import the eager Standard host. Eager Standard, SSR, export and standalone entries are unchanged.
 
 ### `reactive-md/react/unstyled`
 
@@ -387,7 +410,7 @@ The pure cross-stage types and helpers shared by the SDK, the language core and 
 
 | Group | Exports |
 | --- | --- |
-| Limits | `MAX_LOCAL_DOCUMENT_LENGTH`, `DEFAULT_MAX_LOCAL_RAW_BODY_CHARS`, `MAX_LOCAL_RAW_BODY_CHARS`, `MAX_LOCAL_HOST_COMPONENTS`, plot and data-table limits, `isLocalEmail` |
+| Limits | `MAX_LOCAL_DOCUMENT_LENGTH`, `MAX_INLINE_IMAGE_BYTES`, `MAX_INLINE_TOTAL_BYTES`, `DEFAULT_MAX_LOCAL_RAW_BODY_CHARS`, `MAX_LOCAL_RAW_BODY_CHARS`, `MAX_LOCAL_HOST_COMPONENTS`, plot and data-table limits, `isLocalEmail` |
 | Component kernel | `KernelComponentSchema`, `NormalizedComponent`, `normalizeComponent`, `kernelStructure`, `kernelRules`, `kernelAttributeIssues`, `kernelNumericConstraints` and the related binding and value types |
 | Schema, values and names | `SourceRange`, `LocalValue`, `LocalValueKind`, `LocalHostBindingSchema`, `LOCAL_KERNEL_DECLARATIONS`, `localize`, `defaultLocalize`, `isLocalColor`, `LOCAL_HTML_NAMES`, `localHtmlAlign` |
 
@@ -441,7 +464,9 @@ DOM-free and React-free, so it runs in a Worker or a server process.
 
 Pass the same `LocalCompileOptions` used for rendering, so diagnostics, host components, limits and HTML mode stay consistent. Analysis ranges refer to the source version that produced them. A host that only needs read-only analysis can import `analyzeLocalSource` from `reactive-md/scan` and skip the catalog, templates and commands above.
 
-`createLocalCapabilityManifest(options?)` returns a frozen, JSON-serializable `reactive-md-capabilities/v1` manifest describing the active versions, config keys and seal, themes, font aliases, syntax rules (including default macros, field scope and typed datasets), registered components and kernel declarations, built-in functions (with structured `parameters` and `returns`), host functions (preserving `version` and typed `dependencies`), diagnostic codes, and protocol-aware compiled examples. `options.preset` resolves the corresponding config when `compileOptions.config` is omitted and throws `TypeError` on conflicting configs or unregistered `options.theme` values.
+`createLocalCapabilityManifest(options?)` returns a frozen, JSON-serializable `reactive-md-capabilities/v1` manifest describing the active versions, config keys and seal, themes, font aliases, syntax rules (including default macros, field scope and typed datasets), registered components and kernel declarations, built-in functions (with structured `parameters` and `returns`), host functions (preserving `version` and typed `dependencies`), diagnostic codes, and protocol-aware compiled examples. `options.preset` resolves the corresponding config when `compileOptions.config` is omitted and throws `TypeError` on conflicting configs or unregistered `options.theme` values. Options also include `locale` (`'en'` or `'zh'`) and `includeExamples` and `includeDiagnostics` flags.
+
+Symbol navigation takes an `AuthorAnalysis` (and offsets in UTF-16 code units for that source) and returns plain ranges: `localDefinitionAt(analysis, offset)` returns the declaration of a binding with exactly one declaration or a macro's `nameRange`, returning `undefined` for multi-declaration bindings and host functions without source declarations; `localReferencesAt(analysis, offset, { includeDeclaration })` returns sorted, deduplicated binding or macro references (or function call sites, with `isDeclaration: false`) with `includeDeclaration` defaulting to `true`; `localPrepareRenameAt(analysis, offset)` returns `{ name, range }` only for uniquely declared bindings; `localDocumentSymbols(analysis, document?)` lists headings from `document.nodes` (skipping code, math, fallback, comment, raw-body and author script/style subtrees), macros, declared bindings and called host functions sorted by `range.start`. Types are `LocalSymbolKind` (`'binding' | 'macro' | 'function' | 'heading'`), `LocalSymbolLocation`, `LocalSymbolReference` and `LocalDocumentSymbol`. `AuthorAnalysis.macros` entries (`AuthorMacroDefinition`) now also carry optional `nameRange` and `uses` ranges for the macro name attribute and `<use macro="...">` references.
 
 ## Export and deployment
 
@@ -490,6 +515,8 @@ Node adapter that reads only modules the host names explicitly, so third-party c
 | `resolveLocalVite`, `LocalViteApi` | Optional Vite peer resolution |
 | `LocalBuildError`, `LOCAL_BUILD_PROTOCOL` | Diagnostics and `reactive-md-build/v1` |
 
+`discoverLocalProjectExtensions(projectRoot, { themeDir?, pluginDir? })` resolves canonical project and `theme`/`plugin` directory paths (defaults `theme` and `plugin`) and returns a frozen `LocalProjectDiscovery` with discovered files, plugins, themes and assets. `buildLocalProjectHost(options)` builds a trusted project host outside the Vite dev-server lifecycle. Directory options take `projectRoot`, optional `themeDir`/`pluginDir`, `defaultPreset` (`true`, `false` or `'minimal'`), and `fonts`; manual options take `projectRoot` and `extensions` (mutually exclusive with `themeDir`, `pluginDir`, `defaultPreset` and `fonts`). Entry and directory paths must be relative paths inside `projectRoot`. Temporary Node ESM host files are written to a fresh `rmd-project-host-` directory under `cacheDir` or `os.tmpdir()` and deleted before returning; nothing is written into `projectRoot`. The result contains `mode` (`'directories'` or `'manual'`), `projectRoot`, the imported `host`, optional `discovery`, sorted `watchFiles`, and optional `webviewBundle` (IIFE global `ReactiveMDProjectHost` reading externals from `globalThis.__RMD_WEBVIEW_MODULES__`), `standaloneBundle` and `standaloneDiagnostics` (which collects `local.extension.export-capability` failures instead of throwing). `reactive-md` and `react`/`react-dom` imports in the Node host are externalized and resolved through the project's `createRequire` and `reactive-md` package exports, with CJS-safe anchors when `import.meta.url` is not a `file:` URL. Pass `vite` (`LocalViteSource`) or `resolveExternal(specifier)` (mapping bare specifiers to file paths or `file:` URLs) to customize resolution.
+
 ### `reactive-md/vite` and `reactive-md/vite/client`
 
 `reactiveMd(options)` registers one Vite plugin.
@@ -504,7 +531,9 @@ Node adapter that reads only modules the host names explicitly, so third-party c
 
 Directory and manual options are mutually exclusive. `loadLocalDirectoryHost` exposes the discovery result to hosts that want it outside the plugin lifecycle.
 
-`reactive-md/vite/client` declares four virtual modules: `virtual:reactive-md/host`, `virtual:reactive-md/bundle`, `virtual:reactive-md-minimal-host` and `virtual:reactive-md-minimal-bundle`. The host module exports `host`, `config`, `reactConfig`, `resources`, `css`, `notices`, `discovery`, and in manual mode `extensions`. The bundle module default-exports `LocalStandaloneBuild` or `{ error, diagnostics }`.
+`reactive-md/vite/client` declares five virtual modules: `virtual:reactive-md/host`, `virtual:reactive-md/prepared-host`, `virtual:reactive-md/bundle`, `virtual:reactive-md-minimal-host` and `virtual:reactive-md-minimal-bundle`. The host module exports `host`, `config`, `reactConfig`, `resources`, `css`, `notices`, `discovery` and `extensions` (`discovery` and `extensions` are populated according to mode). The bundle module default-exports `LocalStandaloneBuild` or `{ error, diagnostics }`. The plugin also resolves its internal registration virtual modules and invalidates host, prepared-host and bundle modules on watched file changes.
+
+`virtual:reactive-md/prepared-host` exports the same names as `virtual:reactive-md/host`. In non-minimal directory mode its `host` is built with `createPreparedWorkerHost` from `reactive-md/react/prepared`; in manual mode it re-exports `virtual:reactive-md/host`, and minimal directory mode uses `reactive-md/react/minimal`. SSR, export and offline standalone builds never select the prepared host. In non-minimal directory mode `virtual:reactive-md/host` imports `createReactHost` from `reactive-md/react/worker-render` so ordinary page hosts avoid the source compiler. The exception is an existing `resolve.alias` entry with exact string `find: 'reactive-md/react'` (or a RegExp matching `reactive-md/react` but not `reactive-md/react/worker-render`) that is not overridden by a separate alias for `reactive-md/react/worker-render`: that configuration keeps importing from `reactive-md/react` so project-local React facade source aliases stay on one SDK. Package-wide aliases and ordinary installs without that facade alias use `reactive-md/react/worker-render`.
 
 ### `reactive-md/pdf`
 
@@ -638,8 +667,9 @@ The DOM-free toolbar commands, re-exported from `reactive-md/authoring`, with th
 
 | Constant | Value | Scope |
 | --- | --- | --- |
-| Package version | `0.12.1` | Engine releases |
+| Package version | `0.12.2` | Engine releases |
 | SDK contract | `0.7.0` (`LOCAL_SDK_VERSION`) | Component, preset and configuration manifests |
+| Capability manifest | `reactive-md-capabilities/v1` (`LOCAL_CAPABILITY_MANIFEST_FORMAT`) | Capability manifest JSON |
 | Syntax revision | `local-draft-4` (`LOCAL_SYNTAX_VERSION`) | Document source |
 | State file | `reactive-md-state/v1` (`LOCAL_STATE_FORMAT`) | Exported parameters |
 | Macro state | `reactive-md-macro-state/v1` (`LOCAL_MACRO_STATE_FORMAT`) | Private controls for the exact source and compilation configuration |
@@ -652,7 +682,7 @@ The DOM-free toolbar commands, re-exported from `reactive-md/authoring`, with th
 | Diagnostic report | `reactive-md-diagnostic/v1` | Diagnostic report format version |
 | Component protocol | `reactive-md-component/v1`, `component-protocol-3` | Component contribution |
 | Theme protocol | `reactive-md-theme-1` | Document themes |
-| Editor package | `0.5.1` | Editor releases, peer `reactive-md: ^0.12.1` |
+| Editor package | `0.5.2` | Editor releases, peer `reactive-md: ^0.12.2` |
 
 Each constant is versioned independently: a package release can ship a new HTML envelope without moving the syntax revision, and a new theme protocol does not change the SDK contract.
 

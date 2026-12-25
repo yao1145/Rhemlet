@@ -2,9 +2,9 @@
 
 **English** · [中文](compatibility-ch.md)
 
-Reactive MD is currently a 0.x preview. This page covers package versions, syntax versions, what can be persisted, the diagnostics contract and the current platform scope. See [Source revisions and migration](source-versioning-en.md) for explicit revision declarations, the migration API and `reactive-md migrate`, [Local mode integration](../integration/local-integration-en.md) for the public API and style integration, the [0.12.1 release notes](../releases/release-0.12.1-en.md) for the latest published release, the [0.12.0 release notes](../releases/release-0.12.0-en.md), the [0.11.3 release notes](../releases/release-0.11.3-en.md), the [0.11.2 release notes](../releases/release-0.11.2-en.md) and the [0.11.0 release notes](../releases/release-0.11.0-en.md) for the 0.11 series, the [0.10.0 release notes](../releases/release-0.10.0-en.md), the [0.9.3 release notes](../releases/release-0.9.3-en.md), the [0.9.2 release notes](../releases/release-0.9.2-en.md), the [0.9.1 release notes](../releases/release-0.9.1-en.md), the [0.9.0 release notes](../releases/release-0.9.0-en.md), and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for that minor series.
+Reactive MD is currently a 0.x preview. This page covers package versions, syntax versions, what can be persisted, the diagnostics contract and the current platform scope. See [Source revisions and migration](source-versioning-en.md) for explicit revision declarations, the migration API and `reactive-md migrate`, [Local mode integration](../integration/local-integration-en.md) for the public API and style integration, the [0.12.2 release notes](../releases/release-0.12.2-en.md) for the latest published release, the [0.12.1 release notes](../releases/release-0.12.1-en.md), the [0.12.0 release notes](../releases/release-0.12.0-en.md), the [0.11.3 release notes](../releases/release-0.11.3-en.md), the [0.11.2 release notes](../releases/release-0.11.2-en.md) and the [0.11.0 release notes](../releases/release-0.11.0-en.md) for the 0.11 series, the [0.10.0 release notes](../releases/release-0.10.0-en.md), the [0.9.3 release notes](../releases/release-0.9.3-en.md), the [0.9.2 release notes](../releases/release-0.9.2-en.md), the [0.9.1 release notes](../releases/release-0.9.1-en.md), the [0.9.0 release notes](../releases/release-0.9.0-en.md), and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for that minor series.
 
-0.12.1 is a patch for 0.12.0. The syntax revision, SDK contract and component and theme protocols are unchanged. It adds Compiler V3 HTML islands, deferred code and math highlighting, split core, math and visuals stylesheets, and progressive rendering and Worker transport updates. Update the page, Worker assets and any precompiled documents together when changing engine versions.
+0.12.2 is a patch for 0.12.1. The syntax revision, SDK contract and component and theme protocols are unchanged. It adds capability manifests and CLI support, symbol navigation, Worker-first and IR-prepared Standard browser entries, PDF support detection and print fidelity, and separate inline Base64 image budgets. Update the page, Worker assets and any precompiled documents together when changing engine versions.
 
 ## Version mapping
 
@@ -12,10 +12,10 @@ The manifest install command applies after publication.
 
 | Item | Current value | Notes |
 | --- | --- | --- |
-| Package version | `0.12.1` | Stable release, latest channel |
-| Distribution tags | `latest`: `0.12.1` | `next` is maintained independently; query npm when selecting that channel |
-| SDK contract | `0.7.0` | `LOCAL_SDK_VERSION`; independent of the package version and unchanged in `0.12.1` |
-| Syntax version | `local-draft-4` | `LOCAL_SYNTAX_VERSION`; this revision is the only one accepted. `0.10.0` introduced it and `0.12.1` keeps it; `0.9.3` remains `local-draft-3` |
+| Package version | `0.12.2` | Stable release, latest channel |
+| Distribution tags | `latest`: `0.12.2` | `next` is maintained independently; query npm when selecting that channel |
+| SDK contract | `0.7.0` | `LOCAL_SDK_VERSION`; independent of the package version and unchanged in `0.12.2` |
+| Syntax version | `local-draft-4` | `LOCAL_SYNTAX_VERSION`; this revision is the only one accepted. `0.10.0` introduced it and `0.12.2` keeps it; `0.9.3` remains `local-draft-3` |
 | Source revision directive | Optional `<!-- reactive-md: local-draft-4 -->` | One line in the document prologue; unversioned source keeps current-revision behavior |
 | Component protocol | `component-protocol-3` | Contribution and acceptance contract, see [Component protocol](../reference/component-protocol-en.md); not a runtime version selection parameter |
 | Theme protocol | `reactive-md-theme-1` | Document themes and host CSS integration |
@@ -23,7 +23,7 @@ The manifest install command applies after publication.
 | Unstyled React entry | `reactive-md/react/unstyled` | React renderer without a stylesheet dependency |
 | Core entry | `reactive-md` | Compilation, expressions and runtime, without loading React |
 | React entry | `reactive-md/react` | `LocalReactiveDocument`, `LocalDocumentView` |
-| Editor entry | `reactive-md-editor` | `ReactiveMarkdownEditor` and its types in the separate `0.5.1` package (engine peer `^0.12.1`); requires React 19. Engine 0.8 and later no longer export `reactive-md/editor` |
+| Editor entry | `reactive-md-editor` | `ReactiveMarkdownEditor` and its types in the separate `0.5.2` package (engine peer `^0.12.2`); requires React 19. Engine 0.8 and later no longer export `reactive-md/editor` |
 | Renderer style entry | `reactive-md/styles.css` | Document and component styles, explicitly imported by the host |
 | Screen style entry | `reactive-md/screen.css` | Alias of `reactive-md/styles.css` |
 | Print style entry | `reactive-md/print.css` | Optional document print layout and page margins |
@@ -34,6 +34,7 @@ The manifest records the engine source version in `engine.checkoutVersion` when 
 
 | Editor | Engine peer | Paired engine |
 | --- | --- | --- |
+| `0.5.2` | `^0.12.2` | `0.12.2` |
 | `0.5.1` | `^0.12.1` | `0.12.1` |
 | `0.5.0` | `^0.12.0` | `0.12.0` |
 | `0.4.2` | `^0.11.3` | `0.11.3` |
@@ -155,4 +156,4 @@ Node-side consumption means importing `reactive-md` in Node and calling `compile
 See the [syntax specification](../reference/local-interaction-syntax-en.md) for the language scope, and the [security policy](../../SECURITY.md) for the security boundary and host responsibilities.
 
 
-See the [syntax specification](../reference/local-interaction-syntax-en.md) for new tags, colors and slot state, and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for the upgrade checklist. `0.12.1` uses the `latest` channel.
+See the [syntax specification](../reference/local-interaction-syntax-en.md) for new tags, colors and slot state, and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for the upgrade checklist. `0.12.2` uses the `latest` channel.

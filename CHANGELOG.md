@@ -2,6 +2,10 @@
 
 **English** · [中文](CHANGELOG-ch.md)
 
+## 0.12.2
+
+Adds capability manifests and the `reactive-md capabilities` command, project-aware `lint`, symbol navigation, Worker-first and IR-prepared Standard browser entries, PDF support detection and faithful print output, and separate inline Base64 image budgets. The companion editor is `reactive-md-editor@0.5.2` (engine peer `^0.12.2`, analysis Worker built from engine 0.12.2). See the [release notes](docs/releases/release-0.12.2-en.md).
+
 ## 0.12.1
 
 Adds Compiler V3 HTML islands for static Markdown runs, deferred code and math highlighting, split core, math and visuals stylesheets, and progressive rendering and Worker transport updates. The companion editor is 0.5.1. See the [release notes](docs/releases/release-0.12.1-en.md).

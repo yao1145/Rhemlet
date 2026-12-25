@@ -171,7 +171,7 @@ Across 50 single-character replacements in the middle of a 273,631-character nov
 
 ## Documentation
 
-[First document](docs/guides/local-guide-en.md) · [Syntax](docs/reference/local-interaction-syntax-en.md) · [Performance](docs/development/performance-overview-en.md) · [Compatibility](docs/compatibility/compatibility-en.md) · [0.12.1 release notes](docs/releases/release-0.12.1-en.md)
+[First document](docs/guides/local-guide-en.md) · [Syntax](docs/reference/local-interaction-syntax-en.md) · [Performance](docs/development/performance-overview-en.md) · [Compatibility](docs/compatibility/compatibility-en.md) · [0.12.2 release notes](docs/releases/release-0.12.2-en.md)
 
 ### Contributing and license
 

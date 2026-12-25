@@ -2,6 +2,10 @@
 
 **中文** · [English](CHANGELOG.md)
 
+## 0.12.2
+
+新增能力清单 API 与 `reactive-md capabilities` 命令、支持项目配置的 `lint`、符号导航、Worker 优先与 IR 预准备 Standard 浏览器入口、PDF 支持检测与高保真打印输出，并将内嵌 Base64 图片拆分为独立预算。配套编辑器为 `reactive-md-editor@0.5.2`（引擎 peer `^0.12.2`，分析 Worker 使用引擎 0.12.2 构建）。详见[发布说明](docs/releases/release-0.12.2-ch.md)。
+
 ## 0.12.1
 
 为静态 Markdown 区段新增 Compiler V3 HTML Islands，延迟代码与公式高亮，拆分 core、math 与 visuals 样式表，并改进渐进渲染与 Worker 传输。配套编辑器为 0.5.1。详见[发布说明](docs/releases/release-0.12.1-ch.md)。
