@@ -7,7 +7,7 @@ export const LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2 = 'reactive-md-document-expr
 
 type NumericInput = { readonly name: string; readonly kind: 'number' };
 
-/** The first document protocol deliberately permits only one numeric argument. */
+/** The first document protocol permits only one numeric argument. */
 export interface LocalDocumentExpressionFunction {
   readonly name: string;
   readonly version: string;
@@ -53,7 +53,8 @@ export type AnyLocalDocumentExpressionContract = LocalDocumentExpressionContract
 export type LocalDocumentExpressionIdentityV2 = Pick<LocalDocumentExpressionContractV2, 'protocol' | 'key'>;
 export type AnyLocalDocumentExpressionIdentity = LocalDocumentExpressionIdentity | LocalDocumentExpressionIdentityV2;
 
-/** Keep the original closed v1 fields readable by 0.11.0 consumers. */
+const isV2 = (contract: { readonly protocol: string }) => contract.protocol === LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2;
+
 export function declarationOptions(contract?: AnyLocalDocumentExpressionContract) {
   if (!contract) return {};
   return contract.protocol === LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2
@@ -67,22 +68,19 @@ export function declarationIdentity(contract?: AnyLocalDocumentExpressionContrac
     ? { documentExpressionsV2: { protocol, key } } : { documentExpressions: { protocol, key } };
 }
 
-/** Keep identities in the negotiated slot; accepting a matching key in
- * the wrong slot would violate the public read contract after transport. */
+/** Keep identities in the negotiated slot across transport. */
 export function matchesDeclarationIdentity(
   value: { documentExpressions?: LocalDocumentExpressionIdentity; documentExpressionsV2?: LocalDocumentExpressionIdentityV2 },
   expected?: AnyLocalDocumentExpressionIdentity,
 ): boolean {
-  const v2 = expected?.protocol === LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2;
+  const v2 = expected !== undefined && isV2(expected);
   if ((v2 ? value.documentExpressions : value.documentExpressionsV2) !== undefined) return false;
   const identity = v2 ? value.documentExpressionsV2 : value.documentExpressions;
-  return expected === undefined ? identity === undefined
-    : !!expected && identity?.key === expected.key && identity.protocol === expected.protocol;
+  return expected === undefined ? identity === undefined : identity?.key === expected.key && identity.protocol === expected.protocol;
 }
 
-export function declaresExpressions(value: object) {
-  return Object.hasOwn(value, 'documentExpressions') || Object.hasOwn(value, 'documentExpressionsV2');
-}
+export const declaresExpressions = (value: object) =>
+  Object.hasOwn(value, 'documentExpressions') || Object.hasOwn(value, 'documentExpressionsV2');
 
 function invalid(reason: string): never {
   throw new TypeError('Document expressions: ' + reason);
@@ -99,10 +97,10 @@ function readFunction(input: unknown, multi: boolean) {
   const name = readExpressionName(fn.name);
   const parameters = multi ? readExpressionList(fn.parameters, 8).map(numeric) : [numeric(fn.parameter)];
   if (!parameters.length) invalid('expected at least one parameter');
-  const names = new Set(parameters.map(p => p.name));
+  const names = new Set(parameters.map((p) => p.name));
   if (names.size !== parameters.length) invalid('duplicate parameter in ' + name);
   const dependencies = sortedExpressionNames(readExpressionList(fn.dependencies, 8).map(numeric));
-  if (dependencies.some(dep => names.has(dep.name))) invalid('parameter shadows a dependency');
+  if (dependencies.some((dep) => names.has(dep.name))) invalid('parameter shadows a dependency');
   if (typeof fn.version !== 'string' || fn.version.length > 64 || !isLocalVersion(fn.version)) invalid('invalid version');
   if (fn.result !== 'number') invalid('expected a numeric result');
   if (typeof fn.body !== 'string' || fn.body.length > 256 || !fn.body.trim()
@@ -111,8 +109,6 @@ function readFunction(input: unknown, multi: boolean) {
   return Object.freeze({ name, version: fn.version, ...signature, dependencies, result: 'number' as const, body: fn.body.trim() });
 }
 
-// Only these exact, deeply frozen objects were canonicalized in this process.
-// Structured clones and caller-provided keys always go through the full check.
 const canonicalContracts = new WeakSet<object>();
 
 function canonical(input: unknown, protocols: readonly unknown[]): AnyLocalDocumentExpressionContract {
@@ -121,18 +117,13 @@ function canonical(input: unknown, protocols: readonly unknown[]): AnyLocalDocum
   const multi = !!list[0] && typeof list[0] === 'object' && Object.hasOwn(list[0], 'parameters');
   const protocol = multi ? LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2 : LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL;
   if (!protocols.includes(protocol)) invalid('no common protocol for declaration shape');
-  const functions = sortedExpressionNames(list.map(item => readFunction(item, multi)));
-  const value = { target: 'document', protocol, sdkVersion: LOCAL_SDK_VERSION, functions } as const;
-  // readFunction enforces the same parameter shape across the entire contract.
+  const value = { target: 'document', protocol, sdkVersion: LOCAL_SDK_VERSION, functions: sortedExpressionNames(list.map((item) => readFunction(item, multi))) } as const;
   const contract = Object.freeze({ ...value, key: sha256Utf16(JSON.stringify(value)) }) as AnyLocalDocumentExpressionContract;
   canonicalContracts.add(contract);
   return contract;
 }
 
-/**
- * Negotiate and validate the data envelope. The compiler, not the SDK, owns
- * grammar, lexical scope and callable validation, including for unused bodies.
- */
+/** Negotiate and validate the document expression data envelope. */
 export function negotiateLocalDocumentExpressions(offer: LocalDocumentExpressionOffer): LocalDocumentExpressionContract;
 export function negotiateLocalDocumentExpressions(offer: LocalDocumentExpressionOfferV2): LocalDocumentExpressionContractV2;
 export function negotiateLocalDocumentExpressions(offer: LocalDocumentExpressionOffer | LocalDocumentExpressionOfferV2): AnyLocalDocumentExpressionContract;
@@ -140,9 +131,8 @@ export function negotiateLocalDocumentExpressions(offer: LocalDocumentExpression
   const fields = readExpressionFields(offer, ['target', 'protocols', 'sdkRange', 'functions']);
   if (fields.target !== 'document') invalid('incompatible target');
   const protocols = readExpressionList(fields.protocols, 8);
-  if (protocols.some(p => typeof p !== 'string' || !p.length || p.length > 128)) invalid('invalid protocol');
-  if (typeof fields.sdkRange !== 'string' || fields.sdkRange.length > 128
-    || !localVersionSatisfies(LOCAL_SDK_VERSION, fields.sdkRange)) invalid('incompatible SDK range');
+  if (protocols.some((p) => typeof p !== 'string' || !p.length || p.length > 128)) invalid('invalid protocol');
+  if (typeof fields.sdkRange !== 'string' || fields.sdkRange.length > 128 || !localVersionSatisfies(LOCAL_SDK_VERSION, fields.sdkRange)) invalid('incompatible SDK range');
   return canonical(fields.functions, protocols);
 }
 
@@ -154,12 +144,11 @@ export function readDocumentExpressionOption(options: object): AnyLocalDocumentE
     if (item && (!item.enumerable || !('value' in item))) invalid('expected a data property');
   }
   if (first?.value !== undefined && second?.value !== undefined) invalid('use a single document expression protocol');
-  // A pre-release JS host may still send a v2 envelope in the original slot.
-  // Accept only a fully negotiated object; canonical output uses the v2 slot.
   const entry = second?.value !== undefined ? second : first;
   if (entry?.value === undefined) return undefined;
-  if (entry === second && Object.getOwnPropertyDescriptor(entry.value ?? {}, 'protocol')?.value
-    !== LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2) invalid('expected the v2 protocol');
+  if (entry === second && Object.getOwnPropertyDescriptor(entry.value ?? {}, 'protocol')?.value !== LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2) {
+    invalid('expected the v2 protocol');
+  }
   if (canonicalContracts.has(entry.value)) return entry.value;
   const fields = readExpressionFields(entry.value, ['target', 'protocol', 'sdkVersion', 'functions', 'key']);
   if (fields.target !== 'document' || fields.sdkVersion !== LOCAL_SDK_VERSION) invalid('incompatible contract');

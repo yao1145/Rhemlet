@@ -1,13 +1,18 @@
 import { createAssemblyConfig } from '../assemblies/config-core';
 import type { LocalFontAliases } from '../contracts/font-aliases';
 import { defineLocalComponent, localComponentDigest } from '../sdk/manifest';
-import { readLocalPresetPackage } from '../sdk/preset';
-import { deriveLocalPreset, type LocalPresetSelection } from '../sdk/preset';
-import { LOCAL_COMPONENT_PROTOCOL, LOCAL_REACT_PRESET_PROTOCOL, type LocalComponentDefinition, type LocalConfig, type LocalPresetPackage } from '../sdk/types';
+import { deriveLocalPreset, readLocalPresetPackage, type LocalPresetSelection } from '../sdk/preset';
+import {
+  LOCAL_COMPONENT_PROTOCOL, LOCAL_REACT_PRESET_PROTOCOL,
+  type LocalComponentDefinition, type LocalConfig, type LocalPresetPackage,
+} from '../sdk/types';
 import type { LocalStyleResource, LocalThemePackage } from '../sdk/theme';
 import { readLocalExportResources } from '../export/resources';
 import { LOCAL_STYLE_LAYER_ORDER } from '../themes/contract';
-import { createReactConfigWithDefaults, createDeferredReactConfigWithDefaults, type CreateDeferredLocalReactConfigOptions, type LocalReactConfig } from './sdk-core';
+import {
+  createDeferredReactConfigWithDefaults, createReactConfigWithDefaults,
+  type CreateDeferredLocalReactConfigOptions, type LocalReactConfig,
+} from './sdk-core';
 import { defineReactComponent, type LocalReactComponent, type LocalReactComponentImplementation } from './component-api';
 
 export interface LocalPackageNotice {
@@ -38,11 +43,7 @@ export interface LocalReactComponentPackage extends LocalReactPackage {
   readonly resources: readonly LocalStyleResource[];
 }
 
-/**
- * Pairs one semantic preset with the React implementations and resources the
- * host installs for it. The pairing is validated by manifest identity, not by
- * array position or preset version alone.
- */
+/** Pairs one semantic preset with the React implementations and resources the host installs. */
 export interface LocalReactPresetPackage {
   readonly protocol: typeof LOCAL_REACT_PRESET_PROTOCOL;
   readonly preset: LocalPresetPackage;
@@ -66,10 +67,8 @@ export function defineReactPreset(input: LocalReactPresetPackage): LocalReactPre
     throw new TypeError(`React preset protocol must be "${LOCAL_REACT_PRESET_PROTOCOL}".`);
   }
   const preset = readLocalPresetPackage(input.preset);
-  if (!Array.isArray(input.components)) {
-    throw new TypeError('React preset components must be an array.');
-  }
-  const expected = new Map(preset.components.map((component) => [component.id, component]));
+  if (!Array.isArray(input.components)) throw new TypeError('React preset components must be an array.');
+  const expected = new Map(preset.components.map(component => [component.id, component]));
   const seen = new Set<string>();
   const components: LocalReactComponent[] = [];
   for (const component of input.components) {
@@ -78,28 +77,24 @@ export function defineReactPreset(input: LocalReactPresetPackage): LocalReactPre
       throw new TypeError('React preset contains a component without a manifest definition.');
     }
     const declared = expected.get(definition.id);
-    if (!declared) {
-      throw new TypeError(`React preset "${preset.id}" has no semantic component "${definition.id}".`);
-    }
-    if (localComponentDigest(declared) !== localComponentDigest(definition) || component.digest !== localComponentDigest(definition)) {
+    if (!declared) throw new TypeError(`React preset "${preset.id}" has no semantic component "${definition.id}".`);
+    const digest = localComponentDigest(definition);
+    if (localComponentDigest(declared) !== digest || component.digest !== digest) {
       throw new TypeError(`React preset component "${definition.id}" does not match its semantic manifest.`);
     }
-    if (seen.has(definition.id)) {
-      throw new TypeError(`React preset "${preset.id}" declares "${definition.id}" more than once.`);
-    }
+    if (seen.has(definition.id)) throw new TypeError(`React preset "${preset.id}" declares "${definition.id}" more than once.`);
     seen.add(definition.id);
     components.push(component);
   }
-  const missing = preset.components.filter((component) => !seen.has(component.id)).map((component) => component.id);
+  const missing = preset.components.filter(component => !seen.has(component.id)).map(component => component.id);
   if (missing.length > 0) {
     throw new TypeError(`React preset "${preset.id}" is missing implementations for: ${missing.join(', ')}.`);
   }
-  const resources = input.resources === undefined ? Object.freeze([]) : readResources(input.resources);
   return Object.freeze({
     protocol: LOCAL_REACT_PRESET_PROTOCOL,
     preset,
     components: Object.freeze(components),
-    resources,
+    resources: input.resources === undefined ? Object.freeze([]) : readResources(input.resources),
     ...(input.notices === undefined ? {} : { notices: Object.freeze([...input.notices]) }),
   });
 }
@@ -115,8 +110,10 @@ export function deriveLocalReactPreset(input: LocalReactPresetPackage, selection
   for (const style of styles) {
     if (!resources?.some(resource => resource.id === style)) throw new TypeError(`Preset ${preset.id} is missing style resource ${style}.`);
   }
-  return defineReactPreset({ ...original, preset, resources,
-    components: original.components.filter(component => ids.has(component.definition.id)) });
+  return defineReactPreset({
+    ...original, preset, resources,
+    components: original.components.filter(component => ids.has(component.definition.id)),
+  });
 }
 
 /** One authoring declaration; its manifest stays plain data for Worker use. */
@@ -124,9 +121,11 @@ export function defineReactComponentPackage(input: LocalReactComponentPackageInp
   const { render, renderStatic, css, resources = [], ...manifest } = input;
   const styles = manifest.styles ?? [...new Set(css === undefined ? resources.map(item => item.id) : [`${manifest.id}.css`, ...resources.map(item => item.id)])];
   if (css !== undefined && styles.length === 0) throw new TypeError('Inline css requires a style resource identity.');
-  const definition = defineLocalComponent({ ...manifest,
-    protocol: manifest.protocol === undefined ? LOCAL_COMPONENT_PROTOCOL : manifest.protocol,
-    form: manifest.form === undefined ? 'leaf' : manifest.form, props: manifest.props === undefined ? {} : manifest.props,
+  const definition = defineLocalComponent({
+    ...manifest,
+    protocol: manifest.protocol ?? LOCAL_COMPONENT_PROTOCOL,
+    form: manifest.form ?? 'leaf',
+    props: manifest.props ?? {},
     ...(styles.length ? { styles } : {}),
   });
   if (css !== undefined && typeof css !== 'string') throw new TypeError('Component css must be an inline string.');
@@ -141,16 +140,11 @@ export function defineReactComponentPackage(input: LocalReactComponentPackageInp
 }
 
 export interface LocalReactHostInput {
-  /**
-   * React preset packages. Omitted keeps the default preset; `[]` installs no
-   * preset. Explicit packages/components never restore the default silently.
-   */
   readonly presets?: readonly (LocalReactPresetPackage | 'default')[];
   readonly replacements?: 'allow' | 'forbid';
   readonly packages?: readonly LocalReactPackage[];
   readonly components?: readonly LocalReactComponent[];
   readonly themes?: readonly LocalThemePackage[];
-  /** Host-wide source aliases whose font files are supplied via style resources. */
   readonly fonts?: LocalFontAliases;
   readonly resources?: readonly LocalStyleResource[];
   readonly notices?: readonly LocalPackageNotice[];
@@ -165,11 +159,6 @@ export interface LocalReactHost {
   readonly notices: readonly LocalPackageNotice[];
 }
 
-/**
- * Select the resources owned by the active registry, then explicit host
- * resources, then theme resources. Resources that no active component, host
- * input or selected theme references are not carried into the host result.
- */
 function selectLocalResources(
   config: LocalConfig,
   owned: readonly LocalStyleResource[],
@@ -186,33 +175,24 @@ function selectLocalResources(
   };
   for (const resource of readResources(owned)) add(resource, 'a component or preset package');
   for (const resource of readResources(explicit)) add(resource, 'host resources');
-  for (const theme of themes) {
-    for (const resource of theme.css) add(resource, `theme "${theme.id}"`);
-  }
+  for (const theme of themes) for (const resource of theme.css) add(resource, `theme "${theme.id}"`);
+
   const selected: LocalStyleResource[] = [];
   const seen = new Set<string>();
+  const push = (id: string, css: string) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    selected.push(Object.freeze({ id, css }));
+  };
   for (const component of config.registry) {
     for (const id of component.styles ?? []) {
-      if (seen.has(id)) continue;
       const css = pool.get(id);
       if (css === undefined) throw new TypeError(`Component ${component.id} is missing style resource ${id}.`);
-      seen.add(id);
-      selected.push(Object.freeze({ id, css }));
+      push(id, css);
     }
   }
-  for (const resource of explicit) {
-    if (seen.has(resource.id)) continue;
-    const css = pool.get(resource.id) as string;
-    seen.add(resource.id);
-    selected.push(Object.freeze({ id: resource.id, css }));
-  }
-  for (const theme of themes) {
-    for (const resource of theme.css) {
-      if (seen.has(resource.id)) continue;
-      seen.add(resource.id);
-      selected.push(Object.freeze({ id: resource.id, css: resource.css }));
-    }
-  }
+  for (const resource of explicit) push(resource.id, pool.get(resource.id)!);
+  for (const theme of themes) for (const resource of theme.css) push(resource.id, resource.css);
   return Object.freeze(selected);
 }
 
@@ -223,23 +203,17 @@ export function createReactHostWithBase(
   deferred?: Pick<CreateDeferredLocalReactConfigOptions, 'resolver' | 'resolveSync'>,
 ): LocalReactHost {
   const presetInputs = input.presets;
-  const semanticPresets = (presetInputs ?? ['default']).map((preset) => preset === 'default' ? base.preset : preset.preset);
-  const presetComponents = presetInputs === undefined
-    ? []
-    : presetInputs.flatMap((preset) => preset === 'default' ? [] : preset.components);
-  const presetResources = presetInputs === undefined
-    ? []
-    : presetInputs.flatMap((preset) => preset === 'default' ? [] : preset.resources ?? []);
+  const customPresets = (presetInputs ?? []).filter((preset): preset is LocalReactPresetPackage => preset !== 'default');
   const packages = input.packages ?? [];
   const components = [...packages.flatMap(item => item.components), ...(input.components ?? [])];
   const config = createAssemblyConfig({
-    presets: semanticPresets,
+    presets: (presetInputs ?? ['default']).map(preset => preset === 'default' ? base.preset : preset.preset),
     components: components.map(item => item.definition),
     ...(input.replacements === undefined ? {} : { replacements: input.replacements }),
     themes: [...packages.flatMap(item => item.themes ?? []), ...(input.themes ?? [])],
     ...(input.fonts === undefined ? {} : { fonts: input.fonts }),
   });
-  const installed = { components: [...presetComponents, ...components] };
+  const installed = { components: [...customPresets.flatMap(preset => preset.components), ...components] };
   const defaults = presetInputs === undefined || presetInputs.includes('default') ? base.components : [];
   const reactConfig = deferred
     ? createDeferredReactConfigWithDefaults(config, { ...installed, ...deferred }, defaults)
@@ -247,20 +221,19 @@ export function createReactHostWithBase(
   const resources = selectLocalResources(
     config,
     packages.flatMap(item => item.resources ?? []),
-    [...presetResources, ...(input.resources ?? [])],
+    [...customPresets.flatMap(preset => preset.resources ?? []), ...(input.resources ?? [])],
     config.themes,
   );
-  const notices = Object.freeze([
-    ...(presetInputs === undefined ? [] : presetInputs.flatMap((preset) => preset === 'default' ? [] : preset.notices ?? [])),
-    ...packages.flatMap(item => item.notices ?? []),
-    ...(input.notices ?? []),
-  ]);
   return Object.freeze({
     config: reactConfig.config, reactConfig,
-    compileOptions: Object.freeze({ config: reactConfig.config }), resources,
-    // Declare the layer order before any resource so hosts that inject this
-    // stylesheet ahead of the public CSS entry keep the intended cascade.
+    compileOptions: Object.freeze({ config: reactConfig.config }),
+    resources,
+    // Declare layer order first so hosts injecting ahead of the public CSS keep cascade order.
     css: `${LOCAL_STYLE_LAYER_ORDER}\n${resources.map(item => item.css).join('\n')}`,
-    notices,
+    notices: Object.freeze([
+      ...customPresets.flatMap(preset => preset.notices ?? []),
+      ...packages.flatMap(item => item.notices ?? []),
+      ...(input.notices ?? []),
+    ]),
   });
 }

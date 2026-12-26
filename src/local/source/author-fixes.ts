@@ -9,11 +9,7 @@ export interface AuthorQuickFix {
   text: string;
 }
 
-/**
- * Offer one explicit edit only when the exact authored slot is known. Use the
- * analysis and diagnostic from the current document revision, never translated
- * message text. The host owns revision checks and the undo transaction.
- */
+/** Offer one explicit edit only when the exact authored slot is known. */
 export function localQuickFixForDiagnostic(
   source: string, analysis: AuthorAnalysis, diagnostic: Diagnostic,
 ): AuthorQuickFix | undefined {
@@ -24,14 +20,12 @@ export function localQuickFixForDiagnostic(
   if (code === 'local.attribute.unknown' && diagnostic.messageKey === 'local.attribute.unknown.suggestion') {
     const replacement = params?.suggestion;
     if (token !== params?.name || typeof replacement !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(replacement)) return;
-    // Locate the actual opening tag. Reject e.g. an existing attribute of the
-    // suggested name, a stale span inside literal text or a duplicate spelling.
     const at = analysis.tokens.findIndex(t => t.kind === 'attribute' && t.range.start === start && t.range.end === end);
     for (let i = at - 1; i >= 0; i--) {
       const tag = analysis.tokens[i];
       if (tag.kind !== 'tag') continue;
       const opening = readTagAt(source, tag.range.start - 1);
-      if (opening && opening.name === params.component
+      if (opening?.name === params.component
         && opening.attrs.some(attr => attr.nameRange.start === start && attr.name === token)
         && !opening.attrs.some(attr => attr.name === replacement)) {
         return { kind: 'rename-attribute', range, text: replacement };
@@ -62,7 +56,6 @@ export function localQuickFixForDiagnostic(
     }
   }
   if (start === call.close && end === start + 1 && call.args.length === arity - 1) {
-    // One missing trailing argument; do not guess a value or invent a capture.
     const name = fn.parameters[arity - 1].name;
     const binding = analysis.bindings.find(item => item.name === name);
     if (binding?.declarations.length !== 1 || binding.declaredKind !== 'number'

@@ -1,10 +1,6 @@
 /**
- * Injected clock and scheduler.
- *
- * The core scheduler never touches `window` directly. Browser ports are
- * supplied by the default adapter below; tests and non-DOM hosts can inject
- * their own. Page visibility is handled here so components do not each
- * reimplement it.
+ * Injected clock and scheduler. Browser globals are supplied only by the
+ * default port adapter; page visibility pausing is handled here.
  */
 
 export type LocalSchedulerBackground = 'pause' | 'wall-clock';
@@ -21,7 +17,7 @@ export interface LocalSchedulerPorts {
 
 export interface LocalSchedulerOptions {
   readonly ports?: Partial<LocalSchedulerPorts>;
-  /** Reject runaway components. Defaults to 64 subscriptions per runtime. */
+  /** Defaults to 64 subscriptions per runtime. */
   readonly maxSubscriptions?: number;
   /** Clamp `every` intervals to avoid hot loops. Defaults to 16 ms. */
   readonly minIntervalMs?: number;
@@ -65,63 +61,30 @@ interface SchedulerJob {
 const DEFAULT_MAX_SUBSCRIPTIONS = 64;
 const DEFAULT_MIN_INTERVAL_MS = 16;
 
-function globalPorts(): LocalSchedulerPorts {
-  const now = (): number => (
-    typeof performance !== 'undefined' && typeof performance.now === 'function'
-      ? performance.now()
-      : Date.now()
-  );
-  const timer = (run: () => void, ms: number): unknown => globalThis.setTimeout(run, ms);
-  const cancel = (handle: unknown): void => {
-    globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>);
-  };
-  const raf = typeof globalThis.requestAnimationFrame === 'function'
-    ? globalThis.requestAnimationFrame.bind(globalThis)
-    : undefined;
-  const caf = typeof globalThis.cancelAnimationFrame === 'function'
-    ? globalThis.cancelAnimationFrame.bind(globalThis)
-    : undefined;
+function resolvePorts(supplied: Partial<LocalSchedulerPorts> = {}): LocalSchedulerPorts {
   const documentRef = typeof document === 'undefined' ? undefined : document;
+  const raf = supplied.requestAnimationFrame
+    ?? (typeof globalThis.requestAnimationFrame === 'function' ? globalThis.requestAnimationFrame.bind(globalThis) : undefined);
+  const caf = supplied.cancelAnimationFrame
+    ?? (typeof globalThis.cancelAnimationFrame === 'function' ? globalThis.cancelAnimationFrame.bind(globalThis) : undefined);
   return {
-    now,
-    setTimeout: timer,
-    clearTimeout: cancel,
-    ...(raf === undefined ? {} : { requestAnimationFrame: raf }),
-    ...(caf === undefined ? {} : { cancelAnimationFrame: caf }),
-    isHidden: () => documentRef !== undefined && documentRef.visibilityState === 'hidden',
-    subscribeVisibility: (listener) => {
+    now: supplied.now ?? (() => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now())),
+    setTimeout: supplied.setTimeout ?? ((run, ms) => globalThis.setTimeout(run, ms)),
+    clearTimeout: supplied.clearTimeout ?? ((handle) => globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>)),
+    ...(raf && { requestAnimationFrame: raf }),
+    ...(caf && { cancelAnimationFrame: caf }),
+    isHidden: supplied.isHidden ?? (() => documentRef !== undefined && documentRef.visibilityState === 'hidden'),
+    subscribeVisibility: supplied.subscribeVisibility ?? ((listener) => {
       if (documentRef === undefined) return () => {};
       const onChange = (): void => listener(documentRef.visibilityState === 'hidden');
       documentRef.addEventListener('visibilitychange', onChange);
       return () => documentRef.removeEventListener('visibilitychange', onChange);
-    },
-  };
-}
-
-function resolvePorts(options: LocalSchedulerOptions | undefined): LocalSchedulerPorts {
-  const defaults = globalPorts();
-  const supplied = options?.ports ?? {};
-  return {
-    now: supplied.now ?? defaults.now,
-    setTimeout: supplied.setTimeout ?? defaults.setTimeout,
-    clearTimeout: supplied.clearTimeout ?? defaults.clearTimeout,
-    ...(supplied.requestAnimationFrame ?? defaults.requestAnimationFrame
-      ? { requestAnimationFrame: supplied.requestAnimationFrame ?? defaults.requestAnimationFrame }
-      : {}),
-    ...(supplied.cancelAnimationFrame ?? defaults.cancelAnimationFrame
-      ? { cancelAnimationFrame: supplied.cancelAnimationFrame ?? defaults.cancelAnimationFrame }
-      : {}),
-    ...(supplied.isHidden ?? defaults.isHidden
-      ? { isHidden: supplied.isHidden ?? defaults.isHidden }
-      : {}),
-    ...(supplied.subscribeVisibility ?? defaults.subscribeVisibility
-      ? { subscribeVisibility: supplied.subscribeVisibility ?? defaults.subscribeVisibility }
-      : {}),
+    }),
   };
 }
 
 export function createLocalScheduler(options?: LocalSchedulerOptions): LocalScheduler {
-  const ports = resolvePorts(options);
+  const ports = resolvePorts(options?.ports);
   const maxSubscriptions = options?.maxSubscriptions ?? DEFAULT_MAX_SUBSCRIPTIONS;
   const minIntervalMs = options?.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS;
   const onError = options?.onError ?? (() => {});
@@ -134,17 +97,11 @@ export function createLocalScheduler(options?: LocalSchedulerOptions): LocalSche
   let lastNow = 0;
   let unsubscribeVisibility: (() => void) | null = null;
 
-  const now = (): number => {
-    const value = ports.now();
-    lastNow = Math.max(lastNow, value);
-    return lastNow;
-  };
-
+  const now = (): number => (lastNow = Math.max(lastNow, ports.now()));
   const activeNow = (): number => {
     const value = now();
     return value - suspendedElapsed - (suspended ? value - suspendedAt : 0);
   };
-
   const clearJobTimer = (job: SchedulerJob): void => {
     if (job.timer !== null) {
       ports.clearTimeout(job.timer);
@@ -155,41 +112,34 @@ export function createLocalScheduler(options?: LocalSchedulerOptions): LocalSche
       job.frame = null;
     }
   };
-
+  const remove = (job: SchedulerJob): void => {
+    job.removed = true;
+    clearJobTimer(job);
+    jobs.delete(job.id);
+  };
   const runSafely = (job: SchedulerJob, delta?: number): void => {
     try {
-      if (job.kind === 'frame') {
-        (job.run as (deltaMs: number) => void)(delta ?? 0);
-      } else {
-        (job.run as () => void)();
-      }
+      if (job.kind === 'frame') (job.run as (deltaMs: number) => void)(delta ?? 0);
+      else (job.run as () => void)();
     } catch (error) {
-      try {
-        onError(error);
-      } catch {
-        // An error reporter must not break other subscriptions.
-      }
+      try { onError(error); } catch { /* An error reporter must not break other jobs. */ }
     }
   };
-
+  const fireJob = (job: SchedulerJob): void => {
+    runSafely(job);
+    if (job.kind !== 'every') return remove(job);
+    job.deadline = now() + job.interval;
+    arm(job, job.interval);
+  };
   const arm = (job: SchedulerJob, delayMs: number): void => {
     if (disposed || suspended || job.removed) return;
     const delay = Math.max(0, delayMs);
     job.deadline = now() + delay;
     job.timer = ports.setTimeout(() => {
       job.timer = null;
-      if (disposed || suspended || job.removed) return;
-      runSafely(job);
-      if (job.kind !== 'every') {
-        job.removed = true;
-        jobs.delete(job.id);
-        return;
-      }
-      job.deadline = now() + job.interval;
-      arm(job, job.interval);
+      if (!disposed && !suspended && !job.removed) fireJob(job);
     }, delay);
   };
-
   const startFrame = (job: SchedulerJob): void => {
     if (disposed || suspended || job.removed) return;
     const step = (time: number): void => {
@@ -202,20 +152,13 @@ export function createLocalScheduler(options?: LocalSchedulerOptions): LocalSche
     };
     if (ports.requestAnimationFrame && ports.cancelAnimationFrame) {
       job.frame = ports.requestAnimationFrame(step);
-      return;
+    } else {
+      job.timer = ports.setTimeout(() => {
+        job.timer = null;
+        step(now());
+      }, minIntervalMs);
     }
-    job.timer = ports.setTimeout(() => {
-      job.timer = null;
-      step(now());
-    }, minIntervalMs);
   };
-
-  const remove = (job: SchedulerJob): void => {
-    job.removed = true;
-    clearJobTimer(job);
-    jobs.delete(job.id);
-  };
-
   const register = (
     kind: SchedulerJob['kind'],
     interval: number,
@@ -224,46 +167,29 @@ export function createLocalScheduler(options?: LocalSchedulerOptions): LocalSche
   ): (() => void) => {
     if (disposed) throw new Error('The local scheduler has been disposed.');
     if (jobs.size >= maxSubscriptions) {
-      throw new RangeError(
-        `Local scheduler subscriptions exceed the limit of ${maxSubscriptions}.`,
-      );
+      throw new RangeError(`Local scheduler subscriptions exceed the limit of ${maxSubscriptions}.`);
     }
+    const current = now();
     const job: SchedulerJob = {
-      id: nextId,
-      kind,
-      interval,
-      background,
-      run,
-      timer: null,
-      frame: null,
-      deadline: now() + interval,
-      remaining: interval,
-      lastFrameAt: now(),
-      removed: false,
+      id: nextId++, kind, interval, background, run,
+      timer: null, frame: null, deadline: current + interval, remaining: interval, lastFrameAt: current, removed: false,
     };
-    nextId += 1;
     jobs.set(job.id, job);
-    if (kind === 'frame') {
-      startFrame(job);
-    } else if (!suspended) {
-      arm(job, interval);
-    }
+    if (kind === 'frame') startFrame(job);
+    else if (!suspended) arm(job, interval);
     return () => remove(job);
   };
-
   const suspend = (): void => {
     if (disposed || suspended) return;
     suspended = true;
     suspendedAt = now();
     for (const job of jobs.values()) {
       clearJobTimer(job);
-      if (job.kind === 'frame') continue;
-      if (job.background === 'pause') {
+      if (job.kind !== 'frame' && job.background === 'pause') {
         job.remaining = Math.max(0, job.deadline - now());
       }
     }
   };
-
   const resume = (): void => {
     if (disposed || !suspended) return;
     suspended = false;
@@ -273,57 +199,31 @@ export function createLocalScheduler(options?: LocalSchedulerOptions): LocalSche
       if (job.kind === 'frame') {
         job.lastFrameAt = now();
         startFrame(job);
-        continue;
-      }
-      if (job.background === 'pause') {
+      } else if (job.background === 'pause') {
         arm(job, job.remaining);
-        continue;
-      }
-      const due = now() >= job.deadline;
-      if (!due) {
-        arm(job, job.deadline - now());
-        continue;
-      }
-      runSafely(job);
-      if (job.kind !== 'every') {
-        remove(job);
+      } else if (now() >= job.deadline) {
+        fireJob(job);
       } else {
-        job.deadline = now() + job.interval;
-        arm(job, job.interval);
+        arm(job, job.deadline - now());
       }
     }
   };
 
   if (ports.subscribeVisibility) {
-    unsubscribeVisibility = ports.subscribeVisibility((hidden) => {
-      if (hidden) suspend();
-      else resume();
-    });
+    unsubscribeVisibility = ports.subscribeVisibility((hidden) => (hidden ? suspend() : resume()));
   }
   if (ports.isHidden?.() === true) suspend();
 
-  return Object.freeze({
+  return Object.freeze<LocalScheduler>({
     now,
     activeNow,
-    get suspended(): boolean {
-      return suspended;
-    },
-    get size(): number {
-      return jobs.size;
-    },
-    every(intervalMs: number, run: () => void, tickerOptions?: LocalTickerOptions): () => void {
-      const interval = Number.isFinite(intervalMs)
-        ? Math.max(minIntervalMs, intervalMs)
-        : minIntervalMs;
-      return register('every', interval, tickerOptions?.background ?? 'pause', run);
-    },
-    after(delayMs: number, run: () => void, tickerOptions?: LocalTickerOptions): () => void {
-      const delay = Number.isFinite(delayMs) ? Math.max(0, delayMs) : 0;
-      return register('after', delay, tickerOptions?.background ?? 'wall-clock', run);
-    },
-    frame(run: (deltaMs: number) => void): () => void {
-      return register('frame', minIntervalMs, 'pause', run);
-    },
+    get suspended(): boolean { return suspended; },
+    get size(): number { return jobs.size; },
+    every: (intervalMs, run, tickerOptions) =>
+      register('every', Number.isFinite(intervalMs) ? Math.max(minIntervalMs, intervalMs) : minIntervalMs, tickerOptions?.background ?? 'pause', run),
+    after: (delayMs, run, tickerOptions) =>
+      register('after', Number.isFinite(delayMs) ? Math.max(0, delayMs) : 0, tickerOptions?.background ?? 'wall-clock', run),
+    frame: (run) => register('frame', minIntervalMs, 'pause', run),
     suspend,
     resume,
     dispose(): void {

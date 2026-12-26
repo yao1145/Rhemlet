@@ -7,13 +7,8 @@ import type { LocalCompileOptions } from '../local/types';
 import type { LocalPropKind } from '../contracts/schema-core';
 
 /**
- * Minimal legal insertion-template synthesis for manifests that do not supply
- * `authoring.insertText`.
- *
- * A synthesized template is only offered when it compiles under the *same*
- * configuration the editor uses. Otherwise the component must provide a
- * template; the error names the component and includes the compiler
- * diagnostics instead of inserting a document that fails immediately.
+ * Minimal legal insertion-template synthesis and compile verification for
+ * manifests that do not supply `authoring.insertText`.
  */
 
 export interface TemplateProp {
@@ -46,17 +41,11 @@ export function templateProps(definition: LocalComponentDefinition): Record<stri
   return props;
 }
 
-function escapeAttribute(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
+const escapeAttribute = (value: string): string =>
+  value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-function formatAttribute(value: string | number | boolean | null): string {
-  return value === null ? '' : escapeAttribute(String(value));
-}
+const formatAttribute = (value: string | number | boolean | null): string =>
+  value === null ? '' : escapeAttribute(String(value));
 
 function bindingName(name: string): string {
   const cleaned = name.replace(/[^A-Za-z0-9_]/g, '_');
@@ -99,32 +88,25 @@ function requiredSample(prop: TemplateProp, lead: string): string {
   }
 }
 
-function manifestRequiresChildren(definition: LocalComponentDefinition): boolean {
-  if (definition.structure && definition.structure.rule !== 'none'
-    && definition.structure.rule !== 'any' && definition.structure.rule !== 'inline') return true;
-  const children: unknown = (definition as unknown as { children?: unknown }).children;
-  if (Array.isArray(children)) {
-    return children.some((entry) => typeof entry === 'object' && entry !== null
-      && ((entry as { required?: unknown }).required === true
-        || (typeof (entry as { min?: unknown }).min === 'number' && (entry as { min: number }).min > 0)));
-  }
-  if (typeof children === 'object' && children !== null) {
-    return (children as { required?: unknown }).required === true
-      || (typeof (children as { min?: unknown }).min === 'number' && (children as { min: number }).min > 0);
-  }
-  return false;
+function entryRequiresChild(entry: unknown): boolean {
+  if (typeof entry !== 'object' || entry === null) return false;
+  const spec = entry as { required?: unknown; min?: unknown };
+  return spec.required === true || (typeof spec.min === 'number' && spec.min > 0);
 }
 
-/**
- * Build a document-independent, directly compilable template. Binding names
- * are literals so repeated insertion can retarget them without parsing tokens.
- */
+function manifestRequiresChildren(definition: LocalComponentDefinition): boolean {
+  const rule = definition.structure?.rule;
+  if (definition.structure && rule !== 'none' && rule !== 'any' && rule !== 'inline') return true;
+  const children: unknown = (definition as unknown as { children?: unknown }).children;
+  return Array.isArray(children) ? children.some(entryRequiresChild) : entryRequiresChild(children);
+}
+
+/** Build a document-independent, directly compilable template with literal bindings. */
 export function synthesizeInsertText(
   definition: LocalComponentDefinition,
   props: Readonly<Record<string, TemplateProp>>,
 ): string {
-  const name = definition.name;
-  const form = definition.form;
+  const { name, form } = definition;
   if (form !== 'leaf' && form !== 'inline' && form !== 'container') {
     throw new Error(`component "${name}" has an unsupported form; provide an authoring.insertText.`);
   }
@@ -137,26 +119,21 @@ export function synthesizeInsertText(
   }
   const bindings = Object.entries(definition.bindings ?? {});
   const bindingAttributes = new Set(bindings.flatMap(([, binding]) => [binding.bind, binding.initial]));
-  const attributes: string[] = [];
-  for (const [slot, binding] of bindings) {
-    attributes.push(`${binding.bind}="${bindingName(slot === 'value' ? name : `${name}_${slot}`)}"`);
-  }
+  const attributes = bindings.map(
+    ([slot, binding]) => `${binding.bind}="${bindingName(slot === 'value' ? name : `${name}_${slot}`)}"`,
+  );
   for (const [propName, prop] of Object.entries(props)) {
-    if (!prop.required) continue;
-    if (bindingAttributes.has(propName)) continue;
-    attributes.push(`${propName}="${requiredSample(prop, `component "${name}" property "${propName}"`)}"`);
+    if (prop.required && !bindingAttributes.has(propName)) {
+      attributes.push(`${propName}="${requiredSample(prop, `component "${name}" property "${propName}"`)}"`);
+    }
   }
   const head = `<${name}${attributes.length > 0 ? ` ${attributes.join(' ')}` : ''}`;
   if (form === 'leaf') return `${head}>`;
   if (form === 'inline') return `${head}></${name}>`;
-  if (rawBody) {
-    // The body is one lazy raw region: plain source text, never Markdown or
-    // an interpolation. A required body gets a literal placeholder line; an
-    // optional body stays empty. `</name>` only closes from its own line.
-    const body = (definition.structure?.min ?? 0) > 0 ? '\n…\n' : '\n\n';
-    return `${head}>${body}</${name}>`;
-  }
-  return `${head}>\n\n</${name}>`;
+  // Raw body closes only on its own line; use a literal placeholder when required.
+  return rawBody
+    ? `${head}>${(definition.structure?.min ?? 0) > 0 ? '\n…\n' : '\n\n'}</${name}>`
+    : `${head}>\n\n</${name}>`;
 }
 
 const TEMPLATE_SNIPPET_DEFINITION: NativeComponentDefinition = {
@@ -168,34 +145,14 @@ const TEMPLATE_SNIPPET_DEFINITION: NativeComponentDefinition = {
   template: '',
 };
 
-/**
- * Resolve toolbar-owned snippet tokens exactly as insertion does for an empty
- * document and a collapsed caret: `{{bind:base}}` becomes a fresh literal
- * binding, `{{selection}}` becomes empty, `{{selection:fallback}}` becomes the
- * fallback text, `{{caret}}` is dropped and `{{select:value}}` keeps its value.
- *
- * `source` mirrors the document the snippet will be inserted into so validation
- * can avoid reusing a binding name already present in a parent wrapper.
- */
+/** Resolve snippet and binding tokens for insertion into `source`. */
 export function expandInsertTemplate(template: string, source = ''): string {
-  const withBindings = renderNativeSnippet(
-    { ...TEMPLATE_SNIPPET_DEFINITION, template },
-    source,
-  );
+  const withBindings = renderNativeSnippet({ ...TEMPLATE_SNIPPET_DEFINITION, template }, source);
   return insertTemplate(source, { start: source.length, end: source.length }, withBindings).value
     .slice(source.length);
 }
 
-function compileDetail(result: ReturnType<typeof compileLocal>): string {
-  return result.diagnostics
-    .map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`)
-    .join('; ');
-}
-
-/**
- * Place a child insertion inside an expanded container template just before its
- * closing tag. Returns `undefined` when the template has no such closing tag.
- */
+/** Place a child insertion just before a container template's closing tag. */
 export function parentInsertionWrapper(
   parentName: string,
   parentTemplate: string,
@@ -203,50 +160,39 @@ export function parentInsertionWrapper(
   const expanded = expandInsertTemplate(parentTemplate);
   const close = `</${parentName}>`;
   const index = expanded.lastIndexOf(close);
-  if (index < 0) return undefined;
-  return {
-    before: `${expanded.slice(0, index)}\n`,
-    after: `\n${expanded.slice(index)}`,
-  };
+  return index < 0 ? undefined : { before: `${expanded.slice(0, index)}\n`, after: `\n${expanded.slice(index)}` };
 }
 
-/**
- * Compile a supplied `authoring.insertText` after resolving snippet tokens.
- * `before`/`after` place the snippet in a legal structural parent context for
- * components that may only appear inside a container.
- */
+function compileTemplateOrThrow(
+  source: string,
+  options: LocalCompileOptions | undefined,
+  lead: string,
+  suffix = '',
+): void {
+  let result: ReturnType<typeof compileLocal>;
+  try {
+    result = compileLocal(source, options ?? {});
+  } catch (error) {
+    throw new Error(`${lead} could not be compiled: ${error instanceof Error ? error.message : String(error)}.${suffix}`);
+  }
+  if (result.ok) return;
+  const detail = result.diagnostics.map((d) => `${d.code}: ${d.message}`).join('; ');
+  throw new Error(`${lead} does not compile with this configuration${detail ? ` (${detail})` : ''}.${suffix}`);
+}
+
+/** Compile a supplied `authoring.insertText` after resolving snippet tokens. */
 export function assertSuppliedTemplateCompiles(
   template: string,
   options: LocalCompileOptions | undefined,
   label: string,
   context?: { readonly before: string; readonly after: string },
 ): void {
-  const expanded = context === undefined
-    ? expandInsertTemplate(template)
-    : expandInsertTemplate(template, context.before);
+  const expanded = expandInsertTemplate(template, context?.before ?? '');
   const source = context === undefined ? expanded : `${context.before}${expanded}${context.after}`;
-  let result: ReturnType<typeof compileLocal>;
-  try {
-    result = compileLocal(source, options ?? {});
-  } catch (error) {
-    throw new Error(
-      `${label} authoring.insertText could not be compiled: `
-      + `${error instanceof Error ? error.message : String(error)}.`,
-    );
-  }
-  if (result.ok) return;
-  const detail = compileDetail(result);
-  throw new Error(
-    `${label} authoring.insertText does not compile with this configuration`
-    + `${detail ? ` (${detail})` : ''}.`,
-  );
+  compileTemplateOrThrow(source, options, `${label} authoring.insertText`);
 }
 
-/**
- * Compile a synthesized template with the editor configuration. The error is
- * deliberately concrete: it names the component and includes diagnostic codes
- * and messages.
- */
+/** Compile a synthesized template with the editor configuration. */
 export function assertTemplateCompiles(
   template: string,
   options: LocalCompileOptions | undefined,
@@ -254,21 +200,10 @@ export function assertTemplateCompiles(
   context?: { readonly before: string; readonly after: string },
 ): void {
   const source = context === undefined ? template : `${context.before}${template}${context.after}`;
-  let result: ReturnType<typeof compileLocal>;
-  try {
-    result = compileLocal(source, options ?? {});
-  } catch (error) {
-    throw new Error(
-      `${label} has no authoring.insertText and its synthesized template could not be compiled: `
-      + `${error instanceof Error ? error.message : String(error)}. Provide authoring.insertText.`,
-    );
-  }
-  if (result.ok) return;
-  const detail = result.diagnostics
-    .map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`)
-    .join('; ');
-  throw new Error(
-    `${label} has no authoring.insertText and its synthesized template does not compile with this configuration`
-    + `${detail ? ` (${detail})` : ''}. Provide authoring.insertText.`,
+  compileTemplateOrThrow(
+    source,
+    options,
+    `${label} has no authoring.insertText and its synthesized template`,
+    ' Provide authoring.insertText.',
   );
 }

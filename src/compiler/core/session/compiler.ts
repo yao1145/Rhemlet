@@ -1,11 +1,8 @@
 import type { SessionAssembly } from '../../../local/configuration/session-assembly';
 import type { LocalOptionCheck } from '../../../local/configuration/options-core';
 import {
-  DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH,
-  DEFAULT_MAX_LOCAL_PARSE_WORK,
-  DEFAULT_MAX_LOCAL_RAW_BODY_CHARS,
-  DEFAULT_MAX_LOCAL_SYNTAX_NODES,
-  MAX_LOCAL_DOCUMENT_LENGTH,
+  DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH, DEFAULT_MAX_LOCAL_PARSE_WORK,
+  DEFAULT_MAX_LOCAL_RAW_BODY_CHARS, DEFAULT_MAX_LOCAL_SYNTAX_NODES, MAX_LOCAL_DOCUMENT_LENGTH,
 } from '../../../contracts/limits';
 import { inheritControlRevision, markControlRevision } from '../../../local/compilation/control-revision';
 import { markStaticBlock, staticBlockIdentity } from '../../../local/compilation/static-block-identity';
@@ -39,60 +36,40 @@ import { proseSnapshot, publishReusedProse, reuseAfterProseEdit, type ProseSnaps
 
 const CONTAINER_HINT = /(?:^|[\r\n])(?:[ \t]{0,3}>|[ \t]*(?:[-+*]|\d{1,9}[.)])(?=[ \t]|[\r\n]|$))/;
 const NESTED_LIST_OR_QUOTE = /^(?:[ \t]{2,}(?:[-+*]|\d{1,9}[.)])|\t(?:[-+*]|\d{1,9}[.)])|[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+(?:(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)|>)|[ \t]*>)/m;
+const DECL_NAMES = new Set(['const', 'computed', 'external', 'dataset']);
 
 function positionAt(text: string, offset: number): { line: number; column: number } {
-  let line = 1;
-  let lineStart = 0;
+  let line = 1, lineStart = 0;
   for (let i = 0; i < offset; i++) {
     const ch = text.charCodeAt(i);
-    if (ch === 10) {
-      line++;
-      lineStart = i + 1;
-    } else if (ch === 13) {
-      if (text.charCodeAt(i + 1) === 10) {
-        if (i + 1 >= offset) break;
-        i++;
-      }
-      line++;
-      lineStart = i + 1;
+    if (ch === 10) { line++; lineStart = i + 1; }
+    else if (ch === 13) {
+      if (text.charCodeAt(i + 1) === 10) { if (i + 1 >= offset) break; i++; }
+      line++; lineStart = i + 1;
     }
   }
   return { line, column: offset - lineStart + 1 };
 }
 
 function fastSyntaxBudgetResult(
-  text: string,
-  revision: SyntaxRevision,
-  checked: Extract<LocalOptionCheck, { ok: true }>,
+  text: string, revision: SyntaxRevision, checked: Extract<LocalOptionCheck, { ok: true }>,
 ): LocalCompileResult | undefined {
   if (!checked.strict || checked.maxParseWork !== DEFAULT_MAX_LOCAL_PARSE_WORK
-    || revision.hasDocumentReferences || text.includes('<!--')) return;
-  if (revision.overflowEarly) {
-    const depthSafe = !CONTAINER_HINT.test(text)
-      || (checked.maxMarkdownDepth >= 1 && !NESTED_LIST_OR_QUOTE.test(text));
-    if (!depthSafe) return;
-  }
+    || revision.hasDocumentReferences || text.includes('<!--')
+    || (revision.overflowEarly && CONTAINER_HINT.test(text) && (checked.maxMarkdownDepth < 1 || NESTED_LIST_OR_QUOTE.test(text)))) return;
   const overflow = findSyntaxNodeOverflow(revision.tree, checked.maxSyntaxNodes, revision.lexicalSpans > 0);
   if (!overflow) return;
   const safeStart = Math.max(0, Math.min(text.length, overflow.start));
   const safeEnd = Math.max(safeStart, Math.min(text.length, Math.max(safeStart, overflow.end)));
-  const { line, column } = positionAt(text, safeStart);
-  const limit = checked.maxSyntaxNodes;
-  const details = localDiagnosticDetails('local.budget.nodes', { limit });
+  const limit = checked.maxSyntaxNodes, details = localDiagnosticDetails('local.budget.nodes', { limit });
   return {
     ok: false,
     diagnostics: [{
-      code: 'local.budget',
-      message: `Syntax nodes exceed the limit of ${limit}.`,
-      severity: 'error',
-      range: { start: safeStart, end: safeEnd },
-      line,
-      column,
-      messageKey: details.key,
-      phase: 'resource',
-      recoverable: false,
+      code: 'local.budget', message: `Syntax nodes exceed the limit of ${limit}.`,
+      severity: 'error', range: { start: safeStart, end: safeEnd }, ...positionAt(text, safeStart),
+      messageKey: details.key, phase: 'resource', recoverable: false,
       details: { budget: 'maxSyntaxNodes', limit, actual: limit + 1, unit: 'nodes' },
-      ...(details.params ? { params: details.params } : {}),
+      ...(details.params && { params: details.params }),
     }],
   };
 }
@@ -109,9 +86,7 @@ export interface RevisionResult {
 }
 
 export interface RevisionSession {
-  /** Reuse only authored syntax and dependency-tracked semantics. */
   withDocumentExpressions?(options: LocalCompileOptions): RevisionSession;
-  /** Read the retained caches only for opt-in performance instrumentation. */
   cacheStats(): { parse?: LocalParseCache['stats']; semantic?: LocalSemanticCache['stats'] };
   advancePresentation?(text: string, leaf: LocalNode): boolean;
   compile(collectPerformance?: boolean): RevisionResult;
@@ -131,69 +106,46 @@ interface DeclarationReplay {
   parsed?: ParsedLocal;
 }
 
-// A run of presentation edits in one paragraph shifts the same suffix.
-// Materialize the authored tree once when a subsequent parse needs it.
 function materializeSyntax(syntax: DocumentSyntax): DocumentSyntax | undefined {
-  const pending = syntax.pending;
-  if (!pending) return syntax;
-  const parsed = retainPresentationEdit(syntax.parsed, pending.replacement, pending.edit, pending.delta);
+  if (!syntax.pending) return syntax;
+  const parsed = retainPresentationEdit(syntax.parsed, syntax.pending.replacement, syntax.pending.edit, syntax.pending.delta);
   return parsed && { source: syntax.source, parsed };
 }
 
 function retainSyntax(syntax: DocumentSyntax, text: string, edit: SourceEdit, replacement?: LocalNode): DocumentSyntax | undefined {
-  const { pending } = syntax;
-  const delta = text.length - syntax.source.length;
+  const { pending } = syntax, delta = text.length - syntax.source.length;
   if (replacement?.type === 'paragraph' && (!pending || pending.replacement.id === replacement.id)) {
-    return {
-      source: text, parsed: syntax.parsed,
-      pending: { replacement, delta: delta + (pending?.delta ?? 0), edit: pending?.edit ?? edit },
-    };
+    return { source: text, parsed: syntax.parsed, pending: { replacement, delta: delta + (pending?.delta ?? 0), edit: pending?.edit ?? edit } };
   }
   const current = materializeSyntax(syntax);
   const parsed = current && retainPresentationEdit(current.parsed, replacement, edit, delta);
   return parsed && { source: text, parsed };
 }
 
-// Top-level declarations disappear during semantic publication. In the common
-// case the remaining nodes are the exact objects lowered for this revision:
-// no rewritten children, synthetic output or retained parser objects.
 function onlyStrippedDeclarations(input: LocalNode[], output: LocalNode[]): boolean {
   let at = 0;
   for (const node of input) {
-    if (node === output[at]) {
-      at++;
-    } else if (node.type !== 'component' || (node.name !== 'const' && node.name !== 'computed'
-      && node.name !== 'external' && node.name !== 'dataset')) {
-      return false;
-    }
+    if (node === output[at]) at++;
+    else if (node.type !== 'component' || !DECL_NAMES.has(node.name ?? '')) return false;
   }
   return at === output.length;
 }
 
 const defaultOptions = new WeakMap<SessionAssembly, LocalOptionCheck>();
-
 function defaultCheck(assembly: SessionAssembly): LocalOptionCheck {
   let checked = defaultOptions.get(assembly);
-  if (!checked) {
-    checked = assembly.readOptions();
-    defaultOptions.set(assembly, checked);
-  }
+  if (!checked) defaultOptions.set(assembly, checked = assembly.readOptions());
   return checked;
 }
 
-/** Single-pass compilation: do not retain parser state or public snapshots. */
-export function compileRevision(
+export const compileRevision = (
   frontend: CompilerFrontend, source: string, options?: LocalCompileOptions, mark?: (stage: string) => void,
-): RevisionResult {
-  return createSession(frontend, source, options, false, false, undefined, mark).compile();
-}
+): RevisionResult => createSession(frontend, source, options, false, false, undefined, mark).compile();
 
-export function createRevisionSession(frontend: CompilerFrontend, source: string, options?: LocalCompileOptions): RevisionSession {
-  return createSession(frontend, source, options, true);
-}
+export const createRevisionSession = (
+  frontend: CompilerFrontend, source: string, options?: LocalCompileOptions,
+): RevisionSession => createSession(frontend, source, options, true);
 
-/** Only the unconfigured one-shot API can accept a proven final product.
- * Custom options and edit sessions must take the normal semantic path. */
 export type SinglePassDefaults = Extract<LocalOptionCheck, { ok: true }>;
 export interface SinglePassPublication {
   readonly publication: LocalCompileResult;
@@ -202,163 +154,128 @@ export interface SinglePassPublication {
 }
 
 export type InitialParser = (
-  source: string, options: BlockOptions, singlePass: SinglePassDefaults | undefined, parseRegion: (text: string) => ParsedLocal, maxParseWork: number,
+  source: string, options: BlockOptions, singlePass: SinglePassDefaults | undefined,
+  parseRegion: (text: string) => ParsedLocal, maxParseWork: number,
 ) => SyntaxRevision | ParsedLocal | SinglePassPublication | undefined;
 
-/** Frontends own parser construction. Both use the same edit and publication pipeline. */
 export interface CompilerFrontend {
   readonly assembly: SessionAssembly;
   readonly backend: NonNullable<import('./worker-session').LocalIncrementalStats['backend']>;
   document(): LocalParseCache;
-  /** Optional projected syntax; rejection uses the shared checkpoint grammar. */
   readonly projection?: SyntaxProjection;
 }
 
 interface SyntaxProjection {
-  /** No checkpoint state is needed for a single pass through document grammar. */
   sourceIndex?: import('../semantics/compiler-services').LocalCompilerCoreServices['sourceIndex'];
   initial: InitialParser;
   advance(revision: SyntaxRevision, leaf: LocalNode, delta: number): SyntaxRevision | undefined;
 }
 
-/** Internal rendering session. The consumer treats every publication as immutable. */
-export function createSharedRevisionSession(
-  frontend: CompilerFrontend,
-  source: string,
-  options?: LocalCompileOptions,
-  preview?: LocalSourcePhase,
-  mark?: (stage: string) => void,
-): RevisionSession {
-  return createSession(frontend, source, options, true, true, preview, mark);
-}
+export const createSharedRevisionSession = (
+  frontend: CompilerFrontend, source: string, options?: LocalCompileOptions,
+  preview?: LocalSourcePhase, mark?: (stage: string) => void,
+): RevisionSession => createSession(frontend, source, options, true, true, preview, mark);
+
+const toChange = (edit: SourceEdit) => {
+  const newTo = edit.from + edit.inserted;
+  return { from: edit.from, oldTo: edit.to, newTo, delta: newTo - edit.to };
+};
 
 function createSession(
-  frontend: CompilerFrontend,
-  initial: string,
-  input: LocalCompileOptions | undefined,
-  retain: boolean,
-  shared = false,
-  preview?: LocalSourcePhase,
-  mark?: (stage: string) => void,
-  replay?: DeclarationReplay,
+  frontend: CompilerFrontend, initial: string, input: LocalCompileOptions | undefined,
+  retain: boolean, shared = false, preview?: LocalSourcePhase,
+  mark?: (stage: string) => void, replay?: DeclarationReplay,
 ): RevisionSession {
   const { assembly, projection } = frontend;
-  const checked = input === undefined
-    ? defaultCheck(assembly)
-    : assembly.readOptions(input);
+  const checked = input === undefined ? defaultCheck(assembly) : assembly.readOptions(input);
   const options = checked.ok && input ? Object.freeze({ ...input }) : input;
   const htmlIslands = checked.ok && options?.htmlIslands
-    ? (options.htmlIslands === true ? { includeCodeBlocks: true } : options.htmlIslands)
-    : undefined;
+    ? (options.htmlIslands === true ? { includeCodeBlocks: true } : options.htmlIslands) : undefined;
   const blockOptions: BlockOptions | undefined = !checked.ok || checked.sourcePhase === 'streaming' || preview === 'streaming'
     || checked.maxParseWork !== DEFAULT_MAX_LOCAL_PARSE_WORK || options?.embedding !== undefined
     || (preview && !checked.strict) ? undefined : {
-    markdownBreaks: checked.markdownBreaks,
-    gfm: !!checked.capabilities.markdownPlugins?.length,
-    nativeHtml: !!checked.capabilities.html,
-    maxMarkdownDepth: checked.maxMarkdownDepth,
-    maxSyntaxNodes: checked.maxSyntaxNodes,
-    components: checked.schemaByName,
-    externalNames: checked.externalComponentNames,
-    ...(htmlIslands ? { htmlIslands } : {}),
+    markdownBreaks: checked.markdownBreaks, gfm: !!checked.capabilities.markdownPlugins?.length,
+    nativeHtml: !!checked.capabilities.html, maxMarkdownDepth: checked.maxMarkdownDepth,
+    maxSyntaxNodes: checked.maxSyntaxNodes, components: checked.schemaByName,
+    externalNames: checked.externalComponentNames, ...(htmlIslands && { htmlIslands }),
   };
   const staticPublisher = checked.ok && !checked.documentExpressions && options?.embedding === undefined
-    ? new StaticMarkdownPublisher(checked.config || !options?.hostComponents ? compilerComponentConfigKey(checked) : undefined)
-    : undefined;
+    ? new StaticMarkdownPublisher(checked.config || !options?.hostComponents ? compilerComponentConfigKey(checked) : undefined) : undefined;
   const invalidSource = typeof initial === 'string' ? undefined : { value: initial };
   let source = SourceText.from(invalidSource ? '' : initial);
   let hasInlineImages = !invalidSource && mayContainInlineImages(initial);
-  let revision = replay?.revision;
-  let authored = replay?.parsed;
-  let documentResult: RevisionResult | undefined;
-  let documentEditWork: number | undefined;
-  let documentSyntax: DocumentSyntax | undefined;
-  let lastGood: { syntax: DocumentSyntax; result: RevisionResult; work: number } | undefined;
-  let documentParser: LocalParseCache | undefined;
-  let documentPublisher: DocumentNodePublisher | undefined;
-  let retainedSemantics = replay?.semantic;
+  let revision = replay?.revision, authored = replay?.parsed, retainedSemantics = replay?.semantic;
   const graph = replay?.graph ?? (retain && options?.embedding === undefined ? new SemanticGraph() : undefined);
-  // Do not retain the previous session's parse after the first revision.
   replay = undefined;
+  let documentResult: RevisionResult | undefined, documentEditWork: number | undefined, documentSyntax: DocumentSyntax | undefined;
+  let lastGood: { syntax: DocumentSyntax; result: RevisionResult; work: number } | undefined;
+  let documentParser: LocalParseCache | undefined, documentPublisher: DocumentNodePublisher | undefined;
   let retainedProse: ProseSnapshot | undefined;
-  let retainedControls: Extract<LocalCompileResult, { ok: true }> | undefined;
-  let retainedNested: typeof retainedControls;
-  const canReuseControls = retain && checked.ok && options?.embedding === undefined
-    && checked.componentByName.has('slider') && checked.componentByName.has('number')
-    && checked.componentByName.get('slider') === assembly.stockDefinition('slider')
-    && checked.componentByName.get('number') === assembly.stockDefinition('number');
-  const recovering = preview === 'streaming' || !!preview && checked.ok && !checked.strict;
+  let retainedControls: Extract<LocalCompileResult, { ok: true }> | undefined, retainedNested: typeof retainedControls;
+
+  const isStock = (name: string) => checked.ok && checked.componentByName.has(name) && checked.componentByName.get(name) === assembly.stockDefinition(name);
+  const canReuseControls = retain && options?.embedding === undefined && isStock('slider') && isStock('number');
+  const recovering = preview === 'streaming' || (!!preview && checked.ok && !checked.strict);
   const editFeatures = projection ? { append: true, references: checked.ok && checked.strict && !recovering } : undefined;
   const fragmentOptions = preview === 'streaming' ? assembly.readOptions({ ...options, sourcePhase: 'streaming' }) : checked;
   const hasLoweredLimits = checked.ok && options?.limits !== undefined && (
-    checked.maxSyntaxNodes < DEFAULT_MAX_LOCAL_SYNTAX_NODES
-    || checked.maxParseWork < DEFAULT_MAX_LOCAL_PARSE_WORK
-    || checked.maxMarkdownDepth < DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH
-    || checked.maxRawBodyChars < DEFAULT_MAX_LOCAL_RAW_BODY_CHARS
+    checked.maxSyntaxNodes < DEFAULT_MAX_LOCAL_SYNTAX_NODES || checked.maxParseWork < DEFAULT_MAX_LOCAL_PARSE_WORK
+    || checked.maxMarkdownDepth < DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH || checked.maxRawBodyChars < DEFAULT_MAX_LOCAL_RAW_BODY_CHARS
   );
   const canProjectDocument = (retain || !!projection) && checked.ok && fragmentOptions.ok
-    && options?.embedding === undefined
-    && options?.hostComponents === undefined && !hasLoweredLimits;
-  // Projection-capable sessions can retain authored syntax for validated plugin registries.
-  // Reparse fragments with the same registry and run shared semantics.
-  const canEditDocument = retain && canProjectDocument && options?.limits === undefined && (options?.config === undefined
-    || !!projection && !!blockOptions && checked.strict);
+    && options?.embedding === undefined && options?.hostComponents === undefined && !hasLoweredLimits;
+  const canEditDocument = retain && canProjectDocument && options?.limits === undefined
+    && (options?.config === undefined || (!!projection && !!blockOptions && checked.strict));
+  const emptyFacts = () => ({ hasElse: false, hasLegacyFence: false, hasDisplayMath: false });
+  const clearRetained = () => { retainedProse = retainedControls = retainedNested = undefined; };
 
-  // A theme is layout-only here. Keep raw HTML (including aliases lowered to
-  // Markdown), external components and unknown tags on the full grammar.
   function stockThemeBody(text: string): boolean {
     if (!checked.ok) return false;
-    for (const match of text.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9_.:-]*)/g)) {
-      const name = match[1];
+    for (const [, name] of text.matchAll(/<\/?([a-zA-Z][a-zA-Z0-9_.:-]*)/g)) {
       if (name === 'theme' || name === 'const' || name === 'computed') continue;
-      const stock = assembly.stockDefinition(name);
-      const active = checked.componentByName.get(name);
+      const stock = assembly.stockDefinition(name), active = checked.componentByName.get(name);
       if (!stock || !active || checked.externalComponentNames.has(name)
         || active.id !== stock.id || active.version !== stock.version || active.protocol !== stock.protocol) return false;
     }
     return true;
   }
 
-  function publishControls(result: NonNullable<typeof retainedControls>, work: SyntaxWork & { semanticTasks?: SemanticTaskStats }, semantics: 'evaluated' | 'reused'): RevisionResult {
+  const publishControls = (
+    result: NonNullable<typeof retainedControls>, work: SyntaxWork & { semanticTasks?: SemanticTaskStats }, semantics: 'evaluated' | 'reused',
+  ): RevisionResult => {
     retainedControls = result;
     return { supported: true, result: shared ? result : publishFlatControls(result), work: { ...work, semantics } };
-  }
-
-  function compileOptionsCheckedDocument(text: string, parser?: LocalParseCache): {
-    result: LocalCompileResult;
-    parsed?: ParsedLocal;
-  } {
-    if (!checked.ok) return { result: invalidOptionsResult(checked) };
-    const semantic = semanticServices();
-    let parsed: ParsedLocal | undefined;
-    const result = compileLocalCore(text, options, checked, { ...semantic, parser, sourceIndex: retain || hasInlineImages ? undefined : projection?.sourceIndex }, tree => {
-      // Semantic compilation can remove declaration nodes and rebuild children.
-      // Retain authored syntax before semantic stages can rewrite it.
-      parsed = canEditDocument && !tree.diagnostics.length
-        ? { ...tree, plans: undefined }
-        : tree;
-    }, mark);
-    return { result, parsed };
-  }
+  };
 
   function semanticServices() {
     const semantic = retain ? retainedSemantics ??= new LocalSemanticCache(assembly.semantics.display) : new LocalSemanticCache(assembly.semantics.display);
     if (checked.ok) semantic.begin(checked.componentConfigKey);
     return {
-      graph,
-      semantic,
-      publishDependencies: projection !== undefined,
+      graph, semantic, publishDependencies: projection !== undefined,
       display: assembly.semantics.display && ((value: string, block: boolean) => semantic.display(value, block)),
-      htmlFragment: assembly.semantics.htmlFragment,
-      plotMath: assembly.semantics.plotMath,
+      htmlFragment: assembly.semantics.htmlFragment, plotMath: assembly.semantics.plotMath,
     };
   }
 
   function runSemantics(text: string, compile: () => LocalCompileResult) {
     graph?.begin(typeof text === 'string' ? text : '');
-    const result = compile();
-    const semanticTasks = graph?.end();
+    const result = compile(), semanticTasks = graph?.end();
     return { result, semanticTasks: semanticTasks && (semanticTasks.evaluated || semanticTasks.reused) ? semanticTasks : undefined };
+  }
+
+  function publishDocumentEdit(
+    result: LocalCompileResult, start: number, end: number, total: number,
+    semantics: 'evaluated' | 'reused', semanticTasks?: SemanticTaskStats, spans = 1,
+  ): RevisionResult {
+    documentResult = {
+      supported: true, result,
+      work: {
+        scope: 'document', semantics, reparsedFrom: start, reparsedTo: end,
+        scannedCodeUnits: end - start, parsedSpans: spans, reusedSpans: Math.max(0, total - spans),
+        ...(semanticTasks && { semanticTasks }),
+      },
+    };
+    return shared ? documentResult : { ...documentResult, result: plainCompiledData(result) };
   }
 
   function compileDocument(profile: boolean, patch?: ReturnType<typeof editDocumentSyntax>, initialTree?: ParsedLocal): RevisionResult {
@@ -366,50 +283,41 @@ function createSession(
       const { work, result } = documentResult;
       return {
         supported: true, result: shared ? result : plainCompiledData(result),
-        work: { scope: 'document', semantics: 'reused', reparsedFrom: 0, reparsedTo: 0,
-          scannedCodeUnits: 0, parsedSpans: 0, reusedSpans: work.parsedSpans + work.reusedSpans },
+        work: { scope: 'document', semantics: 'reused', reparsedFrom: 0, reparsedTo: 0, scannedCodeUnits: 0, parsedSpans: 0, reusedSpans: work.parsedSpans + work.reusedSpans },
       };
     }
     documentSyntax = undefined;
     const text = invalidSource ? invalidSource.value : source.toString();
     const parser = retain && checked.ok ? documentParser ??= frontend.document() : undefined;
     const services = parser ? {
-      parser: patch ? {
-        parse(...args: Parameters<LocalParseCache['parse']>) {
-          return args[4]?.length ? parser.parse(...args) : patch.parsed;
-        },
-      } : parser,
+      parser: patch ? { parse: (...args: Parameters<LocalParseCache['parse']>) => args[4]?.length ? parser.parse(...args) : patch.parsed } : parser,
       semantic: retainedSemantics ??= new LocalSemanticCache(assembly.semantics.display),
     } : undefined;
-    const collectPerformance = profile || options?.observer?.onTrace !== undefined;
-    const recovered = preview === 'streaming'
-      ? compileStreaming(assembly, text, options, services, collectPerformance)
-      : preview && checked.ok && !checked.strict
-        ? compileRecovering(assembly, text, options, services, collectPerformance)
-        : undefined;
-    let parsed: ParsedLocal | undefined;
+    const collectPerf = profile || options?.observer?.onTrace !== undefined;
+    const recovered = preview === 'streaming' ? compileStreaming(assembly, text, options, services, collectPerf)
+      : preview && checked.ok && !checked.strict ? compileRecovering(assembly, text, options, services, collectPerf) : undefined;
+    let parsed: ParsedLocal | undefined = recovered?.parsed;
     const compiled = recovered ?? runSemantics(text, () => {
-      if (initialTree && checked.ok) {
+      if (!checked.ok) return invalidOptionsResult(checked);
+      if (initialTree) {
         parsed = initialTree;
         return compileLocalWithParser(text, options, checked, () => initialTree, semanticServices(), undefined, mark);
       }
-      const pass = compileOptionsCheckedDocument(text, parser);
-      parsed = pass.parsed;
-      return pass.result;
+      return compileLocalCore(text, options, checked, {
+        ...semanticServices(), parser, sourceIndex: retain || hasInlineImages ? undefined : projection?.sourceIndex,
+      }, tree => { parsed = canEditDocument && !tree.diagnostics.length ? { ...tree, plans: undefined } : tree; }, mark);
     });
-    if (recovered) parsed = recovered.parsed;
     const semanticTasks = 'semanticTasks' in compiled ? compiled.semanticTasks : undefined;
     if (profile) mark?.('publication-start');
-    const published = shared && canEditDocument && !recovered
-      ? (documentPublisher ??= new DocumentNodePublisher()).publish(compiled.result)
-      : plainCompiledData(compiled.result);
+    const published = shared && canEditDocument && !recovered ? (documentPublisher ??= new DocumentNodePublisher()).publish(compiled.result) : plainCompiledData(compiled.result);
     if (profile) mark?.('publicationMs');
     const outcome: RevisionResult = {
       supported: true, result: published,
-      work: { scope: 'document', semantics: 'evaluated', reparsedFrom: 0, reparsedTo: source.length,
+      work: {
+        scope: 'document', semantics: 'evaluated', reparsedFrom: 0, reparsedTo: source.length,
         scannedCodeUnits: source.length, parsedSpans: parsed?.nodes.length ?? 0, reusedSpans: 0,
-        ...(semanticTasks && { semanticTasks }),
-        ...(profile && recovered ? { documentTimings: recovered.timings } : {}) },
+        ...(semanticTasks && { semanticTasks }), ...(profile && recovered && { documentTimings: recovered.timings }),
+      },
     };
     if (shared && !recovered && parsed && published.ok) retainMacroSyntax(published.document, parsed);
     if (patch && recovered?.attempts === 1 && parsed === patch.parsed) {
@@ -418,13 +326,9 @@ function createSession(
       return publishDocumentEdit(published, patch.start, patch.end, parsed.nodes.length, 'evaluated', undefined, patch.spans);
     }
     if (retain && checked.ok) {
-      const work = initialTree ? text.length * 64 : parsed?.work?.parseWork;
       documentEditWork = !hasInlineImages && canEditDocument && parsed && !parsed.diagnostics.length && !parsed.recoveries?.length
-        && !recovered?.literalRanges.length && !published.transientDiagnostics?.length
-        ? work : undefined;
-      if (documentEditWork !== undefined && parsed) {
-        documentSyntax = { source: text, parsed };
-      }
+        && !recovered?.literalRanges.length && !published.transientDiagnostics?.length ? (initialTree ? text.length * 64 : parsed.work?.parseWork) : undefined;
+      if (documentEditWork !== undefined && parsed) documentSyntax = { source: text, parsed };
       if (shared && documentEditWork !== undefined && published.ok) {
         markPresentationRevision(published.document, false);
         for (const node of published.document.nodes) if (!staticBlockIdentity(node)) markStaticBlock(node, {});
@@ -435,15 +339,42 @@ function createSession(
     return outcome;
   }
 
-  function publishDocumentEdit(result: LocalCompileResult, start: number, end: number, total: number,
-    semantics: 'evaluated' | 'reused', semanticTasks?: SemanticTaskStats, spans = 1,
+  function compilePatch(
+    text: string, patch: NonNullable<ReturnType<typeof editDocumentSyntax>>, edit: SourceEdit, profile: boolean, previousDocument?: LocalCompileResult,
   ): RevisionResult {
-    documentResult = { supported: true, result, work: {
-      scope: 'document', semantics, reparsedFrom: start, reparsedTo: end,
-      scannedCodeUnits: end - start, parsedSpans: spans, reusedSpans: Math.max(0, total - spans),
-      ...(semanticTasks && { semanticTasks }),
-    } };
-    return shared ? documentResult : { ...documentResult, result: plainCompiledData(result) };
+    if (!checked.ok || recovering) return compileDocument(profile, patch);
+    documentSyntax = patch.parsed.diagnostics.length ? undefined : { source: text, parsed: patch.parsed };
+    const { result, semanticTasks } = runSemantics(text, () => compileLocalWithParser(text, options, checked, () => patch.parsed, {
+      ...semanticServices(), ownedCheckpointNodes: !!projection && patch.parsed.hasAuthorOrDeclarations === false && !!patch.parsed.checkpointFacts,
+    }, undefined, mark));
+    if (profile) mark?.('publication-start');
+    const published = shared ? (documentPublisher ??= new DocumentNodePublisher()).publish(result) : plainCompiledData(result);
+    if (shared && published.ok) {
+      retainMacroSyntax(published.document, patch.parsed);
+      preserveDocumentPublication(previousDocument?.ok ? previousDocument.document : undefined, published.document, edit, edit.inserted - (edit.to - edit.from));
+    }
+    if (profile) mark?.('publicationMs');
+    return publishDocumentEdit(published, patch.start, patch.end, patch.parsed.nodes.length, 'evaluated', semanticTasks, patch.spans);
+  }
+
+  function bridgeCheckpoint(
+    previous: SyntaxRevision, original: SourceText | undefined, edit: SourceEdit | undefined, profile: boolean, publication?: LocalCompileResult,
+  ): RevisionResult | undefined {
+    if (!original || !edit || !checked.ok || !canEditDocument || original.length * 32 >= checked.maxParseWork / 2
+      || edit.to - edit.from + edit.inserted > 512) return;
+    if (profile) mark?.('checkpoint-start');
+    const output = { facts: emptyFacts(), regionNodes: 0 };
+    const parsed: ParsedLocal = {
+      nodes: lowerSyntax(previous.tree, previous.lexicalSpans > 0, undefined, false, output),
+      diagnostics: [], syntaxNodes: previous.syntaxNodes, regionNodes: output.regionNodes,
+      ...(projection && { hasAuthorOrDeclarations: previous.authorSpans > 0, checkpointFacts: output.facts }),
+    };
+    const text = source.toString(), patch = editDocumentSyntax(parsed, original.toString(), text, edit,
+      part => parseDocumentSyntax(part, checked), checked.maxSyntaxNodes, editFeatures);
+    if (!patch) return;
+    documentEditWork = text.length * 32;
+    const prior = shared && projection && publication?.ok && publication.document.source === original.toString() ? publication : undefined;
+    return compilePatch(text, patch, edit, profile, prior);
   }
 
   function run(
@@ -453,104 +384,71 @@ function createSession(
     if (invalidSource || !checked.ok || !blockOptions || hasInlineImages || source.length > MAX_LOCAL_DOCUMENT_LENGTH || documentResult) {
       return compileDocument(profile);
     }
-    // A definition edit can change a paragraph anywhere in the document.
-    // Only a self-contained window may bypass re-indexing definitions.
-    const referenceRow = projection && previous?.hasDocumentReferences && edit
-      ? editTableRow(source, blockOptions, previous, edit) : undefined;
+    const referenceRow = projection && previous?.hasDocumentReferences && edit ? editTableRow(source, blockOptions, previous, edit) : undefined;
     if (previous?.hasDocumentReferences && !referenceRow) {
       const patch = bridgeCheckpoint(previous, original, edit, profile, publication);
       if (patch) return patch;
-      previous = undefined;
-      edit = undefined;
+      previous = edit = undefined;
     }
     let work: SyntaxWork;
     try {
-      if (referenceRow) {
-        revision = referenceRow;
-        work = referenceRow.work;
-      } else if (revision) work = unchangedWork(revision);
+      if (referenceRow) { revision = referenceRow; work = referenceRow.work; }
+      else if (revision) work = unchangedWork(revision);
       else {
         mark?.('checkpoint-start');
-        // A failed document patch or a changed reference registry requires
-        // a full parse. Re-enter the projection strategy when there are no reusable
-        // checkpoints instead of rebuilding the entire Markdown tree in JS.
         const singlePass = !retain && input === undefined && !mark ? checked : undefined;
         const candidate = projection && canProjectDocument && checked.strict && !previous
           ? projection.initial(source.toString(), blockOptions, singlePass, text => parseDocumentSyntax(text, checked), checked.maxParseWork) : undefined;
         if (candidate && 'publication' in candidate) {
           if (!singlePass || candidate.syntaxNodes > checked.maxSyntaxNodes) return compileDocument(profile);
-          const text = source.toString();
-          return { supported: true, result: candidate.publication, work: {
-            reparsedFrom: 0, reparsedTo: text.length, scannedCodeUnits: text.length,
-            parsedSpans: candidate.publication.ok ? candidate.publication.document.nodes.length : 0,
-            reusedSpans: 0, semantics: candidate.semantics,
-          } };
+          const len = source.length;
+          return {
+            supported: true, result: candidate.publication,
+            work: { reparsedFrom: 0, reparsedTo: len, scannedCodeUnits: len, parsedSpans: candidate.publication.ok ? candidate.publication.document.nodes.length : 0, reusedSpans: 0, semantics: candidate.semantics },
+          };
         }
-        if (candidate && 'nodes' in candidate) {
-          mark?.('checkpointMs');
-          return compileDocument(profile, undefined, candidate);
-        }
+        if (candidate && 'nodes' in candidate) { mark?.('checkpointMs'); return compileDocument(profile, undefined, candidate); }
         revision = candidate ?? parseRevision(source, blockOptions, previous, edit);
         mark?.('checkpointMs');
         work = revision.work;
       }
     } catch (error) {
-      if (error instanceof DocumentContextRequired) {
-        const patch = previous && bridgeCheckpoint(previous, original, edit, profile, publication);
-        if (patch) return patch;
-        // A JS checkpoint can reject a nested container that the Wasm arena
-        // can still reparse locally. Retry once without the JS checkpoint.
-        if (previous && projection && canProjectDocument && checked.strict) {
-          return run(undefined, undefined, undefined, undefined, undefined, profile);
-        }
-        return compileDocument(profile);
-      }
-      throw error;
+      if (!(error instanceof DocumentContextRequired)) throw error;
+      const patch = previous && bridgeCheckpoint(previous, original, edit, profile, publication);
+      if (patch) return patch;
+      return previous && projection && canProjectDocument && checked.strict
+        ? run(undefined, undefined, undefined, undefined, undefined, profile) : compileDocument(profile);
     }
-    const tree = revision.tree;
-    const syntaxNodes = revision.syntaxNodes;
+    const { tree, syntaxNodes } = revision;
     if (syntaxNodes > checked.maxSyntaxNodes) {
       const current = revision;
       revision = undefined;
       const fast = fastSyntaxBudgetResult(source.toString(), current, checked);
-      if (fast) {
-        return {
-          supported: true,
-          result: fast,
-          work: { ...work, semantics: 'static' },
-        };
-      }
-      return compileDocument(profile);
+      return fast ? { supported: true, result: fast, work: { ...work, semantics: 'static' } } : compileDocument(profile);
     }
-
     if (retainedControls) return publishControls(retainedControls, work, 'reused');
     if (retainedNested) return { supported: true, result: retainedNested, work: { ...work, semantics: 'reused' } };
     const text = source.toString();
-    if (nested && previous && edit && previous.syntaxNodes === syntaxNodes) {
-      const newTo = edit.from + edit.inserted;
-      const changed = editNestedControlLabel(nested.document, text, {
-        from: edit.from, oldTo: edit.to, newTo, delta: newTo - edit.to,
-      });
-      if (changed) {
-        const document = { ...nested.document, source: text, nodes: changed.nodes };
-        retainedNested = { ...nested, document };
-        inheritPresentationRevision(nested.document, document, changed.index);
-        return { supported: true, result: retainedNested, work: { ...work, semantics: 'reused' } };
+    if (previous && edit && previous.syntaxNodes === syntaxNodes) {
+      if (nested) {
+        const changed = editNestedControlLabel(nested.document, text, toChange(edit));
+        if (changed) {
+          const document = { ...nested.document, source: text, nodes: changed.nodes };
+          retainedNested = { ...nested, document };
+          inheritPresentationRevision(nested.document, document, changed.index);
+          return { supported: true, result: retainedNested, work: { ...work, semantics: 'reused' } };
+        }
       }
-    }
-    if (controls && previous && edit && previous.syntaxNodes === syntaxNodes) {
-      const newTo = edit.from + edit.inserted;
-      const changed = editControlLabel(controls, text, {
-        from: edit.from, oldTo: edit.to, newTo, delta: newTo - edit.to,
-      });
-      if (changed) {
-        if (shared) inheritControlRevision(controls.document, changed.result.document);
-        return publishControls(changed.result, work, 'reused');
+      if (controls) {
+        const changed = editControlLabel(controls, text, toChange(edit));
+        if (changed) {
+          if (shared) inheritControlRevision(controls.document, changed.result.document);
+          return publishControls(changed.result, work, 'reused');
+        }
       }
     }
     if (staticPublisher && revision.semanticSpans === 0) {
-      mark?.('parse-start');
-      mark?.('parseMs');
+      mark?.('parse-start'); mark?.('parseMs');
       const result = staticPublisher.compile(text, revision, shared, previous);
       mark?.('staticProjectionMs');
       return { supported: true, result, work: { ...work, semantics: 'static' } };
@@ -560,46 +458,31 @@ function createSession(
       if (reused) {
         retainedProse = reused;
         if (shared) inheritPresentationRevision(before.result.document, reused.result.document);
-        return {
-          supported: true, result: shared ? reused.result : publishReusedProse(reused),
-          work: { ...work, semantics: 'reused' },
-        };
+        return { supported: true, result: shared ? reused.result : publishReusedProse(reused), work: { ...work, semantics: 'reused' } };
       }
     }
-    const hasLexical = revision.lexicalSpans !== 0;
-    const hasAuthorOrDeclarations = revision.authorSpans !== 0;
-    // Checkpoint nodes and attribute records are freshly lowered. For the
-    // read-only shared path, publish these nodes instead of copying them a
-    // second time. Generic parsing/rewrites and mutable retained sessions keep
-    // the defensive copy. Other metadata still needs it (e.g. cached rules).
-    // A single-shot Wasm invocation has no editor checkpoints to alias.
-    // Public calls still own their mutable node arrays and attribute maps.
+    const hasLexical = revision.lexicalSpans !== 0, hasAuthorOrDeclarations = revision.authorSpans !== 0;
     const ownsFreshGraph = shared || (!!projection && !retain);
-    const ownsNodes = ownsFreshGraph && !hasAuthorOrDeclarations && checked.embedding === readEmbedding(undefined) && options?.embedding === undefined;
-    const canStrip = projection && ownsFreshGraph && hasAuthorOrDeclarations
-      && checked.embedding === readEmbedding(undefined) && options?.embedding === undefined;
+    const defaultEmbedding = checked.embedding === readEmbedding(undefined) && options?.embedding === undefined;
+    const ownsNodes = ownsFreshGraph && !hasAuthorOrDeclarations && defaultEmbedding;
+    const canStrip = projection && ownsFreshGraph && hasAuthorOrDeclarations && defaultEmbedding;
     const attrs = ownsNodes || canStrip ? [] as Record<string, string>[] : undefined;
-    const checkpointFacts = { hasElse: false, hasLegacyFence: false, hasDisplayMath: false };
+    const checkpointFacts = emptyFacts();
     let lowered: LocalNode[] | undefined;
-    const parse = () => ({
+    const { result: compiled, semanticTasks } = runSemantics(text, () => compileLocalWithParser(text, options, checked, () => ({
       nodes: lowered = lowerSyntax(tree, hasLexical, undefined, false, { ownedAttrs: attrs, facts: checkpointFacts }),
       diagnostics: [], syntaxNodes, hasAuthorOrDeclarations, checkpointFacts,
-    });
-    const { result: compiled, semanticTasks } = runSemantics(text, () => compileLocalWithParser(text, options, checked, parse,
-      { ...semanticServices(), ownedCheckpointNodes: ownsNodes }, undefined, mark));
+    }), { ...semanticServices(), ownedCheckpointNodes: ownsNodes }, undefined, mark));
     let owned: Set<object> | undefined;
-    if (attrs && compiled.ok && compiled.diagnostics.length === 0 && lowered
+    if (attrs && compiled.ok && !compiled.diagnostics.length && lowered
       && (ownsNodes ? compiled.document.nodes === lowered
         : !compiled.document.capabilities && !compiled.document.extensions && !compiled.document.macroConfigKey
           && !compiled.document.html && onlyStrippedDeclarations(lowered, compiled.document.nodes))) {
-      // Normalize these fresh dictionaries only after semantics, keeping
-      // inherited properties out of every validation/diagnostic lookup.
       for (const attributeMap of attrs) Object.setPrototypeOf(attributeMap, Object.prototype);
       owned = new Set([compiled.document.nodes]);
     }
-    if (compiled.ok && (projection || owned)) {
-      const dependencies = compiled.document.dependencies;
-      if (dependencies && Object.getPrototypeOf(dependencies) === Object.prototype) (owned ??= new Set()).add(dependencies);
+    if (compiled.ok && (projection || owned) && compiled.document.dependencies && Object.getPrototypeOf(compiled.document.dependencies) === Object.prototype) {
+      (owned ??= new Set()).add(compiled.document.dependencies);
     }
     if (profile) mark?.('publication-start');
     const published = plainCompiledData(compiled, true, owned);
@@ -614,83 +497,29 @@ function createSession(
         const doc = retainedProse.result.document;
         if (!doc.bindingSlots && !doc.choiceConstraints && !doc.kernel?.retentionExclusions.length
           && !Object.keys(doc.bindings).some(name => name.startsWith('@'))) {
-          const nested = canReuseControls && checked.componentByName.has('panel') && checked.componentByName.get('panel') === assembly.stockDefinition('panel')
-            && doc.usedComponents?.includes('panel') === true && nestedNumericControls(doc);
-          markPresentationRevision(doc, nested);
-          if (!nested) for (const node of doc.nodes) markStaticBlock(node, {});
-          if (nested) {
-            retainedNested = retainedProse.result;
-            retainedProse = undefined;
-          }
+          const nestedPanel = canReuseControls && isStock('panel') && doc.usedComponents?.includes('panel') === true && nestedNumericControls(doc);
+          markPresentationRevision(doc, nestedPanel);
+          if (nestedPanel) { retainedNested = retainedProse.result; retainedProse = undefined; }
+          else for (const node of doc.nodes) markStaticBlock(node, {});
         }
       }
     }
     return { supported: true, result: published, work: { ...work, semantics: 'evaluated', ...(semanticTasks && { semanticTasks }) } };
   }
 
-  function bridgeCheckpoint(previous: SyntaxRevision, original: SourceText | undefined,
-    edit: SourceEdit | undefined, profile: boolean, publication?: LocalCompileResult): RevisionResult | undefined {
-    if (!original || !edit || !checked.ok || !canEditDocument || original.length * 32 >= checked.maxParseWork / 2
-      || edit.to - edit.from + edit.inserted > 512) return;
-    if (profile) mark?.('checkpoint-start');
-    const output = { facts: { hasElse: false, hasLegacyFence: false, hasDisplayMath: false }, regionNodes: 0 };
-    const nodes = lowerSyntax(previous.tree, previous.lexicalSpans > 0, undefined, false, output);
-    // Preserve certified facts across a value-only or reference edit. An
-    // arbitrary structural window explicitly clears them in editWindow.
-    const parsed = { nodes, diagnostics: [], syntaxNodes: previous.syntaxNodes, regionNodes: output.regionNodes,
-      ...(projection && { hasAuthorOrDeclarations: previous.authorSpans > 0, checkpointFacts: output.facts }) };
-    const text = source.toString();
-    const patch = editDocumentSyntax(parsed, original.toString(), text, edit,
-      part => parseDocumentSyntax(part, checked), checked.maxSyntaxNodes, editFeatures);
-    if (!patch) return;
-    documentEditWork = text.length * 32;
-    // The first document patch follows a checkpoint publication, not a
-    // documentResult. Reconcile only an exact source revision; presentation
-    // edits can otherwise leave the parser behind the visible document.
-    const prior = shared && projection && publication?.ok && publication.document.source === original.toString()
-      ? publication : undefined;
-    return compilePatch(text, patch, edit, profile, prior);
-  }
-
-  function compilePatch(text: string, patch: NonNullable<ReturnType<typeof editDocumentSyntax>>,
-    edit: SourceEdit, profile: boolean, previousDocument?: LocalCompileResult): RevisionResult {
-    if (!checked.ok || recovering) return compileDocument(profile, patch);
-    documentSyntax = patch.parsed.diagnostics.length ? undefined : { source: text, parsed: patch.parsed };
-    const { result, semanticTasks } = runSemantics(text, () => compileLocalWithParser(text, options, checked,
-      () => patch.parsed, { ...semanticServices(), ownedCheckpointNodes: !!projection
-        && patch.parsed.hasAuthorOrDeclarations === false && !!patch.parsed.checkpointFacts }, undefined, mark));
-    if (profile) mark?.('publication-start');
-    const published = shared
-      ? (documentPublisher ??= new DocumentNodePublisher()).publish(result)
-      : plainCompiledData(result);
-    if (shared && published.ok) {
-      retainMacroSyntax(published.document, patch.parsed);
-      preserveDocumentPublication(previousDocument?.ok ? previousDocument.document : undefined,
-        published.document, edit, edit.inserted - (edit.to - edit.from));
-    }
-    if (profile) mark?.('publicationMs');
-    return publishDocumentEdit(published, patch.start, patch.end, patch.parsed.nodes.length, 'evaluated', semanticTasks, patch.spans);
-  }
-
   return {
-    cacheStats: () => ({
-      ...(documentParser && { parse: documentParser.stats }),
-      ...(retainedSemantics && { semantic: retainedSemantics.stats }),
-    }),
+    cacheStats: () => ({ ...(documentParser && { parse: documentParser.stats }), ...(retainedSemantics && { semantic: retainedSemantics.stats }) }),
     withDocumentExpressions: checked.ok && checked.documentExpressions && shared && !recovering
       ? next => createSession(frontend, source.toString(), next, true, true, preview, mark, {
-        graph, semantic: retainedSemantics,
-        revision: documentResult ? undefined : revision,
-        parsed: documentSyntax && !documentSyntax.pending && documentSyntax.source === source.toString()
-          ? documentSyntax.parsed : undefined,
+        graph, semantic: retainedSemantics, revision: documentResult ? undefined : revision,
+        parsed: documentSyntax && !documentSyntax.pending && documentSyntax.source === source.toString() ? documentSyntax.parsed : undefined,
       }) : undefined,
-    compile: profile => {
+    compile(profile) {
       if (!authored) return run(undefined, undefined, undefined, undefined, undefined, profile);
       const tree = authored;
       authored = undefined;
       const pass = compileDocument(!!profile, undefined, tree);
-      return { ...pass, work: { ...pass.work, parsedSpans: 0, reusedSpans: tree.nodes.length,
-        scannedCodeUnits: 0, reparsedFrom: 0, reparsedTo: 0 } };
+      return { ...pass, work: { ...pass.work, parsedSpans: 0, reusedSpans: tree.nodes.length, scannedCodeUnits: 0, reparsedFrom: 0, reparsedTo: 0 } };
     },
     advancePresentation: projection && ((text, leaf) => {
       if (!revision || documentResult) return false;
@@ -698,95 +527,60 @@ function createSession(
       if (!updated) return false;
       revision = updated;
       source = SourceText.from(text);
-      retainedControls = undefined;
-      retainedNested = undefined;
-      retainedProse = undefined;
+      clearRetained();
       return true;
     }),
     edit(from, to, insert, profile, publication, snapshot) {
       authored = undefined;
       if (invalidSource) throw new TypeError('Document source must be a string.');
-      // Reuse the incoming flat string for large documents. Joining pieces
-      // would allocate another complete copy of every embedded image.
-      const updated = snapshot && snapshot.length > MAX_LOCAL_DOCUMENT_LENGTH
-        ? SourceText.from(snapshot) : source.replace(from, to, insert);
+      const updated = snapshot && snapshot.length > MAX_LOCAL_DOCUMENT_LENGTH ? SourceText.from(snapshot) : source.replace(from, to, insert);
       if (updated === source) return run(undefined, undefined, undefined, undefined, undefined, profile);
       const change = sourceChange(source.slice(from, to), insert);
       if (change.oldTo === change.from && change.newTo === change.from) return run(undefined, undefined, undefined, undefined, undefined, profile);
       const original = source;
       source = updated;
-      hasInlineImages = source.length > MAX_LOCAL_DOCUMENT_LENGTH || mayContainInlineImages(
-        updated.slice(Math.max(0, from - 32), from + insert.length + 32),
-      ) || (hasInlineImages && mayContainInlineImages(updated.toString()));
-      const previous = revision;
-      const before = retainedProse;
-      let edit = {
-        from: from + change.from,
-        to: from + change.oldTo,
-        inserted: change.newTo - change.from,
-      };
-      const controls = retainedControls;
-      const nested = retainedNested;
+      hasInlineImages = source.length > MAX_LOCAL_DOCUMENT_LENGTH
+        || mayContainInlineImages(updated.slice(Math.max(0, from - 32), from + insert.length + 32))
+        || (hasInlineImages && mayContainInlineImages(updated.toString()));
+      const previous = revision, before = retainedProse, controls = retainedControls, nested = retainedNested;
+      let edit = { from: from + change.from, to: from + change.oldTo, inserted: change.newTo - change.from };
       if (shared && documentResult?.result.ok && documentSyntax && documentEditWork !== undefined) {
         lastGood = { syntax: documentSyntax, result: documentResult, work: documentEditWork };
-      } else if (revision || documentResult?.result.ok) {
-        lastGood = undefined;
-      } else if (lastGood && !(projection && documentSyntax?.source === original.toString() && documentEditWork !== undefined)) {
-        // A V3 semantic error can leave complete authored syntax for the
-        // current source. Rebase on the last good tree only if it was lost.
+      } else if (revision || documentResult?.result.ok) lastGood = undefined;
+      else if (lastGood && !(projection && documentSyntax?.source === original.toString() && documentEditWork !== undefined)) {
         const rebased = sourceChange(lastGood.syntax.source, updated.toString());
         edit = { from: rebased.from, to: rebased.oldTo, inserted: rebased.newTo - rebased.from };
-        documentSyntax = lastGood.syntax;
-        documentResult = lastGood.result;
-        documentEditWork = lastGood.work;
+        ({ syntax: documentSyntax, result: documentResult, work: documentEditWork } = lastGood);
       }
       const previousDocument = documentResult?.result;
-      revision = undefined;
-      documentResult = undefined;
-      retainedProse = undefined;
-      retainedControls = undefined;
-      retainedNested = undefined;
+      revision = documentResult = undefined;
+      clearRetained();
       if (!hasInlineImages && checked.ok && documentEditWork !== undefined && (previousDocument?.ok || documentSyntax)
-        && source.length <= MAX_LOCAL_DOCUMENT_LENGTH
-        && edit.to - edit.from + edit.inserted <= 512) {
-        // Leave room for each changed string's contribution to the document
-        // scans and the isolated block passes. Recheck the full budget once
-        // repeated edits consume this allowance.
+        && source.length <= MAX_LOCAL_DOCUMENT_LENGTH && edit.to - edit.from + edit.inserted <= 512) {
         documentEditWork += (edit.to - edit.from + edit.inserted + 1) * 32;
         if (documentEditWork < checked.maxParseWork / 2) {
-          const text = source.toString();
-          const parse = (part: string) => parseDocumentSyntax(part, fragmentOptions);
+          const text = source.toString(), parse = (part: string) => parseDocumentSyntax(part, fragmentOptions);
           const pendingRoot = documentSyntax?.pending?.replacement;
           if (documentSyntax && pendingRoot && (edit.from <= pendingRoot.range.start || edit.to >= pendingRoot.range.end)) {
             documentSyntax = materializeSyntax(documentSyntax);
           }
-          const updated = !checked.documentExpressions && previousDocument?.ok && !previousDocument.diagnostics.length
-            && editDocumentBlock(previousDocument, text, edit, parse, canReuseControls,
-              documentSyntax?.pending ? undefined : documentSyntax?.parsed);
-          if (updated && previousDocument?.ok) {
-            const { result, replacement, start, end } = updated;
-            if (documentSyntax) documentSyntax = retainSyntax(documentSyntax, text, edit, replacement);
-            if (shared) {
-              const before = previousDocument.document;
-              const after = result.document;
-              inheritDocumentPresentation(before, after, replacement);
-            }
-            return publishDocumentEdit(result, start, end, result.document.nodes.length, 'reused');
+          const patched = !checked.documentExpressions && previousDocument?.ok && !previousDocument.diagnostics.length
+            && editDocumentBlock(previousDocument, text, edit, parse, canReuseControls, documentSyntax?.pending ? undefined : documentSyntax?.parsed);
+          if (patched && previousDocument?.ok) {
+            if (documentSyntax) documentSyntax = retainSyntax(documentSyntax, text, edit, patched.replacement);
+            if (shared) inheritDocumentPresentation(previousDocument.document, patched.result.document, patched.replacement);
+            return publishDocumentEdit(patched.result, patched.start, patched.end, patched.result.document.nodes.length, 'reused');
           }
           if (documentSyntax) documentSyntax = materializeSyntax(documentSyntax);
           if (documentSyntax) {
             if (profile) mark?.('checkpoint-start');
             const theme = documentSyntax.parsed.theme;
-            const prior = previousDocument?.ok && !previousDocument.diagnostics.length
-              && !previousDocument.recoveries?.length ? previousDocument.document : undefined;
-            const themed = editFeatures?.references && theme && prior?.theme === theme
-              && prior.source === documentSyntax.source && !prior.capabilities && !prior.extensions
-              && !prior.macroConfigKey && !prior.html && !prior.documentExpressions && !prior.documentExpressionsV2
+            const prior = previousDocument?.ok && !previousDocument.diagnostics.length && !previousDocument.recoveries?.length ? previousDocument.document : undefined;
+            const themed = editFeatures?.references && theme && prior?.theme === theme && prior.source === documentSyntax.source
+              && !prior.capabilities && !prior.extensions && !prior.macroConfigKey && !prior.html && !prior.documentExpressions && !prior.documentExpressionsV2
               && !checked.config?.replacements.length && checked.config?.themes.some(item => item.name === theme);
-            const patch = editDocumentSyntax(documentSyntax.parsed, documentSyntax.source, text, edit,
-              parse, checked.maxSyntaxNodes, themed ? {
-                ...editFeatures, referenceTheme: () => stockThemeBody(prior.source) ? theme : undefined,
-              } : editFeatures);
+            const patch = editDocumentSyntax(documentSyntax.parsed, documentSyntax.source, text, edit, parse, checked.maxSyntaxNodes,
+              themed ? { ...editFeatures, referenceTheme: () => stockThemeBody(prior.source) ? theme : undefined } : editFeatures);
             if (patch) return compilePatch(text, patch, edit, !!profile, previousDocument);
           }
         }

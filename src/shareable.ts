@@ -21,10 +21,7 @@ import {
   type LocalStateGenerator,
 } from './local/runtime/state';
 import type { LocalCompileOptions, LocalCompileResult, LocalDocument, LocalHtmlPolicy } from './local/types';
-import {
-  parseLocalComponentStateDocument,
-  type LocalComponentStateDocument,
-} from './runtime-services/component-state';
+import { parseLocalComponentStateDocument, type LocalComponentStateDocument } from './runtime-services/component-state';
 import { normalizeDocumentId } from './runtime-services/identity';
 
 /** Version of the single-file HTML envelope, not of the document syntax. */
@@ -36,9 +33,7 @@ export type ShareableAssetMode = 'inline' | 'omit';
 
 export interface ShareableMountPayload {
   version: 1 | 2;
-  /** Opaque build artifact; accepted only by its matching exported runtime. */
   precompiled?: string;
-  /** Source interpretation, independent of the restoration envelope. */
   sourceSemantics?: 'mixed-rmd-v1';
   target: string;
   source: string;
@@ -47,63 +42,39 @@ export interface ShareableMountPayload {
   locale: 'en' | 'zh';
   colorScheme: 'light' | 'dark' | 'auto';
   hydrate: boolean;
-  /** Capability flags and limits the document was compiled with. */
   compileOptions?: LocalCompileOptions;
-  /** Installed component contracts required before applying saved state. */
   extensions?: LocalExtensionRequirements;
   restoration?: LocalRestorationRequirements;
   resources?: readonly LocalStyleResource[];
-  /** Verified relative image URL -> inline raster data URL. */
   images?: Readonly<Record<string, string>>;
-  /** Stable document identity used to scope component state. */
   documentId?: string;
-  /** Document-level seed for component randomness. */
   randomSeed?: number;
-  /** Validated component-state sidecar restored by the standalone runtime. */
   componentState?: LocalComponentStateDocument;
 }
 
 export interface ShareableHtmlOptions {
-  /** Plain text title; it is escaped by this function. */
   title: string;
   source: string;
   state: LocalStateFile;
-  /** Private macro values for interactive output, rendered in staticMarkup for hydration. */
   macroState?: LocalMacroStateFile;
-  /** Trusted static markup. Render it with the same CSS and Extended HTML grants as the export. */
   staticMarkup: string;
-  /** Trusted host stylesheet, normally the built reactive-md.css. */
   css: string;
-  /** Defaults to interactive output. */
   mode?: ShareableHtmlMode;
-  /** Required for interactive output; the standalone IIFE source. */
   runtimeScript?: string;
-  /** Trusted host's original compilation, before applying saved runtime state. */
   compiled?: Extract<LocalCompileResult, { ok: true }>;
   locale?: 'en' | 'zh';
   colorScheme?: 'light' | 'dark' | 'auto';
   generator?: LocalStateGenerator;
   assets?: ShareableAssetMode;
-  /** Diagnostics shown in authoring tools; the HTML only records the count. */
   imageCount?: number;
-  /** Verified relative image URLs and their inline raster data URLs. */
   images?: Readonly<Record<string, string>>;
-  /** Stable document identity used to scope component state in interactive output. */
   documentId?: string;
-  /** Document-level seed for component randomness in interactive output. */
   randomSeed?: number;
-  /** Component-state sidecar embedded for interactive output. */
   componentState?: LocalComponentStateDocument;
   notices?: string;
   targetId?: string;
-  /**
-   * Capabilities granted by the host and used to compile this document.
-   * Interactive exports replay them after state restoration.
-   */
   compileOptions?: LocalCompileOptions;
-  /** Companion component requirements, separate from the v1 state format. */
   extensions?: LocalExtensionRequirements;
-  /** v2 envelopes verify these contracts and resources before state recovery. */
   restoration?: LocalRestorationRequirements;
   resources?: readonly LocalStyleResource[];
 }
@@ -113,67 +84,34 @@ const LANG_TAG = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 const CONTROL_TEXT = /[\u0000-\u001f\u007f-\u009f]/;
 const MAX_EMBEDDED_IMAGES = 64;
-// Base64 plus per-entry prefixes must still fit the CLI's 24 MiB raw budget.
 const MAX_EMBEDDED_IMAGE_BYTES = 40 * 1024 * 1024;
 const MAX_IMAGE_KEY_LENGTH = 4096;
 
-function escapeHtml(value: string, attribute = false): string {
-  let escaped = value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  if (attribute) {
-    escaped = escaped.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-  return escaped;
-}
+const HTML_ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const SCRIPT_JSON_ESCAPES: Readonly<Record<string, string>> = {
+  '<': '\\u003c', '>': '\\u003e', '&': '\\u0026', '\u2028': '\\u2028', '\u2029': '\\u2029',
+};
 
-function escapeStyle(css: string): string {
-  return css.replace(/<\/style/gi, '<\\/style');
-}
+const escapeHtml = (value: string, attribute = false): string =>
+  value.replace(attribute ? /[&<>"']/g : /[&<>]/g, (ch) => HTML_ESCAPES[ch]);
 
-/**
- * Escape JavaScript source for an inline `<script>` element. The result keeps
- * the original values in strings, template literals and regular expression
- * literals, including `u`/`v` patterns. It prevents `</script` from closing
- * the element and blocks the `<!--` + `<script` sequence that puts the HTML
- * tokenizer into the double-escaped state where `</script>` is plain text.
- */
-export function escapeInlineScript(script: string): string {
-  return script
+const escapeStyle = (css: string): string => css.replace(/<\/style/gi, '<\\/style');
+const escapeMeta = (value: string): string => escapeHtml(value, true);
+
+/** Escape JavaScript source for an inline `<script>` element. */
+export const escapeInlineScript = (script: string): string =>
+  script
     .replace(/<\/script/gi, '<\\/script')
     .replace(/<!--/g, '<\\u0021--')
     .replace(/<script/gi, '<\\u0073cript');
-}
-
-function escapeMeta(value: string): string {
-  return escapeHtml(value, true);
-}
 
 /** Escape JSON so it cannot terminate its script element or form HTML text. */
 export function serializeForScript(value: unknown): string {
   const json = JSON.stringify(value);
   if (typeof json !== 'string') throw new TypeError('Cannot serialize a non-JSON value for an inline script.');
-  return json.replace(/[<>&\u2028\u2029]/g, (character) => {
-    switch (character) {
-      case '<':
-        return '\\u003c';
-      case '>':
-        return '\\u003e';
-      case '&':
-        return '\\u0026';
-      case '\u2028':
-        return '\\u2028';
-      default:
-        return '\\u2029';
-    }
-  });
+  return json.replace(/[<>&\u2028\u2029]/g, (ch) => SCRIPT_JSON_ESCAPES[ch]);
 }
 
-/**
- * Validate host compile options and emit only the values that affect compilation
- * and budgets. Unknown or inherited keys never reach the exported payload.
- */
 function normalizeCompileOptions(input: LocalCompileOptions | undefined): LocalCompileOptions | undefined {
   try { return portableCompileOptions(input); }
   catch (error) {
@@ -181,11 +119,10 @@ function normalizeCompileOptions(input: LocalCompileOptions | undefined): LocalC
   }
 }
 
-/** Inline RMD export has one policy in addition to each fragment's policy. */
 function envelopePolicy(interactive: boolean, policy: LocalHtmlPolicy): string {
   const frame = policy.enableExtendedHtml ? 'frame-src about: data: blob:' : "frame-src 'none'";
   const script = interactive
-    ? "script-src 'unsafe-inline'" + (policy.enableJavaScript ? " 'wasm-unsafe-eval'" : '')
+    ? `script-src 'unsafe-inline'${policy.enableJavaScript ? " 'wasm-unsafe-eval'" : ''}`
     : "script-src 'none'";
   const workers = interactive && policy.enableJavaScript ? 'worker-src blob:' : "worker-src 'none'";
   const network = interactive ? "connect-src 'none'; media-src 'none'; " : '';
@@ -193,22 +130,20 @@ function envelopePolicy(interactive: boolean, policy: LocalHtmlPolicy): string {
 }
 
 function checkSnapshotCapabilities(markup: string, policy: LocalHtmlPolicy): void {
-  if (policy.enableCss && policy.enableExtendedHtml) return;
-  if (!/data-(?:rmd-(?:snapshot|author)-css|extended-html)/i.test(markup)) return;
+  if ((policy.enableCss && policy.enableExtendedHtml) || !/data-(?:rmd-(?:snapshot|author)-css|extended-html)/i.test(markup)) return;
   const pending: DefaultTreeAdapterTypes.ChildNode[] = [...parseFragment(markup).childNodes];
   while (pending.length) {
     const node = pending.pop()!;
     if (!defaultTreeAdapter.isElementNode(node)) continue;
     for (const { name, value } of node.attrs) {
-      if (!policy.enableCss && (name === 'data-rmd-snapshot-css'
-        || node.tagName === 'style' && name === 'data-rmd-author-css')) {
+      if (!policy.enableCss && (name === 'data-rmd-snapshot-css' || (node.tagName === 'style' && name === 'data-rmd-author-css'))) {
         throw new TypeError('Render staticMarkup with author CSS disabled before exporting with enableCss: false.');
       }
       if (!policy.enableExtendedHtml && name === 'data-extended-html' && (value === 'direct' || value === 'sandbox')) {
         throw new TypeError('Render staticMarkup with Extended HTML disabled before exporting with enableExtendedHtml: false.');
       }
     }
-    for (const child of node.childNodes) pending.push(child);
+    pending.push(...node.childNodes);
   }
 }
 
@@ -218,9 +153,7 @@ function embeddedImages(images: Readonly<Record<string, string>> | undefined): R
     throw new TypeError('images must be an object mapping relative URLs to data: image URLs.');
   }
   const entries = Object.entries(images);
-  if (entries.length > MAX_EMBEDDED_IMAGES) {
-    throw new RangeError(`images cannot contain more than ${MAX_EMBEDDED_IMAGES} entries.`);
-  }
+  if (entries.length > MAX_EMBEDDED_IMAGES) throw new RangeError(`images cannot contain more than ${MAX_EMBEDDED_IMAGES} entries.`);
   let total = 0;
   for (const [key, value] of entries) {
     if (!key || key.length > MAX_IMAGE_KEY_LENGTH || CONTROL_TEXT.test(key) || key === '__proto__') {
@@ -230,18 +163,16 @@ function embeddedImages(images: Readonly<Record<string, string>> | undefined): R
       throw new TypeError(`The image map for "${key}" must contain a base64 PNG, JPEG, GIF or WebP data URL.`);
     }
     total += value.length;
-    if (total > MAX_EMBEDDED_IMAGE_BYTES) {
-      throw new RangeError('The embedded image map exceeds the 40 MiB budget.');
-    }
+    if (total > MAX_EMBEDDED_IMAGE_BYTES) throw new RangeError('The embedded image map exceeds the 40 MiB budget.');
   }
   return Object.fromEntries(entries);
 }
 
-export function resolveLocalStateBaseline(
-  document: LocalDocument, state: LocalStateFile, macroState?: unknown,
-): LocalStateBaselineOutcome {
-  return resolveStateBaseline(createLocalRuntime, document, state, macroState);
-}
+export const resolveLocalStateBaseline = (
+  document: LocalDocument,
+  state: LocalStateFile,
+  macroState?: unknown,
+): LocalStateBaselineOutcome => resolveStateBaseline(createLocalRuntime, document, state, macroState);
 
 const EXPORT_SHELL_CSS = `
 :root { color-scheme: light; background: #f5f7fb; }
@@ -270,10 +201,7 @@ body.reactive-md-export {
 }
 `;
 
-/**
- * Build the deterministic single-file HTML envelope. Caller-provided markup and
- * runtime code are trusted build artifacts; all metadata and JSON are escaped.
- */
+/** Build the deterministic single-file HTML envelope. */
 export function createShareableHtml(options: ShareableHtmlOptions): string {
   const compileOptions = normalizeCompileOptions(options.compileOptions);
   const supplied = options.compiled;
@@ -290,53 +218,47 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
     throw new TypeError('targetId must start with a letter and contain only letters, digits, underscores or hyphens.');
   }
   const mode: ShareableHtmlMode = options.mode === 'static' ? 'static' : 'interactive';
-  if (!options.staticMarkup.trim()) {
-    throw new TypeError('createShareableHtml requires rendered document markup.');
-  }
-  if (!options.css.trim()) {
-    throw new TypeError('createShareableHtml requires the document stylesheet.');
-  }
+  const interactive = mode === 'interactive';
+  if (!options.staticMarkup.trim()) throw new TypeError('createShareableHtml requires rendered document markup.');
+  if (!options.css.trim()) throw new TypeError('createShareableHtml requires the document stylesheet.');
   if (options.state.sourceDigest !== localSourceDigest(options.source)) {
     throw new Error('The state file does not belong to the exported source.');
   }
-  if (mode === 'interactive' && !options.runtimeScript?.trim()) {
+  if (interactive && !options.runtimeScript?.trim()) {
     throw new TypeError('Interactive HTML requires the standalone runtime script.');
   }
+
   let macroState: LocalMacroStateFile | undefined;
-  if (mode === 'interactive' && options.macroState !== undefined) {
+  if (interactive && options.macroState !== undefined) {
     const parsed = parseLocalMacroState(options.macroState);
-    if (!parsed.ok) throw new TypeError(parsed.diagnostics.map(item => item.message).join(' '));
+    if (!parsed.ok) throw new TypeError(parsed.diagnostics.map((item) => item.message).join(' '));
     if (parsed.file.sourceDigest !== sha256Utf16(options.source)) {
       throw new TypeError('The macro state belongs to a different source.');
     }
     macroState = parsed.file;
   }
 
-  const extensionErrors = validateLocalExtensionRequirements(options.extensions, compileOptions?.config);
-  extensionErrors.push(...validateLocalRestorationRequirements(options.restoration, {
-    config: compileOptions?.config, source: options.source, resources: options.resources,
-  }));
-  if (extensionErrors.length) throw new TypeError(extensionErrors.map(item => item.message).join(' '));
+  const extensionErrors = [
+    ...validateLocalExtensionRequirements(options.extensions, compileOptions?.config),
+    ...validateLocalRestorationRequirements(options.restoration, {
+      config: compileOptions?.config, source: options.source, resources: options.resources,
+    }),
+  ];
+  if (extensionErrors.length) throw new TypeError(extensionErrors.map((item) => item.message).join(' '));
+
   const optionCheck = readLocalCompileOptions(compileOptions);
-  if (!optionCheck.ok) {
-    // normalizeCompileOptions already validated the same payload.
-    throw new TypeError(`createShareableHtml received invalid compileOptions: ${optionCheck.message}`);
-  }
+  if (!optionCheck.ok) throw new TypeError(`createShareableHtml received invalid compileOptions: ${optionCheck.message}`);
   checkSnapshotCapabilities(options.staticMarkup, optionCheck.html);
 
-  const documentId = options.documentId === undefined
-    ? undefined
-    : normalizeDocumentId(options.documentId);
+  const documentId = options.documentId === undefined ? undefined : normalizeDocumentId(options.documentId);
   if (options.documentId !== undefined && documentId === undefined) {
     throw new TypeError('createShareableHtml received an invalid documentId.');
   }
-  let randomSeed: number | undefined;
-  if (options.randomSeed !== undefined) {
-    if (!Number.isInteger(options.randomSeed) || options.randomSeed < 0 || options.randomSeed > 0xffffffff) {
-      throw new TypeError('createShareableHtml received an invalid randomSeed; expected a 32-bit unsigned integer.');
-    }
-    randomSeed = options.randomSeed;
+  if (options.randomSeed !== undefined
+    && (!Number.isInteger(options.randomSeed) || options.randomSeed < 0 || options.randomSeed > 0xffffffff)) {
+    throw new TypeError('createShareableHtml received an invalid randomSeed; expected a 32-bit unsigned integer.');
   }
+
   let componentState: LocalComponentStateDocument | undefined;
   if (options.componentState !== undefined) {
     const parsed = parseLocalComponentStateDocument(options.componentState);
@@ -349,9 +271,7 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
 
   const locale = options.locale === 'zh' ? 'zh' : 'en';
   const lang = locale === 'zh' ? 'zh-CN' : 'en';
-  const colorScheme = options.colorScheme === 'light' || options.colorScheme === 'dark'
-    ? options.colorScheme
-    : 'auto';
+  const colorScheme = options.colorScheme === 'light' || options.colorScheme === 'dark' ? options.colorScheme : 'auto';
   const assets = options.assets === 'omit' ? 'omit' : 'inline';
   const generator = options.generator ?? { name: 'reactive-md', version: 'unknown' };
   const images = embeddedImages(options.images);
@@ -359,7 +279,6 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
     ? String(options.imageCount)
     : String(Object.keys(images ?? {}).length);
 
-  const interactive = mode === 'interactive';
   const payload: ShareableMountPayload = {
     version: options.restoration ? 2 : 1,
     sourceSemantics: 'mixed-rmd-v1',
@@ -375,23 +294,20 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
     ...(options.restoration === undefined ? {} : { restoration: options.restoration, resources: options.resources ?? [] }),
     ...(images ? { images } : {}),
     ...(documentId === undefined ? {} : { documentId }),
-    ...(randomSeed === undefined ? {} : { randomSeed }),
+    ...(options.randomSeed === undefined ? {} : { randomSeed: options.randomSeed }),
     ...(componentState === undefined ? {} : { componentState }),
   };
 
-  const policy = envelopePolicy(interactive, optionCheck.html);
-
   let script = options.runtimeScript ?? '';
-  // The offline IR repeats the entire source, including inline image bytes.
   if (interactive && options.compileOptions?.sourcePhase !== 'streaming' && script.includes(OFFLINE_IR_PIN)
     && !/\]\([ \t]*<?data:image\//i.test(options.source)) {
-    const compiled = projection ?? compileLocal(options.source, payload.compileOptions);
-    const sealed = sealOfflineIr(compiled, options.source, payload.compileOptions);
+    const sealed = sealOfflineIr(projection ?? compileLocal(options.source, payload.compileOptions), options.source, payload.compileOptions);
     if (sealed) {
       payload.precompiled = sealed.file;
       script = script.replaceAll(OFFLINE_IR_PIN, sealed.pin);
     }
   }
+
   const payloadScript = interactive
     ? `<script type="application/reactive-md+json" data-reactive-md-auto>${serializeForScript(payload)}</script>
 <script>${escapeInlineScript(script)}</script>`
@@ -409,7 +325,7 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="${escapeMeta(policy)}">
+<meta http-equiv="Content-Security-Policy" content="${escapeMeta(envelopePolicy(interactive, optionCheck.html))}">
 <meta name="generator" content="${escapeMeta(`${generator.name} ${generator.version}`)}">
 <meta name="reactive-md-html-format" content="${options.restoration ? SHAREABLE_HTML_FORMAT_V2 : SHAREABLE_HTML_FORMAT}">
 <meta name="reactive-md-syntax" content="${escapeMeta(options.state.syntax)}">

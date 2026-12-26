@@ -38,8 +38,7 @@ export function useDiagramInspector(enabled: boolean, resetToken: number) {
     if (source === 'focus') dismissed.current = null;
     timer.current = setTimeout(() => {
       const current = activeRef.current;
-      if (!current) return;
-      if (source === 'pointer' && current.pinned) return;
+      if (!current || (source === 'pointer' && current.pinned)) return;
       if (document.activeElement === current.element || tooltipRef.current?.contains(document.activeElement)) return;
       update(null);
     }, 130);
@@ -60,9 +59,15 @@ export function useDiagramInspector(enabled: boolean, resetToken: number) {
   return { active, tooltipRef, show, leave, close, cancel };
 }
 
-export function DiagramInspector({ inspector, id, title, tone, children, closeLabel }: {
-  inspector: ReturnType<typeof useDiagramInspector>; id: string; title: string;
-  tone: string; children: ReactNode; closeLabel: string;
+export function DiagramInspector({
+  inspector, id, title, tone, children, closeLabel,
+}: {
+  inspector: ReturnType<typeof useDiagramInspector>;
+  id: string;
+  title: string;
+  tone: string;
+  children: ReactNode;
+  closeLabel: string;
 }) {
   const anchor = inspector.active?.element;
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -72,17 +77,18 @@ export function DiagramInspector({ inspector, id, title, tone, children, closeLa
     const bubble = inspector.tooltipRef.current;
     if (!anchor || !bubble) return;
     const box = anchor.getBoundingClientRect();
-    if (!anchor.isConnected || box.width === 0 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) { inspector.close(); return; }
-    const width = bubble.offsetWidth, height = bubble.offsetHeight;
+    if (!anchor.isConnected || box.width === 0 || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) {
+      inspector.close();
+      return;
+    }
+    const width = bubble.offsetWidth;
+    const height = bubble.offsetHeight;
     const x = Math.max(10, Math.min(innerWidth - width - 10, box.left + box.width / 2 - width / 2));
     const below = box.bottom + 10;
-    const preferredY = below + height <= innerHeight - 10 ? below : box.top - height - 10;
-    const y = Math.max(10, Math.min(innerHeight - height - 10, preferredY));
-    setPosition(current => current.x === x && current.y === y && current.ready ? current : { x, y, ready: true });
+    const y = Math.max(10, Math.min(innerHeight - height - 10, below + height <= innerHeight - 10 ? below : box.top - height - 10));
+    setPosition(c => (c.x === x && c.y === y && c.ready ? c : { x, y, ready: true }));
   };
-  useLayoutEffect(() => {
-    setHost(anchor?.closest<HTMLElement>('.md-document') ?? null);
-  }, [anchor]);
+  useLayoutEffect(() => { setHost(anchor?.closest<HTMLElement>('.md-document') ?? null); }, [anchor]);
   useLayoutEffect(() => { measureRef.current(); });
   useEffect(() => {
     if (!anchor || !host) return;
@@ -97,17 +103,31 @@ export function DiagramInspector({ inspector, id, title, tone, children, closeLa
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => schedule());
     observer?.observe(anchor);
     if (inspector.tooltipRef.current) observer?.observe(inspector.tooltipRef.current);
-    return () => { window.removeEventListener('scroll', schedule, true); window.removeEventListener('resize', schedule); observer?.disconnect(); cancelAnimationFrame(frame); };
+    return () => {
+      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('resize', schedule);
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [anchor, host]);
   if (!anchor || !host) return null;
-  return createPortal(<div id={id} ref={inspector.tooltipRef} role="dialog" aria-label={title} aria-modal="false"
-    className="rmd-diagram-tooltip" data-tone={tone} style={{ left: position.x, top: position.y, visibility: position.ready ? 'visible' : 'hidden' }}
-    onPointerEnter={inspector.cancel} onPointerLeave={() => inspector.leave()}
-    onFocus={inspector.cancel} onBlur={() => inspector.leave('focus')}>
-    <div className="rmd-diagram-tooltip-head"><span className="rmd-diagram-tone-dot" /><strong>{title}</strong>
-      <button type="button" data-rmd-appearance="custom" className="rmd-diagram-tooltip-close" aria-label={closeLabel} onClick={inspector.close}>
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-      </button>
-    </div><div id={`${id}-body`} className="rmd-diagram-tooltip-body">{children}</div>
-  </div>, host);
+  return createPortal(
+    <div
+      id={id} ref={inspector.tooltipRef} role="dialog" aria-label={title} aria-modal="false"
+      className="rmd-diagram-tooltip" data-tone={tone}
+      style={{ left: position.x, top: position.y, visibility: position.ready ? 'visible' : 'hidden' }}
+      onPointerEnter={inspector.cancel} onPointerLeave={() => inspector.leave()}
+      onFocus={inspector.cancel} onBlur={() => inspector.leave('focus')}
+    >
+      <div className="rmd-diagram-tooltip-head">
+        <span className="rmd-diagram-tone-dot" />
+        <strong>{title}</strong>
+        <button type="button" data-rmd-appearance="custom" className="rmd-diagram-tooltip-close" aria-label={closeLabel} onClick={inspector.close}>
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+      <div id={`${id}-body`} className="rmd-diagram-tooltip-body">{children}</div>
+    </div>,
+    host,
+  );
 }

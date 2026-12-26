@@ -1,38 +1,31 @@
 import type { LocalNode } from '../types';
 
-/**
- * Siblings that carry no rendered block between an `<if>` and its `<else>`.
- * Block parsing already drops separator blank lines; this keeps comments and
- * whitespace-only Markdown from breaking the branch pair.
- */
+const isBlankText = (node: LocalNode): boolean => node.type === 'text' && /^\s*$/.test(node.value ?? '');
+
 function ignorable(node: LocalNode): boolean {
-  if (node.type === 'comment') return true;
-  if (node.type === 'text') return /^\s*$/.test(node.value ?? '');
-  if (node.type === 'paragraph') {
-    return (node.children ?? []).every(child => child.type === 'text' && /^\s*$/.test(child.value ?? ''));
-  }
-  return false;
+  return node.type === 'comment'
+    || isBlankText(node)
+    || (node.type === 'paragraph' && (node.children ?? []).every(isBlankText));
 }
 
-export function previousConditionalSiblingIndex(nodes: readonly LocalNode[], index: number): number {
-  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
-    if (!ignorable(nodes[cursor])) return cursor;
+function findSibling(nodes: readonly LocalNode[], from: number, step: -1 | 1): number {
+  for (let i = from; i >= 0 && i < nodes.length; i += step) {
+    if (!ignorable(nodes[i])) return i;
   }
   return -1;
 }
 
-export function nextConditionalSiblingIndex(nodes: readonly LocalNode[], index: number): number {
-  for (let cursor = index + 1; cursor < nodes.length; cursor += 1) {
-    if (!ignorable(nodes[cursor])) return cursor;
-  }
-  return -1;
-}
+export const previousConditionalSiblingIndex = (nodes: readonly LocalNode[], index: number): number =>
+  findSibling(nodes, index - 1, -1);
+
+export const nextConditionalSiblingIndex = (nodes: readonly LocalNode[], index: number): number =>
+  findSibling(nodes, index + 1, 1);
 
 export function conditionalBranchIssue(nodes: readonly LocalNode[], index: number): 'without-if' | 'duplicate' | undefined {
-  const previous = nodes[previousConditionalSiblingIndex(nodes, index)];
-  if (previous?.type === 'component' && previous.name === 'if') return;
-  if (previous?.type === 'component' && previous.name === 'else') {
-    return previous.attrs?.when === undefined ? 'duplicate' : undefined;
+  const prev = nodes[previousConditionalSiblingIndex(nodes, index)];
+  if (prev?.type === 'component' && prev.name === 'if') return;
+  if (prev?.type === 'component' && prev.name === 'else') {
+    return prev.attrs?.when === undefined ? 'duplicate' : undefined;
   }
   return 'without-if';
 }

@@ -1,18 +1,16 @@
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { EXIT, fsFailure, usageError } from './errors.mjs';
+import { isPlainObject, parseLocale, parseOptions, requireText } from './args.mjs';
+import { EXIT, errorCode, errorText, fsFailure, usageError } from './errors.mjs';
 import { initHelp } from './help.mjs';
 
 const COMPONENT_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const COMPONENT_ID = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/;
 const SEMANTIC_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const SCAFFOLD_PACKAGE_VERSION = '0.1.0';
-// The published engine package version used for generated npm dependencies and
-// install instructions. Kept in sync with package.json by check-versions.
+// Kept in sync with package.json and src/sdk/version.ts by scripts/check-versions.mjs.
 const SCAFFOLD_ENGINE_VERSION = '0.12.2';
-// The SDK data contract version, independent of the engine release. Kept in
-// sync with src/sdk/version.ts by scripts/check-versions.mjs.
 const SCAFFOLD_SDK_VERSION = '0.7.0';
 const SCAFFOLD_COMPONENT_PROTOCOL = 'reactive-md-component/v1';
 const SCAFFOLD_PRESET_PROTOCOL = 'reactive-md-preset/v1';
@@ -31,211 +29,90 @@ const PROP_KEYS = new Set([
   'pattern', 'min', 'max', 'integer', 'positive', 'color', 'coerce', 'description',
 ]);
 const PROP_FLAGS = ['required', 'static', 'dynamic', 'nullable', 'integer', 'positive', 'color'];
+const SHARED_PEERS = { 'reactive-md': `^${SCAFFOLD_ENGINE_VERSION}`, react: '^19.0.0', 'react-dom': '^19.0.0' };
+const INSTALL_CMDS = `npm install reactive-md@${SCAFFOLD_ENGINE_VERSION} react@^19 react-dom@^19\nnpm install`;
+const tsConfig = (extra, include) => jsonFile({
+  compilerOptions: {
+    target: 'ES2022', lib: ['ES2022', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler',
+    ...(extra.jsx ? { jsx: extra.jsx } : {}),
+    strict: true, skipLibCheck: true, noEmit: true,
+    ...Object.fromEntries(Object.entries(extra).filter(([k]) => k !== 'jsx')),
+  },
+  include,
+});
 
 const INIT_SPEC = new Map([
-  ['--name', { key: 'name' }],
-  ['--id', { key: 'id' }],
-  ['--form', { key: 'form' }],
-  ['--props', { key: 'props' }],
-  ['--capabilities', { key: 'capabilities' }],
-  ['--version', { key: 'version' }],
-  ['--locale', { key: 'locale' }],
-  ['-y', { key: 'yes', boolean: true }],
-  ['--yes', { key: 'yes', boolean: true }],
-  ['-h', { key: 'help', boolean: true }],
-  ['--help', { key: 'help', boolean: true }],
+  ...['name', 'id', 'form', 'props', 'capabilities', 'version', 'locale'].map((key) => [`--${key}`, { key }]),
+  ['-y', { key: 'yes', boolean: true }], ['--yes', { key: 'yes', boolean: true }],
+  ['-h', { key: 'help', boolean: true }], ['--help', { key: 'help', boolean: true }],
 ]);
 
-/**
- * Parse init arguments. The option reader mirrors the build command: values may
- * be separate tokens or `--option=value`, and `--` makes the rest literal.
- *
- * @param {string[]} argv
- */
-function parseInitOptions(argv) {
-  const positionals = [];
-  const options = {};
-  let literal = false;
-
-  for (let index = 0; index < argv.length; index += 1) {
-    const token = argv[index];
-    if (literal) {
-      positionals.push(token);
-      continue;
-    }
-    if (token === '--') {
-      literal = true;
-      continue;
-    }
-    if (token === '-' || !token.startsWith('-')) {
-      positionals.push(token);
-      continue;
-    }
-
-    let name = token;
-    let inlineValue;
-    if (token.startsWith('--')) {
-      const equals = token.indexOf('=');
-      if (equals > 2) {
-        name = token.slice(0, equals);
-        inlineValue = token.slice(equals + 1);
-      }
-    }
-    const entry = INIT_SPEC.get(name);
-    if (!entry) {
-      throw usageError(`Unknown option "${name}". Run "reactive-md init --help" for usage.`);
-    }
-    if (entry.boolean) {
-      if (inlineValue !== undefined) throw usageError(`Option "${name}" does not take a value.`);
-      options[entry.key] = true;
-      continue;
-    }
-    let value = inlineValue;
-    if (value === undefined) {
-      if (index + 1 >= argv.length) throw usageError(`Option "${name}" requires a value.`);
-      value = argv[index + 1];
-      index += 1;
-    }
-    options[entry.key] = value;
-  }
-
-  return { positionals, options };
-}
-
-/** @param {unknown} value @param {string} option */
-function requireText(value, option) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw usageError(`Option "${option}" requires a non-empty value.`);
-  }
-  return value;
-}
-
-/** @param {unknown} value */
-function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/**
- * The SDK accepts only linear-time-safe patterns. Keep the scaffold to the same
- * subset so a generated manifest cannot fail when it is imported.
- *
- * @param {string} source
- */
 function patternQuantifier(source, index) {
-  const char = source[index];
-  if (char === '*' || char === '+' || char === '?') {
-    return { length: source[index + 1] === '?' ? 2 : 1 };
-  }
-  if (char !== '{') return null;
+  const ch = source[index];
+  if (ch === '*' || ch === '+' || ch === '?') return source[index + 1] === '?' ? 2 : 1;
+  if (ch !== '{') return 0;
   const match = /^\{(\d+)(?:,(\d*))?\}/.exec(source.slice(index));
-  if (!match) return null;
-  return { length: match[0].length + (source[index + match[0].length] === '?' ? 1 : 0) };
+  return match ? match[0].length + (source[index + match[0].length] === '?' ? 1 : 0) : 0;
 }
 
-/**
- * @param {string} source
- */
+/** Accept only the linear-time-safe regex subset allowed by the SDK. */
 function isSafePattern(source) {
   const groups = [];
-  let escaped = false;
-  let inClass = false;
-  for (let index = 0; index < source.length; index += 1) {
-    const char = source[index];
-    if (escaped) {
-      escaped = false;
-      continue;
-    }
-    if (char === '\\') {
-      const next = source[index + 1];
-      if (next !== undefined && next >= '1' && next <= '9') return false;
-      if (next === 'k' && source[index + 2] === '<') return false;
+  let escaped = false, inClass = false;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (escaped) { escaped = false; continue; }
+    if (ch === '\\') {
+      const next = source[i + 1];
+      if ((next >= '1' && next <= '9') || (next === 'k' && source[i + 2] === '<')) return false;
       escaped = true;
       continue;
     }
-    if (inClass) {
-      if (char === ']') inClass = false;
-      continue;
-    }
-    if (char === '[') {
-      inClass = true;
-      continue;
-    }
-    if (char === '(') {
-      if (source[index + 1] === '?') {
-        if (source[index + 2] !== ':') return false;
-        groups.push({ quantified: false, alternation: false });
-        index += 2;
-        continue;
+    if (inClass) { if (ch === ']') inClass = false; continue; }
+    if (ch === '[') { inClass = true; continue; }
+    if (ch === '(') {
+      if (source[i + 1] === '?') {
+        if (source[i + 2] !== ':') return false;
+        i += 2;
       }
       groups.push({ quantified: false, alternation: false });
-      continue;
-    }
-    if (char === '|') {
-      const group = groups[groups.length - 1];
-      if (group) group.alternation = true;
-      continue;
-    }
-    if (char === ')') {
+    } else if (ch === '|') {
+      if (groups.length) groups.at(-1).alternation = true;
+    } else if (ch === ')') {
       const group = groups.pop();
       if (!group) return false;
-      const quantifier = patternQuantifier(source, index + 1);
-      if (quantifier && (group.quantified || group.alternation)) return false;
-      const parent = groups[groups.length - 1];
-      if (parent) {
-        parent.quantified = parent.quantified || group.quantified || quantifier !== null;
-        parent.alternation = parent.alternation || group.alternation;
-      }
-      if (quantifier) index += quantifier.length;
-      continue;
-    }
-    const quantifier = patternQuantifier(source, index);
-    if (quantifier) {
-      const group = groups[groups.length - 1];
-      if (group) group.quantified = true;
-      index += quantifier.length - 1;
+      const q = patternQuantifier(source, i + 1);
+      if (q && (group.quantified || group.alternation)) return false;
+      const parent = groups.at(-1);
+      if (parent) { parent.quantified ||= group.quantified || q > 0; parent.alternation ||= group.alternation; }
+      i += q;
+    } else {
+      const q = patternQuantifier(source, i);
+      if (q) { if (groups.length) groups.at(-1).quantified = true; i += q - 1; }
     }
   }
   return groups.length === 0 && !escaped && !inClass;
 }
 
-/**
- * Turn a directory name into a valid component tag. Returns null when the name
- * contains no letters or digits at all.
- *
- * @param {string} base
- */
 function deriveComponentName(base) {
-  const normalized = base
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  if (normalized === '') return null;
+  const normalized = base.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!normalized) return null;
   const candidate = /^[a-z]/.test(normalized) ? normalized : `c-${normalized}`;
   return COMPONENT_NAME.test(candidate) ? candidate : null;
 }
 
-/** @param {string} name */
-function pascalCase(name) {
-  return name.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('');
-}
+const pascalCase = (name) => name.split('-').map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
+const jsonFile = (value) => `${JSON.stringify(value, null, 2)}\n`;
+const jsonBlock = (value, indent) => JSON.stringify(value, null, 2).replace(/\n/g, `\n${' '.repeat(indent)}`);
+const escapeAttribute = (value) => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-/** @param {string} value */
-function validateName(value) {
+function validatePackageName(value, kind) {
   if (value.length > MAX_NAME_LENGTH || !COMPONENT_NAME.test(value)) {
-    throw usageError(`Invalid component name "${value}". Use lowercase kebab-case, for example "my-widget".`);
+    throw usageError(`Invalid ${kind} name "${value}". Use lowercase kebab-case, for example "my-${kind === 'preset' ? 'preset' : 'widget'}".`);
   }
   return value;
 }
 
-/** @param {string} value */
-function validatePresetName(value) {
-  if (value.length > MAX_NAME_LENGTH || !COMPONENT_NAME.test(value)) {
-    throw usageError(`Invalid preset name "${value}". Use lowercase kebab-case, for example "my-preset".`);
-  }
-  return value;
-}
-
-/** @param {string} value */
 function validateId(value) {
   if (value.length > MAX_ID_LENGTH || !COMPONENT_ID.test(value)) {
     throw usageError(`Invalid component id "${value}". Use a lowercase namespaced id such as "example/my-widget".`);
@@ -243,705 +120,156 @@ function validateId(value) {
   return value;
 }
 
-/** @param {unknown} value */
 function validateForm(value) {
   const normalized = String(value).trim().toLowerCase();
-  if (!FORMS.includes(normalized)) {
-    throw usageError(`Invalid value for "--form": "${value}". Expected leaf, inline or container.`);
-  }
+  if (!FORMS.includes(normalized)) throw usageError(`Invalid value for "--form": "${value}". Expected leaf, inline or container.`);
   return normalized;
 }
 
-/** @param {unknown} value */
 function validatePresetVersion(value) {
   const text = requireText(value, '--version').trim();
-  if (!SEMANTIC_VERSION.test(text)) {
-    throw usageError(`Invalid preset version "${text}". Use a semantic version such as "0.1.0".`);
-  }
+  if (!SEMANTIC_VERSION.test(text)) throw usageError(`Invalid preset version "${text}". Use a semantic version such as "0.1.0".`);
   return text;
 }
 
-/** @param {unknown} value */
-function parseLocale(value) {
-  if (value === undefined) return 'en';
-  const normalized = String(value).trim().toLowerCase();
-  if (normalized !== 'en' && normalized !== 'zh') {
-    throw usageError(`Invalid value for "--locale": "${value}". Expected en or zh.`);
-  }
-  return normalized;
-}
-
-/**
- * Validate a props declaration before any file is written so the generated
- * manifest is accepted by defineLocalComponent.
- *
- * @param {string} propName
- * @param {unknown} value
- */
 function validatePropDeclaration(propName, value) {
-  const label = `props.${propName}`;
-  if (!isPlainObject(value)) {
-    throw usageError(`Invalid ${label}: must be an object.`);
-  }
-  for (const key of Object.keys(value)) {
-    if (!PROP_KEYS.has(key)) {
-      throw usageError(`Invalid ${label}: unknown field "${key}".`);
-    }
-  }
-  const kind = value.kind;
-  if (typeof kind !== 'string' || !PROP_KINDS.has(kind)) {
-    throw usageError(`Invalid ${label}.kind: expected "string", "number", "boolean" or "enum".`);
-  }
+  const fail = (detail) => { throw usageError(`Invalid props.${propName}${detail}`); };
+  if (!isPlainObject(value)) fail(': must be an object.');
+  for (const key of Object.keys(value)) if (!PROP_KEYS.has(key)) fail(`: unknown field "${key}".`);
+  const { kind } = value;
+  if (typeof kind !== 'string' || !PROP_KINDS.has(kind)) fail('.kind: expected "string", "number", "boolean" or "enum".');
   for (const flag of PROP_FLAGS) {
-    if (value[flag] !== undefined && typeof value[flag] !== 'boolean') {
-      throw usageError(`Invalid ${label}.${flag}: expected a boolean.`);
-    }
+    if (value[flag] !== undefined && typeof value[flag] !== 'boolean') fail(`.${flag}: expected a boolean.`);
   }
-  if (value.static === true && value.dynamic === true) {
-    throw usageError(`Invalid ${label}: it cannot be both static and dynamic.`);
-  }
+  if (value.static === true && value.dynamic === true) fail(': it cannot be both static and dynamic.');
   if (value.coerce !== undefined) {
-    if (value.coerce !== 'text') throw usageError(`Invalid ${label}.coerce: expected "text".`);
-    if (kind !== 'string') throw usageError(`Invalid ${label}.coerce: only string props accept coerce.`);
+    if (value.coerce !== 'text') fail('.coerce: expected "text".');
+    if (kind !== 'string') fail('.coerce: only string props accept coerce.');
   }
-
   const enumValues = value.enum !== undefined ? value.enum : value.values;
-  if (value.enum !== undefined && value.values !== undefined) {
-    throw usageError(`Invalid ${label}: use "enum" or "values", not both.`);
-  }
+  if (value.enum !== undefined && value.values !== undefined) fail(': use "enum" or "values", not both.');
   if (kind === 'enum') {
-    if (!Array.isArray(enumValues) || enumValues.length === 0) {
-      throw usageError(`Invalid ${label}.enum: expected a non-empty string array.`);
-    }
-    if (enumValues.length > MAX_ENUM_VALUES) {
-      throw usageError(`Invalid ${label}.enum: accepts at most ${MAX_ENUM_VALUES} values.`);
-    }
+    if (!Array.isArray(enumValues) || !enumValues.length) fail('.enum: expected a non-empty string array.');
+    if (enumValues.length > MAX_ENUM_VALUES) fail(`.enum: accepts at most ${MAX_ENUM_VALUES} values.`);
     const seen = new Set();
     for (const item of enumValues) {
-      if (typeof item !== 'string' || item.length === 0 || item.length > MAX_NAME_LENGTH) {
-        throw usageError(`Invalid ${label}.enum: values must be non-empty strings.`);
-      }
-      if (seen.has(item)) throw usageError(`Invalid ${label}.enum: "${item}" is repeated.`);
+      if (typeof item !== 'string' || !item || item.length > MAX_NAME_LENGTH) fail('.enum: values must be non-empty strings.');
+      if (seen.has(item)) fail(`.enum: "${item}" is repeated.`);
       seen.add(item);
     }
-  } else if (enumValues !== undefined) {
-    throw usageError(`Invalid ${label}.enum: only enum props declare allowed values.`);
-  }
+  } else if (enumValues !== undefined) fail('.enum: only enum props declare allowed values.');
 
   if (value.pattern !== undefined) {
-    if (kind !== 'string' || typeof value.pattern !== 'string') {
-      throw usageError(`Invalid ${label}.pattern: only string props accept a pattern.`);
-    }
-    if (value.pattern.length > MAX_PATTERN_LENGTH) {
-      throw usageError(`Invalid ${label}.pattern: exceeds the ${MAX_PATTERN_LENGTH}-character limit.`);
-    }
-    try {
-      new RegExp(value.pattern);
-    } catch {
-      throw usageError(`Invalid ${label}.pattern: not a valid regular expression.`);
-    }
-    if (!isSafePattern(value.pattern)) {
-      throw usageError(`Invalid ${label}.pattern: nested quantifiers, quantified alternation, backreferences and lookarounds are rejected.`);
-    }
+    if (kind !== 'string' || typeof value.pattern !== 'string') fail('.pattern: only string props accept a pattern.');
+    if (value.pattern.length > MAX_PATTERN_LENGTH) fail(`.pattern: exceeds the ${MAX_PATTERN_LENGTH}-character limit.`);
+    try { new RegExp(value.pattern); } catch { fail('.pattern: not a valid regular expression.'); }
+    if (!isSafePattern(value.pattern)) fail('.pattern: nested quantifiers, quantified alternation, backreferences and lookarounds are rejected.');
   }
-
-  const hasBounds = value.min !== undefined || value.max !== undefined;
-  if (hasBounds) {
-    if (kind !== 'number') throw usageError(`Invalid ${label}: min and max apply to number props.`);
+  if (value.min !== undefined || value.max !== undefined) {
+    if (kind !== 'number') fail(': min and max apply to number props.');
     for (const key of ['min', 'max']) {
-      if (value[key] !== undefined && (typeof value[key] !== 'number' || !Number.isFinite(value[key]))) {
-        throw usageError(`Invalid ${label}.${key}: expected a finite number.`);
-      }
+      if (value[key] !== undefined && (typeof value[key] !== 'number' || !Number.isFinite(value[key]))) fail(`.${key}: expected a finite number.`);
     }
-    if (value.min !== undefined && value.max !== undefined && value.min > value.max) {
-      throw usageError(`Invalid ${label}: min cannot exceed max.`);
-    }
+    if (value.min !== undefined && value.max !== undefined && value.min > value.max) fail(': min cannot exceed max.');
   }
-  if (kind !== 'number' && (value.integer === true || value.positive === true)) {
-    throw usageError(`Invalid ${label}: integer and positive apply to number props.`);
-  }
-  if (kind !== 'string' && value.color === true) {
-    throw usageError(`Invalid ${label}.color: only string props accept a color flag.`);
-  }
-  if (value.description !== undefined) {
-    if (!isPlainObject(value.description)
-      || Object.values(value.description).some((entry) => typeof entry !== 'string' || entry.length > 256)
-      || Object.keys(value.description).some((key) => DANGEROUS_KEYS.has(key)
-        || !/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(key))) {
-      throw usageError(`Invalid ${label}.description: expected locale-keyed strings such as {"en": "..."}.`);
-    }
-  }
+  if (kind !== 'number' && (value.integer === true || value.positive === true)) fail(': integer and positive apply to number props.');
+  if (kind !== 'string' && value.color === true) fail('.color: only string props accept a color flag.');
+  if (value.description !== undefined && (
+    !isPlainObject(value.description)
+    || Object.values(value.description).some((entry) => typeof entry !== 'string' || entry.length > 256)
+    || Object.keys(value.description).some((key) => DANGEROUS_KEYS.has(key) || !/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(key))
+  )) fail('.description: expected locale-keyed strings such as {"en": "..."}.');
 
   if (value.default !== undefined) {
     const fallback = value.default;
-    if (fallback === null) {
-      if (value.nullable !== true) throw usageError(`Invalid ${label}.default: null requires nullable.`);
-    } else if (kind === 'string') {
-      if (typeof fallback !== 'string') throw usageError(`Invalid ${label}.default: expected a string.`);
-    } else if (kind === 'number') {
-      if (typeof fallback !== 'number' || !Number.isFinite(fallback)) {
-        throw usageError(`Invalid ${label}.default: expected a finite number.`);
-      }
-      if (value.integer === true && !Number.isInteger(fallback)) {
-        throw usageError(`Invalid ${label}.default: expected an integer.`);
-      }
-      if (value.positive === true && fallback <= 0) {
-        throw usageError(`Invalid ${label}.default: expected a number greater than zero.`);
-      }
-      if (value.min !== undefined && fallback < value.min) {
-        throw usageError(`Invalid ${label}.default: below the declared minimum.`);
-      }
-      if (value.max !== undefined && fallback > value.max) {
-        throw usageError(`Invalid ${label}.default: above the declared maximum.`);
-      }
-    } else if (kind === 'boolean') {
-      if (typeof fallback !== 'boolean') throw usageError(`Invalid ${label}.default: expected a boolean.`);
-    } else if (!Array.isArray(enumValues) || !enumValues.includes(fallback)) {
-      throw usageError(`Invalid ${label}.default: must be one of the enum values.`);
-    }
-    if (typeof fallback === 'string' && typeof value.pattern === 'string'
-      && !new RegExp(value.pattern).test(fallback)) {
-      throw usageError(`Invalid ${label}.default: does not match the declared pattern.`);
+    if (fallback === null) { if (value.nullable !== true) fail('.default: null requires nullable.'); }
+    else if (kind === 'string') { if (typeof fallback !== 'string') fail('.default: expected a string.'); }
+    else if (kind === 'number') {
+      if (typeof fallback !== 'number' || !Number.isFinite(fallback)) fail('.default: expected a finite number.');
+      if (value.integer === true && !Number.isInteger(fallback)) fail('.default: expected an integer.');
+      if (value.positive === true && fallback <= 0) fail('.default: expected a number greater than zero.');
+      if (value.min !== undefined && fallback < value.min) fail('.default: below the declared minimum.');
+      if (value.max !== undefined && fallback > value.max) fail('.default: above the declared maximum.');
+    } else if (kind === 'boolean') { if (typeof fallback !== 'boolean') fail('.default: expected a boolean.'); }
+    else if (!Array.isArray(enumValues) || !enumValues.includes(fallback)) fail('.default: must be one of the enum values.');
+    if (typeof fallback === 'string' && typeof value.pattern === 'string' && !new RegExp(value.pattern).test(fallback)) {
+      fail('.default: does not match the declared pattern.');
     }
   }
 }
 
-/** @param {unknown} value */
 function parseProps(value) {
-  const text = requireText(value, '--props');
   let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw usageError(`Option "--props" is not valid JSON: ${detail}.`);
+  try { parsed = JSON.parse(requireText(value, '--props')); }
+  catch (error) {
+    if (error.name === 'CliError') throw error;
+    throw usageError(`Option "--props" is not valid JSON: ${errorText(error)}.`);
   }
-  if (!isPlainObject(parsed)) {
-    throw usageError('Option "--props" must be a JSON object mapping prop names to declarations.');
-  }
+  if (!isPlainObject(parsed)) throw usageError('Option "--props" must be a JSON object mapping prop names to declarations.');
   const names = Object.keys(parsed);
-  if (names.length > MAX_PROPS) {
-    throw usageError(`Option "--props" declares more than ${MAX_PROPS} properties.`);
-  }
+  if (names.length > MAX_PROPS) throw usageError(`Option "--props" declares more than ${MAX_PROPS} properties.`);
   for (const name of names) {
     if (DANGEROUS_KEYS.has(name)) throw usageError(`Invalid prop name "${name}".`);
-    if (name.length > MAX_NAME_LENGTH || !COMPONENT_NAME.test(name)) {
-      throw usageError(`Invalid prop name "${name}". Use lowercase kebab-case.`);
-    }
+    if (name.length > MAX_NAME_LENGTH || !COMPONENT_NAME.test(name)) throw usageError(`Invalid prop name "${name}". Use lowercase kebab-case.`);
     validatePropDeclaration(name, parsed[name]);
   }
   return parsed;
 }
 
-/** @param {unknown} value */
 function parseCapabilities(value) {
-  const text = requireText(value, '--capabilities');
-  const tokens = text.split(',').map((token) => token.trim());
-  if (tokens.some((token) => token === '')) {
-    throw usageError('Option "--capabilities" must not contain empty entries.');
-  }
+  const tokens = requireText(value, '--capabilities').split(',').map((t) => t.trim());
+  if (tokens.includes('')) throw usageError('Option "--capabilities" must not contain empty entries.');
   const selected = new Set();
   for (const token of tokens) {
     const normalized = token.toLowerCase();
     if (!CAPABILITY_ORDER.includes(normalized)) {
       throw usageError(`Invalid capability "${token}". Expected a comma-separated subset of interactive, static, ssr, offline.`);
     }
-    if (selected.has(normalized)) {
-      throw usageError(`Capability "${normalized}" is listed more than once.`);
-    }
+    if (selected.has(normalized)) throw usageError(`Capability "${normalized}" is listed more than once.`);
     selected.add(normalized);
   }
   if (!selected.has('interactive') && !selected.has('static')) {
     throw usageError('At least one of "interactive" or "static" is required for the preview.');
   }
-  return CAPABILITY_ORDER.filter((capability) => selected.has(capability));
+  return CAPABILITY_ORDER.filter((c) => selected.has(c));
 }
 
-/** @param {unknown} context */
-function canPrompt(context) {
-  const input = context.stdin ?? process.stdin;
-  return Boolean(input && input.isTTY && context.stdout && context.stdout.isTTY);
-}
-
-/** @param {string} value */
-function escapeAttribute(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;');
-}
-
-/** @param {{kind?: string, pattern?: string, color?: boolean}} prop */
-function sampleString(prop) {
+function sampleValue(prop) {
+  if (prop.kind === 'number') {
+    let value = typeof prop.min === 'number' ? Math.ceil(prop.min) : 1;
+    if (prop.positive === true && value <= 0) value = 1;
+    if (typeof prop.max === 'number' && value > prop.max) value = prop.max;
+    return String(prop.integer === true ? Math.trunc(value) : value);
+  }
+  if (prop.kind === 'boolean') return 'true';
+  if (prop.kind === 'enum') return (prop.enum ?? prop.values ?? [])[0] ?? '';
   const fallback = prop.color === true ? '#000000' : 'example';
+  if (typeof prop.pattern !== 'string') return fallback;
   const candidates = prop.color === true
     ? ['#000000', 'black', 'red', 'example']
     : ['example', 'Example', 'x', 'sample', 'value', 'abc', 'a1', 'test'];
-  if (typeof prop.pattern !== 'string') return fallback;
-  let expression;
-  try {
-    expression = new RegExp(prop.pattern);
-  } catch {
-    return fallback;
-  }
-  return candidates.find((candidate) => expression.test(candidate)) ?? fallback;
+  try { const re = new RegExp(prop.pattern); return candidates.find((c) => re.test(c)) ?? fallback; }
+  catch { return fallback; }
 }
 
-/** @param {Record<string, any>} prop */
-function sampleNumber(prop) {
-  let value = 1;
-  if (typeof prop.min === 'number') value = Math.ceil(prop.min);
-  if (prop.positive === true && value <= 0) value = 1;
-  if (typeof prop.max === 'number' && value > prop.max) value = prop.max;
-  if (prop.integer === true) value = Math.trunc(value);
-  return value;
+function sampleTag({ name, form, props }) {
+  const attrs = Object.entries(props)
+    .filter(([, p]) => p.required === true && p.default === undefined)
+    .map(([key, p]) => `${key}="${escapeAttribute(sampleValue(p))}"`);
+  const suffix = attrs.length ? ` ${attrs.join(' ')}` : '';
+  if (form === 'leaf') return `<${name}${suffix}>`;
+  if (form === 'inline') return `<${name}${suffix}>inline content</${name}>`;
+  return `<${name}${suffix}>\n\n**Markdown** children render here.\n\n</${name}>`;
 }
 
-/** @param {Record<string, any>} prop */
-function sampleValue(prop) {
-  if (prop.kind === 'number') return String(sampleNumber(prop));
-  if (prop.kind === 'boolean') return 'true';
-  if (prop.kind === 'enum') {
-    const values = prop.enum ?? prop.values ?? [];
-    return values[0] ?? '';
-  }
-  return sampleString(prop);
-}
+const previewSource = (plan) => (plan.form === 'inline' ? `Preview text before ${sampleTag(plan)} and after.` : sampleTag(plan));
+const declSource = (typeName, name, from) => `import type { ${typeName} } from '${from}';\n\nexport declare const ${name}: ${typeName};\nexport default ${name};\n`;
 
-/**
- * Author attributes only for required props without a default. Optional props
- * use their defaults in the preview document.
- *
- * @param {Record<string, any>} props
- */
-function sampleAttributes(props) {
-  const attributes = [];
-  for (const [name, prop] of Object.entries(props)) {
-    if (prop.required !== true || prop.default !== undefined) continue;
-    attributes.push(`${name}="${escapeAttribute(sampleValue(prop))}"`);
-  }
-  return attributes;
-}
-
-/**
- * @param {{name: string, form: string, props: Record<string, any>}} plan
- */
-function sampleTag(plan) {
-  const attributes = sampleAttributes(plan.props);
-  const suffix = attributes.length > 0 ? ` ${attributes.join(' ')}` : '';
-  if (plan.form === 'leaf') return `<${plan.name}${suffix}>`;
-  if (plan.form === 'inline') return `<${plan.name}${suffix}>inline content</${plan.name}>`;
-  return `<${plan.name}${suffix}>\n\n**Markdown** children render here.\n\n</${plan.name}>`;
-}
-
-/** @param {{name: string, form: string, props: Record<string, any>}} plan */
-function previewSource(plan) {
-  const tag = sampleTag(plan);
-  if (plan.form === 'inline') return `Preview text before ${tag} and after.`;
-  return tag;
-}
-
-/** @param {string} value @param {number} indent */
-function jsonBlock(value, indent) {
-  return JSON.stringify(value, null, 2).replace(/\n/g, `\n${' '.repeat(indent)}`);
-}
-
-/** @param {{name: string, id: string, form: string, props: Record<string, any>, capabilities: string[]}} plan */
-function manifestSource(plan) {
-  const structure = plan.form === 'leaf'
-    ? ''
-    : plan.form === 'inline'
-      ? "  structure: { rule: 'inline' },\n"
-      : "  structure: { rule: 'any', label: 'optional' },\n";
-  const capabilities = CAPABILITY_ORDER
-    .map((capability) => `${capability}: ${plan.capabilities.includes(capability)}`)
-    .join(', ');
-  const tag = sampleTag(plan);
-  return `import { defineLocalComponent } from 'reactive-md/sdk';
-
-/**
- * Pure-data manifest. It has no React or CSS imports, so Node consumers can
- * read the definition without a bundler.
- */
-const id = ${JSON.stringify(plan.id)};
-export const manifest = defineLocalComponent({
-  id,
-  name: ${JSON.stringify(plan.name)},
-  version: '${SCAFFOLD_PACKAGE_VERSION}',
-  protocol: '${SCAFFOLD_COMPONENT_PROTOCOL}',
-  form: ${JSON.stringify(plan.form)},
-  props: ${jsonBlock(plan.props, 2)},
-  styles: [id + '.css'],
-${structure}  capabilities: { ${capabilities} },
-  authoring: {
-    title: { en: ${JSON.stringify(pascalCase(plan.name))} },
-    description: { en: ${JSON.stringify(`A <${plan.name}> component.`)} },
-    insertText: ${JSON.stringify(tag)},
-  },
+const scaffoldPackageJson = ({ name, version, description, files, exports, scripts, devDependencies }) => jsonFile({
+  name, version, private: true, type: 'module', description, license: 'MIT',
+  files, exports, scripts, peerDependencies: SHARED_PEERS, devDependencies,
 });
 
-export default manifest;
-`;
-}
-
-/** @param {{name: string, form: string}} plan */
-function componentSource(plan) {
-  const componentName = `${pascalCase(plan.name)}View`;
-  const element = plan.form === 'inline' ? 'span' : 'div';
-  const titleElement = plan.form === 'inline' ? 'span' : 'strong';
-  const bodyElement = plan.form === 'inline' ? 'span' : 'p';
-  const childClass = `<${element} className="${plan.name}-children">{ctx.children.render()}</${element}>`;
-  const children = plan.form === 'leaf'
-    ? ''
-    : `      {ctx.content.form !== 'leaf' ? ${childClass} : null}\n`;
-  return `import {
-  defineReactComponentPackage,
-  type LocalComponentContext,
-  type LocalComponentValue,
-} from 'reactive-md/react';
-import { manifest } from './manifest.js';
-import css from './${plan.name}.css?inline';
-
-function text(value: LocalComponentValue | undefined): string {
-  if (value === undefined || value === null) return '';
-  return String(value);
-}
-
-export function ${componentName}(ctx: LocalComponentContext) {
-  return (
-    <${element} className="${plan.name}" data-${plan.name} role="group">
-      <${titleElement} className="${plan.name}-title">{text(ctx.props.label) || ${JSON.stringify(pascalCase(plan.name))}}</${titleElement}>
-      <${bodyElement} className="${plan.name}-body">
-        Edit <code>src/${plan.name}.tsx</code> and <code>src/${plan.name}.css</code> to build this component.
-      </${bodyElement}>
-      <button type="button" className="${plan.name}-action" data-${plan.name}-action disabled={ctx.mode !== 'interactive' || ctx.disabled} onClick={() => ctx.runtime.reset(ctx.content)}>
-        Reset example
-      </button>
-${children}    </${element}>
-  );
-}
-
-export const componentPackage = defineReactComponentPackage({
-  ...manifest,
-  css,
-  render: ${componentName},
-});
-
-export const { definition, components, resources } = componentPackage;
-
-export default componentPackage;
-`;
-}
-
-/** @param {{name: string}} plan */
-function cssSource(plan) {
-  return `.local-document .${plan.name} {
-  display: grid;
-  gap: var(--space-2, 8px);
-  padding: var(--space-3, 12px);
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-card, 8px);
-}
-
-.local-document .${plan.name}-title {
-  font-size: 1rem;
-}
-
-.local-document .${plan.name}-body {
-  margin: 0;
-  color: var(--ink-muted, inherit);
-}
-
-.local-document .${plan.name}-children {
-  display: grid;
-  gap: var(--space-2, 8px);
-}
-
-.local-document .${plan.name}-action {
-  justify-self: start;
-  min-width: 6rem;
-  min-height: 2.25rem;
-}
-`;
-}
-
-function envSource() {
-  return `/// <reference types="vite/client" />
-/// <reference types="reactive-md/vite/client" />
-`;
-}
-
-/** @param {{name: string}} plan */
-function extensionsSource(plan) {
-  return `import { createReactHost } from 'reactive-md/react';
-import { componentPackage } from './src/${plan.name}.js';
-
-export const host = createReactHost({ packages: [componentPackage] });
-
-export default host;
-`;
-}
-
-/** @param {{name: string, id: string, capabilities: string[]}} plan */
-function packageJsonSource(plan) {
-  return `${JSON.stringify({
-    name: `reactive-md-${plan.name}-component`,
-    version: SCAFFOLD_PACKAGE_VERSION,
-    private: true,
-    type: 'module',
-    description: `A <${plan.name}> component package for Reactive MD.`,
-    license: 'MIT',
-    files: ['dist', `src/${plan.name}.css`, 'README.md'],
-    exports: {
-      '.': {
-        types: './dist/types/src/manifest.d.ts',
-        import: './dist/node/manifest.js',
-      },
-      './react': {
-        types: `./dist/types/src/${plan.name}.d.ts`,
-        import: './dist/node/react.js',
-      },
-      './host': {
-        types: './dist/types/extensions.d.ts',
-        import: './dist/node/host.js',
-      },
-      './styles.css': `./src/${plan.name}.css`,
-    },
-    scripts: {
-      dev: 'vite',
-      build: 'node scripts/build.mjs',
-      'build:preview': 'vite build',
-      preview: 'vite preview',
-      typecheck: 'tsc --noEmit',
-      test: 'node scripts/build.mjs && node scripts/verify.mjs',
-      check: 'reactive-md check .',
-      export: 'node scripts/build-export.mjs',
-    },
-    peerDependencies: {
-      'reactive-md': `^${SCAFFOLD_ENGINE_VERSION}`,
-      react: '^19.0.0',
-      'react-dom': '^19.0.0',
-    },
-    devDependencies: {
-      '@types/node': '^22.0.0',
-      '@types/react': '^19.0.0',
-      '@types/react-dom': '^19.0.0',
-      typescript: '^7.0.0',
-      vite: '^8.0.0',
-    },
-  }, null, 2)}\n`;
-}
-
-function tsconfigSource() {
-  return `${JSON.stringify({
-    compilerOptions: {
-      target: 'ES2022',
-      lib: ['ES2022', 'DOM', 'DOM.Iterable'],
-      module: 'ESNext',
-      moduleResolution: 'Bundler',
-      jsx: 'react-jsx',
-      strict: true,
-      skipLibCheck: true,
-      noEmit: true,
-      types: ['vite/client', 'node'],
-    },
-    include: ['src', 'main', 'extensions.ts', 'vite.config.ts'],
-  }, null, 2)}\n`;
-}
-
-function tsconfigBuildSource() {
-  return `${JSON.stringify({
-    extends: './tsconfig.json',
-    compilerOptions: {
-      noEmit: false,
-      declaration: true,
-      emitDeclarationOnly: true,
-      outDir: 'dist/types',
-      rootDir: '.',
-    },
-    include: ['src', 'extensions.ts'],
-  }, null, 2)}\n`;
-}
-
-function viteConfigSource() {
-  return `import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
-import { reactiveMd } from 'reactive-md/vite';
-
-const root = fileURLToPath(new URL('./main', import.meta.url));
-
-export default defineConfig({
-  root,
-  plugins: [reactiveMd()],
-});
-`;
-}
-
-/** @param {{name: string, capabilities: string[]}} plan */
-function htmlSource(plan) {
-  const title = `${pascalCase(plan.name)} preview`;
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${title}</title>
-  </head>
-  <body>
-    <main id="reactive-md-document"></main>
-    <script type="module" src="./main.tsx"></script>
-  </body>
-</html>
-`;
-}
-
-/** @param {{name: string, capabilities: string[]}} plan */
-function previewMainSource(plan) {
-  const mode = plan.capabilities.includes('interactive') ? 'interactive' : 'static';
-  return `import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
-import { host } from 'virtual:reactive-md/host';
-import sample from './sample.reactive.md?raw';
-
-const target = document.getElementById('reactive-md-document');
-if (!target) throw new Error('Missing #reactive-md-document.');
-
-const mode: 'interactive' | 'static' = '${mode}';
-
-createRoot(target).render(
-  <LocalReactiveDocument source={sample} reactConfig={host.reactConfig} mode={mode} />,
-);
-`;
-}
-
-/** @param {{name: string, form: string, props: Record<string, any>}} plan */
-function sampleDocumentSource(plan) {
-  return `# ${pascalCase(plan.name)} preview
-
-This preview serves ${'`'}main/sample.reactive.md${'`'} through the Vite plugin.
-The component below is discovered in ${'`'}main/plugin/${plan.name}/index.ts${'`'}.
-
-${previewSource(plan)}
-`;
-}
-
-/** @param {{name: string}} plan */
-function buildScriptSource(plan) {
-  return `import { spawnSync } from 'node:child_process';
-import { readFile, rm } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
-
-const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const dist = path.join(root, 'dist');
-const external = [/^reactive-md(?:\\/|$)/, /^react(?:\\/|$)/, /^react-dom(?:\\/|$)/];
-
-if (!path.isAbsolute(dist) || path.relative(root, dist) !== 'dist') throw new Error('Invalid build output directory.');
-await rm(dist, { recursive: true, force: true });
-await build({
-  root,
-  configFile: false,
-  logLevel: 'warn',
-  oxc: { jsx: { development: false } },
-  build: {
-    outDir: path.join(dist, 'node'),
-    emptyOutDir: true,
-    target: 'es2022',
-    sourcemap: false,
-    lib: {
-      entry: {
-        manifest: path.join(root, 'src', 'manifest.ts'),
-        react: path.join(root, 'src', '${plan.name}.tsx'),
-        host: path.join(root, 'extensions.ts'),
-      },
-      formats: ['es'],
-      fileName: (_format, entryName) => \`\${entryName}.js\`,
-    },
-    rollupOptions: { external },
-  },
-});
-
-const typescriptUrl = import.meta.resolve('typescript/package.json');
-const typescript = JSON.parse(await readFile(fileURLToPath(typescriptUrl), 'utf8'));
-const tsc = spawnSync(process.execPath, [
-  fileURLToPath(new URL(typescript.bin.tsc, typescriptUrl)),
-  '--project',
-  path.join(root, 'tsconfig.build.json'),
-], { cwd: root, stdio: 'inherit', windowsHide: true });
-if (tsc.status !== 0) {
-  throw new Error('TypeScript declaration generation failed.');
-}
-console.log('Built dist/node and dist/types.');
-`;
-}
-
-/** @param {{name: string, form: string, props: Record<string, any>, capabilities: string[]}} plan */
-function verifyScriptSource(plan) {
-  return `import { createLocalComplianceReport, runLocalManifestCompliance } from 'reactive-md/testing';
-import { runLocalReactCompliance } from 'reactive-md/testing/react';
-import { manifest } from '../dist/node/manifest.js';
-import { host } from '../dist/node/host.js';
-
-const component = ${JSON.stringify(plan.name)};
-const source = ${JSON.stringify(previewSource(plan))};
-
-const manifestSuite = runLocalManifestCompliance(manifest);
-const reactSuite = runLocalReactCompliance({
-  config: host.config,
-  reactConfig: host.reactConfig,
-  resources: host.resources,
-  component,
-  spec: {
-    protocol: 'reactive-md-react-spec/v1',
-    source,
-    staticMarkupIncludes: [${JSON.stringify(`data-${plan.name}`)}],
-    ssrMarkupIncludes: [${JSON.stringify(`data-${plan.name}`)}],
-  },
-});
-
-const declared = host.config.components[0]?.capabilities ?? {};
-const nodeCapabilities = ['static', 'ssr'].filter((name) => declared[name] === true);
-const report = createLocalComplianceReport({
-  config: host.config,
-  component,
-  suites: [manifestSuite, reactSuite],
-  capabilities: nodeCapabilities,
-});
-
-console.log(\`\${component}: passed=\${report.summary.passed} failed=\${report.summary.failed} skipped=\${report.summary.skipped} unsupported=\${report.summary.unsupported}\`);
-for (const diagnostic of report.diagnostics) {
-  console.error(\`[\${diagnostic.code}] \${diagnostic.message}\`);
-}
-if (!report.ok) process.exit(1);
-if (nodeCapabilities.length === 0) {
-  console.log('No static or SSR capability is declared. Interactive and offline evidence needs a browser run.');
-} else {
-  console.log(\`Node and SSR compliance passed for: \${nodeCapabilities.join(', ')}.\`);
-}
-`;
-}
-
-/** @param {{name: string, form: string, props: Record<string, any>, capabilities: string[], id: string}} plan */
-function componentExportScriptSource(plan) {
-  return `import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { build } from 'vite';
-import { reactiveMd } from 'reactive-md/vite';
-
-// The preview build is the package export: the Vite plugin writes
-// main/dist/reactive-md-export.json together with the standalone runtime.
-const root = path.resolve(fileURLToPath(new URL('../main', import.meta.url)));
-
-await build({ root, configFile: false, plugins: [reactiveMd()] });
-console.log('Exported ${plan.name} preview assets through the public Vite API.');
-`;
-}
-
-/** @param {{name: string, form: string, props: Record<string, any>, capabilities: string[], id: string}} plan */
 function readmeSource(plan) {
   const tag = sampleTag(plan);
   return `# ${pascalCase(plan.name)} Reactive MD component
@@ -954,7 +282,9 @@ A minimal component package scaffolded by \`reactive-md init component\`.
 - \`src/${plan.name}.tsx\` - the React view passed to \`defineReactComponentPackage\`.
 - \`src/${plan.name}.css\` - component styles, scoped under \`.local-document\`.
 
-The preview discovers the component through \`main/plugin/${plan.name}/index.ts\`.\n\nThe remaining files are build plumbing: \`extensions.ts\`, \`vite.config.ts\`,
+The preview discovers the component through \`main/plugin/${plan.name}/index.ts\`.
+
+The remaining files are build plumbing: \`extensions.ts\`, \`vite.config.ts\`,
 \`main/\`, \`scripts/\`, \`tsconfig.json\` and \`package.json\`. Change them when the
 package layout or preview entry needs to move.
 
@@ -1044,8 +374,7 @@ together with the React peers, then install the remaining development
 dependencies:
 
 \`\`\`sh
-npm install reactive-md@${SCAFFOLD_ENGINE_VERSION} react@^19 react-dom@^19
-npm install
+${INSTALL_CMDS}
 \`\`\`
 
 ## Develop
@@ -1085,147 +414,24 @@ that.
 `;
 }
 
-/** @param {{name: string, id: string, version: string}} plan */
-function presetSource(plan) {
-  return `import { defineLocalPreset } from 'reactive-md/sdk';
-
-/**
- * Pure semantic preset. Component declarations are ordinary manifests created
- * with defineLocalComponent; keep this entry free of React and CSS imports.
- */
-/** @type {import('reactive-md/sdk').LocalPresetPackage} */
-export const preset = defineLocalPreset({
-  protocol: '${SCAFFOLD_PRESET_PROTOCOL}',
-  id: ${JSON.stringify(plan.id)},
-  version: ${JSON.stringify(plan.version)},
-  components: [],
-});
-
-export default preset;
-`;
-}
-
-function presetDeclarationSource() {
-  return `import type { LocalPresetPackage } from 'reactive-md/sdk';
-
-export declare const preset: LocalPresetPackage;
-export default preset;
-`;
-}
-
-/** @param {{name: string}} plan */
-function reactPresetSource(plan) {
-  return `import { defineReactPreset } from 'reactive-md/react';
-import preset from './preset.js';
-
-/**
- * React implementations paired with the semantic preset by manifest identity.
- * Add one defineReactComponent result per preset component.
- */
-export const reactPreset = defineReactPreset({
-  protocol: '${SCAFFOLD_REACT_PRESET_PROTOCOL}',
-  preset,
-  components: [],
-});
-
-export default reactPreset;
-`;
-}
-
-function reactPresetDeclarationSource() {
-  return `import type { LocalReactPresetPackage } from 'reactive-md/react';
-
-export declare const reactPreset: LocalReactPresetPackage;
-export default reactPreset;
-`;
-}
-
-/** @param {{name: string, version: string}} plan */
-function presetPackageJsonSource(plan) {
-  return `${JSON.stringify({
-    name: `reactive-md-${plan.name}-preset`,
-    version: plan.version,
-    private: true,
-    type: 'module',
-    description: `A Reactive MD preset package for ${plan.name}.`,
-    license: 'MIT',
-    files: ['src', 'dist', 'README.md'],
-    exports: {
-      '.': {
-        types: './src/preset.d.ts',
-        import: './src/preset.js',
+function renderPresetFiles(plan) {
+  const { name, id, version } = plan;
+  return [
+    ['.gitignore', 'node_modules/\ndist/\n*.tgz\n'],
+    ['package.json', scaffoldPackageJson({
+      name: `reactive-md-${name}-preset`,
+      version,
+      description: `A Reactive MD preset package for ${name}.`,
+      files: ['src', 'dist', 'README.md'],
+      exports: {
+        '.': { types: './src/preset.d.ts', import: './src/preset.js' },
+        './react': { types: './src/react.d.ts', import: './src/react.js' },
+        './package.json': './package.json',
       },
-      './react': {
-        types: './src/react.d.ts',
-        import: './src/react.js',
-      },
-      './package.json': './package.json',
-    },
-    scripts: {
-      typecheck: 'tsc --noEmit',
-      check: 'reactive-md check .',
-      export: 'node scripts/build-export.mjs',
-    },
-    peerDependencies: {
-      'reactive-md': `^${SCAFFOLD_ENGINE_VERSION}`,
-      react: '^19.0.0',
-      'react-dom': '^19.0.0',
-    },
-    devDependencies: {
-      typescript: '^7.0.0',
-    },
-  }, null, 2)}\n`;
-}
-
-function presetTsconfigSource() {
-  return `${JSON.stringify({
-    compilerOptions: {
-      target: 'ES2022',
-      lib: ['ES2022', 'DOM', 'DOM.Iterable'],
-      module: 'ESNext',
-      moduleResolution: 'Bundler',
-      strict: true,
-      skipLibCheck: true,
-      noEmit: true,
-      allowJs: true,
-      checkJs: true,
-    },
-    include: ['src'],
-  }, null, 2)}\n`;
-}
-
-function presetExportScriptSource() {
-  return `import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { readLocalConfig } from 'reactive-md/sdk';
-import { createReactHost } from 'reactive-md/react';
-import reactPreset from '../src/react.js';
-
-// Compose the public host APIs and write the export identity the package
-// advertises. No repository aliases or sibling source trees are used.
-const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const packageInfo = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-const host = createReactHost({ presets: [reactPreset] });
-const config = readLocalConfig(host.config);
-const report = {
-  package: packageInfo.name,
-  version: packageInfo.version,
-  configKey: config.key,
-  presets: config.presets.map(({ id, version }) => ({ id, version })),
-  components: config.registry.map(({ id, name, version }) => ({ id, name, version })),
-  resources: host.resources.map(({ id }) => id),
-};
-
-await mkdir(path.join(root, 'dist'), { recursive: true });
-await writeFile(path.join(root, 'dist', 'export.json'), \`\${JSON.stringify(report, null, 2)}\\n\`);
-console.log(\`Wrote dist/export.json (\${report.components.length} components, \${report.resources.length} resources).\`);
-`;
-}
-
-/** @param {{name: string, id: string, version: string}} plan */
-function presetReadmeSource(plan) {
-  return `# ${pascalCase(plan.name)} Reactive MD preset
+      scripts: { typecheck: 'tsc --noEmit', check: 'reactive-md check .', export: 'node scripts/build-export.mjs' },
+      devDependencies: { typescript: '^7.0.0' },
+    })],
+    ['README.md', `# ${pascalCase(name)} Reactive MD preset
 
 A minimal preset package scaffolded by \`reactive-md init preset\`.
 
@@ -1256,8 +462,7 @@ evidence for interactive or offline capabilities still needs a separate run.
 ## Install
 
 \`\`\`sh
-npm install reactive-md@${SCAFFOLD_ENGINE_VERSION} react@^19 react-dom@^19
-npm install
+${INSTALL_CMDS}
 \`\`\`
 
 ## Use in a host
@@ -1269,170 +474,423 @@ import { reactPreset } from './src/react.js';
 export const host = createReactHost({ presets: [reactPreset] });
 \`\`\`
 
-Preset id: \`${plan.id}\`. Version: \`${plan.version}\`.
-`;
-}
+Preset id: \`${id}\`. Version: \`${version}\`.
+`],
+    ['tsconfig.json', tsConfig({ allowJs: true, checkJs: true }, ['src'])],
+    ['src/preset.js', `import { defineLocalPreset } from 'reactive-md/sdk';
 
 /**
- * @param {{directory: string, name: string, id: string, version: string}} plan
+ * Pure semantic preset. Component declarations are ordinary manifests created
+ * with defineLocalComponent; keep this entry free of React and CSS imports.
  */
-function renderPresetFiles(plan) {
-  return [
-    ['.gitignore', 'node_modules/\ndist/\n*.tgz\n'],
-    ['package.json', presetPackageJsonSource(plan)],
-    ['README.md', presetReadmeSource(plan)],
-    ['tsconfig.json', presetTsconfigSource()],
-    ['src/preset.js', presetSource(plan)],
-    ['src/preset.d.ts', presetDeclarationSource()],
-    ['src/react.js', reactPresetSource(plan)],
-    ['src/react.d.ts', reactPresetDeclarationSource()],
-    ['scripts/build-export.mjs', presetExportScriptSource()],
+/** @type {import('reactive-md/sdk').LocalPresetPackage} */
+export const preset = defineLocalPreset({
+  protocol: '${SCAFFOLD_PRESET_PROTOCOL}',
+  id: ${JSON.stringify(id)},
+  version: ${JSON.stringify(version)},
+  components: [],
+});
+
+export default preset;
+`],
+    ['src/preset.d.ts', declSource('LocalPresetPackage', 'preset', 'reactive-md/sdk')],
+    ['src/react.js', `import { defineReactPreset } from 'reactive-md/react';
+import preset from './preset.js';
+
+/**
+ * React implementations paired with the semantic preset by manifest identity.
+ * Add one defineReactComponent result per preset component.
+ */
+export const reactPreset = defineReactPreset({
+  protocol: '${SCAFFOLD_REACT_PRESET_PROTOCOL}',
+  preset,
+  components: [],
+});
+
+export default reactPreset;
+`],
+    ['src/react.d.ts', declSource('LocalReactPresetPackage', 'reactPreset', 'reactive-md/react')],
+    ['scripts/build-export.mjs', `import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readLocalConfig } from 'reactive-md/sdk';
+import { createReactHost } from 'reactive-md/react';
+import reactPreset from '../src/react.js';
+
+// Compose the public host APIs and write the export identity the package
+// advertises. No repository aliases or sibling source trees are used.
+const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const packageInfo = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
+const host = createReactHost({ presets: [reactPreset] });
+const config = readLocalConfig(host.config);
+const report = {
+  package: packageInfo.name,
+  version: packageInfo.version,
+  configKey: config.key,
+  presets: config.presets.map(({ id, version }) => ({ id, version })),
+  components: config.registry.map(({ id, name, version }) => ({ id, name, version })),
+  resources: host.resources.map(({ id }) => id),
+};
+
+await mkdir(path.join(root, 'dist'), { recursive: true });
+await writeFile(path.join(root, 'dist', 'export.json'), \`\${JSON.stringify(report, null, 2)}\\n\`);
+console.log(\`Wrote dist/export.json (\${report.components.length} components, \${report.resources.length} resources).\`);
+`],
   ];
 }
 
-/**
- * @param {{
- *   directory: string, name: string, id: string, form: string,
- *   props: Record<string, any>, capabilities: string[]
- * }} plan
- */
 function renderFiles(plan) {
-  const componentFile = `src/${plan.name}.tsx`;
+  const { name, id, form, props, capabilities } = plan;
+  const title = pascalCase(name);
+  const preview = previewSource(plan);
+  const tag = sampleTag(plan);
+  const isInline = form === 'inline';
+  const el = isInline ? 'span' : 'div';
+  const titleEl = isInline ? 'span' : 'strong';
+  const bodyEl = isInline ? 'span' : 'p';
+  const structure = form === 'leaf'
+    ? ''
+    : isInline ? "  structure: { rule: 'inline' },\n" : "  structure: { rule: 'any', label: 'optional' },\n";
+  const capFlags = CAPABILITY_ORDER.map((c) => `${c}: ${capabilities.includes(c)}`).join(', ');
+  const childrenJsx = form === 'leaf'
+    ? ''
+    : `      {ctx.content.form !== 'leaf' ? <${el} className="${name}-children">{ctx.children.render()}</${el}> : null}\n`;
+  const mode = capabilities.includes('interactive') ? 'interactive' : 'static';
+
   return [
     ['.gitignore', 'node_modules/\ndist/\n.reactive-md/\n*.tgz\n'],
-    ['package.json', packageJsonSource(plan)],
+    ['package.json', scaffoldPackageJson({
+      name: `reactive-md-${name}-component`,
+      version: SCAFFOLD_PACKAGE_VERSION,
+      description: `A <${name}> component package for Reactive MD.`,
+      files: ['dist', `src/${name}.css`, 'README.md'],
+      exports: {
+        '.': { types: './dist/types/src/manifest.d.ts', import: './dist/node/manifest.js' },
+        './react': { types: `./dist/types/src/${name}.d.ts`, import: './dist/node/react.js' },
+        './host': { types: './dist/types/extensions.d.ts', import: './dist/node/host.js' },
+        './styles.css': `./src/${name}.css`,
+      },
+      scripts: {
+        dev: 'vite', build: 'node scripts/build.mjs', 'build:preview': 'vite build', preview: 'vite preview',
+        typecheck: 'tsc --noEmit', test: 'node scripts/build.mjs && node scripts/verify.mjs',
+        check: 'reactive-md check .', export: 'node scripts/build-export.mjs',
+      },
+      devDependencies: {
+        '@types/node': '^22.0.0', '@types/react': '^19.0.0', '@types/react-dom': '^19.0.0',
+        typescript: '^7.0.0', vite: '^8.0.0',
+      },
+    })],
     ['README.md', readmeSource(plan)],
-    ['tsconfig.json', tsconfigSource()],
-    ['tsconfig.build.json', tsconfigBuildSource()],
-    ['vite.config.ts', viteConfigSource()],
-    ['extensions.ts', extensionsSource(plan)],
-    [`main/plugin/${plan.name}/index.ts`, `export { componentPackage as default } from '../../../src/${plan.name}.js';\n`],
-    ['main/index.html', htmlSource(plan)],
-    ['main/main.tsx', previewMainSource(plan)],
-    ['main/sample.reactive.md', sampleDocumentSource(plan)],
-    ['src/manifest.ts', manifestSource(plan)],
-    [componentFile, componentSource(plan)],
-    [`src/${plan.name}.css`, cssSource(plan)],
-    ['src/env.d.ts', envSource()],
-    ['scripts/build.mjs', buildScriptSource(plan)],
-    ['scripts/verify.mjs', verifyScriptSource(plan)],
-    ['scripts/build-export.mjs', componentExportScriptSource(plan)],
+    ['tsconfig.json', tsConfig({ jsx: 'react-jsx', types: ['vite/client', 'node'] }, ['src', 'main', 'extensions.ts', 'vite.config.ts'])],
+    ['tsconfig.build.json', jsonFile({
+      extends: './tsconfig.json',
+      compilerOptions: { noEmit: false, declaration: true, emitDeclarationOnly: true, outDir: 'dist/types', rootDir: '.' },
+      include: ['src', 'extensions.ts'],
+    })],
+    ['vite.config.ts', `import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+import { reactiveMd } from 'reactive-md/vite';
+
+const root = fileURLToPath(new URL('./main', import.meta.url));
+
+export default defineConfig({
+  root,
+  plugins: [reactiveMd()],
+});
+`],
+    ['extensions.ts', `import { createReactHost } from 'reactive-md/react';
+import { componentPackage } from './src/${name}.js';
+
+export const host = createReactHost({ packages: [componentPackage] });
+
+export default host;
+`],
+    [`main/plugin/${name}/index.ts`, `export { componentPackage as default } from '../../../src/${name}.js';\n`],
+    ['main/index.html', `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title} preview</title>
+  </head>
+  <body>
+    <main id="reactive-md-document"></main>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>
+`],
+    ['main/main.tsx', `import { createRoot } from 'react-dom/client';
+import { LocalReactiveDocument } from 'reactive-md/react';
+import 'reactive-md/styles.css';
+import { host } from 'virtual:reactive-md/host';
+import sample from './sample.reactive.md?raw';
+
+const target = document.getElementById('reactive-md-document');
+if (!target) throw new Error('Missing #reactive-md-document.');
+
+const mode: 'interactive' | 'static' = '${mode}';
+
+createRoot(target).render(
+  <LocalReactiveDocument source={sample} reactConfig={host.reactConfig} mode={mode} />,
+);
+`],
+    ['main/sample.reactive.md', `# ${title} preview
+
+This preview serves \`main/sample.reactive.md\` through the Vite plugin.
+The component below is discovered in \`main/plugin/${name}/index.ts\`.
+
+${preview}
+`],
+    ['src/manifest.ts', `import { defineLocalComponent } from 'reactive-md/sdk';
+
+/**
+ * Pure-data manifest. It has no React or CSS imports, so Node consumers can
+ * read the definition without a bundler.
+ */
+const id = ${JSON.stringify(id)};
+export const manifest = defineLocalComponent({
+  id,
+  name: ${JSON.stringify(name)},
+  version: '${SCAFFOLD_PACKAGE_VERSION}',
+  protocol: '${SCAFFOLD_COMPONENT_PROTOCOL}',
+  form: ${JSON.stringify(form)},
+  props: ${jsonBlock(props, 2)},
+  styles: [id + '.css'],
+${structure}  capabilities: { ${capFlags} },
+  authoring: {
+    title: { en: ${JSON.stringify(title)} },
+    description: { en: ${JSON.stringify(`A <${name}> component.`)} },
+    insertText: ${JSON.stringify(tag)},
+  },
+});
+
+export default manifest;
+`],
+    [`src/${name}.tsx`, `import {
+  defineReactComponentPackage,
+  type LocalComponentContext,
+  type LocalComponentValue,
+} from 'reactive-md/react';
+import { manifest } from './manifest.js';
+import css from './${name}.css?inline';
+
+function text(value: LocalComponentValue | undefined): string {
+  if (value === undefined || value === null) return '';
+  return String(value);
+}
+
+export function ${title}View(ctx: LocalComponentContext) {
+  return (
+    <${el} className="${name}" data-${name} role="group">
+      <${titleEl} className="${name}-title">{text(ctx.props.label) || ${JSON.stringify(title)}}</${titleEl}>
+      <${bodyEl} className="${name}-body">
+        Edit <code>src/${name}.tsx</code> and <code>src/${name}.css</code> to build this component.
+      </${bodyEl}>
+      <button type="button" className="${name}-action" data-${name}-action disabled={ctx.mode !== 'interactive' || ctx.disabled} onClick={() => ctx.runtime.reset(ctx.content)}>
+        Reset example
+      </button>
+${childrenJsx}    </${el}>
+  );
+}
+
+export const componentPackage = defineReactComponentPackage({
+  ...manifest,
+  css,
+  render: ${title}View,
+});
+
+export const { definition, components, resources } = componentPackage;
+
+export default componentPackage;
+`],
+    [`src/${name}.css`, `.local-document .${name} {
+  display: grid;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-card, 8px);
+}
+
+.local-document .${name}-title {
+  font-size: 1rem;
+}
+
+.local-document .${name}-body {
+  margin: 0;
+  color: var(--ink-muted, inherit);
+}
+
+.local-document .${name}-children {
+  display: grid;
+  gap: var(--space-2, 8px);
+}
+
+.local-document .${name}-action {
+  justify-self: start;
+  min-width: 6rem;
+  min-height: 2.25rem;
+}
+`],
+    ['src/env.d.ts', '/// <reference types="vite/client" />\n/// <reference types="reactive-md/vite/client" />\n'],
+    ['scripts/build.mjs', `import { spawnSync } from 'node:child_process';
+import { readFile, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+
+const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const dist = path.join(root, 'dist');
+const external = [/^reactive-md(?:\\/|$)/, /^react(?:\\/|$)/, /^react-dom(?:\\/|$)/];
+
+if (!path.isAbsolute(dist) || path.relative(root, dist) !== 'dist') throw new Error('Invalid build output directory.');
+await rm(dist, { recursive: true, force: true });
+await build({
+  root,
+  configFile: false,
+  logLevel: 'warn',
+  oxc: { jsx: { development: false } },
+  build: {
+    outDir: path.join(dist, 'node'),
+    emptyOutDir: true,
+    target: 'es2022',
+    sourcemap: false,
+    lib: {
+      entry: {
+        manifest: path.join(root, 'src', 'manifest.ts'),
+        react: path.join(root, 'src', '${name}.tsx'),
+        host: path.join(root, 'extensions.ts'),
+      },
+      formats: ['es'],
+      fileName: (_format, entryName) => \`\${entryName}.js\`,
+    },
+    rollupOptions: { external },
+  },
+});
+
+const typescriptUrl = import.meta.resolve('typescript/package.json');
+const typescript = JSON.parse(await readFile(fileURLToPath(typescriptUrl), 'utf8'));
+const tsc = spawnSync(process.execPath, [
+  fileURLToPath(new URL(typescript.bin.tsc, typescriptUrl)),
+  '--project',
+  path.join(root, 'tsconfig.build.json'),
+], { cwd: root, stdio: 'inherit', windowsHide: true });
+if (tsc.status !== 0) {
+  throw new Error('TypeScript declaration generation failed.');
+}
+console.log('Built dist/node and dist/types.');
+`],
+    ['scripts/verify.mjs', `import { createLocalComplianceReport, runLocalManifestCompliance } from 'reactive-md/testing';
+import { runLocalReactCompliance } from 'reactive-md/testing/react';
+import { manifest } from '../dist/node/manifest.js';
+import { host } from '../dist/node/host.js';
+
+const component = ${JSON.stringify(name)};
+const source = ${JSON.stringify(preview)};
+
+const manifestSuite = runLocalManifestCompliance(manifest);
+const reactSuite = runLocalReactCompliance({
+  config: host.config,
+  reactConfig: host.reactConfig,
+  resources: host.resources,
+  component,
+  spec: {
+    protocol: 'reactive-md-react-spec/v1',
+    source,
+    staticMarkupIncludes: [${JSON.stringify(`data-${name}`)}],
+    ssrMarkupIncludes: [${JSON.stringify(`data-${name}`)}],
+  },
+});
+
+const declared = host.config.components[0]?.capabilities ?? {};
+const nodeCapabilities = ['static', 'ssr'].filter((name) => declared[name] === true);
+const report = createLocalComplianceReport({
+  config: host.config,
+  component,
+  suites: [manifestSuite, reactSuite],
+  capabilities: nodeCapabilities,
+});
+
+console.log(\`\${component}: passed=\${report.summary.passed} failed=\${report.summary.failed} skipped=\${report.summary.skipped} unsupported=\${report.summary.unsupported}\`);
+for (const diagnostic of report.diagnostics) {
+  console.error(\`[\${diagnostic.code}] \${diagnostic.message}\`);
+}
+if (!report.ok) process.exit(1);
+if (nodeCapabilities.length === 0) {
+  console.log('No static or SSR capability is declared. Interactive and offline evidence needs a browser run.');
+} else {
+  console.log(\`Node and SSR compliance passed for: \${nodeCapabilities.join(', ')}.\`);
+}
+`],
+    ['scripts/build-export.mjs', `import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { reactiveMd } from 'reactive-md/vite';
+
+// The preview build is the package export: the Vite plugin writes
+// main/dist/reactive-md-export.json together with the standalone runtime.
+const root = path.resolve(fileURLToPath(new URL('../main', import.meta.url)));
+
+await build({ root, configFile: false, plugins: [reactiveMd()] });
+console.log('Exported ${name} preview assets through the public Vite API.');
+`],
   ];
 }
 
-/**
- * Reject an existing target path before prompting or writing.
- *
- * @param {string} targetPath
- */
-async function assertTargetAvailable(targetPath) {
+async function prepareScaffoldTarget(directories, kind) {
+  if (!directories.length) throw usageError(`Missing ${kind} directory. Usage: reactive-md init ${kind} <directory>.`);
+  if (directories.length > 1) throw usageError(`Expected one ${kind} directory, received ${directories.length}.`);
+  const targetPath = path.resolve(requireText(directories[0], 'directory'));
   try {
     await stat(targetPath);
   } catch (error) {
-    const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
-    if (code === 'ENOENT') return;
+    if (errorCode(error) === 'ENOENT') return targetPath;
     throw fsFailure('Cannot inspect target path', targetPath, error, EXIT.IO);
   }
   throw usageError(`Refusing to overwrite existing path: "${targetPath}".`);
 }
 
-/**
- * @param {string[]} directories
- * @param {Record<string, any>} options
- * @param {{packageRoot: string, stdin?: NodeJS.ReadableStream, stdout: NodeJS.WritableStream, stderr: NodeJS.WritableStream}} context
- */
-async function runInitPreset(directories, options, context) {
-  for (const [option, value] of [
-    ['--form', options.form],
-    ['--props', options.props],
-    ['--capabilities', options.capabilities],
-  ]) {
-    if (value !== undefined) {
-      throw usageError(`Option "${option}" is only supported by "reactive-md init component".`);
-    }
-  }
-  if (directories.length === 0) {
-    throw usageError('Missing preset directory. Usage: reactive-md init preset <directory>.');
-  }
-  if (directories.length > 1) {
-    throw usageError(`Expected one preset directory, received ${directories.length}.`);
-  }
-
-  const directory = requireText(directories[0], 'directory');
-  const targetPath = path.resolve(directory);
-  await assertTargetAvailable(targetPath);
-
-  const interactive = options.yes !== true && canPrompt(context);
-  let reader;
-  const ask = async (label, fallback) => {
-    if (!reader) return fallback;
-    const hint = fallback === undefined || fallback === '' ? '' : ` [${fallback}]`;
-    const answer = (await reader.question(`${label}${hint}: `)).trim();
-    return answer === '' ? fallback : answer;
+function createPrompter(options, context) {
+  const input = context.stdin ?? process.stdin;
+  const interactive = options.yes !== true && Boolean(input?.isTTY && context.stdout?.isTTY);
+  const reader = interactive ? createInterface({ input, output: context.stdout }) : null;
+  return {
+    interactive,
+    async ask(label, fallback) {
+      if (!reader) return fallback;
+      const answer = (await reader.question(`${label}${fallback ? ` [${fallback}]` : ''}: `)).trim();
+      return answer === '' ? fallback : answer;
+    },
+    close: () => reader?.close(),
   };
+}
 
-  let name;
-  let id;
-  let version = options.version;
-  try {
-    if (interactive) {
-      reader = createInterface({ input: context.stdin ?? process.stdin, output: context.stdout });
-    }
+async function promptIdentity(kind, targetPath, options, prompter) {
+  const derived = deriveComponentName(path.basename(targetPath));
+  const isPreset = kind === 'preset';
+  const name = options.name !== undefined
+    ? requireText(options.name, '--name').trim()
+    : prompter.interactive
+      ? await prompter.ask(isPreset ? 'Preset name' : 'Component tag name', derived ?? '')
+      : derived;
+  if (!name) throw usageError(`Cannot derive a ${kind} name from the directory. Pass "--name <${isPreset ? 'name' : 'tag'}>".`);
+  validatePackageName(name, kind);
+  const id = options.id !== undefined
+    ? requireText(options.id, '--id').trim()
+    : prompter.interactive ? await prompter.ask(isPreset ? 'Preset id' : 'Component id', `local/${name}`) : `local/${name}`;
+  validateId(id);
+  return { name, id };
+}
 
-    if (options.name !== undefined) {
-      name = requireText(options.name, '--name').trim();
-    } else if (interactive) {
-      name = await ask('Preset name', deriveComponentName(path.basename(targetPath)) ?? '');
-    } else {
-      name = deriveComponentName(path.basename(targetPath));
-    }
-    if (name === undefined || name === null || name === '') {
-      throw usageError('Cannot derive a preset name from the directory. Pass "--name <name>".');
-    }
-    validatePresetName(name);
-
-    if (options.id !== undefined) {
-      id = requireText(options.id, '--id').trim();
-    } else if (interactive) {
-      id = await ask('Preset id', `local/${name}`);
-    } else {
-      id = `local/${name}`;
-    }
-    validateId(id);
-
-    if (version === undefined) version = interactive ? await ask('Preset version', SCAFFOLD_PACKAGE_VERSION) : SCAFFOLD_PACKAGE_VERSION;
-  } finally {
-    reader?.close();
-  }
-
-  const presetVersion = validatePresetVersion(version);
-  const plan = { directory: targetPath, name, id, version: presetVersion };
-
-  // Validate through the owning SDK before creating any directory so the
-  // generated entries are registrable and round-trip cleanly.
-  const { defineLocalPreset, createLocalConfig } = await import(new URL('../dist-library/reactive-md-sdk.js', import.meta.url).href);
-  try {
-    const preset = defineLocalPreset({
-      protocol: SCAFFOLD_PRESET_PROTOCOL,
-      id,
-      version: presetVersion,
-      components: [],
-    });
-    createLocalConfig({ presets: [preset] });
-  } catch (error) {
-    throw usageError(`Invalid preset: ${error instanceof Error ? error.message : String(error)}`);
-  }
-
-  const files = renderPresetFiles(plan);
-  files.push(['LICENSE', await readFile(path.join(context.packageRoot, 'LICENSE'), 'utf8')]);
-
+async function writeScaffoldFiles(targetPath, files, packageRoot) {
+  files.push(['LICENSE', await readFile(path.join(packageRoot, 'LICENSE'), 'utf8')]);
   try {
     await mkdir(path.dirname(targetPath), { recursive: true });
     await mkdir(targetPath);
   } catch (error) {
     throw fsFailure('Cannot create scaffold directory', targetPath, error, EXIT.IO);
   }
-
   for (const [relative, content] of files) {
     const file = path.join(targetPath, ...relative.split('/'));
     try {
@@ -1442,136 +900,70 @@ async function runInitPreset(directories, options, context) {
       throw fsFailure('Cannot write scaffold file', file, error, EXIT.IO);
     }
   }
+}
 
-  context.stdout.write(`Created preset scaffold "${name}" in "${targetPath}".\n`);
-  context.stdout.write('Next: install the Reactive MD tarball, then run "npm run check".\n');
+const loadInitSdk = () => import(new URL('../dist-library/reactive-md-sdk.js', import.meta.url).href);
+
+async function runScaffold(kind, directories, options, context, collect, validate, buildFiles, nextCmd) {
+  const targetPath = await prepareScaffoldTarget(directories, kind);
+  const prompter = createPrompter(options, context);
+  let plan;
+  try {
+    const identity = await promptIdentity(kind, targetPath, options, prompter);
+    plan = { directory: targetPath, ...identity, ...(await collect(prompter)) };
+  } finally {
+    prompter.close();
+  }
+  const sdk = await loadInitSdk();
+  try { validate(sdk, plan); }
+  catch (error) { throw usageError(`Invalid ${kind}: ${errorText(error)}`); }
+  await writeScaffoldFiles(targetPath, buildFiles(plan), context.packageRoot);
+  context.stdout.write(`Created ${kind} scaffold "${plan.name}" in "${targetPath}".\n`);
+  context.stdout.write(`Next: install the Reactive MD tarball, then run "${nextCmd}".\n`);
   return EXIT.OK;
 }
 
-/**
- * @param {string[]} argv
- * @param {{packageRoot?: string, stdin?: NodeJS.ReadableStream, stdout: NodeJS.WritableStream, stderr: NodeJS.WritableStream}} context
- */
 export async function runInit(argv, context) {
-  const { positionals, options } = parseInitOptions(argv);
-  const locale = parseLocale(options.locale);
-  if (options.help) {
-    context.stdout.write(initHelp(locale));
-    return EXIT.OK;
-  }
-
-  if (positionals.length === 0) {
-    throw usageError('Missing init target. Usage: reactive-md init <component|preset> <directory>.');
-  }
+  const { positionals, options } = parseOptions(argv, INIT_SPEC, 'Run "reactive-md init --help" for usage.');
+  if (options.help) { context.stdout.write(initHelp(parseLocale(options.locale))); return EXIT.OK; }
+  if (!positionals.length) throw usageError('Missing init target. Usage: reactive-md init <component|preset> <directory>.');
   const [target, ...directories] = positionals;
+
   if (target === 'preset') {
-    return runInitPreset(directories, options, context);
-  }
-  if (target !== 'component') {
-    throw usageError(`Unknown init target "${target}". Usage: reactive-md init <component|preset> <directory>.`);
-  }
-  if (options.version !== undefined) {
-    throw usageError('Option "--version" is only supported by "reactive-md init preset".');
-  }
-  if (directories.length === 0) {
-    throw usageError('Missing component directory. Usage: reactive-md init component <directory>.');
-  }
-  if (directories.length > 1) {
-    throw usageError(`Expected one component directory, received ${directories.length}.`);
-  }
-
-  const directory = requireText(directories[0], 'directory');
-  const targetPath = path.resolve(directory);
-  await assertTargetAvailable(targetPath);
-
-  const interactive = options.yes !== true && canPrompt(context);
-  let reader;
-  const ask = async (label, fallback) => {
-    if (!reader) return fallback;
-    const hint = fallback === undefined || fallback === '' ? '' : ` [${fallback}]`;
-    const answer = (await reader.question(`${label}${hint}: `)).trim();
-    return answer === '' ? fallback : answer;
-  };
-
-  let name;
-  let id;
-  let form;
-  let propsInput = options.props;
-  let capabilitiesInput = options.capabilities;
-  try {
-    if (interactive) {
-      reader = createInterface({ input: context.stdin ?? process.stdin, output: context.stdout });
+    for (const key of ['form', 'props', 'capabilities']) {
+      if (options[key] !== undefined) throw usageError(`Option "--${key}" is only supported by "reactive-md init component".`);
     }
-
-    if (options.name !== undefined) {
-      name = requireText(options.name, '--name').trim();
-    } else if (interactive) {
-      name = await ask('Component tag name', deriveComponentName(path.basename(targetPath)) ?? '');
-    } else {
-      name = deriveComponentName(path.basename(targetPath));
-    }
-    if (name === undefined || name === null || name === '') {
-      throw usageError('Cannot derive a component name from the directory. Pass "--name <tag>".');
-    }
-    validateName(name);
-
-    if (options.id !== undefined) {
-      id = requireText(options.id, '--id').trim();
-    } else if (interactive) {
-      id = await ask('Component id', `local/${name}`);
-    } else {
-      id = `local/${name}`;
-    }
-    validateId(id);
-
-    if (options.form !== undefined) {
-      form = validateForm(options.form);
-    } else if (interactive) {
-      form = validateForm(await ask('Component form (leaf, inline, container)', 'leaf'));
-    } else {
-      form = 'leaf';
-    }
-    if (interactive && propsInput === undefined) propsInput = await ask('Props JSON', '{}');
-    if (interactive && capabilitiesInput === undefined) capabilitiesInput = await ask('Capabilities (comma separated)', CAPABILITY_ORDER.join(','));
-  } finally {
-    reader?.close();
+    return runScaffold(
+      'preset', directories, options, context,
+      async (prompter) => ({
+        version: validatePresetVersion(options.version ?? await prompter.ask('Preset version', SCAFFOLD_PACKAGE_VERSION)),
+      }),
+      ({ defineLocalPreset, createLocalConfig }, { id, version }) =>
+        createLocalConfig({ presets: [defineLocalPreset({ protocol: SCAFFOLD_PRESET_PROTOCOL, id, version, components: [] })] }),
+      renderPresetFiles,
+      'npm run check',
+    );
   }
+  if (target !== 'component') throw usageError(`Unknown init target "${target}". Usage: reactive-md init <component|preset> <directory>.`);
+  if (options.version !== undefined) throw usageError('Option "--version" is only supported by "reactive-md init preset".');
 
-  const props = parseProps(propsInput !== undefined ? propsInput : '{}');
-  const capabilities = parseCapabilities(
-    capabilitiesInput !== undefined ? capabilitiesInput : CAPABILITY_ORDER.join(','),
+  return runScaffold(
+    'component', directories, options, context,
+    async (prompter) => {
+      const form = options.form !== undefined
+        ? validateForm(options.form)
+        : prompter.interactive ? validateForm(await prompter.ask('Component form (leaf, inline, container)', 'leaf')) : 'leaf';
+      const propsInput = options.props ?? (prompter.interactive ? await prompter.ask('Props JSON', '{}') : '{}');
+      const capsInput = options.capabilities ?? (prompter.interactive ? await prompter.ask('Capabilities (comma separated)', CAPABILITY_ORDER.join(',')) : CAPABILITY_ORDER.join(','));
+      return { form, props: parseProps(propsInput), capabilities: parseCapabilities(capsInput) };
+    },
+    ({ defineLocalComponent, createLocalConfig }, { id, name, form, props, capabilities }) => createLocalConfig({
+      components: [defineLocalComponent({
+        id, name, version: SCAFFOLD_PACKAGE_VERSION, protocol: SCAFFOLD_COMPONENT_PROTOCOL,
+        form, props, capabilities: Object.fromEntries(CAPABILITY_ORDER.map((k) => [k, capabilities.includes(k)])),
+      })],
+    }),
+    renderFiles,
+    'npm run dev',
   );
-
-  const plan = { directory: targetPath, name, id, form, props, capabilities };
-  // Reuse the owning SDK contract, including built-in/HTML name collisions,
-  // before creating any directory. The generated project must be registrable.
-  const { defineLocalComponent, createLocalConfig } = await import(new URL('../dist-library/reactive-md-sdk.js', import.meta.url).href);
-  try {
-    const definition = defineLocalComponent({ id, name, version: SCAFFOLD_PACKAGE_VERSION, protocol: SCAFFOLD_COMPONENT_PROTOCOL,
-      form, props, capabilities: Object.fromEntries(CAPABILITY_ORDER.map(key => [key, capabilities.includes(key)])) });
-    createLocalConfig({ components: [definition] });
-  } catch (error) { throw usageError(`Invalid component: ${error instanceof Error ? error.message : String(error)}`); }
-  const files = renderFiles(plan);
-  files.push(['LICENSE', await readFile(path.join(context.packageRoot, 'LICENSE'), 'utf8')]);
-
-  try {
-    await mkdir(path.dirname(targetPath), { recursive: true });
-    await mkdir(targetPath);
-  } catch (error) {
-    throw fsFailure('Cannot create scaffold directory', targetPath, error, EXIT.IO);
-  }
-
-  for (const [relative, content] of files) {
-    const file = path.join(targetPath, ...relative.split('/'));
-    try {
-      await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, content, { encoding: 'utf8', flag: 'wx' });
-    } catch (error) {
-      throw fsFailure('Cannot write scaffold file', file, error, EXIT.IO);
-    }
-  }
-
-  context.stdout.write(`Created component scaffold "${name}" in "${targetPath}".\n`);
-  context.stdout.write('Next: install the Reactive MD tarball, then run "npm run dev".\n');
-  return EXIT.OK;
 }

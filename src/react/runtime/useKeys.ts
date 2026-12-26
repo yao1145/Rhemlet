@@ -2,54 +2,33 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 export interface LocalKeyOptions {
   readonly disabled?: boolean;
-  /** Ignore events originating in form fields or editable regions. */
   readonly ignoreEditable?: boolean;
-  /** `handled` prevents default only when a handler exists. */
   readonly preventDefault?: boolean | 'handled';
   readonly repeat?: boolean;
 }
 
 export type LocalKeyBindings = Readonly<Record<string, (event: KeyboardEvent) => void>>;
 
-const EDITABLE_SELECTOR = [
-  'input',
-  'textarea',
-  'select',
-  '[contenteditable=""]',
-  '[contenteditable="true"]',
-  '[contenteditable="plaintext-only"]',
-].join(',');
+const EDITABLE_SELECTOR = 'input,textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"]';
 
-export function isEditableTarget(target: EventTarget | null): boolean {
-  if (typeof Element === 'undefined' || !(target instanceof Element)) return false;
-  return target.closest(EDITABLE_SELECTOR) !== null;
-}
+export const isEditableTarget = (target: EventTarget | null): boolean =>
+  typeof Element !== 'undefined' && target instanceof Element && target.closest(EDITABLE_SELECTOR) !== null;
 
-/**
- * Focus-scoped keyboard handling for one element. The hook never installs a
- * global listener and never prevents keys the component did not handle.
- */
+/** Focus-scoped keyboard handling for one element. */
 export function useKeys(
-  ref: RefObject<HTMLElement | null>,
-  bindings: LocalKeyBindings,
-  options?: LocalKeyOptions,
+  ref: RefObject<HTMLElement | null>, bindings: LocalKeyBindings, options?: LocalKeyOptions,
 ): void {
   const bindingsRef = useRef(bindings);
   bindingsRef.current = bindings;
-  const disabled = options?.disabled ?? false;
-  const ignoreEditable = options?.ignoreEditable ?? true;
-  const preventDefault = options?.preventDefault ?? 'handled';
-  const repeat = options?.repeat ?? false;
+  const { disabled = false, ignoreEditable = true, preventDefault = 'handled', repeat = false } = options ?? {};
 
   useEffect(() => {
     const element = ref.current;
     if (element === null || disabled) return;
     const handler = (event: KeyboardEvent): void => {
-      if (!repeat && event.repeat) return;
-      if (ignoreEditable && isEditableTarget(event.target)) return;
-      const direct = bindingsRef.current[event.key];
-      const lower = event.key.length === 1 ? bindingsRef.current[event.key.toLowerCase()] : undefined;
-      const run = direct ?? lower;
+      if ((!repeat && event.repeat) || (ignoreEditable && isEditableTarget(event.target))) return;
+      const run = bindingsRef.current[event.key]
+        ?? (event.key.length === 1 ? bindingsRef.current[event.key.toLowerCase()] : undefined);
       if (run === undefined) return;
       if (preventDefault === true || preventDefault === 'handled') event.preventDefault();
       run(event);

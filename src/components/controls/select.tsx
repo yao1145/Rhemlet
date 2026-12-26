@@ -1,25 +1,21 @@
-import { useId } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
-  accentStyle, currentValue, FieldError, LocalError, localColor, optionLabel, PrintValue, staticText, textAttr,
-  useAuthorComponentRoot, useComponentView, useDisabled, useValidationField, useWriter,
+  FieldError,
+  PrintValue,
+  accentStyle,
+  localColor,
+  optionLabel,
+  staticText,
 } from '../../react/component-utils';
 import { Select as UiarcSelect } from '../uiarc/select/select';
 import selectStyles from '../uiarc/select/select.module.css';
-import { dynamicOptions, EmptyOptions } from './options';
+import { disabledError, dynamicOptions, missingOptionsView, useOptionControl } from './options';
 
 export function SelectView(context: LocalComponentContext) {
-  const authorRoot = useAuthorComponentRoot(context);
-  const view = useComponentView(context);
-  const domId = useId();
+  const { authorRoot, view, domId, write, error, label, disabled, disabledInvalid, validation, options, stored } =
+    useOptionControl(context, 'Select', '选择');
   const { content, mode, t } = view;
-  const { write, error } = useWriter(context);
-  const label = textAttr(context, 'label', t('Select', '选择'));
-  const { disabled, invalid: disabledInvalid } = useDisabled(context);
-  const validation = useValidationField(context);
-  const options = context.children.options();
-  const stored = currentValue(context);
   const current = typeof stored === 'string' ? stored : '';
   const active = options.some((option) => option.value === current)
     ? current
@@ -28,41 +24,18 @@ export function SelectView(context: LocalComponentContext) {
   const activeLabel = activeOption ? optionLabel(context, activeOption) || active : '';
 
   if (options.length === 0) {
-    if (dynamicOptions(context)) {
-      return (
-        <EmptyOptions authorRoot={authorRoot()}
-          className="local-select"
-          component="select"
-          label={label}
-          message={t('No options', '没有选项')}
-        />
-      );
-    }
-    return <LocalError message={t('Missing options', '缺少选项')} />;
+    return missingOptionsView(context, authorRoot(), 'local-select', 'select', label, t);
   }
 
+  const rootClass = `md-control md-select local-select${mode === 'static' ? ' local-static-control' : ''}`;
   if (mode === 'static') {
     return (
-      <div
-        className="md-control md-select local-select local-static-control"
-        {...authorRoot(accentStyle(localColor(content)))}
-        data-rmd-part="control"
-        data-disabled={disabled || undefined}
-      >
+      <div className={rootClass} {...authorRoot(accentStyle(localColor(content)))} data-rmd-part="control" data-disabled={disabled || undefined}>
         <div className={selectStyles.field} data-rmd-component="select" data-rmd-part="field">
           <label data-rmd-part="label">{label}</label>
-          <div
-            className={selectStyles.trigger}
-            data-rmd-part="trigger"
-            data-disabled={disabled || undefined}
-          >
+          <div className={selectStyles.trigger} data-rmd-part="trigger" data-disabled={disabled || undefined}>
             <span className={selectStyles.valueText} data-rmd-part="value">
-              <span
-                data-local-static-value=""
-                data-placeholder={activeLabel ? undefined : ''}
-              >
-                {staticText(activeLabel)}
-              </span>
+              <span data-local-static-value="" data-placeholder={activeLabel ? undefined : ''}>{staticText(activeLabel)}</span>
             </span>
             <span className={selectStyles.chevron} data-rmd-part="chevron" aria-hidden="true">
               <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -73,21 +46,17 @@ export function SelectView(context: LocalComponentContext) {
     );
   }
 
-  // Map every option to an internal key: empty values and authored strings
-  // that resemble a sentinel remain distinct without changing stored values.
+  // Map every option to an internal key so empty or sentinel-like strings stay distinct.
   const uiOptions = options.map((option, index) => ({
     value: `${domId}-option-${index}`,
     label: optionLabel(context, option) || option.value,
   }));
-  const uiValue = uiOptions[Math.max(0, options.findIndex(option => option.value === active))]?.value ?? '';
-  const message = disabledInvalid ? t('Cannot compute', '无法计算') : error;
+  const uiValue = uiOptions[Math.max(0, options.findIndex((option) => option.value === active))]?.value ?? '';
+  const message = disabledError(t, disabledInvalid, error);
   const errorId = message ? `${domId}-select-error` : undefined;
+
   return (
-    <div
-      className="md-control md-select local-select"
-      {...authorRoot(accentStyle(localColor(content)))}
-      data-rmd-part="control"
-    >
+    <div className={rootClass} {...authorRoot(accentStyle(localColor(content)))} data-rmd-part="control">
       <UiarcSelect
         deferMenu
         key={view.resetToken}
@@ -97,8 +66,7 @@ export function SelectView(context: LocalComponentContext) {
         value={uiValue}
         placeholder={t('Select an option', '请选择选项')}
         onValueChange={(next) => {
-          const index = uiOptions.findIndex((option) => option.value === next);
-          const option = options[index];
+          const option = options[uiOptions.findIndex((item) => item.value === next)];
           if (option) write(option.value);
         }}
         disabled={disabled}

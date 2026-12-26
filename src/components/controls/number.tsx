@@ -1,24 +1,27 @@
 import { useId, type ChangeEvent } from 'react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
-  currentValue, FieldError, numberAttr, numberConstraint, PrintValue, staticText, textAttr,
-  useAuthorComponentRoot, useDisabled, useSourceAttributes, useValidationField, useWriter,
+  FieldError,
+  PrintValue,
+  currentValue,
+  numberAttr,
+  numberConstraint,
+  staticText,
+  textAttr,
+  useAuthorComponentRoot,
+  useDisabled,
+  useSourceAttributes,
+  useValidationField,
+  useWriter,
 } from '../../react/component-utils';
 import { useDraftField, useSubmissionField } from '../../react/use-draft-field';
+import { disabledError } from './options';
 
-type NumberDraft =
-  | { kind: 'empty' }
-  | { kind: 'invalid' }
-  | { kind: 'valid'; value: number };
-
-function parseNumberDraft(text: string): NumberDraft {
+function parseNumberDraft(text: string): number | null {
   const trimmed = text.trim();
-  if (trimmed === '' || trimmed === '-' || trimmed === '+' || trimmed === '.' || trimmed === '-.') {
-    return { kind: 'empty' };
-  }
+  if (trimmed === '' || trimmed === '-' || trimmed === '+' || trimmed === '.' || trimmed === '-.') return null;
   const value = Number(trimmed);
-  if (!Number.isFinite(value)) return { kind: 'invalid' };
-  return { kind: 'valid', value };
+  return Number.isFinite(value) ? value : null;
 }
 
 function numberProblem(
@@ -29,19 +32,11 @@ function numberProblem(
   t: (en: string, zh: string) => string,
 ): string | null {
   const tolerance = 1e-9 * Math.max(1, Math.abs(value));
-  if (min !== undefined && value < min - tolerance) {
-    return t(`Must be at least ${min}`, `不能小于 ${min}`);
-  }
-  if (max !== undefined && value > max + tolerance) {
-    return t(`Must be at most ${max}`, `不能大于 ${max}`);
-  }
-  if (!Number.isFinite(step) || step <= 0) {
-    return t('Step must be greater than 0', '步长必须大于 0');
-  }
-  const base = min ?? 0;
-  const quotient = (value - base) / step;
-  const nearest = Math.round(quotient);
-  if (Math.abs(quotient - nearest) > 1e-9 * Math.max(1, Math.abs(quotient))) {
+  if (min !== undefined && value < min - tolerance) return t(`Must be at least ${min}`, `不能小于 ${min}`);
+  if (max !== undefined && value > max + tolerance) return t(`Must be at most ${max}`, `不能大于 ${max}`);
+  if (!Number.isFinite(step) || step <= 0) return t('Step must be greater than 0', '步长必须大于 0');
+  const quotient = (value - (min ?? 0)) / step;
+  if (Math.abs(quotient - Math.round(quotient)) > 1e-9 * Math.max(1, Math.abs(quotient))) {
     return t(`Must be a multiple of ${step}`, `需要按步长 ${step} 取值`);
   }
   return null;
@@ -66,20 +61,15 @@ export function NumberView(context: LocalComponentContext) {
   const numericValue = typeof stored === 'number' && Number.isFinite(stored) ? stored : undefined;
   const display = numericValue === undefined ? '' : String(numericValue);
 
-  const {
-    draft, setDraft,
-    focused, setFocused,
-    touched, setTouched,
-    draftError, setDraftError,
-    composing, pendingDraft,
-  } = useDraftField(context, display, setError);
+  const { draft, setDraft, focused, setFocused, touched, setTouched, draftError, setDraftError, composing, pendingDraft } =
+    useDraftField(context, display, setError);
 
   useSubmissionField(context, (value) => {
     if (composing.current) return 'invalid';
     const pending = pendingDraft.current;
     if (pending !== undefined) {
       const parsed = parseNumberDraft(pending);
-      if (parsed.kind !== 'valid' || parsed.value !== value) return 'invalid';
+      if (parsed === null || parsed !== value) return 'invalid';
     }
   });
 
@@ -90,20 +80,10 @@ export function NumberView(context: LocalComponentContext) {
   ].filter(Boolean).join(' · ');
 
   if (mode === 'static') {
-    const isEmpty = display.trim() === '';
     return (
-      <div
-        {...authorRoot()}
-        className="md-control local-static-control local-number"
-        data-rmd-component="number"
-        data-disabled={disabled || undefined}
-      >
+      <div {...authorRoot()} className="md-control local-static-control local-number" data-rmd-component="number" data-disabled={disabled || undefined}>
         <span className="md-label">{label}</span>
-        <div
-          className="md-text-input local-static-input local-static-number"
-          data-local-static-value=""
-          data-empty={isEmpty ? '' : undefined}
-        >
+        <div className="md-text-input local-static-input local-static-number" data-local-static-value="" data-empty={display.trim() === '' ? '' : undefined}>
           {staticText(display)}
         </div>
         {hint ? <span className="md-hint">{hint}</span> : null}
@@ -112,30 +92,25 @@ export function NumberView(context: LocalComponentContext) {
   }
 
   const storedProblem = numericValue === undefined ? null : numberProblem(numericValue, min, max, step, t);
-  const commitText = (text: string, reportProblem: boolean): boolean => {
+  const commitText = (text: string, reportProblem: boolean): void => {
     const parsed = parseNumberDraft(text);
-    if (parsed.kind !== 'valid') {
-      if (reportProblem) setDraftError(t('Enter a valid number', '请输入有效数字'));
-      return false;
-    }
-    const problem = numberProblem(parsed.value, min, max, step, t);
-    if (problem) {
+    const problem = parsed === null
+      ? t('Enter a valid number', '请输入有效数字')
+      : numberProblem(parsed, min, max, step, t);
+    if (problem !== null) {
       if (reportProblem) setDraftError(problem);
-      return false;
+      return;
     }
     setDraftError(null);
-    const accepted = write(parsed.value);
-    if (accepted) pendingDraft.current = undefined;
-    return accepted;
+    if (write(parsed)) pendingDraft.current = undefined;
   };
+  const inputId = `${domId}-number`;
 
   return (
     <div {...authorRoot()} className="md-control local-number" data-rmd-component="number" {...sourceAttrs}>
-      <label className="md-label" htmlFor={`${domId}-number`}>
-        {label}
-      </label>
+      <label className="md-label" htmlFor={inputId}>{label}</label>
       <input
-        id={`${domId}-number`}
+        id={inputId}
         className="md-text-input"
         type="text"
         inputMode="decimal"
@@ -147,20 +122,13 @@ export function NumberView(context: LocalComponentContext) {
         aria-invalid={draftError || error || validation.invalid || constraintError || (!focused && storedProblem) ? true : undefined}
         aria-describedby={validation.describedBy}
         onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          setTouched(true);
-          commitText(draft, true);
-        }}
+        onBlur={() => { setFocused(false); setTouched(true); commitText(draft, true); }}
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
-          const text = event.target.value;
-          setDraft(text);
+          setDraft(event.target.value);
           setError(null);
-          if (!composing.current) commitText(text, touched);
+          if (!composing.current) commitText(event.target.value, touched);
         }}
-        onCompositionStart={() => {
-          composing.current = true;
-        }}
+        onCompositionStart={() => { composing.current = true; }}
         onCompositionEnd={(event) => {
           composing.current = false;
           setDraft(event.currentTarget.value);
@@ -169,7 +137,7 @@ export function NumberView(context: LocalComponentContext) {
       />
       <PrintValue value={staticText(display)} />
       {hint && <span className="md-hint">{hint}</span>}
-      <FieldError message={disabledInvalid || constraintError ? t('Cannot compute', '无法计算') : (draftError ?? error ?? (!focused ? storedProblem : null))} />
+      <FieldError message={disabledError(t, disabledInvalid || constraintError, draftError ?? error ?? (!focused ? storedProblem : null))} />
     </div>
   );
 }

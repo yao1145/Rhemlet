@@ -12,10 +12,7 @@ export function replaceSpan(tree: Sequence<GreenBlock>, index: number, replaceme
 
 /** A rectangular data row has the table's column state as its checkpoint. */
 export function editTableRow(
-  source: SourceText,
-  options: BlockOptions,
-  previous: SyntaxRevision,
-  edit: SourceEdit,
+  source: SourceText, options: BlockOptions, previous: SyntaxRevision, edit: SourceEdit,
 ): SyntaxRevision | undefined {
   const outer = locateSequence(previous.tree, edit.from);
   const root = outer?.item.node;
@@ -31,16 +28,11 @@ export function editTableRow(
   const rowStart = bodyStart + row.start;
   const oldEnd = rowStart + row.item.node.to;
   if (edit.to > oldEnd) return;
-
   const delta = edit.from + edit.inserted - edit.to;
-  const end = oldEnd + delta;
-  const width = row.item.width + delta;
+  const end = oldEnd + delta, width = row.item.width + delta;
   if (width <= 0 || end <= rowStart) return;
   const text = source.slice(rowStart, end);
-  if (/[\r\n]/.test(text)) return;
-  // A row is parsed without the surrounding definition index. Resolve
-  // possible reference links through the normal document path instead.
-  if (previous.hasDocumentReferences && text.includes('[')) return;
+  if (/[\r\n]/.test(text) || (previous.hasDocumentReferences && text.includes('['))) return;
   let next: GreenBlock | undefined;
   try {
     next = parseTableDataRow({ from: rowStart, end, next: rowStart + width, text }, body.columns, options);
@@ -49,10 +41,8 @@ export function editTableRow(
     return;
   }
   if (!next) return;
-
   const newTable: GreenNode = {
-    ...table,
-    to: table.to + delta,
+    ...table, to: table.to + delta,
     tableBody: {
       ...body,
       rows: replaceSpan(body.rows, row.index, next),
@@ -61,9 +51,7 @@ export function editTableRow(
     },
   };
   const node = direct ? newTable : { ...root, to: root.to + delta, children: [newTable] };
-  const replacement: GreenBlock = {
-    node, width: outer.item.width + delta, ...syntaxFacts(node),
-  };
+  const replacement: GreenBlock = { node, width: outer.item.width + delta, ...syntaxFacts(node) };
   return {
     ...(previous.hasDocumentReferences && { hasDocumentReferences: true as const }),
     tree: replaceSpan(previous.tree, outer.index, replacement),
@@ -72,10 +60,8 @@ export function editTableRow(
     semanticSpans: previous.semanticSpans - Number(outer.item.hasSemantics) + Number(replacement.hasSemantics),
     authorSpans: previous.authorSpans - Number(outer.item.hasAuthorOrDeclarations) + Number(replacement.hasAuthorOrDeclarations),
     work: {
-      reparsedFrom: rowStart,
-      reparsedTo: rowStart + width,
-      scannedCodeUnits: text.length,
-      parsedSpans: 1,
+      reparsedFrom: rowStart, reparsedTo: rowStart + width,
+      scannedCodeUnits: text.length, parsedSpans: 1,
       reusedSpans: sizeOfSequence(previous.tree) - 1,
       reusedTableRows: sizeOfSequence(body.rows) - 1,
     },

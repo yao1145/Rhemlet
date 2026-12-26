@@ -12,19 +12,12 @@ export function useSubmissionField(context: LocalComponentContext, check: LocalS
   useLayoutEffect(() => {
     if (mode === 'static' || binding === undefined) return;
     return runtime.registerSubmissionField?.(content, value => latest.current(value));
-    // The registration is scoped to the runtime, node and binding across renders.
   }, [runtime.identity, content.id, binding, mode]);
 }
 
-/**
- * Editable draft state shared by text-like controls. The draft follows the
- * bound display value while the field is neither focused nor composing; a
- * subtree reset restores the latest display value and clears field state.
- */
+/** Editable draft state shared by text-like controls. */
 export function useDraftField(
-  context: LocalComponentContext,
-  display: string,
-  clearWriterError: (value: null) => void,
+  context: LocalComponentContext, display: string, clearWriterError: (value: null) => void,
 ) {
   const [draft, updateDraft] = useState(display);
   const [focused, setFocused] = useState(false);
@@ -37,12 +30,11 @@ export function useDraftField(
   displayRef.current = display;
 
   useEffect(() => {
-    if (lastDisplay.current !== display) {
-      lastDisplay.current = display;
-      if (!focused && !composing.current) {
-        pendingDraft.current = undefined;
-        updateDraft(display);
-      }
+    if (lastDisplay.current === display) return;
+    lastDisplay.current = display;
+    if (!focused && !composing.current) {
+      pendingDraft.current = undefined;
+      updateDraft(display);
     }
   }, [display, focused]);
 
@@ -56,18 +48,8 @@ export function useDraftField(
   });
 
   return {
-    draft,
-    focused,
-    touched,
-    draftError,
-    composing,
-    pendingDraft,
-    setDraft(value: string) {
-      pendingDraft.current = value;
-      updateDraft(value);
-    },
-    setFocused,
-    setTouched,
-    setDraftError,
+    draft, focused, touched, draftError, composing, pendingDraft,
+    setDraft(value: string) { pendingDraft.current = value; updateDraft(value); },
+    setFocused, setTouched, setDraftError,
   };
 }

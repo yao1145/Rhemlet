@@ -1,14 +1,7 @@
-/** Prove display compatibility for a closed grammar, not computation validity.
- * No user macros, arbitrary command names, optional arguments, comments or
- * control symbols. Unsupported productions always use the original inspector.
- * Even with grouping, these limits are below the display scanner's token,
- * depth and expansion budgets. Plot semantics still use the plot compiler. */
 const atom = /[A-Za-z0-9.,=+*/()-]|\\(?:sin|cos|tan|log|ln|exp|pi|alpha|beta|gamma|delta|theta|lambda|mu|sigma|omega|cdot|times|pm|le|ge)(?![a-zA-Z])/y;
 const argument = /\\(frac|sqrt|mathrm|mathbf|mathit)(?=\{)/y;
 const script = /[a-zA-Z0-9]/y;
 
-// Only neutral, flat sums of molecular formulas. No isotopes, bonds,
-// charges, escaped text, units or state annotation. Bound mhchem expansion.
 function neutralEquation(text: string): boolean {
   if (text.length > 68 || !text.endsWith('}')) return false;
   const sides = text.slice(4, -1).split(' -> ');
@@ -24,16 +17,9 @@ function neutralEquation(text: string): boolean {
 
 function expression(text: string): boolean {
   let at = 0;
-  function consume(token: RegExp) {
-    token.lastIndex = at;
-    if (!token.test(text)) return false;
-    at = token.lastIndex;
-    return true;
-  }
-  function group(depth: number): boolean {
-    if (text[at++] !== '{' || depth >= 8 || !sequence(depth + 1)) return false;
-    return text[at++] === '}';
-  }
+  const consume = (token: RegExp) => { token.lastIndex = at; if (!token.test(text)) return false; at = token.lastIndex; return true; };
+  const group = (depth: number): boolean => text[at++] === '{' && depth < 8 && sequence(depth + 1) && text[at++] === '}';
+  const readScript = (depth: number) => consume(script) || group(depth);
   function sequence(depth: number): boolean {
     let any = false;
     while (at < text.length) {
@@ -46,15 +32,11 @@ function expression(text: string): boolean {
         at = argument.lastIndex;
         if (!group(depth) || (match[1] === 'frac' && !group(depth))) return false;
       }
-      // Each atom accepts at most one script of each kind.
       const first = text[at];
       if (first === '^' || first === '_') {
         at++;
-        if (!consume(script) && !group(depth)) return false;
-        if (text[at] === (first === '^' ? '_' : '^')) {
-          at++;
-          if (!consume(script) && !group(depth)) return false;
-        }
+        if (!readScript(depth)) return false;
+        if (text[at] === (first === '^' ? '_' : '^')) { at++; if (!readScript(depth)) return false; }
       }
       any = true;
     }
@@ -70,12 +52,6 @@ export function certifiedDisplay(source: string): boolean {
   if (text.startsWith('\\ce{')) return neutralEquation(text);
   if (!text.startsWith('\\begin{')) return expression(text);
   const match = /^\\begin\{(aligned|cases)\}(.+)\\end\{\1\}$/.exec(text);
-  if (!match) return false;
-  const rows = match[2].split('\\\\');
-  if (rows.length > 8) return false;
-  for (const row of rows) {
-    const cells = row.split('&');
-    if (cells.length > 2 || !cells.every(expression)) return false;
-  }
-  return true;
+  const rows = match?.[2].split('\\\\');
+  return !!rows && rows.length <= 8 && rows.every(r => { const cells = r.split('&'); return cells.length <= 2 && cells.every(expression); });
 }

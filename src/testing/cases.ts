@@ -25,44 +25,34 @@ export function localCase(input: LocalCaseInput): LocalComplianceCaseResult {
     status: input.status,
     ...(input.message === undefined ? {} : { message: input.message }),
     diagnostics: Object.freeze([...(input.diagnostics ?? [])]),
-    ...(input.capabilities === undefined
-      ? {}
-      : { capabilities: Object.freeze([...input.capabilities]) }),
+    ...(input.capabilities === undefined ? {} : { capabilities: Object.freeze([...input.capabilities]) }),
     ...(input.observed === undefined ? {} : { observed: Object.freeze({ ...input.observed }) }),
   });
 }
 
-export function passed(
+export const passed = (
   id: string,
   suite: LocalComplianceSuite,
   options: Omit<LocalCaseInput, 'id' | 'suite' | 'status'> = {},
-): LocalComplianceCaseResult {
-  return localCase({ id, suite, status: 'passed', ...options });
-}
+): LocalComplianceCaseResult => localCase({ id, suite, status: 'passed', ...options });
 
-export function failed(
+export const failed = (
   id: string,
   suite: LocalComplianceSuite,
   message: string,
   diagnostics: readonly LocalComplianceDiagnostic[] = [],
-): LocalComplianceCaseResult {
-  return localCase({ id, suite, status: 'failed', message, diagnostics });
-}
+): LocalComplianceCaseResult => localCase({ id, suite, status: 'failed', message, diagnostics });
 
-export function skipped(
+export const skipped = (
   id: string,
   suite: LocalComplianceSuite,
   message: string,
   capabilities?: readonly LocalComplianceCapability[],
-): LocalComplianceCaseResult {
-  return localCase({ id, suite, status: 'skipped', message, capabilities });
-}
+): LocalComplianceCaseResult => localCase({ id, suite, status: 'skipped', message, capabilities });
 
-export function unsupported(
+export const unsupported = (
   id: string,
   suite: LocalComplianceSuite,
   message: string,
   capabilities?: readonly LocalComplianceCapability[],
-): LocalComplianceCaseResult {
-  return localCase({ id, suite, status: 'unsupported', message, capabilities });
-}
+): LocalComplianceCaseResult => localCase({ id, suite, status: 'unsupported', message, capabilities });

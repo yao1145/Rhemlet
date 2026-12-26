@@ -6,21 +6,19 @@ import { loadBuild, loadPreset, loadSdk } from './package.mjs';
 
 export const PRESET_VALUES = new Set(['default', 'minimal', 'none']);
 
-/**
- * Validate combinations of --project-root, --preset, --theme-dir, --plugin-dir and --extensions.
- * @param {{preset?: string, projectRoot?: string, themeDir?: string, pluginDir?: string, extensions?: string, contractPath?: string}} options
- * @returns {string | undefined} Error message when invalid, or undefined when valid.
- */
+const PROJECT_FLAGS = [
+  ['--preset', 'preset'],
+  ['--project-root', 'projectRoot'],
+  ['--theme-dir', 'themeDir'],
+  ['--plugin-dir', 'pluginDir'],
+  ['--extensions', 'extensions'],
+  ['--document-expressions', 'contractPath'],
+];
+
+/** Validate combinations of --project-root, --preset, --theme-dir, --plugin-dir and --extensions. */
 export function validateProjectOptions(options) {
-  for (const [flag, value] of [
-    ['--preset', options.preset],
-    ['--project-root', options.projectRoot],
-    ['--theme-dir', options.themeDir],
-    ['--plugin-dir', options.pluginDir],
-    ['--extensions', options.extensions],
-    ['--document-expressions', options.contractPath],
-  ]) {
-    if (value !== undefined && String(value).length === 0) {
+  for (const [flag, key] of PROJECT_FLAGS) {
+    if (options[key] !== undefined && String(options[key]).length === 0) {
       return `Option ${flag} requires a non-empty value.`;
     }
   }
@@ -36,27 +34,18 @@ export function validateProjectOptions(options) {
   return undefined;
 }
 
-/**
- * Attach a negotiated document expression contract into the matching compileOptions slot.
- * @param {string} contractPath
- */
+/** Attach a negotiated document expression contract into the matching compileOptions slot. */
 export async function readExpressionCompileOptions(contractPath) {
   const contract = await readDocumentExpressionContract(contractPath).catch((error) => {
     if (error?.syscall) throw fsFailure('Cannot read document expression contract', contractPath, error);
     throw error;
   });
-  if (contract && typeof contract === 'object' && contract.protocol === 'reactive-md-document-expressions/v2') {
-    return { documentExpressionsV2: contract };
-  }
-  return { documentExpressions: contract };
+  return contract?.protocol === 'reactive-md-document-expressions/v2'
+    ? { documentExpressionsV2: contract }
+    : { documentExpressions: contract };
 }
 
-/**
- * Resolve `compileOptions` and effective preset label from CLI project/preset flags.
- * @param {string} packageRoot
- * @param {{preset?: 'default'|'minimal'|'none', projectRoot?: string, themeDir?: string, pluginDir?: string, extensions?: string, contractPath?: string}} options
- * @returns {Promise<{compileOptions?: Record<string, unknown>, preset?: 'default'|'minimal'|'none'|'custom'}>}
- */
+/** Resolve `compileOptions` and effective preset label from CLI project/preset flags. */
 export async function resolveCliCompileOptions(packageRoot, options) {
   let compileOptions;
   let presetLabel;
@@ -64,45 +53,30 @@ export async function resolveCliCompileOptions(packageRoot, options) {
   if (options.projectRoot) {
     const projectRoot = path.resolve(options.projectRoot);
     const info = await stat(projectRoot).catch(() => null);
-    if (!info || !info.isDirectory()) {
-      throw new Error(`Project root directory does not exist: "${projectRoot}".`);
-    }
+    if (!info?.isDirectory()) throw new Error(`Project root directory does not exist: "${projectRoot}".`);
     const { buildLocalProjectHost } = await loadBuild(packageRoot, ['buildLocalProjectHost']);
+    const base = { projectRoot, includeWebviewBundle: false, includeStandaloneBundle: false };
     const buildOptions = options.extensions
-      ? {
-          projectRoot,
-          extensions: options.extensions,
-          includeWebviewBundle: false,
-          includeStandaloneBundle: false,
-        }
+      ? { ...base, extensions: options.extensions }
       : {
-          projectRoot,
+          ...base,
           ...(options.themeDir ? { themeDir: options.themeDir } : {}),
           ...(options.pluginDir ? { pluginDir: options.pluginDir } : {}),
-          defaultPreset: options.preset === 'minimal'
-            ? 'minimal'
-            : options.preset === 'none'
-              ? false
-              : true,
-          includeWebviewBundle: false,
-          includeStandaloneBundle: false,
+          defaultPreset: options.preset === 'minimal' ? 'minimal' : options.preset !== 'none',
         };
     const project = await buildLocalProjectHost(buildOptions);
     compileOptions = { ...(project.host.compileOptions ?? { config: project.host.config }) };
   } else if (options.preset === 'minimal' || options.preset === 'none') {
     const { createLocalConfig } = await loadSdk(packageRoot, ['createLocalConfig']);
     const presets = options.preset === 'minimal' ? [await loadPreset(packageRoot, 'minimal')] : [];
-    const config = createLocalConfig({ presets });
-    compileOptions = { config };
+    compileOptions = { config: createLocalConfig({ presets }) };
     presetLabel = options.preset;
   } else if (options.preset === 'default') {
     presetLabel = 'default';
   }
 
   if (options.contractPath) {
-    const expressions = await readExpressionCompileOptions(options.contractPath);
-    compileOptions = { ...(compileOptions ?? {}), ...expressions };
+    compileOptions = { ...compileOptions, ...(await readExpressionCompileOptions(options.contractPath)) };
   }
-
   return { compileOptions, preset: presetLabel };
 }

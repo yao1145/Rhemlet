@@ -3,11 +3,7 @@
  */
 
 import type { Diagnostic } from '../local/types';
-import {
-  fnv1a32,
-  localSourceDigest,
-  resolveDocumentId,
-} from './identity';
+import { fnv1a32, localSourceDigest, resolveDocumentId } from './identity';
 import {
   createLocalComponentStateRegistry,
   type LocalComponentStateDocument,
@@ -41,10 +37,7 @@ export interface CreateLocalRuntimeServicesOptions {
   readonly componentState?: unknown;
   /** Persistence port for component state; omitted keeps everything in memory. */
   readonly componentStateStorage?: LocalComponentStateStorage;
-  /**
-   * Coalesce component-state writes; see
-   * `CreateLocalComponentStateRegistryOptions.writeDelayMs`.
-   */
+  /** Coalesce component-state writes in milliseconds. */
   readonly componentStateWriteDelayMs?: number;
   /** Keys currently present in the document; unknown saved keys are skipped. */
   readonly knownStateKeys?: ReadonlySet<string> | (() => ReadonlySet<string>);
@@ -52,19 +45,8 @@ export interface CreateLocalRuntimeServicesOptions {
   readonly configKey?: string;
   /** Legacy configuration identities accepted when restoring a sidecar. */
   readonly legacyConfigKeys?: readonly string[];
-  /** Inject a scheduler, for example a fake clock in tests. */
   readonly scheduler?: LocalScheduler;
   readonly schedulerOptions?: LocalSchedulerOptions;
-}
-
-function clockFor(scheduler: LocalScheduler): LocalClock {
-  return {
-    now: () => scheduler.now(),
-    activeNow: () => scheduler.activeNow(),
-    get suspended(): boolean {
-      return scheduler.suspended;
-    },
-  };
 }
 
 export function createLocalRuntimeServices(
@@ -79,31 +61,29 @@ export function createLocalRuntimeServices(
     documentId,
     sourceDigest: options.sourceDigest,
     randomSeed,
-    clock: clockFor(scheduler),
+    clock: {
+      now: () => scheduler.now(),
+      activeNow: () => scheduler.activeNow(),
+      get suspended(): boolean { return scheduler.suspended; },
+    },
     scheduler,
     state: createLocalComponentStateRegistry({
       documentId,
       sourceDigest: options.sourceDigest,
       initial: options.componentState,
-      ...(options.componentStateStorage === undefined ? {} : { storage: options.componentStateStorage }),
-      ...(options.componentStateWriteDelayMs === undefined
-        ? {}
-        : { writeDelayMs: options.componentStateWriteDelayMs }),
-      ...(options.knownStateKeys === undefined ? {} : { knownKeys: options.knownStateKeys }),
-      ...(options.configKey === undefined ? {} : { configKey: options.configKey }),
-      ...(options.legacyConfigKeys === undefined ? {} : { legacyConfigKeys: options.legacyConfigKeys }),
+      ...(options.componentStateStorage !== undefined && { storage: options.componentStateStorage }),
+      ...(options.componentStateWriteDelayMs !== undefined && { writeDelayMs: options.componentStateWriteDelayMs }),
+      ...(options.knownStateKeys !== undefined && { knownKeys: options.knownStateKeys }),
+      ...(options.configKey !== undefined && { configKey: options.configKey }),
+      ...(options.legacyConfigKeys !== undefined && { legacyConfigKeys: options.legacyConfigKeys }),
     }),
   });
 }
 
-/**
- * Services for hand-built contexts that have no runtime-owned environment.
- * The scheduler is inert; saving state stays in memory.
- */
+/** Inert services for hand-built contexts with no runtime-owned environment. */
 export function createDetachedRuntimeServices(
   options?: { documentId?: string; sourceDigest?: string; randomSeed?: number },
 ): LocalRuntimeServices {
-  const sourceDigest = options?.sourceDigest ?? localSourceDigest('');
   const scheduler = createLocalScheduler({
     ports: {
       now: () => 0,
@@ -115,7 +95,7 @@ export function createDetachedRuntimeServices(
   });
   return createLocalRuntimeServices({
     ...options,
-    sourceDigest,
+    sourceDigest: options?.sourceDigest ?? localSourceDigest(''),
     scheduler,
   });
 }

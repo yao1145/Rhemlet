@@ -1,8 +1,6 @@
 import { sha256Utf16 } from '../contracts/sha256-utf16';
 import type { LocalValueKind } from '../contracts/runtime-types';
-import {
-  BUILTIN_SET, RESERVED_NAMES, VALID_KINDS, type LocalExpressionFunction,
-} from '../contracts/expression-vocabulary';
+import { BUILTIN_SET, RESERVED_NAMES, VALID_KINDS, type LocalExpressionFunction } from '../contracts/expression-vocabulary';
 import { isLocalVersion, localVersionSatisfies, LOCAL_SDK_VERSION } from './version';
 
 export type { LocalExpressionFunction };
@@ -28,8 +26,6 @@ function invalid(reason: string): never {
   throw new TypeError('Expression extensions: ' + reason);
 }
 
-// Validate own data descriptors before reading any field. In particular,
-// rejecting an executable or accessor must not run it, even through toJSON.
 function ownData(input: object, key: string): unknown {
   const field = Object.getOwnPropertyDescriptor(input, key);
   if (!field?.enumerable || !('value' in field)) invalid('expected enumerable data: ' + key);
@@ -69,20 +65,19 @@ function kindOf(value: unknown): LocalValueKind {
 }
 
 function byName<T extends { readonly name: string }>(items: T[]): readonly T[] {
-  items.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-  for (let i = 1; i < items.length; i++) {
+  items.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  for (let i = 1; i < items.length; i += 1) {
     if (items[i - 1].name === items[i].name) invalid('duplicate name: ' + items[i].name);
   }
   return Object.freeze(items);
 }
 
-// Internal validators shared by the separately negotiated document target.
 export { list as readExpressionList, nameOf as readExpressionName, byName as sortedExpressionNames };
 
 function readFunction(input: unknown): LocalExpressionFunction {
   const fn = readExpressionFields(input, ['name', 'version', 'parameters', 'result', 'dependencies']);
   if (typeof fn.version !== 'string' || fn.version.length > 64 || !isLocalVersion(fn.version)) invalid('bad function version');
-  const dependencies = byName(list(fn.dependencies, 16).map(dep => {
+  const dependencies = byName(list(fn.dependencies, 16).map((dep) => {
     const item = readExpressionFields(dep, ['name', 'kind']);
     return Object.freeze({ name: nameOf(item.name), kind: kindOf(item.kind) });
   }));
@@ -100,7 +95,6 @@ function canonical(functions: unknown): LocalExpressionExtensionContract {
     functions: byName(list(functions, 64).map(readFunction)),
   } as const;
   const text = JSON.stringify(normalized);
-  // The grammar above admits ASCII only.
   if (text.length > 64 * 1024) invalid('contract exceeds 64 KiB');
   return Object.freeze({ ...normalized, key: sha256Utf16(text) });
 }
@@ -110,7 +104,7 @@ export function negotiateLocalExpressionExtensions(offer: LocalExpressionExtensi
   const fields = readExpressionFields(offer, ['target', 'protocols', 'sdkRange', 'functions']);
   if (fields.target !== 'expression') invalid('only standalone expressions are supported');
   const protocols = list(fields.protocols, 8);
-  if (protocols.some(p => typeof p !== 'string' || !p.length || p.length > 128)
+  if (protocols.some((p) => typeof p !== 'string' || !p.length || p.length > 128)
     || !protocols.includes(LOCAL_EXPRESSION_EXTENSIONS_PROTOCOL)) invalid('no common protocol');
   if (typeof fields.sdkRange !== 'string' || fields.sdkRange.length > 128
     || !localVersionSatisfies(LOCAL_SDK_VERSION, fields.sdkRange)) invalid('incompatible SDK range');
@@ -120,8 +114,7 @@ export function negotiateLocalExpressionExtensions(offer: LocalExpressionExtensi
 /** Revalidate a structured clone; a matching key is not sufficient. */
 export function readLocalExpressionContract(input: unknown): LocalExpressionExtensionContract {
   const fields = readExpressionFields(input, ['target', 'protocol', 'sdkVersion', 'key', 'functions']);
-  if (fields.target !== 'expression' || fields.protocol !== LOCAL_EXPRESSION_EXTENSIONS_PROTOCOL
-    || fields.sdkVersion !== LOCAL_SDK_VERSION) {
+  if (fields.target !== 'expression' || fields.protocol !== LOCAL_EXPRESSION_EXTENSIONS_PROTOCOL || fields.sdkVersion !== LOCAL_SDK_VERSION) {
     invalid('incompatible contract');
   }
   const contract = canonical(fields.functions);

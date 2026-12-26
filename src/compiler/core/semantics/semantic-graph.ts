@@ -3,23 +3,10 @@ import type { ReportDiagnostic } from './compiler-structure';
 import { sourceChange } from '../../../local/source/source-change';
 import type { SourceRange } from '../../../local/types';
 
-interface Task {
-  readonly inputs: readonly unknown[];
-  readonly reads: Set<string>;
-  readonly value: unknown;
-  seen: number;
-}
+interface Task { readonly inputs: readonly unknown[]; readonly reads: Set<string>; readonly value: unknown; seen: number; }
+export interface SemanticTaskStats { readonly evaluated: number; readonly reused: number; }
 
-export interface SemanticTaskStats {
-  readonly evaluated: number;
-  readonly reused: number;
-}
-
-/**
- * One graph per compile session. Tasks subscribe to individual facts as they
- * read them. Publishing a changed or removed fact invalidates its readers.
- * Tasks run in pipeline order so derived facts can invalidate later stages.
- */
+/** Per-session dependency graph invalidating only tasks whose read facts changed. */
 export class SemanticGraph implements SemanticGraphPort<ReportDiagnostic> {
   private readonly tasks = new Map<string, Task>();
   private readonly readers = new Map<string, Set<string>>();
@@ -46,35 +33,24 @@ export class SemanticGraph implements SemanticGraphPort<ReportDiagnostic> {
     this.locations = new Map();
   }
 
-  /** Anchor tasks with position-independent products across canonical ID shifts. */
   location(stage: string, range: SourceRange): string {
     const at = range.start;
-    const position = stage + ':' + at;
     const change = this.change;
-    const before = !change || at < change.from ? at
-      : at >= change.newTo ? at + change.oldTo - change.newTo
-      : undefined;
-    const key = (before === undefined ? undefined : this.previousLocations.get(stage + ':' + before))
-      ?? 'located:' + this.serial++;
-    this.locations.set(position, key);
+    const before = !change || at < change.from ? at : at >= change.newTo ? at + change.oldTo - change.newTo : undefined;
+    const key = (before === undefined ? undefined : this.previousLocations.get(`${stage}:${before}`)) ?? `located:${this.serial++}`;
+    this.locations.set(`${stage}:${at}`, key);
     return key;
   }
 
   configure(context: string): void {
     if (this.context === context) return;
     this.context = context;
-    this.tasks.clear();
-    this.readers.clear();
-    this.dirty.clear();
-    this.facts.clear();
-    this.outputs.clear();
-    this.previousLocations.clear();
+    this.tasks.clear(); this.readers.clear(); this.dirty.clear();
+    this.facts.clear(); this.outputs.clear(); this.previousLocations.clear();
   }
 
   end(): SemanticTaskStats {
-    for (const [key, task] of this.tasks) {
-      if (task.seen !== this.revision) this.remove(key, task);
-    }
+    for (const [key, task] of this.tasks) if (task.seen !== this.revision) this.remove(key, task);
     return { evaluated: this.evaluated, reused: this.reused };
   }
 
@@ -95,21 +71,16 @@ export class SemanticGraph implements SemanticGraphPort<ReportDiagnostic> {
   sync(scope: string, values: ReadonlyMap<string, unknown>): void {
     const previous = this.facts.get(scope);
     if (previous) {
-      for (const [name, value] of previous) {
-        if (!values.has(name) || !Object.is(values.get(name), value)) this.invalidate(scope + ':' + name);
-      }
-      for (const name of values.keys()) {
-        if (!previous.has(name)) this.invalidate(scope + ':' + name);
-      }
+      for (const [name, value] of previous) if (!values.has(name) || !Object.is(values.get(name), value)) this.invalidate(`${scope}:${name}`);
+      for (const name of values.keys()) if (!previous.has(name)) this.invalidate(`${scope}:${name}`);
     }
     this.facts.set(scope, values);
   }
 
-  /** Publish a derived fact before visiting its readers in dependency order. */
   write(scope: string, name: string, value: unknown): void {
     let values = this.outputs.get(scope);
     if (!values) this.outputs.set(scope, values = new Map());
-    if (!Object.is(values.get(name), value)) this.invalidate(scope + ':' + name);
+    if (!Object.is(values.get(name), value)) this.invalidate(`${scope}:${name}`);
     values.set(name, value);
   }
 
@@ -119,38 +90,25 @@ export class SemanticGraph implements SemanticGraphPort<ReportDiagnostic> {
     for (const name of values.keys()) {
       if (current.has(name)) continue;
       values.delete(name);
-      this.invalidate(scope + ':' + name);
+      this.invalidate(`${scope}:${name}`);
     }
   }
 
-  read(scope: string, name: string): void {
-    this.active?.add(scope + ':' + name);
-  }
+  read(scope: string, name: string): void { this.active?.add(`${scope}:${name}`); }
 
-  /** Type lookups and tests for missing names register the same edge. */
   watch<T>(scope: string, values: Record<string, T>, shadow?: Record<string, T>): Record<string, T> {
     const target = shadow ? { ...values, ...shadow } : values;
-    const read = (name: PropertyKey) => {
-      if (typeof name === 'string' && (!shadow || !Object.hasOwn(shadow, name))) this.read(scope, name);
-    };
+    const read = (name: PropertyKey) => { if (typeof name === 'string' && (!shadow || !Object.hasOwn(shadow, name))) this.read(scope, name); };
     return new Proxy(target, {
-      get(object, name, receiver) {
-        read(name);
-        return Reflect.get(object, name, receiver);
-      },
-      getOwnPropertyDescriptor(object, name) {
-        read(name);
-        return Reflect.getOwnPropertyDescriptor(object, name);
-      },
+      get(object, name, receiver) { read(name); return Reflect.get(object, name, receiver); },
+      getOwnPropertyDescriptor(object, name) { read(name); return Reflect.getOwnPropertyDescriptor(object, name); },
     });
   }
 
-  run<T>(key: string, inputs: readonly unknown[], report: ReportDiagnostic,
-    evaluate: (report: ReportDiagnostic) => T, canReuse?: (cached: T) => boolean): T {
+  run<T>(key: string, inputs: readonly unknown[], report: ReportDiagnostic, evaluate: (report: ReportDiagnostic) => T, canReuse?: (cached: T) => boolean): T {
     const previous = this.tasks.get(key);
     if (previous && !this.dirty.has(key) && previous.inputs.length === inputs.length
-      && inputs.every((input, index) => Object.is(input, previous.inputs[index]))
-      && (!canReuse || canReuse(previous.value as T))) {
+      && inputs.every((input, i) => Object.is(input, previous.inputs[i])) && (!canReuse || canReuse(previous.value as T))) {
       previous.seen = this.revision;
       this.reused++;
       return previous.value as T;
@@ -162,15 +120,8 @@ export class SemanticGraph implements SemanticGraphPort<ReportDiagnostic> {
     this.active = reads;
     let reported = false;
     let value: T;
-    try {
-      value = evaluate((...args) => {
-        reported = true;
-        report(...args);
-      });
-    } finally {
-      this.active = parent;
-    }
-    // Diagnostics depend on the current order, offsets and remaining budget.
+    try { value = evaluate((...args) => { reported = true; report(...args); }); }
+    finally { this.active = parent; }
     if (!reported) {
       this.tasks.set(key, { inputs, reads, value, seen: this.revision });
       for (const fact of reads) {

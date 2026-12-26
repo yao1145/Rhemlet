@@ -58,167 +58,145 @@ export type LocalOptionCheck =
       sourcePhase?: LocalSourcePhase;
       /** Effective HTML policy; every flag is false by default. */
       html: LocalHtmlPolicy;
-      /** True when at least one capability flag is enabled. */
       /** Render ordinary Markdown soft line breaks as `break` nodes. */
       markdownBreaks: boolean;
       embedding: NonNullable<ReturnType<typeof readEmbedding>>;
-      /**
-       * Effective structural mode. Defaults to `true`; `false` enables the
-       * parser's isolated recovery strategy.
-       */
+      /** Defaults to `true`; `false` enables isolated recovery. */
       strict: boolean;
       documentExpressions?: AnyLocalDocumentExpressionContract;
-      /** Validated host component schemas; empty when the option is absent. */
       hostComponents: readonly LocalHostComponentSchema[];
-      /** Host tag name lookup; names are already lowercase kebab-case. */
       hostByName: ReadonlyMap<string, LocalHostComponentSchema>;
-      /** Validated instance configuration, when one was supplied. */
       config?: LocalConfig;
-      /**
-       * SDK manifests by tag name, retained for typed prop defaults, ranges
-       * and binding constraints that the host schema cannot express.
-       */
       sdkByName: ReadonlyMap<string, LocalComponentDefinition>;
-      /** Full validated snapshot: assembled defaults followed by external manifests. */
       registry: readonly LocalComponentDefinition[];
-      /** Unified definition lookup (defaults + external manifests). */
       componentByName: ReadonlyMap<string, LocalComponentDefinition>;
-      /** Unified schema lookup (defaults + external + kernel grammar declarations). */
       schemaByName: ReadonlyMap<string, NormalizedComponent>;
-      /** Names contributed by the assembled defaults. */
       defaultComponentNames: ReadonlySet<string>;
-      /** Known official leaf syntax that remains literal in a custom config. */
       unmountedLeafNames: ReadonlySet<string>;
-      /** Names contributed by external manifests. */
       externalComponentNames: ReadonlySet<string>;
-      /** Legacy `hostComponents` input adapter names. */
       legacyHostNames: ReadonlySet<string>;
-      /**
-       * Semantic component-configuration key. Matches
-       * `localComponentConfigKey` for the same presets and external manifests;
-       * themes never contribute.
-       */
       componentConfigKey: string;
-      /** Preset actually honored by this compilation, when one is assembled. */
       preset?: { readonly id: string; readonly version: string };
-      /** Optional parser abilities installed by this assembly. */
       capabilities: LocalParserCapabilities;
     }
   | { ok: false; message: string; key: string; detail?: string };
 
-/**
- * Assembly services injected by the caller.
- *
- * The validation rules are shared; only the assembled built-in defaults, the
- * preset identity, the configuration reader (full or semantic) and the config
- * key source differ between the compatibility entry and single compilation.
- */
+/** Assembly services injected by the caller. */
 export interface LocalOptionSources {
-  /** Built-in definitions for this assembly; empty for the minimal compiler. */
   readonly defaults: readonly LocalComponentDefinition[];
-  /** Preset honored by this assembly, if any. */
   readonly preset?: { readonly id: string; readonly version: string };
-  /** Key for a configuration-free assembly. */
   readonly defaultConfigKey: string;
-  /** Read and validate instance configuration. */
   readonly readConfig: (value: unknown, defaults: readonly LocalComponentDefinition[]) => LocalConfig;
-  /** Semantic key of a validated configuration. */
   readonly configKey: (config: LocalConfig) => string;
-  /** Optional parser abilities; omitted means core Markdown only. */
   readonly capabilities?: LocalParserCapabilities;
 }
 
-/** Preset identity used by the standard assembly, kept as protocol data. */
 const STANDARD_PRESET = DEFAULT_COMPILER_PRESET;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 const HOST_COMPONENTS_KEY = 'local.options.invalid.host-components';
 const HOST_BODY_KEY = 'local.options.invalid.host-body';
 const HOST_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const HOST_PROP_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'enum']);
 const HOST_FORMS: ReadonlySet<string> = new Set(['leaf', 'inline', 'container']);
 const HOST_BINDING_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'boolean']);
+const HOST_BINDING_FIELDS = new Set(['kind', 'initialRule', 'min', 'max', 'step', 'options', 'exclusive']);
+const HOST_INITIAL_RULES = new Set(['empty', 'false', 'nearest-zero', 'min', 'first-option']);
 /** Attributes a host binding owns implicitly; host props may not redeclare them. */
 const HOST_BINDING_ATTRIBUTES = new Set(['bind', 'initial', 'disabled']);
 
-/** Limit keys accepted under `options.limits`; anything else is a typo. */
-const LIMIT_KEYS: ReadonlySet<string> = new Set([
-  'maxSyntaxNodes', 'maxParseWork', 'maxMarkdownDepth', 'maxRawBodyChars',
-]);
+const LIMIT_SPECS = {
+  maxSyntaxNodes: { key: 'local.options.invalid.max-syntax-nodes', fallback: DEFAULT_MAX_LOCAL_SYNTAX_NODES },
+  maxParseWork: { key: 'local.options.invalid.max-parse-work', fallback: DEFAULT_MAX_LOCAL_PARSE_WORK },
+  maxMarkdownDepth: { key: 'local.options.invalid.max-markdown-depth', fallback: DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH },
+  maxRawBodyChars: {
+    key: 'local.options.invalid.max-raw-body-chars',
+    fallback: DEFAULT_MAX_LOCAL_RAW_BODY_CHARS,
+    max: MAX_LOCAL_RAW_BODY_CHARS,
+  },
+} as const;
+type LimitKey = keyof typeof LIMIT_SPECS;
 
-type LimitRead =
-  | { ok: true; value: number }
-  | { ok: false; message: string; key: string };
+type OptionError = { ok: false; message: string; key: string; detail?: string };
+type HostError = { ok: false; message: string; key: string; detail: string };
 
-/**
- * Read one positive-safe-integer limit. An explicit `undefined` means the
- * default, matching every other optional compile option. `maximum` bounds
- * limits that have a documented hard cap.
- */
-function readLimit(
-  limits: Record<string, unknown>,
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const hasDefined = (record: Record<string, unknown>, key: string): boolean =>
+  Object.hasOwn(record, key) && record[key] !== undefined;
+
+const invalidHost = (detail: string, key = HOST_COMPONENTS_KEY): HostError => ({
+  ok: false,
+  message: `Compile option hostComponents is invalid: ${detail}`,
+  key,
+  detail,
+});
+
+function readOptionalBoolean(
+  record: Record<string, unknown>,
   name: string,
-  fallback: number,
-  maximum?: number,
-): LimitRead {
-  if (!Object.hasOwn(limits, name)) return { ok: true, value: fallback };
+  key: string,
+  fallback: boolean,
+): { ok: true; value: boolean } | OptionError {
+  if (!hasDefined(record, name)) return { ok: true, value: fallback };
+  const value = record[name];
+  return typeof value === 'boolean'
+    ? { ok: true, value }
+    : { ok: false, message: `Compile option ${name} must be a boolean.`, key };
+}
+
+function readLimit(limits: Record<string, unknown>, name: LimitKey): { ok: true; value: number } | OptionError {
+  const spec = LIMIT_SPECS[name];
+  if (!hasDefined(limits, name)) return { ok: true, value: spec.fallback };
   const value = limits[name];
-  if (value === undefined) return { ok: true, value: fallback };
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1
-    || (maximum !== undefined && value > maximum)) {
-    const suffix = name === 'maxSyntaxNodes'
-      ? 'max-syntax-nodes'
-      : name === 'maxParseWork'
-        ? 'max-parse-work'
-        : name === 'maxRawBodyChars'
-          ? 'max-raw-body-chars'
-          : 'max-markdown-depth';
-    const message = name === 'maxRawBodyChars'
-      ? `Compile option limits.maxRawBodyChars must be a positive safe integer no greater than ${maximum}.`
-      : `Compile option limits.${name} must be a positive safe integer.`;
+  const max = 'max' in spec ? spec.max : undefined;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || (max !== undefined && value > max)) {
+    const suffix = max !== undefined ? ` no greater than ${max}` : '';
     return {
       ok: false,
-      message,
-      key: `local.options.invalid.${suffix}`,
+      message: `Compile option limits.${name} must be a positive safe integer${suffix}.`,
+      key: spec.key,
     };
   }
   return { ok: true, value };
 }
 
-type HostComponentCheck =
-  | {
-      ok: true;
-      hostComponents: readonly LocalHostComponentSchema[];
-      hostByName: ReadonlyMap<string, LocalHostComponentSchema>;
+function readUniqueStringArray(
+  values: unknown,
+  label: string,
+  itemLabel: string,
+  rejectEmpty: boolean,
+): { ok: true; values: string[] } | HostError {
+  if (!Array.isArray(values) || values.length === 0) {
+    return invalidHost(`${label} must be a non-empty string array.`);
+  }
+  if (values.length > MAX_LOCAL_HOST_ENUM_VALUES) {
+    return invalidHost(`${label} accepts at most ${MAX_LOCAL_HOST_ENUM_VALUES} values.`);
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of values) {
+    if (typeof item !== 'string' || (rejectEmpty && item === '')) {
+      return invalidHost(`${label} must be a non-empty string array.`);
     }
-  | { ok: false; message: string; key: string; detail: string };
-
-function invalidHost(
-  detail: string,
-  key: string = HOST_COMPONENTS_KEY,
-): { ok: false; message: string; key: string; detail: string } {
-  return {
-    ok: false,
-    message: `Compile option hostComponents is invalid: ${detail}`,
-    key,
-    detail,
-  };
+    if (item.length > MAX_LOCAL_HOST_NAME_LENGTH) {
+      return invalidHost(`${itemLabel} exceeds the ${MAX_LOCAL_HOST_NAME_LENGTH}-character limit.`);
+    }
+    if (seen.has(item)) return invalidHost(`${itemLabel} "${item}" is declared more than once.`);
+    seen.add(item);
+    out.push(item);
+  }
+  return { ok: true, values: out };
 }
 
 /** Validate and rebuild one optional host binding declaration. */
 function readHostBinding(
   raw: unknown,
   lead: string,
-): { ok: true; binding: LocalHostBindingSchema | undefined } | { ok: false; message: string; key: string; detail: string } {
+): { ok: true; binding: LocalHostBindingSchema | undefined } | HostError {
   if (raw === undefined) return { ok: true, binding: undefined };
   if (!isRecord(raw)) return invalidHost(`${lead} "binding" must be an object.`);
   for (const key of Object.keys(raw)) {
-    if (!['kind', 'initialRule', 'min', 'max', 'step', 'options', 'exclusive'].includes(key)) {
-      return invalidHost(`${lead} "binding" has unknown field "${key}".`);
-    }
+    if (!HOST_BINDING_FIELDS.has(key)) return invalidHost(`${lead} "binding" has unknown field "${key}".`);
   }
   const kind = raw.kind;
   if (typeof kind !== 'string' || !HOST_BINDING_KINDS.has(kind)) {
@@ -234,28 +212,31 @@ function readHostBinding(
     options?: readonly string[];
     exclusive?: boolean;
   } = { kind: kind as 'string' | 'number' | 'boolean' };
-  if (Object.hasOwn(raw, 'exclusive') && raw.exclusive !== undefined) {
+  if (hasDefined(raw, 'exclusive')) {
     if (typeof raw.exclusive !== 'boolean') return invalidHost(`${lead} "binding.exclusive" must be a boolean.`);
     binding.exclusive = raw.exclusive;
   }
-  if (Object.hasOwn(raw, 'initialRule') && raw.initialRule !== undefined) {
-    const rule = raw.initialRule;
-    if (typeof rule !== 'string' || !['empty', 'false', 'nearest-zero', 'min', 'first-option'].includes(rule)) {
+  if (hasDefined(raw, 'initialRule')) {
+    if (typeof raw.initialRule !== 'string' || !HOST_INITIAL_RULES.has(raw.initialRule)) {
       return invalidHost(`${lead} "binding.initialRule" is not supported.`);
     }
-    binding.initialRule = rule as NonNullable<LocalHostBindingSchema['initialRule']>;
+    binding.initialRule = raw.initialRule as NonNullable<LocalHostBindingSchema['initialRule']>;
   }
-  const numeric = ['min', 'max', 'step'] as const;
-  for (const field of numeric) {
-    if (!Object.hasOwn(raw, field) || raw[field] === undefined) continue;
-    if (binding.kind !== 'number') {
-      return invalidHost(`${lead} "binding.${field}" is only valid for number bindings.`);
-    }
+  for (const field of ['min', 'max', 'step'] as const) {
+    if (!hasDefined(raw, field)) continue;
+    if (binding.kind !== 'number') return invalidHost(`${lead} "binding.${field}" is only valid for number bindings.`);
     const value = raw[field];
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       return invalidHost(`${lead} "binding.${field}" must be a finite number.`);
     }
     binding[field] = value;
+  }
+  const hasOptions = hasDefined(raw, 'options');
+  if (hasOptions) {
+    if (binding.kind !== 'string') return invalidHost(`${lead} "binding.options" is only valid for string bindings.`);
+    const options = readUniqueStringArray(raw.options, `${lead} "binding.options"`, `${lead} "binding.options" value`, true);
+    if (!options.ok) return options;
+    binding.options = options.values;
   }
   if (binding.kind === 'number') {
     if (binding.step !== undefined && !(binding.step > 0)) {
@@ -264,69 +245,28 @@ function readHostBinding(
     if (binding.min !== undefined && binding.max !== undefined && binding.min > binding.max) {
       return invalidHost(`${lead} "binding.min" cannot exceed "binding.max".`);
     }
-    if (binding.initialRule !== undefined && !['min', 'nearest-zero'].includes(binding.initialRule)) {
+    if (binding.initialRule !== undefined && binding.initialRule !== 'min' && binding.initialRule !== 'nearest-zero') {
       return invalidHost(`${lead} "binding.initialRule" must be "min" or "nearest-zero" for number bindings.`);
     }
     binding.initialRule ??= 'nearest-zero';
-  }
-  const hasOptions = Object.hasOwn(raw, 'options') && raw.options !== undefined;
-  if (hasOptions) {
-    if (binding.kind !== 'string') {
-      return invalidHost(`${lead} "binding.options" is only valid for string bindings.`);
-    }
-    const values = raw.options;
-    if (!Array.isArray(values) || values.length === 0) {
-      return invalidHost(`${lead} "binding.options" must be a non-empty string array.`);
-    }
-    if (values.length > MAX_LOCAL_HOST_ENUM_VALUES) {
-      return invalidHost(`${lead} "binding.options" accepts at most ${MAX_LOCAL_HOST_ENUM_VALUES} values.`);
-    }
-    const seen = new Set<string>();
-    const options: string[] = [];
-    for (const item of values) {
-      if (typeof item !== 'string' || item === '') {
-        return invalidHost(`${lead} "binding.options" must be a non-empty string array.`);
-      }
-      if (item.length > MAX_LOCAL_HOST_NAME_LENGTH) {
-        return invalidHost(`${lead} "binding.options" value exceeds the ${MAX_LOCAL_HOST_NAME_LENGTH}-character limit.`);
-      }
-      if (seen.has(item)) {
-        return invalidHost(`${lead} "binding.options" value "${item}" is declared more than once.`);
-      }
-      seen.add(item);
-      options.push(item);
-    }
-    binding.options = options;
-    binding.initialRule ??= 'first-option';
-  }
-  if (binding.kind === 'string') {
-    const rule = hasOptions ? 'first-option' : 'empty';
+  } else {
+    const rule = binding.kind === 'boolean' ? 'false' : hasOptions ? 'first-option' : 'empty';
+    const label = binding.kind === 'boolean' ? 'boolean' : hasOptions ? 'choice' : 'string';
     if (binding.initialRule !== undefined && binding.initialRule !== rule) {
-      return invalidHost(`${lead} "binding.initialRule" must be "${rule}" for ${hasOptions ? 'choice' : 'string'} bindings.`);
+      return invalidHost(`${lead} "binding.initialRule" must be "${rule}" for ${label} bindings.`);
     }
     binding.initialRule ??= rule;
-  }
-  if (binding.kind === 'boolean') {
-    if (binding.initialRule !== undefined && binding.initialRule !== 'false') {
-      return invalidHost(`${lead} "binding.initialRule" must be "false" for boolean bindings.`);
-    }
-    binding.initialRule ??= 'false';
   }
   return { ok: true, binding };
 }
 
-/**
- * Validate and normalize host component schemas. Each accepted component is
- * rebuilt from known fields so the result stays plain, cloneable data and the
- * caller's objects are never mutated.
- *
- * Reserved names depend on the assembled defaults: the minimal compiler has no
- * preset tags to protect, while the standard assembly protects its own.
- */
+/** Validate and normalize host component schemas into plain cloneable data. */
 function readLocalHostComponents(
   value: unknown,
   defaults: readonly LocalComponentDefinition[],
-): HostComponentCheck {
+):
+  | { ok: true; hostComponents: readonly LocalHostComponentSchema[]; hostByName: ReadonlyMap<string, LocalHostComponentSchema> }
+  | HostError {
   const hostComponents: LocalHostComponentSchema[] = [];
   const hostByName = new Map<string, LocalHostComponentSchema>();
   if (value === undefined) return { ok: true, hostComponents, hostByName };
@@ -334,13 +274,11 @@ function readLocalHostComponents(
   if (value.length > MAX_LOCAL_HOST_COMPONENTS) {
     return invalidHost(`accepts at most ${MAX_LOCAL_HOST_COMPONENTS} components.`);
   }
-  // Host names share the tag namespace with built-in components, P0 HTML tags
-  // and the theme declaration.
-  const reserved = new Set<string>();
+  const reserved = new Set<string>(['theme']);
   for (const definition of defaults) reserved.add(definition.name.toLowerCase());
   for (const declaration of LOCAL_KERNEL_DECLARATIONS) reserved.add(declaration.name.toLowerCase());
   for (const name of LOCAL_HTML_NAMES) reserved.add(name.toLowerCase());
-  reserved.add('theme');
+
   for (let index = 0; index < value.length; index += 1) {
     const entry: unknown = value[index];
     const lead = `hostComponents[${index}]`;
@@ -351,18 +289,17 @@ function readLocalHostComponents(
       return invalidHost(`${lead} "name" exceeds the ${MAX_LOCAL_HOST_NAME_LENGTH}-character limit.`);
     }
     if (!HOST_NAME.test(name)) return invalidHost(`${lead} "name" ${name} must use lowercase kebab-case.`);
-    if (reserved.has(name.toLowerCase())) {
+    const lowerName = name.toLowerCase();
+    if (reserved.has(lowerName)) {
       return invalidHost(`${lead} "name" ${name} conflicts with a built-in component, HTML tag or theme.`);
     }
-    if (hostByName.has(name.toLowerCase())) {
-      return invalidHost(`${lead} "name" ${name} is declared more than once.`);
-    }
+    if (hostByName.has(lowerName)) return invalidHost(`${lead} "name" ${name} is declared more than once.`);
     if (typeof entry.form !== 'string' || !HOST_FORMS.has(entry.form)) {
       return invalidHost(`${lead} "form" must be "leaf", "inline" or "container".`);
     }
     const form = entry.form as LocalHostComponentForm;
     let body: 'markdown' | 'raw' | undefined;
-    if (Object.hasOwn(entry, 'body') && entry.body !== undefined) {
+    if (hasDefined(entry, 'body')) {
       if (entry.body !== 'markdown' && entry.body !== 'raw') {
         return invalidHost(`${lead} "body" must be "markdown" or "raw".`, HOST_BODY_KEY);
       }
@@ -374,17 +311,15 @@ function readLocalHostComponents(
     const bindingCheck = readHostBinding(entry.binding, lead);
     if (!bindingCheck.ok) return bindingCheck;
     const hostBinding = bindingCheck.binding;
-    const rawProps = entry.props;
-    if (!isRecord(rawProps)) return invalidHost(`${lead} "props" must be an object.`);
+    if (!isRecord(entry.props)) return invalidHost(`${lead} "props" must be an object.`);
     const props: Record<string, LocalHostPropSchema> = {};
-    for (const propName of Object.keys(rawProps)) {
+    for (const [propName, raw] of Object.entries(entry.props)) {
       if (!HOST_NAME.test(propName)) {
         return invalidHost(`${lead} property "${propName}" must use lowercase kebab-case.`);
       }
       if (hostBinding && HOST_BINDING_ATTRIBUTES.has(propName)) {
         return invalidHost(`${lead} property "${propName}" is reserved by the host binding.`);
       }
-      const raw: unknown = rawProps[propName];
       if (!isRecord(raw)) return invalidHost(`${lead} property "${propName}" must be an object.`);
       const kind = raw.kind;
       if (typeof kind !== 'string' || !HOST_PROP_KINDS.has(kind)) {
@@ -399,59 +334,35 @@ function readLocalHostComponents(
         pattern?: string;
       } = { kind: kind as LocalHostPropKind };
       for (const flag of ['required', 'static'] as const) {
-        // An explicit `undefined` is the same as omitting the optional field.
-        if (!Object.hasOwn(raw, flag) || raw[flag] === undefined) continue;
+        if (!hasDefined(raw, flag)) continue;
         if (typeof raw[flag] !== 'boolean') {
           return invalidHost(`${lead} property "${propName}" "${flag}" must be a boolean.`);
         }
         prop[flag] = raw[flag];
       }
-      const hasEnum = Object.hasOwn(raw, 'enum') && raw.enum !== undefined;
+      const hasEnum = hasDefined(raw, 'enum');
       if (kind !== 'enum') {
-        if (hasEnum) {
-          return invalidHost(`${lead} property "${propName}" has "enum" but kind is "${kind}".`);
-        }
+        if (hasEnum) return invalidHost(`${lead} property "${propName}" has "enum" but kind is "${kind}".`);
       } else {
-        const values = raw.enum;
-        if (!Array.isArray(values) || values.length === 0) {
-          return invalidHost(`${lead} property "${propName}" "enum" must be a non-empty string array.`);
-        }
-        if (values.length > MAX_LOCAL_HOST_ENUM_VALUES) {
-          return invalidHost(
-            `${lead} property "${propName}" "enum" accepts at most ${MAX_LOCAL_HOST_ENUM_VALUES} values.`,
-          );
-        }
-        const seen = new Set<string>();
-        for (const item of values) {
-          if (typeof item !== 'string') {
-            return invalidHost(`${lead} property "${propName}" "enum" must be a non-empty string array.`);
-          }
-          if (item.length > MAX_LOCAL_HOST_NAME_LENGTH) {
-            return invalidHost(
-              `${lead} property "${propName}" enum value exceeds the ${MAX_LOCAL_HOST_NAME_LENGTH}-character limit.`,
-            );
-          }
-          if (seen.has(item)) {
-            return invalidHost(`${lead} property "${propName}" enum value "${item}" is declared more than once.`);
-          }
-          seen.add(item);
-        }
-        prop.enum = [...values] as string[];
+        const options = readUniqueStringArray(
+          raw.enum,
+          `${lead} property "${propName}" "enum"`,
+          `${lead} property "${propName}" enum value`,
+          false,
+        );
+        if (!options.ok) return options;
+        prop.enum = options.values;
       }
-      const hasPattern = Object.hasOwn(raw, 'pattern') && raw.pattern !== undefined;
+      const hasPattern = hasDefined(raw, 'pattern');
       if (kind !== 'string') {
-        if (hasPattern) {
-          return invalidHost(`${lead} property "${propName}" has "pattern" but kind is "${kind}".`);
-        }
+        if (hasPattern) return invalidHost(`${lead} property "${propName}" has "pattern" but kind is "${kind}".`);
       } else if (hasPattern) {
         const pattern = raw.pattern;
         if (typeof pattern !== 'string') {
           return invalidHost(`${lead} property "${propName}" "pattern" must be a string.`);
         }
         if (pattern.length > MAX_LOCAL_HOST_PATTERN_LENGTH) {
-          return invalidHost(
-            `${lead} property "${propName}" "pattern" exceeds the ${MAX_LOCAL_HOST_PATTERN_LENGTH}-character limit.`,
-          );
+          return invalidHost(`${lead} property "${propName}" "pattern" exceeds the ${MAX_LOCAL_HOST_PATTERN_LENGTH}-character limit.`);
         }
         try {
           new RegExp(pattern);
@@ -481,83 +392,50 @@ function readLocalHostComponents(
 }
 
 /** Escape one literal for embedding in a linear-time-safe alternation. */
-function escapeSdkEnumValue(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+const escapeSdkEnumValue = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Lower one SDK prop to the internal host schema shape. */
 function lowerSdkProp(prop: LocalComponentProp): LocalHostPropSchema {
   const isStatic = prop.static === true || prop.dynamic === false;
+  const required = prop.required === true && prop.default === undefined;
   if (prop.kind === 'enum' && prop.allowPositiveNumber) {
-    // The legacy string projection cannot express the union. The kernel
-    // schema still validates both branches of the enum.
-    return {
-      kind: 'string',
-      ...(prop.required === true && prop.default === undefined ? { required: true } : {}),
-      ...(isStatic ? { static: true } : {}),
-    };
+    // Keep union compatibility; the kernel schema still validates both branches.
+    return { kind: 'string', ...(required ? { required: true } : {}), ...(isStatic ? { static: true } : {}) };
   }
   if (prop.kind === 'enum') {
-    // Representing the enum as a string pattern keeps typed interpolation
-    // available; the runtime still checks the declared value set.
     const pattern = `^(?:${(prop.enum ?? []).map(escapeSdkEnumValue).join('|')})$`;
     if (pattern.length <= MAX_LOCAL_SDK_PATTERN_LENGTH) {
-      return {
-        kind: 'string',
-        ...(prop.required === true ? { required: true } : {}),
-        ...(isStatic ? { static: true } : {}),
-        pattern,
-      };
+      return { kind: 'string', ...(prop.required === true ? { required: true } : {}), ...(isStatic ? { static: true } : {}), pattern };
     }
   }
-  const lowered: {
-    kind: LocalHostPropKind;
-    required?: boolean;
-    static?: boolean;
-    enum?: readonly string[];
-    pattern?: string;
-  } = { kind: prop.kind };
-  if (prop.required === true && prop.default === undefined) lowered.required = true;
-  // `dynamic: false` means the same as `static` for interpolation purposes.
-  if (isStatic) lowered.static = true;
-  if (prop.enum) lowered.enum = [...prop.enum];
-  if (prop.pattern !== undefined) lowered.pattern = prop.pattern;
-  return lowered;
-}
-
-interface LoweredConfigComponents {
-  hostComponents: readonly LocalHostComponentSchema[];
-  hostByName: ReadonlyMap<string, LocalHostComponentSchema>;
-  sdkByName: ReadonlyMap<string, LocalComponentDefinition>;
+  return {
+    kind: prop.kind,
+    ...(required ? { required: true } : {}),
+    ...(isStatic ? { static: true } : {}),
+    ...(prop.enum ? { enum: [...prop.enum] } : {}),
+    ...(prop.pattern !== undefined ? { pattern: prop.pattern } : {}),
+  };
 }
 
 /** Internal structure a host schema's `body` declaration lowers to. */
-function hostKernelStructure(schema: LocalHostComponentSchema): KernelStructure | undefined {
-  if (schema.form !== 'container' || schema.body !== 'raw') return undefined;
-  return { rule: 'raw-body', label: 'none' };
-}
+const hostKernelStructure = (schema: LocalHostComponentSchema): KernelStructure | undefined =>
+  schema.form === 'container' && schema.body === 'raw' ? { rule: 'raw-body', label: 'none' } : undefined;
 
-/**
- * Adapt external SDK manifests to the phase-one parser/compiler host view.
- * The unified registry is authoritative; this view only keeps legacy call
- * sites (authoring, old host diagnostics) working.
- */
-function lowerConfigComponents(config: LocalConfig): LoweredConfigComponents {
+function lowerConfigComponents(config: LocalConfig) {
   const hostComponents: LocalHostComponentSchema[] = [];
   const hostByName = new Map<string, LocalHostComponentSchema>();
   const sdkByName = new Map<string, LocalComponentDefinition>();
   for (const definition of config.components) {
-    const props: Record<string, LocalHostPropSchema> = {};
-    for (const name of Object.keys(definition.props)) props[name] = lowerSdkProp(definition.props[name]);
+    const props = Object.fromEntries(
+      Object.entries(definition.props).map(([name, prop]) => [name, lowerSdkProp(prop)]),
+    );
     const binding = localComponentHostBinding(definition);
     const schema: LocalHostComponentSchema = {
       name: definition.name,
       form: definition.form,
       props,
       ...(binding ? { binding } : {}),
-      ...(definition.form === 'container' && definition.structure?.rule === 'raw-body'
-        ? { body: 'raw' as const }
-        : {}),
+      ...(definition.form === 'container' && definition.structure?.rule === 'raw-body' ? { body: 'raw' as const } : {}),
     };
     hostComponents.push(schema);
     hostByName.set(definition.name, schema);
@@ -566,29 +444,20 @@ function lowerConfigComponents(config: LocalConfig): LoweredConfigComponents {
   return { hostComponents, hostByName, sdkByName };
 }
 
-/** Build the unified definition/schema lookups from a resolved registry. */
-function unifiedRegistry(
+function buildRegistryLookups(
   registry: readonly LocalComponentDefinition[],
   schemas: ReadonlyMap<string, NormalizedComponent>,
-): {
-  componentByName: ReadonlyMap<string, LocalComponentDefinition>;
-  schemaByName: ReadonlyMap<string, NormalizedComponent>;
-} {
-  const componentByName = new Map<string, LocalComponentDefinition>();
-  for (const definition of registry) componentByName.set(definition.name, definition);
-  const schemaByName = new Map<string, NormalizedComponent>();
-  for (const schema of schemas.values()) schemaByName.set(schema.name, schema);
+) {
+  const componentByName = new Map(registry.map((definition) => [definition.name, definition]));
+  const schemaByName = new Map(schemas);
   for (const schema of LOCAL_KERNEL_DECLARATIONS) {
     if (!schemaByName.has(schema.name)) schemaByName.set(schema.name, normalizeComponent(schema));
   }
   return { componentByName, schemaByName };
 }
 
-function baseModels(registry: readonly LocalComponentDefinition[]): Map<string, NormalizedComponent> {
-  const map = new Map<string, NormalizedComponent>();
-  for (const definition of registry) map.set(definition.name, normalizedComponentFromDefinition(definition));
-  return map;
-}
+const baseModels = (registry: readonly LocalComponentDefinition[]): Map<string, NormalizedComponent> =>
+  new Map(registry.map((definition) => [definition.name, normalizedComponentFromDefinition(definition)]));
 
 /**
  * Shared option validation used by both the compatibility entry and single
@@ -610,54 +479,15 @@ export function readOptionCheck(
 
   const html = { ...DEFAULT_CAPABILITY_POLICY };
   for (const flag of LOCAL_HTML_FLAGS) {
-    if (!Object.hasOwn(record, flag)) continue;
-    const value = record[flag];
-    // An explicit `undefined` is the same as omitting the optional flag.
-    if (value === undefined) continue;
-    if (typeof value !== 'boolean') {
-      return {
-        ok: false,
-        message: `Compile option ${flag} must be a boolean.`,
-        key: 'local.options.invalid.html-flag',
-      };
-    }
-    html[flag] = value;
+    const check = readOptionalBoolean(record, flag, 'local.options.invalid.html-flag', html[flag]);
+    if (!check.ok) return check;
+    html[flag] = check.value;
   }
+  const breaksCheck = readOptionalBoolean(record, 'markdownBreaks', 'local.options.invalid.markdown-breaks', false);
+  if (!breaksCheck.ok) return breaksCheck;
+  const strictCheck = readOptionalBoolean(record, 'strict', 'local.options.invalid.strict', true);
+  if (!strictCheck.ok) return strictCheck;
 
-  let markdownBreaks = false;
-  if (Object.hasOwn(record, 'markdownBreaks')) {
-    const value = record.markdownBreaks;
-    // An explicit `undefined` is the same as omitting the optional flag.
-    if (value !== undefined) {
-      if (typeof value !== 'boolean') {
-        return {
-          ok: false,
-          message: 'Compile option markdownBreaks must be a boolean.',
-          key: 'local.options.invalid.markdown-breaks',
-        };
-      }
-      markdownBreaks = value;
-    }
-  }
-
-  let strict = true;
-  if (Object.hasOwn(record, 'strict')) {
-    const value = record.strict;
-    // An explicit `undefined` is the same as omitting the optional flag.
-    if (value !== undefined) {
-      if (typeof value !== 'boolean') {
-        return {
-          ok: false,
-          message: 'Compile option strict must be a boolean.',
-          key: 'local.options.invalid.strict',
-        };
-      }
-      strict = value;
-    }
-  }
-
-  // The phase selects preview semantics; it never joins the compile identity
-  // or changes strict recovery. Unknown values are rejected like other flags.
   let sourcePhase: LocalSourcePhase | undefined;
   if (Object.hasOwn(record, 'sourcePhase')) {
     const value = record.sourcePhase;
@@ -675,7 +505,7 @@ export function readOptionCheck(
   if (declaresExpressions(record)) {
     try {
       documentExpressions = readDocumentExpressionOption(record);
-      if (documentExpressions && (!strict || sourcePhase === 'streaming' || embedding !== readEmbedding(undefined))) {
+      if (documentExpressions && (!strictCheck.value || sourcePhase === 'streaming' || embedding !== readEmbedding(undefined))) {
         throw new TypeError('Expected a strict, final document without a custom embedding profile.');
       }
     } catch (error) {
@@ -683,45 +513,36 @@ export function readOptionCheck(
       return { ok: false, key: 'local.options.invalid.document-expressions', message: 'Invalid document expressions: ' + detail, detail };
     }
   }
-  const limits = record.limits;
-  let maxSyntaxNodes = DEFAULT_MAX_LOCAL_SYNTAX_NODES;
-  let maxParseWork = DEFAULT_MAX_LOCAL_PARSE_WORK;
-  let maxMarkdownDepth = DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH;
-  let maxRawBodyChars = DEFAULT_MAX_LOCAL_RAW_BODY_CHARS;
-  if (limits !== undefined) {
-    if (!isRecord(limits)) {
+
+  const limits = {
+    maxSyntaxNodes: DEFAULT_MAX_LOCAL_SYNTAX_NODES,
+    maxParseWork: DEFAULT_MAX_LOCAL_PARSE_WORK,
+    maxMarkdownDepth: DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH,
+    maxRawBodyChars: DEFAULT_MAX_LOCAL_RAW_BODY_CHARS,
+  };
+  if (record.limits !== undefined) {
+    if (!isRecord(record.limits)) {
       return { ok: false, message: 'Compile option limits must be an object.', key: 'local.options.invalid.limits' };
     }
-    // Unknown limit keys are rejected instead of silently ignored: a typo must
-    // never look like a raised budget.
-    for (const key of Object.keys(limits)) {
-      if (LIMIT_KEYS.has(key)) continue;
-      if (limits[key] === undefined) continue;
-      return {
-        ok: false,
-        message: `Compile option limits.${key} is not supported.`,
-        key: 'local.options.invalid.limits-unknown',
-        detail: key,
-      };
+    for (const key of Object.keys(record.limits)) {
+      if (!Object.hasOwn(LIMIT_SPECS, key) && record.limits[key] !== undefined) {
+        return {
+          ok: false,
+          message: `Compile option limits.${key} is not supported.`,
+          key: 'local.options.invalid.limits-unknown',
+          detail: key,
+        };
+      }
     }
-    const syntaxNodes = readLimit(limits, 'maxSyntaxNodes', maxSyntaxNodes);
-    if (!syntaxNodes.ok) return syntaxNodes;
-    maxSyntaxNodes = syntaxNodes.value;
-    const parseWork = readLimit(limits, 'maxParseWork', maxParseWork);
-    if (!parseWork.ok) return parseWork;
-    maxParseWork = parseWork.value;
-    const markdownDepth = readLimit(limits, 'maxMarkdownDepth', maxMarkdownDepth);
-    if (!markdownDepth.ok) return markdownDepth;
-    maxMarkdownDepth = markdownDepth.value;
-    const rawBodyChars = readLimit(
-      limits, 'maxRawBodyChars', maxRawBodyChars, MAX_LOCAL_RAW_BODY_CHARS,
-    );
-    if (!rawBodyChars.ok) return rawBodyChars;
-    maxRawBodyChars = rawBodyChars.value;
+    for (const name of Object.keys(LIMIT_SPECS) as LimitKey[]) {
+      const check = readLimit(record.limits, name);
+      if (!check.ok) return check;
+      limits[name] = check.value;
+    }
   }
 
-  const hasConfig = Object.hasOwn(record, 'config') && record.config !== undefined;
-  const hasHostComponents = Object.hasOwn(record, 'hostComponents') && record.hostComponents !== undefined;
+  const hasConfig = hasDefined(record, 'config');
+  const hasHostComponents = hasDefined(record, 'hostComponents');
   if (hasConfig && hasHostComponents) {
     return {
       ok: false,
@@ -731,44 +552,29 @@ export function readOptionCheck(
   }
 
   let config: LocalConfig | undefined;
-  let hostComponents: readonly LocalHostComponentSchema[];
-  let hostByName: ReadonlyMap<string, LocalHostComponentSchema>;
-  let sdkByName: ReadonlyMap<string, LocalComponentDefinition>;
-  let registry: readonly LocalComponentDefinition[];
-  let schemaByName: ReadonlyMap<string, NormalizedComponent>;
-  let componentByName: ReadonlyMap<string, LocalComponentDefinition>;
-  let externalComponentNames: ReadonlySet<string>;
-  let legacyHostNames: ReadonlySet<string>;
+  let hostComponents: readonly LocalHostComponentSchema[] = [];
+  let hostByName: ReadonlyMap<string, LocalHostComponentSchema> = new Map();
+  let sdkByName: ReadonlyMap<string, LocalComponentDefinition> = new Map();
+  let registry: readonly LocalComponentDefinition[] = defaults;
+  let schemas = baseModels(defaults);
+  let externalComponentNames: ReadonlySet<string> = new Set();
+  let legacyHostNames: ReadonlySet<string> = new Set();
+
   if (hasConfig) {
     try {
       config = sources.readConfig(record.config, defaults);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      return {
-        ok: false,
-        message: `Compile option config is invalid: ${detail}`,
-        key: 'local.options.invalid.config',
-        detail,
-      };
+      return { ok: false, message: `Compile option config is invalid: ${detail}`, key: 'local.options.invalid.config', detail };
     }
-    const lowered = lowerConfigComponents(config);
-    hostComponents = lowered.hostComponents;
-    hostByName = lowered.hostByName;
-    sdkByName = lowered.sdkByName;
+    ({ hostComponents, hostByName, sdkByName } = lowerConfigComponents(config));
     registry = config.registry;
-    const unified = unifiedRegistry(registry, baseModels(registry));
-    schemaByName = unified.schemaByName;
-    componentByName = unified.componentByName;
+    schemas = baseModels(registry);
     externalComponentNames = new Set(config.components.map((definition) => definition.name));
-    legacyHostNames = new Set();
   } else if (hasHostComponents) {
     const hosts = readLocalHostComponents(record.hostComponents, defaults);
     if (!hosts.ok) return hosts;
-    hostComponents = hosts.hostComponents;
-    hostByName = hosts.hostByName;
-    sdkByName = new Map();
-    registry = defaults;
-    const schemas = baseModels(defaults);
+    ({ hostComponents, hostByName } = hosts);
     for (const [name, schema] of hosts.hostByName) {
       const structure = hostKernelStructure(schema);
       schemas.set(name, normalizeComponent(
@@ -776,34 +582,19 @@ export function readOptionCheck(
         structure ? { structure } : undefined,
       ));
     }
-    const unified = unifiedRegistry(defaults, schemas);
-    schemaByName = unified.schemaByName;
-    componentByName = unified.componentByName;
     externalComponentNames = new Set(hosts.hostByName.keys());
     legacyHostNames = new Set(hosts.hostByName.keys());
-  } else {
-    hostComponents = [];
-    hostByName = new Map();
-    sdkByName = new Map();
-    registry = defaults;
-    const unified = unifiedRegistry(defaults, baseModels(defaults));
-    schemaByName = unified.schemaByName;
-    componentByName = unified.componentByName;
-    externalComponentNames = new Set();
-    legacyHostNames = new Set();
   }
 
+  const { componentByName, schemaByName } = buildRegistryLookups(registry, schemas);
   return {
     ok: true,
-    maxSyntaxNodes,
-    maxParseWork,
-    maxMarkdownDepth,
-    maxRawBodyChars,
+    ...limits,
     ...(sourcePhase ? { sourcePhase } : {}),
     html,
-    markdownBreaks,
+    markdownBreaks: breaksCheck.value,
     embedding,
-    strict,
+    strict: strictCheck.value,
     ...(documentExpressions ? { documentExpressions } : {}),
     hostComponents,
     hostByName,
@@ -813,9 +604,6 @@ export function readOptionCheck(
     componentByName,
     schemaByName,
     defaultComponentNames: defaultNames,
-    // A minimal preset leaves official leaf tags unmounted. Both assemblies
-    // share the lightweight list so the same config keeps the same literal
-    // fallback; only an explicitly selected minimal preset asks for it.
     unmountedLeafNames: config?.presets.some((preset) => preset.id === MINIMAL_PRESET_ID)
       ? unmountedOfficialLeafTags((name) => schemaByName.has(name))
       : new Set<string>(),

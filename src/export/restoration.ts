@@ -19,7 +19,6 @@ export interface LocalRestorationRequirements {
   readonly components: readonly LocalVersionedComponentRequirement[];
   readonly themes: readonly LocalThemeRequirement[];
   readonly resources: readonly LocalResourceRequirement[];
-  /** Transportable identity of the assembly that produced the export. */
   readonly assembly?: LocalAssemblyIdentity;
 }
 export interface LocalStandaloneBundleManifest {
@@ -28,9 +27,7 @@ export interface LocalStandaloneBundleManifest {
   readonly configKey: string;
   readonly scriptDigest: string;
   readonly themes: readonly LocalThemeRequirement[];
-  /** Assembly identity embedded by new bundles; older bundles omit it. */
   readonly assembly?: LocalAssemblyIdentity;
-  /** Digest over the assembly identity; new bundles always carry it. */
   readonly seal?: string;
 }
 
@@ -38,26 +35,24 @@ export { localExportContentDigest, localThemeContractDigest } from './restoratio
 
 export function createLocalBundleManifest(script: string, config: LocalConfig): LocalStandaloneBundleManifest {
   const installed = readLocalConfig(config);
-  const assembly = localAssemblyIdentity(installed);
-  return Object.freeze({ protocol: 'reactive-md-bundle/v1', sdkVersion: LOCAL_SDK_VERSION,
-    configKey: installed.key, scriptDigest: localHash(script), assembly,
-    seal: localAssemblySeal(installed), themes: Object.freeze(installed.themes.map(theme => Object.freeze({
-      id: theme.id, name: theme.name, version: theme.version, digest: localThemeContractDigest(theme),
-    }))) });
+  return Object.freeze({
+    protocol: 'reactive-md-bundle/v1',
+    sdkVersion: LOCAL_SDK_VERSION,
+    configKey: installed.key,
+    scriptDigest: localHash(script),
+    assembly: localAssemblyIdentity(installed),
+    seal: localAssemblySeal(installed),
+    themes: Object.freeze(installed.themes.map((t) => Object.freeze({
+      id: t.id, name: t.name, version: t.version, digest: localThemeContractDigest(t),
+    }))),
+  });
 }
 
-export function createLocalRestorationRequirements(document: LocalDocument, config: LocalConfig,
-  target: LocalRestorationRequirements['target'], resources: readonly LocalStyleResource[] = []): LocalRestorationRequirements {
-  return restorationForConfig(document, readLocalConfig(config), target, resources);
-}
+export const createLocalRestorationRequirements = (
+  document: LocalDocument, config: LocalConfig, target: LocalRestorationRequirements['target'], resources: readonly LocalStyleResource[] = [],
+): LocalRestorationRequirements => restorationForConfig(document, readLocalConfig(config), target, resources);
 
-export function validateLocalRestorationRequirements(value: unknown, options: {
-  readonly config?: LocalConfig;
-  readonly source: string;
-  readonly resources?: readonly LocalStyleResource[];
-  readonly document?: LocalDocument;
-}): Diagnostic[] {
-  return checkRestorationRequirements(
-    config => config === undefined ? createLocalConfig() : readLocalConfig(config), value, options,
-  );
-}
+export const validateLocalRestorationRequirements = (
+  value: unknown,
+  options: { readonly config?: LocalConfig; readonly source: string; readonly resources?: readonly LocalStyleResource[]; readonly document?: LocalDocument },
+): Diagnostic[] => checkRestorationRequirements((c) => (c === undefined ? createLocalConfig() : readLocalConfig(c)), value, options);

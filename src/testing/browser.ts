@@ -4,7 +4,6 @@ import type { LocalConfig } from '../sdk/types';
 import { failed, passed, skipped } from './cases';
 import {
   LOCAL_BROWSER_SPEC_PROTOCOL,
-  LOCAL_COMPLIANCE_PROTOCOL,
   MAX_LOCAL_COMPLIANCE_CASES,
   MAX_LOCAL_COMPLIANCE_ERROR_PATTERNS,
   MAX_LOCAL_COMPLIANCE_EXPRESSION_LENGTH,
@@ -16,24 +15,22 @@ import {
 } from './types';
 import {
   checkKeys,
+  componentRefOf,
   readBoolean,
   readCaseId,
   readComplianceValue,
+  readEnumList,
   readErrorMessage,
   readInteger,
+  readNonEmptyString,
   readString,
   readStringList,
   requireRecord,
   sameComplianceValue,
+  suiteResult,
 } from './values';
 
-/**
- * Portable browser driver contract.
- *
- * A driver may adapt Playwright, WebDriver, a remote grid or an in-process DOM.
- * The compliance runner only sees these bounded operations; it never imports a
- * browser framework.
- */
+/** Portable browser driver contract; never imports a browser framework. */
 export interface LocalBrowserPageDriver {
   goto(url: string): Promise<void>;
   reload(): Promise<void>;
@@ -70,28 +67,10 @@ export interface LocalBrowserDriver {
 }
 
 export type LocalBrowserPhase =
-  | 'mount'
-  | 'hydration'
-  | 'edit'
-  | 'hide-show'
-  | 'disabled'
-  | 'reset'
-  | 'descendant-error'
-  | 'unmount';
+  | 'mount' | 'hydration' | 'edit' | 'hide-show' | 'disabled' | 'reset' | 'descendant-error' | 'unmount';
 
 export type LocalBrowserCaseKind =
-  | 'visible'
-  | 'text'
-  | 'attribute'
-  | 'count'
-  | 'enabled'
-  | 'wait'
-  | 'click'
-  | 'fill'
-  | 'press'
-  | 'evaluate'
-  | 'isolation'
-  | 'unmount';
+  | 'visible' | 'text' | 'attribute' | 'count' | 'enabled' | 'wait' | 'click' | 'fill' | 'press' | 'evaluate' | 'isolation' | 'unmount';
 
 export interface LocalBrowserCase {
   readonly id: string;
@@ -110,24 +89,19 @@ export interface LocalBrowserCase {
 
 export interface LocalBrowserSpec {
   readonly protocol: typeof LOCAL_BROWSER_SPEC_PROTOCOL;
-  /** A local file: or data: URL. Offline compliance must never use the network. */
   readonly url: string;
   readonly offline: boolean;
   readonly javaScriptEnabled?: boolean;
   readonly timeoutMs?: number;
   readonly cases: readonly LocalBrowserCase[];
-  /** Error substrings a descendant-error phase may legitimately emit. */
   readonly expectedErrors?: readonly string[];
-  /** Defaults to a built-in unmount hook, then removing the document root. */
   readonly unmountExpression?: string;
-  /** Phases the report must prove; defaults to the full lifecycle. */
   readonly requiredPhases?: readonly LocalBrowserPhase[];
 }
 
 export interface LocalBrowserComplianceOptions {
   readonly driver: LocalBrowserDriver;
   readonly spec: LocalBrowserSpec | unknown;
-  /** Optional: used for the report's config key and component identity. */
   readonly config?: LocalConfig | unknown;
   readonly component?: string;
 }
@@ -140,18 +114,11 @@ const CASE_KEYS = new Set([
   'id', 'phase', 'kind', 'selector', 'name', 'value', 'key', 'expression',
   'expected', 'trigger', 'placeholder', 'survivor',
 ]);
-const PHASES: readonly LocalBrowserPhase[] = [
-  'mount', 'hydration', 'edit', 'hide-show', 'disabled', 'reset',
-  'descendant-error', 'unmount',
-];
+const PHASES: readonly LocalBrowserPhase[] = ['mount', 'hydration', 'edit', 'hide-show', 'disabled', 'reset', 'descendant-error', 'unmount'];
 const PHASE_SET = new Set<string>(PHASES);
-const LIFECYCLE_PHASES: readonly LocalBrowserPhase[] = [
-  'mount', 'edit', 'hide-show', 'disabled', 'reset', 'descendant-error', 'unmount',
-];
-const KINDS = new Set<string>([
-  'visible', 'text', 'attribute', 'count', 'enabled', 'wait', 'click', 'fill',
-  'press', 'evaluate', 'isolation', 'unmount',
-]);
+const LIFECYCLE_PHASES: readonly LocalBrowserPhase[] = ['mount', 'edit', 'hide-show', 'disabled', 'reset', 'descendant-error', 'unmount'];
+const KINDS = new Set<string>(['visible', 'text', 'attribute', 'count', 'enabled', 'wait', 'click', 'fill', 'press', 'evaluate', 'isolation', 'unmount']);
+const NETWORK_URL = /^(?:https?|wss?):/i;
 const DEFAULT_UNMOUNT = `(() => {
   const hook = globalThis.__reactiveMdTestUnmount;
   if (typeof hook === 'function') { hook(); return true; }
@@ -161,16 +128,9 @@ const DEFAULT_UNMOUNT = `(() => {
 })()`;
 
 function readSelector(value: unknown, path: string): string {
-  const selector = readString(value, path, MAX_LOCAL_COMPLIANCE_SELECTOR_LENGTH);
-  if (selector.trim() === '') throw new TypeError(`${path} must not be empty.`);
+  const selector = readNonEmptyString(value, path, MAX_LOCAL_COMPLIANCE_SELECTOR_LENGTH);
   if (/[\u0000\r\n]/.test(selector)) throw new TypeError(`${path} contains an unsupported character.`);
   return selector;
-}
-
-function readScalarExpected(value: unknown, path: string): LocalComplianceValue {
-  const parsed = readComplianceValue(value, path);
-  if (Array.isArray(parsed)) throw new TypeError(`${path} must be a scalar.`);
-  return parsed;
 }
 
 function readBrowserCase(value: unknown, index: number, seen: Set<string>): LocalBrowserCase {
@@ -181,75 +141,38 @@ function readBrowserCase(value: unknown, index: number, seen: Set<string>): Loca
   if (!KINDS.has(kind)) throw new TypeError(`${path}.kind is not supported.`);
   const phase = readString(record.phase, `${path}.phase`, 32) as LocalBrowserPhase;
   if (!PHASE_SET.has(phase)) throw new TypeError(`${path}.phase is not supported.`);
-  const id = readCaseId(record.id, `${path}.id`, seen, `browser.${index}.${kind}`);
-  const base = { id, phase, kind };
+  const base = { id: readCaseId(record.id, `${path}.id`, seen, `browser.${index}.${kind}`), phase, kind };
+  const sel = (field = 'selector') => readSelector(record[field], `${path}.${field}`);
   switch (kind) {
     case 'visible':
-    case 'enabled': {
-      if (typeof record.expected !== 'boolean') throw new TypeError(`${path}.expected must be a boolean.`);
-      return Object.freeze({ ...base, selector: readSelector(record.selector, `${path}.selector`), expected: record.expected });
-    }
-    case 'text': {
+    case 'enabled':
+      return Object.freeze({ ...base, selector: sel(), expected: readBoolean(record.expected, `${path}.expected`) });
+    case 'text':
+      return Object.freeze({ ...base, selector: sel(), expected: readString(record.expected, `${path}.expected`, MAX_LOCAL_COMPLIANCE_STRING_LENGTH) });
+    case 'attribute':
+      if (record.expected !== null && typeof record.expected !== 'string') throw new TypeError(`${path}.expected must be a string or null.`);
       return Object.freeze({
-        ...base,
-        selector: readSelector(record.selector, `${path}.selector`),
-        expected: readString(record.expected, `${path}.expected`, MAX_LOCAL_COMPLIANCE_STRING_LENGTH),
+        ...base, selector: sel(), name: readString(record.name, `${path}.name`, 128),
+        expected: record.expected === null ? null : readString(record.expected, `${path}.expected`, MAX_LOCAL_COMPLIANCE_STRING_LENGTH),
       });
-    }
-    case 'attribute': {
-      const expected = record.expected;
-      if (expected !== null && typeof expected !== 'string') {
-        throw new TypeError(`${path}.expected must be a string or null.`);
-      }
-      return Object.freeze({
-        ...base,
-        selector: readSelector(record.selector, `${path}.selector`),
-        name: readString(record.name, `${path}.name`, 128),
-        expected: expected === null ? null : readString(expected, `${path}.expected`, MAX_LOCAL_COMPLIANCE_STRING_LENGTH),
-      });
-    }
-    case 'count': {
-      return Object.freeze({
-        ...base,
-        selector: readSelector(record.selector, `${path}.selector`),
-        expected: readInteger(record.expected, `${path}.expected`, 0, 10_000),
-      });
-    }
+    case 'count':
+      return Object.freeze({ ...base, selector: sel(), expected: readInteger(record.expected, `${path}.expected`, 0, 10_000) });
     case 'wait':
-    case 'click': {
-      return Object.freeze({ ...base, selector: readSelector(record.selector, `${path}.selector`) });
-    }
-    case 'fill': {
-      return Object.freeze({
-        ...base,
-        selector: readSelector(record.selector, `${path}.selector`),
-        value: readString(record.value, `${path}.value`, MAX_LOCAL_COMPLIANCE_STRING_LENGTH),
-      });
-    }
-    case 'press': {
-      const key = readString(record.key, `${path}.key`, 32);
-      if (key.trim() === '') throw new TypeError(`${path}.key must not be empty.`);
-      return Object.freeze({ ...base, selector: readSelector(record.selector, `${path}.selector`), key });
-    }
+    case 'click':
+      return Object.freeze({ ...base, selector: sel() });
+    case 'fill':
+      return Object.freeze({ ...base, selector: sel(), value: readString(record.value, `${path}.value`, MAX_LOCAL_COMPLIANCE_STRING_LENGTH) });
+    case 'press':
+      return Object.freeze({ ...base, selector: sel(), key: readNonEmptyString(record.key, `${path}.key`, 32) });
     case 'evaluate': {
-      const expression = readString(record.expression, `${path}.expression`, MAX_LOCAL_COMPLIANCE_EXPRESSION_LENGTH);
-      if (expression.trim() === '') throw new TypeError(`${path}.expression must not be empty.`);
-      return Object.freeze({
-        ...base,
-        expression,
-        expected: readScalarExpected(record.expected, `${path}.expected`),
-      });
+      const expected = readComplianceValue(record.expected, `${path}.expected`);
+      if (Array.isArray(expected)) throw new TypeError(`${path}.expected must be a scalar.`);
+      return Object.freeze({ ...base, expression: readNonEmptyString(record.expression, `${path}.expression`, MAX_LOCAL_COMPLIANCE_EXPRESSION_LENGTH), expected });
     }
-    case 'isolation': {
-      return Object.freeze({
-        ...base,
-        trigger: readSelector(record.trigger, `${path}.trigger`),
-        placeholder: readSelector(record.placeholder, `${path}.placeholder`),
-        survivor: readSelector(record.survivor, `${path}.survivor`),
-      });
-    }
+    case 'isolation':
+      return Object.freeze({ ...base, trigger: sel('trigger'), placeholder: sel('placeholder'), survivor: sel('survivor') });
     case 'unmount':
-      return Object.freeze({ ...base });
+      return Object.freeze(base);
     default:
       throw new TypeError(`${path}.kind is not supported.`);
   }
@@ -259,68 +182,31 @@ function readBrowserCase(value: unknown, index: number, seen: Set<string>): Loca
 export function readLocalBrowserSpec(value: unknown): LocalBrowserSpec {
   const record = requireRecord(value, 'spec');
   checkKeys(record, SPEC_KEYS, 'spec');
-  if (record.protocol !== LOCAL_BROWSER_SPEC_PROTOCOL) {
-    throw new TypeError(`spec.protocol must be "${LOCAL_BROWSER_SPEC_PROTOCOL}".`);
-  }
+  if (record.protocol !== LOCAL_BROWSER_SPEC_PROTOCOL) throw new TypeError(`spec.protocol must be "${LOCAL_BROWSER_SPEC_PROTOCOL}".`);
   const url = readString(record.url, 'spec.url', 2048);
-  if (!/^(?:file|data):/i.test(url)) {
-    throw new TypeError('spec.url must be a local file: or data: URL.');
-  }
+  if (!/^(?:file|data):/i.test(url)) throw new TypeError('spec.url must be a local file: or data: URL.');
   const offline = readBoolean(record.offline, 'spec.offline');
-  const javaScriptEnabled = record.javaScriptEnabled === undefined
-    ? undefined
-    : readBoolean(record.javaScriptEnabled, 'spec.javaScriptEnabled');
-  const timeoutMs = record.timeoutMs === undefined
-    ? 5_000
-    : readInteger(record.timeoutMs, 'spec.timeoutMs', 1_000, 60_000);
-  if (!Array.isArray(record.cases)) throw new TypeError('spec.cases must be an array.');
-  if (record.cases.length === 0) throw new TypeError('spec.cases must not be empty.');
-  if (record.cases.length > MAX_LOCAL_COMPLIANCE_CASES) {
-    throw new TypeError(`spec.cases accepts at most ${MAX_LOCAL_COMPLIANCE_CASES} entries.`);
-  }
+  const timeoutMs = record.timeoutMs === undefined ? 5_000 : readInteger(record.timeoutMs, 'spec.timeoutMs', 1_000, 60_000);
+  if (!Array.isArray(record.cases) || record.cases.length === 0) throw new TypeError(Array.isArray(record.cases) ? 'spec.cases must not be empty.' : 'spec.cases must be an array.');
+  if (record.cases.length > MAX_LOCAL_COMPLIANCE_CASES) throw new TypeError(`spec.cases accepts at most ${MAX_LOCAL_COMPLIANCE_CASES} entries.`);
   const seen = new Set<string>();
-  const cases = Object.freeze(record.cases.map((item, index) => readBrowserCase(item, index, seen)));
-  const expectedErrors = record.expectedErrors === undefined
-    ? undefined
-    : readStringList(record.expectedErrors, 'spec.expectedErrors', MAX_LOCAL_COMPLIANCE_ERROR_PATTERNS);
-  const unmountExpression = record.unmountExpression === undefined
-    ? undefined
-    : readString(record.unmountExpression, 'spec.unmountExpression', MAX_LOCAL_COMPLIANCE_EXPRESSION_LENGTH);
-  let requiredPhases: readonly LocalBrowserPhase[] | undefined;
-  if (record.requiredPhases !== undefined) {
-    if (!Array.isArray(record.requiredPhases)) throw new TypeError('spec.requiredPhases must be an array.');
-    const phases: LocalBrowserPhase[] = [];
-    const phaseSeen = new Set<string>();
-    for (const entry of record.requiredPhases) {
-      if (typeof entry !== 'string' || !PHASE_SET.has(entry)) {
-        throw new TypeError('spec.requiredPhases contains an unknown phase.');
-      }
-      if (phaseSeen.has(entry)) throw new TypeError(`spec.requiredPhases repeats "${entry}".`);
-      phaseSeen.add(entry);
-      phases.push(entry as LocalBrowserPhase);
-    }
-    requiredPhases = Object.freeze(phases);
-  }
   return Object.freeze({
     protocol: LOCAL_BROWSER_SPEC_PROTOCOL,
     url,
     offline,
-    ...(javaScriptEnabled === undefined ? {} : { javaScriptEnabled }),
+    ...(record.javaScriptEnabled === undefined ? {} : { javaScriptEnabled: readBoolean(record.javaScriptEnabled, 'spec.javaScriptEnabled') }),
     timeoutMs,
-    cases,
-    ...(expectedErrors === undefined ? {} : { expectedErrors }),
-    ...(unmountExpression === undefined ? {} : { unmountExpression }),
-    ...(requiredPhases === undefined ? {} : { requiredPhases }),
+    cases: Object.freeze(record.cases.map((item, index) => readBrowserCase(item, index, seen))),
+    ...(record.expectedErrors === undefined ? {} : { expectedErrors: readStringList(record.expectedErrors, 'spec.expectedErrors', MAX_LOCAL_COMPLIANCE_ERROR_PATTERNS) }),
+    ...(record.unmountExpression === undefined ? {} : { unmountExpression: readString(record.unmountExpression, 'spec.unmountExpression', MAX_LOCAL_COMPLIANCE_EXPRESSION_LENGTH) }),
+    ...(record.requiredPhases === undefined ? {} : { requiredPhases: readEnumList<LocalBrowserPhase>(record.requiredPhases, 'spec.requiredPhases', PHASE_SET, 'phase') }),
   });
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`Timed out after ${timeoutMs}ms: ${label}`)), timeoutMs);
-    promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); },
-    );
+    promise.then((value) => { clearTimeout(timer); resolve(value); }, (error) => { clearTimeout(timer); reject(error); });
   });
 }
 
@@ -332,76 +218,47 @@ interface CaseOutcome {
 function scalarResult(value: unknown): LocalComplianceValue | undefined {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
   if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
-    return Object.freeze(value.map((item) => item as string)) as readonly string[];
-  }
-  if (Array.isArray(value) && value.every((item) => typeof item === 'number' && Number.isFinite(item))) {
-    return Object.freeze(value.map((item) => item as number)) as readonly number[];
+  if (Array.isArray(value) && (value.every((i) => typeof i === 'string') || value.every((i) => typeof i === 'number' && Number.isFinite(i)))) {
+    return Object.freeze(value.slice()) as LocalComplianceValue;
   }
   return undefined;
 }
 
-async function executeCase(
-  page: LocalBrowserPageDriver,
-  item: LocalBrowserCase,
-  timeoutMs: number,
-  unmountExpression: string,
-): Promise<CaseOutcome> {
+const expectValue = (actual: LocalComplianceValue, expected: LocalComplianceValue | undefined, key: string, mismatch: string): CaseOutcome =>
+  ({ issues: sameComplianceValue(actual, expected) ? [] : [mismatch], observed: { [key]: actual } });
+
+async function executeCase(page: LocalBrowserPageDriver, item: LocalBrowserCase, timeoutMs: number, unmountExpression: string): Promise<CaseOutcome> {
   switch (item.kind) {
-    case 'visible': {
-      const actual = await page.visible(item.selector!);
-      return actual === item.expected
-        ? { issues: [], observed: { visible: actual } }
-        : { issues: [`Expected ${item.selector} visible=${item.expected}, got ${actual}.`], observed: { visible: actual } };
-    }
+    case 'visible':
     case 'enabled': {
-      const actual = await page.enabled(item.selector!);
-      return actual === item.expected
-        ? { issues: [], observed: { enabled: actual } }
-        : { issues: [`Expected ${item.selector} enabled=${item.expected}, got ${actual}.`], observed: { enabled: actual } };
+      const actual = await page[item.kind](item.selector!);
+      return expectValue(actual, item.expected, item.kind, `Expected ${item.selector} ${item.kind}=${item.expected}, got ${actual}.`);
+    }
+    case 'count': {
+      const actual = await page.count(item.selector!);
+      return expectValue(actual, item.expected, 'count', `Expected ${item.expected} matches for ${item.selector}, got ${actual}.`);
     }
     case 'text': {
       const raw = await page.text(item.selector!);
       if (raw === null) return { issues: [`No element matched ${item.selector}.`] };
       const actual = raw.trim();
       const expected = String(item.expected).trim();
-      return actual === expected
-        ? { issues: [], observed: { text: actual } }
-        : { issues: [`Expected text ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}.`], observed: { text: actual } };
+      return expectValue(actual, expected, 'text', `Expected text ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}.`);
     }
     case 'attribute': {
       const actual = await page.attribute(item.selector!, item.name!);
-      return actual === item.expected
-        ? { issues: [], observed: { attribute: actual ?? null } }
-        : { issues: [`Expected ${item.selector} [${item.name}] = ${JSON.stringify(item.expected)}, got ${JSON.stringify(actual)}.`], observed: { attribute: actual ?? null } };
+      return expectValue(actual ?? null, item.expected, 'attribute',
+        `Expected ${item.selector} [${item.name}] = ${JSON.stringify(item.expected)}, got ${JSON.stringify(actual)}.`);
     }
-    case 'count': {
-      const actual = await page.count(item.selector!);
-      return actual === item.expected
-        ? { issues: [], observed: { count: actual } }
-        : { issues: [`Expected ${item.expected} matches for ${item.selector}, got ${actual}.`], observed: { count: actual } };
-    }
-    case 'wait':
-      await page.waitFor(item.selector!, timeoutMs);
-      return { issues: [] };
-    case 'click':
-      await page.click(item.selector!);
-      return { issues: [] };
-    case 'fill':
-      await page.fill(item.selector!, item.value!);
-      return { issues: [] };
-    case 'press':
-      await page.press(item.selector!, item.key!);
-      return { issues: [] };
+    case 'wait': await page.waitFor(item.selector!, timeoutMs); return { issues: [] };
+    case 'click': await page.click(item.selector!); return { issues: [] };
+    case 'fill': await page.fill(item.selector!, item.value!); return { issues: [] };
+    case 'press': await page.press(item.selector!, item.key!); return { issues: [] };
     case 'evaluate': {
-      const raw: unknown = await page.evaluate(item.expression!);
-      const actual = scalarResult(raw);
-      if (actual === undefined) {
-        return { issues: ['The evaluated expression did not return a bounded scalar.'] };
-      }
-      return sameComplianceValue(actual, item.expected)
-        ? { issues: [], observed: { result: actual } }
-        : { issues: [`Expected ${JSON.stringify(item.expected)}, got ${JSON.stringify(actual)}.`], observed: { result: actual } };
+      const actual = scalarResult(await page.evaluate(item.expression!));
+      return actual === undefined
+        ? { issues: ['The evaluated expression did not return a bounded scalar.'] }
+        : expectValue(actual, item.expected, 'result', `Expected ${JSON.stringify(item.expected)}, got ${JSON.stringify(actual)}.`);
     }
     case 'isolation': {
       await page.click(item.trigger!);
@@ -411,170 +268,74 @@ async function executeCase(
       const issues: string[] = [];
       if (!placeholder) issues.push(`The descendant error placeholder ${item.placeholder} is not visible.`);
       if (!survivor) issues.push(`The surviving sibling ${item.survivor} is not visible.`);
-      return issues.length === 0
-        ? { issues: [], observed: { placeholder, survivor } }
-        : { issues, observed: { placeholder, survivor } };
+      return { issues, observed: { placeholder, survivor } };
     }
-    case 'unmount': {
-      const result: unknown = await page.evaluate(unmountExpression);
-      return result === true
+    case 'unmount':
+      return (await page.evaluate(unmountExpression)) === true
         ? { issues: [] }
         : { issues: ['The unmount expression did not return true.'] };
-    }
     default:
       return { issues: [`Unknown case kind ${String(item.kind)}.`] };
   }
 }
 
-function assertionsIn(cases: readonly LocalComplianceCaseResult[], phase: LocalBrowserPhase, kinds: readonly LocalBrowserCaseKind[]): boolean {
-  return cases.some((item) =>
-    item.status === 'passed'
-    && item.id.startsWith(`browser.${phase}.`)
-    && kinds.some((kind) => item.id.startsWith(`browser.${phase}.${kind}`)));
-}
+const matchesKinds = (id: string, phase: LocalBrowserPhase, kinds: readonly LocalBrowserCaseKind[]) =>
+  kinds.some((kind) => id.startsWith(`browser.${phase}.${kind}`));
 
-function observationsFor(
-  cases: readonly LocalComplianceCaseResult[],
-  phase: LocalBrowserPhase,
-  key: string,
-): LocalComplianceValue[] {
-  return cases
-    .filter((item) => item.status === 'passed' && item.id.startsWith(`browser.${phase}.`))
-    .map((item) => item.observed?.[key])
-    .filter((value): value is LocalComplianceValue => value !== undefined);
-}
-
-function idIsKind(id: string, phase: LocalBrowserPhase, kinds: readonly LocalBrowserCaseKind[]): boolean {
-  return kinds.some((kind) => id.startsWith(`browser.${phase}.${kind}`));
-}
-
-function actionThenAssertion(
-  cases: readonly LocalComplianceCaseResult[],
-  phase: LocalBrowserPhase,
-): boolean {
-  const ordered = cases.filter((item) => item.status === 'passed' && item.id.startsWith(`browser.${phase}.`));
-  for (let index = 0; index < ordered.length; index += 1) {
-    if (!idIsKind(ordered[index].id, phase, ['click', 'fill', 'press', 'evaluate'])) continue;
-    if (ordered.slice(index + 1).some((item) =>
-      idIsKind(item.id, phase, ['visible', 'text', 'attribute', 'count', 'enabled', 'evaluate']))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function phaseSatisfied(
-  phase: LocalBrowserPhase,
-  cases: readonly LocalComplianceCaseResult[],
-): boolean {
+function phaseSatisfied(phase: LocalBrowserPhase, cases: readonly LocalComplianceCaseResult[]): boolean {
+  const inPhase = cases.filter((item) => item.status === 'passed' && item.id.startsWith(`browser.${phase}.`));
+  const has = (kinds: readonly LocalBrowserCaseKind[]) => inPhase.some((item) => matchesKinds(item.id, phase, kinds));
+  const seenBool = (key: string) => { const v = inPhase.map((item) => item.observed?.[key]); return v.includes(true) && v.includes(false); };
+  const assertKinds: readonly LocalBrowserCaseKind[] = ['text', 'attribute', 'count', 'enabled', 'evaluate'];
   switch (phase) {
-    case 'mount':
-    case 'hydration':
-      return assertionsIn(cases, phase, ['visible', 'text', 'attribute', 'count', 'enabled', 'evaluate']);
+    case 'mount': case 'hydration': return has(['visible', ...assertKinds]);
     case 'edit':
-      return actionThenAssertion(cases, phase)
-        && assertionsIn(cases, phase, ['text', 'attribute', 'count', 'enabled', 'evaluate']);
-    case 'hide-show': {
-      const values = observationsFor(cases, phase, 'visible');
-      return values.includes(true) && values.includes(false);
-    }
-    case 'disabled': {
-      const values = observationsFor(cases, phase, 'enabled');
-      return values.includes(true) && values.includes(false);
-    }
-    case 'reset':
-      return assertionsIn(cases, phase, ['click', 'evaluate'])
-        && assertionsIn(cases, phase, ['text', 'attribute', 'count', 'enabled', 'evaluate']);
-    case 'descendant-error':
-      return assertionsIn(cases, phase, ['isolation']);
-    case 'unmount':
-      return assertionsIn(cases, phase, ['unmount'])
-        && (assertionsIn(cases, phase, ['count', 'visible'])
-          || assertionsIn(cases, phase, ['evaluate']));
-    default:
-      return false;
+      return has(assertKinds) && inPhase.some((item, index) =>
+        matchesKinds(item.id, phase, ['click', 'fill', 'press', 'evaluate'])
+        && inPhase.slice(index + 1).some((next) => matchesKinds(next.id, phase, ['visible', ...assertKinds])));
+    case 'hide-show': return seenBool('visible');
+    case 'disabled': return seenBool('enabled');
+    case 'reset': return has(['click', 'evaluate']) && has(assertKinds);
+    case 'descendant-error': return has(['isolation']);
+    case 'unmount': return has(['unmount']) && has(['count', 'visible', 'evaluate']);
+    default: return false;
   }
 }
 
-function componentRef(configInput: unknown, component: string | undefined) {
-  if (configInput === undefined || component === undefined) return null;
-  const config = readLocalConfig(configInput);
-  const definition = getLocalComponentRegistry(config).find((item) => item.name === component);
-  return definition
-    ? Object.freeze({ id: definition.id, name: definition.name, version: definition.version })
-    : null;
-}
-
-function configKeyOf(configInput: unknown): string {
-  if (configInput === undefined) return 'browser';
-  return readLocalConfig(configInput).key;
-}
-
-/**
- * Execute a portable browser compliance scenario.
- *
- * Required lifecycle phases are proven from passed cases, not declarations.
- * Offline evidence additionally requires an offline context, a hydration pass,
- * no unexpected page errors and zero http(s)/ws requests.
- */
-export async function runLocalBrowserCompliance(
-  options: LocalBrowserComplianceOptions,
-): Promise<LocalComplianceSuiteResult> {
-  if (!options || typeof options !== 'object') {
-    throw new TypeError('runLocalBrowserCompliance requires an options object.');
-  }
-  const driver = options.driver;
-  if (!driver || typeof driver !== 'object' || typeof driver.open !== 'function') {
-    throw new TypeError('options.driver must implement open().');
-  }
+/** Execute a portable browser compliance scenario. */
+export async function runLocalBrowserCompliance(options: LocalBrowserComplianceOptions): Promise<LocalComplianceSuiteResult> {
+  if (!options || typeof options !== 'object') throw new TypeError('runLocalBrowserCompliance requires an options object.');
+  const { driver } = options;
+  if (!driver || typeof driver !== 'object' || typeof driver.open !== 'function') throw new TypeError('options.driver must implement open().');
   const spec = readLocalBrowserSpec(options.spec);
-  const configKey = configKeyOf(options.config);
-  const component = componentRef(options.config, options.component);
+  const config = options.config === undefined ? undefined : readLocalConfig(options.config);
+  const configKey = config?.key ?? 'browser';
+  const definition = config && options.component !== undefined
+    ? getLocalComponentRegistry(config).find((item) => item.name === options.component)
+    : undefined;
+  const component = definition ? componentRefOf(definition) : null;
   const cases: LocalComplianceCaseResult[] = [];
+  const finish = () => suiteResult('browser', configKey, component, cases);
   const timeoutMs = spec.timeoutMs ?? 5_000;
   const unmountExpression = spec.unmountExpression ?? DEFAULT_UNMOUNT;
-  let session: LocalBrowserSessionDriver | null = null;
 
+  let active: LocalBrowserSessionDriver | null = null;
   try {
-    session = await withTimeout(driver.open({
-      url: spec.url,
-      offline: spec.offline,
+    active = await withTimeout(driver.open({
+      url: spec.url, offline: spec.offline, timeoutMs,
       ...(spec.javaScriptEnabled === undefined ? {} : { javaScriptEnabled: spec.javaScriptEnabled }),
-      timeoutMs,
     }), timeoutMs, 'driver.open');
   } catch (error) {
     cases.push(failed('browser.open', 'browser', `Could not open the document: ${readErrorMessage(error)}`));
-    return Object.freeze({
-      protocol: LOCAL_COMPLIANCE_PROTOCOL,
-      suite: 'browser',
-      configKey,
-      component,
-      cases: Object.freeze(cases),
-    });
+    return finish();
   }
-
-  if (!session) {
-    cases.push(failed('browser.open', 'browser', 'The driver did not return a session.'));
-    return Object.freeze({
-      protocol: LOCAL_COMPLIANCE_PROTOCOL,
-      suite: 'browser',
-      configKey,
-      component,
-      cases: Object.freeze(cases),
-    });
-  }
-  const active = session;
+  if (!active) { cases.push(failed('browser.open', 'browser', 'The driver did not return a session.')); return finish(); }
 
   try {
-    for (let index = 0; index < spec.cases.length; index += 1) {
-      const item = spec.cases[index];
+    for (const item of spec.cases) {
       const caseId = `browser.${item.phase}.${item.kind}.${item.id.replace(/^browser\./, '')}`;
       try {
-        const outcome = await withTimeout(
-          executeCase(active.page, item, timeoutMs, unmountExpression),
-          timeoutMs,
-          caseId,
-        );
+        const outcome = await withTimeout(executeCase(active.page, item, timeoutMs, unmountExpression), timeoutMs, caseId);
         cases.push(outcome.issues.length === 0
           ? passed(caseId, 'browser', outcome.observed === undefined ? {} : { observed: outcome.observed })
           : failed(caseId, 'browser', outcome.issues.join(' ')));
@@ -584,13 +345,10 @@ export async function runLocalBrowserCompliance(
     }
 
     if (spec.offline) {
-      if (active.offline !== true) {
-        cases.push(failed('browser.offline-context', 'browser',
-          'The driver session was not opened in an offline context.'));
-      } else {
-        cases.push(passed('browser.offline-context', 'browser'));
-      }
-      const network = active.requests.filter((url) => /^(?:https?|wss?):/i.test(url));
+      cases.push(active.offline === true
+        ? passed('browser.offline-context', 'browser')
+        : failed('browser.offline-context', 'browser', 'The driver session was not opened in an offline context.'));
+      const network = active.requests.filter((url) => NETWORK_URL.test(url));
       cases.push(network.length === 0
         ? passed('browser.network', 'browser', { observed: { requests: 0 } })
         : failed('browser.network', 'browser', 'The offline document made network requests.', [
@@ -599,62 +357,41 @@ export async function runLocalBrowserCompliance(
     }
 
     const expectedErrors = spec.expectedErrors ?? [];
-    const unexpected = active.errors.filter((message) =>
-      !expectedErrors.some((expected) => message.includes(expected)));
+    const unexpected = active.errors.filter((message) => !expectedErrors.some((expected) => message.includes(expected)));
     cases.push(unexpected.length === 0
       ? passed('browser.errors', 'browser')
       : failed('browser.errors', 'browser', 'Unexpected page or console errors.', [
         { code: 'testing.browser-errors', message: unexpected.slice(0, 10).join(' | ') },
       ]));
   } finally {
-    try {
-      await active.close();
-    } catch (error) {
-      cases.push(failed('browser.close', 'browser', readErrorMessage(error)));
-    }
+    try { await active.close(); } catch (error) { cases.push(failed('browser.close', 'browser', readErrorMessage(error))); }
   }
 
-  const required = spec.requiredPhases ?? PHASES;
-  for (const phase of required) {
-    if (phaseSatisfied(phase, cases)) {
-      cases.push(passed(`browser.phase.${phase}`, 'browser'));
-    } else if (!cases.some((item) => item.id.startsWith(`browser.${phase}.`))) {
-      cases.push(skipped(`browser.phase.${phase}`, 'browser',
-        `No ${phase} case was executed.`));
+  for (const phase of spec.requiredPhases ?? PHASES) {
+    if (phaseSatisfied(phase, cases)) cases.push(passed(`browser.phase.${phase}`, 'browser'));
+    else if (!cases.some((item) => item.id.startsWith(`browser.${phase}.`))) {
+      cases.push(skipped(`browser.phase.${phase}`, 'browser', `No ${phase} case was executed.`));
     } else {
-      cases.push(failed(`browser.phase.${phase}`, 'browser',
-        `The ${phase} cases did not prove the required behavior.`));
+      cases.push(failed(`browser.phase.${phase}`, 'browser', `The ${phase} cases did not prove the required behavior.`));
     }
   }
 
   const interactiveSatisfied = LIFECYCLE_PHASES.every((phase) => phaseSatisfied(phase, cases));
   const blocking = cases.some((item) => item.status === 'failed');
-  if (interactiveSatisfied && !blocking) {
-    cases.push(passed('browser.interactive', 'browser', { capabilities: ['interactive'] }));
-  } else {
-    cases.push(skipped('browser.interactive', 'browser',
-      'Interactive evidence requires mount, edit, hide/show, disabled, reset, descendant error and unmount phases without failures.',
-      ['interactive']));
-  }
+  cases.push(
+    interactiveSatisfied && !blocking
+      ? passed('browser.interactive', 'browser', { capabilities: ['interactive'] })
+      : skipped('browser.interactive', 'browser',
+        'Interactive evidence requires mount, edit, hide/show, disabled, reset, descendant error and unmount phases without failures.', ['interactive']),
+    spec.offline && interactiveSatisfied && phaseSatisfied('hydration', cases) && !blocking
+      ? passed('browser.offline', 'browser', { capabilities: ['offline'] })
+      : skipped('browser.offline', 'browser',
+        spec.offline
+          ? 'Offline evidence requires hydration, the full interactive lifecycle, an offline context and no network requests or unexpected errors.'
+          : 'The spec did not open the document in an offline context.', ['offline']),
+  );
 
-  const hydration = phaseSatisfied('hydration', cases);
-  if (spec.offline && interactiveSatisfied && hydration && !blocking) {
-    cases.push(passed('browser.offline', 'browser', { capabilities: ['offline'] }));
-  } else {
-    cases.push(skipped('browser.offline', 'browser',
-      spec.offline
-        ? 'Offline evidence requires hydration, the full interactive lifecycle, an offline context and no network requests or unexpected errors.'
-        : 'The spec did not open the document in an offline context.',
-      ['offline']));
-  }
-
-  return Object.freeze({
-    protocol: LOCAL_COMPLIANCE_PROTOCOL,
-    suite: 'browser',
-    configKey,
-    component,
-    cases: Object.freeze(cases),
-  });
+  return finish();
 }
 
 /* ------------------------------------------------------- Playwright adapter */
@@ -686,14 +423,8 @@ export interface LocalPlaywrightContextLike {
   setOffline?(offline: boolean): Promise<void>;
 }
 
-/**
- * Optional Playwright adapter. It takes an already-created browser context and
- * never imports Playwright, so `reactive-md/testing/browser` has no hard
- * dependency. Create the context with `offline: true` for offline compliance.
- */
-export function createPlaywrightBrowserDriver(
-  context: LocalPlaywrightContextLike,
-): LocalBrowserDriver {
+/** Optional Playwright adapter; never imports Playwright directly. */
+export function createPlaywrightBrowserDriver(context: LocalPlaywrightContextLike): LocalBrowserDriver {
   if (!context || typeof context.newPage !== 'function') {
     throw new TypeError('createPlaywrightBrowserDriver requires a browser context.');
   }
@@ -701,83 +432,42 @@ export function createPlaywrightBrowserDriver(
     name: 'playwright',
     async open(options: LocalBrowserOpenOptions): Promise<LocalBrowserSessionDriver> {
       if (options.offline) {
-        if (typeof context.setOffline !== 'function') {
-          throw new TypeError('Offline compliance requires a browser context with setOffline().');
-        }
+        if (typeof context.setOffline !== 'function') throw new TypeError('Offline compliance requires a browser context with setOffline().');
         await context.setOffline(true);
       }
       const page = await context.newPage();
       const errors: string[] = [];
       const requests: string[] = [];
-      page.on('pageerror', (error: unknown) => {
-        errors.push(error instanceof Error ? error.message : String(error));
-      });
-      page.on('console', (message: unknown) => {
-        const entry = message as { type?: () => string; text?: () => string };
-        try {
-          if (entry.type?.() === 'error') errors.push(entry.text?.() ?? 'console.error');
-        } catch {
-          /* ignore console objects that do not follow the Playwright shape */
-        }
-      });
-      page.on('request', (request: unknown) => {
-        const entry = request as { url?: () => string };
-        try {
-          const url = entry.url?.();
-          if (typeof url === 'string' && /^(?:https?|wss?):/i.test(url)) requests.push(url);
-        } catch {
-          /* ignore malformed request objects */
-        }
-      });
-      try {
-        await page.goto(options.url, { waitUntil: 'load', timeout: options.timeoutMs });
-      } catch (error) {
-        await page.close();
-        throw error;
-      }
+      const safely = (fn: () => void) => { try { fn(); } catch { /* ignore malformed events */ } };
+      page.on('pageerror', (error: unknown) => errors.push(error instanceof Error ? error.message : String(error)));
+      page.on('console', (message: { type?: () => string; text?: () => string }) => safely(() => {
+        if (message.type?.() === 'error') errors.push(message.text?.() ?? 'console.error');
+      }));
+      page.on('request', (request: { url?: () => string }) => safely(() => {
+        const url = request.url?.();
+        if (typeof url === 'string' && NETWORK_URL.test(url)) requests.push(url);
+      }));
+      try { await page.goto(options.url, { waitUntil: 'load', timeout: options.timeoutMs }); }
+      catch (error) { await page.close(); throw error; }
 
-      const locator = (selector: string): LocalPlaywrightLocatorLike => page.locator(selector);
+      const first = (selector: string) => page.locator(selector).first();
+      const ifPresent = async <T>(selector: string, fallback: T, read: (loc: LocalPlaywrightLocatorLike) => Promise<T>): Promise<T> => {
+        const loc = page.locator(selector);
+        return (await loc.count()) === 0 ? fallback : read(loc.first());
+      };
       const pageDriver: LocalBrowserPageDriver = {
-        async goto(url) {
-          await page.goto(url, { waitUntil: 'load', timeout: options.timeoutMs });
-        },
-        async reload() {
-          await page.reload({ timeout: options.timeoutMs });
-        },
-        async waitFor(selector, timeoutMs) {
-          await page.waitForSelector(selector, { state: 'attached', timeout: timeoutMs });
-        },
-        async count(selector) {
-          return locator(selector).count();
-        },
-        async text(selector) {
-          if ((await locator(selector).count()) === 0) return null;
-          return locator(selector).first().textContent();
-        },
-        async attribute(selector, name) {
-          if ((await locator(selector).count()) === 0) return null;
-          return locator(selector).first().getAttribute(name);
-        },
-        async visible(selector) {
-          if ((await locator(selector).count()) === 0) return false;
-          return locator(selector).first().isVisible();
-        },
-        async enabled(selector) {
-          if ((await locator(selector).count()) === 0) return false;
-          return locator(selector).first().isEnabled();
-        },
-        async click(selector) {
-          await locator(selector).first().click();
-        },
-        async fill(selector, value) {
-          await locator(selector).first().fill(value);
-        },
-        async press(selector, key) {
-          await locator(selector).first().press(key);
-        },
-        async evaluate<T = unknown>(expression: string): Promise<T> {
-          return page.evaluate<T>(expression);
-        },
+        goto: async (url) => { await page.goto(url, { waitUntil: 'load', timeout: options.timeoutMs }); },
+        reload: async () => { await page.reload({ timeout: options.timeoutMs }); },
+        waitFor: async (selector, timeoutMs) => { await page.waitForSelector(selector, { state: 'attached', timeout: timeoutMs }); },
+        count: (selector) => page.locator(selector).count(),
+        text: (selector) => ifPresent(selector, null, (loc) => loc.textContent()),
+        attribute: (selector, name) => ifPresent(selector, null, (loc) => loc.getAttribute(name)),
+        visible: (selector) => ifPresent(selector, false, (loc) => loc.isVisible()),
+        enabled: (selector) => ifPresent(selector, false, (loc) => loc.isEnabled()),
+        click: (selector) => first(selector).click(),
+        fill: (selector, value) => first(selector).fill(value),
+        press: (selector, key) => first(selector).press(key),
+        evaluate: <T = unknown>(expression: string) => page.evaluate<T>(expression),
       };
 
       return Object.freeze({
@@ -785,9 +475,7 @@ export function createPlaywrightBrowserDriver(
         get errors(): readonly string[] { return Object.freeze([...errors]); },
         get requests(): readonly string[] { return Object.freeze([...requests]); },
         offline: options.offline,
-        async close() {
-          await page.close();
-        },
+        close: () => page.close(),
       });
     },
   });

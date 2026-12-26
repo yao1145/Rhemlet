@@ -10,15 +10,7 @@ import type { InlinePlanLookup } from './fast-markdown';
 
 export type { ParsedLocal, ParserWork } from '../../compiler/core/syntax/document-parser';
 
-/**
- * Compatibility facade for the pure kernel. Host options are read and
- * validated here; the kernel itself never imports options, SDK config, the
- * schema registry or theme implementations.
- *
- * Source validation still precedes option validation: the kernel checks the
- * source first and returns `local.parse`/`local.budget` for it. The
- * placeholder option check below is therefore never inspected.
- */
+/** Compatibility facade for the pure parser kernel. */
 export function parseLocal(
   source: string,
   options?: LocalCompileOptions,
@@ -27,8 +19,8 @@ export function parseLocal(
   rowPlans?: InlinePlanLookup,
   literalRanges?: readonly SourceRange[],
 ): ParsedLocal {
-  if (typeof source !== 'string' || (source.length > MAX_LOCAL_DOCUMENT_LENGTH && !mayContainInlineImages(source))) {
-    return parseDocumentSyntax(source, undefined as unknown as LocalOptionCheck, context, cache, rowPlans, literalRanges);
-  }
-  return parseDocumentSyntax(source, readLocalCompileOptions(options), context, cache, rowPlans, literalRanges);
+  const checked = typeof source !== 'string' || (source.length > MAX_LOCAL_DOCUMENT_LENGTH && !mayContainInlineImages(source))
+    ? (undefined as unknown as LocalOptionCheck)
+    : readLocalCompileOptions(options);
+  return parseDocumentSyntax(source, checked, context, cache, rowPlans, literalRanges);
 }

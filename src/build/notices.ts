@@ -1,5 +1,5 @@
 import type { Diagnostic } from '../local/types';
-import { buildDiagnostic } from './diagnostics';
+import { buildDiagnostic, compareCodeUnits, isRecord } from './diagnostics';
 import { sha256, utf8ByteLength } from './digest';
 
 const MAX_NOTICE_ID_LENGTH = 192;
@@ -19,13 +19,7 @@ export interface LocalBuildNoticeInput {
   readonly text?: string;
 }
 
-export interface LocalBuildNotice {
-  readonly id: string;
-  readonly name?: string;
-  readonly version?: string;
-  readonly license?: string;
-  readonly url?: string;
-  readonly text?: string;
+export interface LocalBuildNotice extends LocalBuildNoticeInput {
   readonly digest: string;
 }
 
@@ -49,63 +43,42 @@ function readText(value: unknown, path: string, limit: number, diagnostics: Diag
 }
 
 function readNotice(value: unknown, index: number, diagnostics: Diagnostic[]): LocalBuildNotice | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (!isRecord(value)) {
     diagnostics.push(buildDiagnostic('local.build.notice-invalid', `notices[${index}] must be an object.`));
     return null;
   }
-  const record = value as Record<string, unknown>;
-  const id = record.id;
-  if (typeof id !== 'string' || id.length === 0 || id.length > MAX_NOTICE_ID_LENGTH || !NOTICE_ID.test(id)) {
-    diagnostics.push(buildDiagnostic(
-      'local.build.notice-invalid',
-      `notices[${index}].id must be a bounded package-like identifier.`,
-    ));
+  const { id } = value;
+  if (typeof id !== 'string' || !id || id.length > MAX_NOTICE_ID_LENGTH || !NOTICE_ID.test(id)) {
+    diagnostics.push(buildDiagnostic('local.build.notice-invalid', `notices[${index}].id must be a bounded package-like identifier.`));
     return null;
   }
-  const name = readText(record.name, `notices[${index}].name`, MAX_NOTICE_FIELD_LENGTH, diagnostics);
-  const version = readText(record.version, `notices[${index}].version`, MAX_NOTICE_FIELD_LENGTH, diagnostics);
-  const license = readText(record.license, `notices[${index}].license`, MAX_NOTICE_FIELD_LENGTH, diagnostics);
-  const text = readText(record.text, `notices[${index}].text`, MAX_NOTICE_TEXT_LENGTH, diagnostics);
-  let url: string | undefined;
-  if (record.url !== undefined) {
-    url = readText(record.url, `notices[${index}].url`, MAX_NOTICE_FIELD_LENGTH, diagnostics);
-    if (url !== undefined && !NOTICE_URL.test(url)) {
-      diagnostics.push(buildDiagnostic(
-        'local.build.notice-invalid',
-        `notices[${index}].url must be an http(s) URL.`,
-      ));
-      url = undefined;
-    }
+  const prefix = `notices[${index}]`;
+  const name = readText(value.name, `${prefix}.name`, MAX_NOTICE_FIELD_LENGTH, diagnostics);
+  const version = readText(value.version, `${prefix}.version`, MAX_NOTICE_FIELD_LENGTH, diagnostics);
+  const license = readText(value.license, `${prefix}.license`, MAX_NOTICE_FIELD_LENGTH, diagnostics);
+  const text = readText(value.text, `${prefix}.text`, MAX_NOTICE_TEXT_LENGTH, diagnostics);
+  let url = readText(value.url, `${prefix}.url`, MAX_NOTICE_FIELD_LENGTH, diagnostics);
+  if (url !== undefined && !NOTICE_URL.test(url)) {
+    diagnostics.push(buildDiagnostic('local.build.notice-invalid', `${prefix}.url must be an http(s) URL.`));
+    url = undefined;
   }
-  const identity = JSON.stringify({ name, version, license, url, text });
-  return Object.freeze({
-    id,
-    ...(name === undefined ? {} : { name }),
-    ...(version === undefined ? {} : { version }),
-    ...(license === undefined ? {} : { license }),
-    ...(url === undefined ? {} : { url }),
-    ...(text === undefined ? {} : { text }),
-    digest: sha256(identity),
-  }) as LocalBuildNotice;
+  const fields = { name, version, license, url, text };
+  const defined = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined));
+  return Object.freeze({ id, ...defined, digest: sha256(JSON.stringify(fields)) }) as LocalBuildNotice;
 }
 
 function formatNotice(notice: LocalBuildNotice): string {
-  const identity = [notice.name, notice.version].filter((part): part is string => typeof part === 'string' && part.length > 0).join(' ');
-  const lines = [identity.length > 0 ? `${notice.id} (${identity})` : notice.id];
-  if (notice.license) lines.push(`License: ${notice.license}`);
-  if (notice.url) lines.push(notice.url);
-  if (notice.text) lines.push(notice.text);
-  return lines.join('\n');
+  const identity = [notice.name, notice.version].filter((part): part is string => Boolean(part)).join(' ');
+  return [
+    identity ? `${notice.id} (${identity})` : notice.id,
+    notice.license ? `License: ${notice.license}` : '',
+    notice.url ?? '',
+    notice.text ?? '',
+  ].filter(Boolean).join('\n');
 }
 
-/**
- * Merge explicit notice sources deterministically. Duplicate identities
- * deduplicate; the same id with different contents is a conflict.
- */
-export function collectLocalBuildNotices(
-  sources: readonly unknown[],
-  diagnostics: Diagnostic[],
-): LocalBuildNotices {
+/** Merge explicit notice sources deterministically; conflicting ids diagnose. */
+export function collectLocalBuildNotices(sources: readonly unknown[], diagnostics: Diagnostic[]): LocalBuildNotices {
   const strings: string[] = [];
   const byId = new Map<string, LocalBuildNotice>();
   let index = 0;
@@ -124,27 +97,21 @@ export function collectLocalBuildNotices(
       continue;
     }
     for (const entry of source) {
-      const notice = readNotice(entry, index, diagnostics);
-      index += 1;
+      const notice = readNotice(entry, index++, diagnostics);
       if (!notice) continue;
       const previous = byId.get(notice.id);
       if (previous) {
         if (previous.digest !== notice.digest) {
-          diagnostics.push(buildDiagnostic(
-            'local.build.notice-conflict',
-            `Notice "${notice.id}" is declared with conflicting contents.`,
-          ));
+          diagnostics.push(buildDiagnostic('local.build.notice-conflict', `Notice "${notice.id}" is declared with conflicting contents.`));
         }
         continue;
       }
       byId.set(notice.id, notice);
     }
   }
-  const entries = [...byId.values()].sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
-  const blocks = [...strings, ...entries.map(formatNotice)];
-  const text = blocks.join('\n\n');
-  const bytes = utf8ByteLength(text);
-  if (bytes > MAX_NOTICES_TOTAL_BYTES) {
+  const entries = [...byId.values()].sort((left, right) => compareCodeUnits(left.id, right.id));
+  const text = [...strings, ...entries.map(formatNotice)].join('\n\n');
+  if (utf8ByteLength(text) > MAX_NOTICES_TOTAL_BYTES) {
     diagnostics.push(buildDiagnostic('local.build.notice-budget', 'Collected notices exceed the 1 MiB budget.'));
   }
   return Object.freeze({ text, digest: sha256(text), entries: Object.freeze(entries) });

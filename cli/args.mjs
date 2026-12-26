@@ -1,27 +1,30 @@
 import { usageError } from './errors.mjs';
 
-/** A local asset root may be a Windows drive path; it must never be a URL. */
-function isUrlLike(value) {
+/** @param {unknown} value */
+export const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A local path may be a Windows drive path; it must never be a URL. */
+export function isUrlLike(value) {
   const match = /^([a-z][a-z0-9+.-]*):/i.exec(value);
-  if (!match) return false;
-  // C:\docs and C:/docs are local drive paths, not URL schemes.
-  if (match[1].length === 1 && /^[a-z]:[\\/]/i.test(value)) return false;
-  return true;
+  return Boolean(match) && !(match[1].length === 1 && /^[a-z]:[\\/]/i.test(value));
 }
 
 /**
+ * Shared option parser for CLI commands. Supports `--`, `-`, `--opt=value`,
+ * boolean flags, and required values.
  * @param {string[]} argv
  * @param {Map<string, {key: string, boolean?: boolean}>} spec
+ * @param {string} [helpHint]
  * @returns {{positionals: string[], options: Record<string, string | boolean>}}
  */
-function parseOptions(argv, spec) {
+export function parseOptions(argv, spec, helpHint = 'Run "reactive-md build --help" or "reactive-md lint --help" for usage.') {
   const positionals = [];
   const options = {};
   let literal = false;
 
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
-    if (literal) {
+    if (literal || token === '-' || !token.startsWith('-')) {
       positionals.push(token);
       continue;
     }
@@ -29,43 +32,26 @@ function parseOptions(argv, spec) {
       literal = true;
       continue;
     }
-    if (token === '-' || !token.startsWith('-')) {
-      positionals.push(token);
-      continue;
-    }
-
-    let name = token;
-    let inlineValue;
-    if (token.startsWith('--')) {
-      const equals = token.indexOf('=');
-      if (equals > 2) {
-        name = token.slice(0, equals);
-        inlineValue = token.slice(equals + 1);
-      }
-    }
+    const equals = token.startsWith('--') ? token.indexOf('=') : -1;
+    const name = equals > 2 ? token.slice(0, equals) : token;
+    const inlineValue = equals > 2 ? token.slice(equals + 1) : undefined;
     const entry = spec.get(name);
-    if (!entry) {
-      throw usageError(`Unknown option "${name}". Run "reactive-md build --help" or "reactive-md lint --help" for usage.`);
-    }
+    if (!entry) throw usageError(`Unknown option "${name}". ${helpHint}`);
     if (entry.boolean) {
       if (inlineValue !== undefined) throw usageError(`Option "${name}" does not take a value.`);
       options[entry.key] = true;
       continue;
     }
-    let value = inlineValue;
-    if (value === undefined) {
-      if (index + 1 >= argv.length) throw usageError(`Option "${name}" requires a value.`);
-      value = argv[index + 1];
-      index += 1;
+    if (inlineValue === undefined && index + 1 >= argv.length) {
+      throw usageError(`Option "${name}" requires a value.`);
     }
-    options[entry.key] = value;
+    options[entry.key] = inlineValue === undefined ? argv[++index] : inlineValue;
   }
-
   return { positionals, options };
 }
 
-/** @param {unknown} value */
-function requireText(value, option) {
+/** @param {unknown} value @param {string} option */
+export function requireText(value, option) {
   if (typeof value !== 'string' || value.trim() === '') {
     throw usageError(`Option "${option}" requires a non-empty value.`);
   }
@@ -73,7 +59,7 @@ function requireText(value, option) {
 }
 
 /** @param {unknown} value @param {string} option @param {readonly string[]} choices */
-function choice(value, option, choices) {
+export function choice(value, option, choices) {
   const normalized = String(value).toLowerCase();
   if (!choices.includes(normalized)) {
     throw usageError(`Invalid value for "${option}": "${value}". Expected ${choices.join(' or ')}.`);
@@ -81,12 +67,55 @@ function choice(value, option, choices) {
   return normalized;
 }
 
+/** @param {unknown} value */
+export function parseLocale(value) {
+  if (value === undefined) return 'en';
+  const normalized = String(value).trim().toLowerCase();
+  if (normalized !== 'en' && normalized !== 'zh') {
+    throw usageError(`Invalid value for "--locale": "${value}". Expected en or zh.`);
+  }
+  return normalized;
+}
+
+/** Extract --locale before validation so usage errors use the requested language. */
+export function extractLocale(args) {
+  let locale = 'en';
+  let invalid;
+  const rest = [];
+  let pathsOnly = false;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (!pathsOnly && arg === '--') {
+      pathsOnly = true;
+      rest.push(arg);
+      continue;
+    }
+    if (!pathsOnly && (arg === '--locale' || arg.startsWith('--locale='))) {
+      const value = arg === '--locale' ? args[++i] : arg.slice('--locale='.length);
+      if (value !== 'en' && value !== 'zh') {
+        invalid = value ?? '';
+        break;
+      }
+      locale = value;
+      continue;
+    }
+    rest.push(arg);
+  }
+  return { locale, invalid, args: rest };
+}
+
+export async function readStdin() {
+  process.stdin.setEncoding('utf8');
+  let source = '';
+  for await (const chunk of process.stdin) source += chunk;
+  return source;
+}
+
 /** Playwright paper names are case-sensitive, so accept any case and spell them canonically. */
 const PDF_PAPER_SIZES = Object.freeze([
   'Letter', 'Legal', 'Tabloid', 'Ledger', 'A0', 'A1', 'A2', 'A3', 'A4', 'A5', 'A6',
 ]);
 
-/** @param {unknown} value */
 function paperSize(value) {
   if (typeof value !== 'string' || value.trim() === '') {
     throw usageError('Option "--pdf-paper" requires a paper size such as "A4" or "Letter".');
@@ -100,10 +129,8 @@ function paperSize(value) {
 }
 
 const BUILD_SPEC = new Map([
-  ['-o', { key: 'output' }],
-  ['--output', { key: 'output' }],
-  ['--mode', { key: 'mode' }],
-  ['--format', { key: 'format' }],
+  ['-o', { key: 'output' }], ['--output', { key: 'output' }],
+  ['--mode', { key: 'mode' }], ['--format', { key: 'format' }],
   ['--project-root', { key: 'projectRoot' }],
   ['--pdf-paper', { key: 'pdfPaper' }],
   ['--pdf-landscape', { key: 'pdfLandscape', boolean: true }],
@@ -114,38 +141,24 @@ const BUILD_SPEC = new Map([
   ['--component-state-file', { key: 'componentStateFile' }],
   ['--document-id', { key: 'documentId' }],
   ['--random-seed', { key: 'randomSeed' }],
-  ['--assets', { key: 'assets' }],
-  ['--asset-root', { key: 'assetRoot' }],
-  ['--locale', { key: 'locale' }],
-  ['--color-scheme', { key: 'colorScheme' }],
-  ['--title', { key: 'title' }],
-  ['--strict', { key: 'strict', boolean: true }],
-  ['-h', { key: 'help', boolean: true }],
-  ['--help', { key: 'help', boolean: true }],
+  ['--assets', { key: 'assets' }], ['--asset-root', { key: 'assetRoot' }],
+  ['--locale', { key: 'locale' }], ['--color-scheme', { key: 'colorScheme' }],
+  ['--title', { key: 'title' }], ['--strict', { key: 'strict', boolean: true }],
+  ['-h', { key: 'help', boolean: true }], ['--help', { key: 'help', boolean: true }],
 ]);
 
 const LINT_SPEC = new Map([
   ['--json', { key: 'json', boolean: true }],
   ['--strict', { key: 'strict', boolean: true }],
-  ['-h', { key: 'help', boolean: true }],
-  ['--help', { key: 'help', boolean: true }],
+  ['-h', { key: 'help', boolean: true }], ['--help', { key: 'help', boolean: true }],
 ]);
 
-/**
- * @param {string[]} argv
- * @returns {{
- *   help: boolean, input?: string, output?: string, mode?: 'interactive'|'static',
- *   format?: 'html'|'pdf', projectRoot?: string, pdf?: import('../dist-library/types/pdf.js').LocalPdfOptions,
- *   stateFile?: string, componentStateFile?: string, documentId?: string, expressionFile?: string,
- *   randomSeed?: number, assets?: 'inline'|'omit', assetRoot?: string,
- *   locale?: 'en'|'zh', colorScheme?: 'auto'|'light'|'dark', title?: string,
- *   strict?: boolean
- * }}
- */
+const optionalText = (value, option) => (value === undefined ? undefined : requireText(value, option));
+
+/** @param {string[]} argv */
 export function parseBuildArgs(argv) {
   const { positionals, options } = parseOptions(argv, BUILD_SPEC);
   if (options.help) return { help: true };
-
   if (positionals.length === 0) {
     throw usageError('Missing input document. Usage: reactive-md build <doc.reactive.md> -o <doc.html>.');
   }
@@ -162,13 +175,14 @@ export function parseBuildArgs(argv) {
     ? (format === 'pdf' ? 'static' : 'interactive')
     : choice(options.mode, '--mode', ['interactive', 'static']);
   if (format === 'pdf' && mode !== 'static') throw usageError('PDF output requires static mode.');
-  const pdfKeys = ['pdfPaper', 'pdfLandscape', 'pdfMargin', 'pdfBackground'];
-  if (format !== 'pdf' && pdfKeys.some((key) => options[key] !== undefined)) {
+  if (format !== 'pdf' && ['pdfPaper', 'pdfLandscape', 'pdfMargin', 'pdfBackground'].some((key) => options[key] !== undefined)) {
     throw usageError('PDF layout options require "--format pdf".');
   }
-  const projectRoot = options.projectRoot === undefined ? undefined : requireText(options.projectRoot, '--project-root');
-  if (projectRoot !== undefined && isUrlLike(projectRoot)) throw usageError('Option "--project-root" must be a local directory path.');
-  const pdfMargin = options.pdfMargin === undefined ? undefined : requireText(options.pdfMargin, '--pdf-margin');
+  const projectRoot = optionalText(options.projectRoot, '--project-root');
+  if (projectRoot !== undefined && isUrlLike(projectRoot)) {
+    throw usageError('Option "--project-root" must be a local directory path.');
+  }
+  const pdfMargin = optionalText(options.pdfMargin, '--pdf-margin');
   if (pdfMargin !== undefined && !/^(?:\d+(?:\.\d+)?)(?:px|in|cm|mm)?$/i.test(pdfMargin)) {
     throw usageError('Option "--pdf-margin" requires a non-negative length such as "12mm".');
   }
@@ -180,73 +194,43 @@ export function parseBuildArgs(argv) {
       ? true
       : choice(options.pdfBackground, '--pdf-background', ['on', 'off']) === 'on',
   } : undefined;
-  const assets = options.assets === undefined ? 'inline' : choice(options.assets, '--assets', ['inline', 'omit']);
-  const locale = options.locale === undefined ? 'en' : choice(options.locale, '--locale', ['en', 'zh']);
-  const colorScheme = options.colorScheme === undefined
-    ? 'auto'
-    : choice(options.colorScheme, '--color-scheme', ['auto', 'light', 'dark']);
 
-  let stateFile;
-  if (options.stateFile !== undefined) stateFile = requireText(options.stateFile, '--state-file');
-  let componentStateFile;
-  if (options.componentStateFile !== undefined) {
-    componentStateFile = requireText(options.componentStateFile, '--component-state-file');
-    if (mode !== 'interactive') {
-      throw usageError('Option "--component-state-file" requires "--mode interactive"; static output has no runtime.');
-    }
+  const stateFile = optionalText(options.stateFile, '--state-file');
+  const componentStateFile = optionalText(options.componentStateFile, '--component-state-file');
+  if (componentStateFile !== undefined && mode !== 'interactive') {
+    throw usageError('Option "--component-state-file" requires "--mode interactive"; static output has no runtime.');
   }
-  let documentId;
-  if (options.documentId !== undefined) {
-    documentId = requireText(options.documentId, '--document-id');
-    if (!/^[^\u0000-\u001f\u007f]{1,256}$/.test(documentId)) {
-      throw usageError('Option "--document-id" must be 1-256 characters without control characters.');
-    }
+  const documentId = optionalText(options.documentId, '--document-id');
+  if (documentId !== undefined && !/^[^\u0000-\u001f\u007f]{1,256}$/.test(documentId)) {
+    throw usageError('Option "--document-id" must be 1-256 characters without control characters.');
   }
   let randomSeed;
   if (options.randomSeed !== undefined) {
     const text = requireText(options.randomSeed, '--random-seed');
-    if (!/^\d{1,10}$/.test(text)) {
-      throw usageError('Option "--random-seed" must be a 32-bit unsigned integer.');
-    }
-    randomSeed = Number(text);
+    randomSeed = /^\d{1,10}$/.test(text) ? Number(text) : NaN;
     if (!Number.isSafeInteger(randomSeed) || randomSeed > 0xffffffff) {
       throw usageError('Option "--random-seed" must be a 32-bit unsigned integer.');
     }
   }
-  let assetRoot;
-  if (options.assetRoot !== undefined) {
-    assetRoot = requireText(options.assetRoot, '--asset-root');
-    if (isUrlLike(assetRoot)) {
-      throw usageError('Option "--asset-root" must be a local directory path; URLs are not supported.');
-    }
+  const assetRoot = optionalText(options.assetRoot, '--asset-root');
+  if (assetRoot !== undefined && isUrlLike(assetRoot)) {
+    throw usageError('Option "--asset-root" must be a local directory path; URLs are not supported.');
   }
 
   return {
-    help: false,
-    input,
-    output,
-    mode,
-    format,
-    projectRoot,
-    pdf,
+    help: false, input, output, mode, format, projectRoot, pdf,
     ...(options.expressionFile === undefined ? {} : { expressionFile: requireText(options.expressionFile, '--document-expressions') }),
-    stateFile,
-    componentStateFile,
-    documentId,
-    randomSeed,
-    assets,
+    stateFile, componentStateFile, documentId, randomSeed,
+    assets: options.assets === undefined ? 'inline' : choice(options.assets, '--assets', ['inline', 'omit']),
     assetRoot,
-    locale,
-    colorScheme,
+    locale: options.locale === undefined ? 'en' : choice(options.locale, '--locale', ['en', 'zh']),
+    colorScheme: options.colorScheme === undefined ? 'auto' : choice(options.colorScheme, '--color-scheme', ['auto', 'light', 'dark']),
     title: typeof options.title === 'string' ? options.title : undefined,
     strict: options.strict === true,
   };
 }
 
-/**
- * @param {string[]} argv
- * @returns {{help: boolean, inputs?: string[], json?: boolean, strict?: boolean}}
- */
+/** @param {string[]} argv */
 export function parseLintArgs(argv) {
   const { positionals, options } = parseOptions(argv, LINT_SPEC);
   if (options.help) return { help: true };
@@ -256,10 +240,5 @@ export function parseLintArgs(argv) {
   if (positionals.some((input) => input.trim() === '')) {
     throw usageError('Lint input paths must not be empty.');
   }
-  return {
-    help: false,
-    inputs: positionals,
-    json: options.json === true,
-    strict: options.strict === true,
-  };
+  return { help: false, inputs: positionals, json: options.json === true, strict: options.strict === true };
 }

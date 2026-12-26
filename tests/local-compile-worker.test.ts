@@ -36,6 +36,8 @@ import {
 import { analyzeLocalSource } from '../src/local/source/authoring';
 import * as parser from '../src/local/parsing/parser';
 
+const noWorker = (message = 'no workers here') => (): LocalCompileWorker => { throw new Error(message); };
+
 function setup(options: { delay?: number; createWorker?: () => LocalCompileWorker; shareResults?: boolean } = {}) {
   const worker = new FakeWorker();
   const results: LocalCompileOutcome[] = [];
@@ -216,7 +218,7 @@ describe('LocalCompileScheduler', () => {
   it('compiles and edits reactive documents when Worker is unavailable', () => {
     const results: LocalCompileOutcome[] = [];
     const scheduler = new LocalCompileScheduler({
-      createWorker() { throw new Error('Workers are not supported'); },
+      createWorker: noWorker('Workers are not supported'),
       onResult: (result) => results.push(result),
     });
     const sources = [
@@ -412,9 +414,7 @@ describe('LocalCompileScheduler', () => {
     const modes: { mode: LocalCompileMode; detail?: string }[] = [];
     const fallbackCompile = vi.fn((source: string): LocalCompileResult => okResult(source));
     const scheduler = new LocalCompileScheduler({
-      createWorker: () => {
-        throw new Error('no workers here');
-      },
+      createWorker: noWorker(),
       fallbackCompile,
       onResult: (outcome) => results.push(outcome),
       onModeChange: (mode, detail) => modes.push({ mode, detail }),
@@ -434,9 +434,7 @@ describe('LocalCompileScheduler', () => {
   it('defaults fallbackCompile to compileLocal', () => {
     const results: LocalCompileOutcome[] = [];
     const scheduler = new LocalCompileScheduler({
-      createWorker: () => {
-        throw new Error('unavailable');
-      },
+      createWorker: noWorker('unavailable'),
       onResult: (outcome) => results.push(outcome),
     });
 
@@ -508,12 +506,8 @@ describe('LocalCompileScheduler', () => {
   it('reports a fallback compile exception as a diagnostic', () => {
     const results: LocalCompileOutcome[] = [];
     const failing = new LocalCompileScheduler({
-      createWorker: () => {
-        throw new Error('unavailable');
-      },
-      fallbackCompile: () => {
-        throw new Error('fallback boom');
-      },
+      createWorker: noWorker('unavailable'),
+      fallbackCompile: () => { throw new Error('fallback boom'); },
       onResult: (outcome) => results.push(outcome),
     });
     failing.schedule('throwing source');
@@ -582,9 +576,7 @@ describe('LocalCompileScheduler fallback generations', () => {
     const traces: LocalTraceEvent[] = [];
     let rescheduled = false;
     scheduler = new LocalCompileScheduler({
-      createWorker: () => {
-        throw new Error('no workers here');
-      },
+      createWorker: noWorker(),
       fallbackCompile: source => okResult(source),
       observer: {
         onTrace(event) {
@@ -609,9 +601,7 @@ describe('LocalCompileScheduler fallback generations', () => {
     const results: LocalCompileOutcome[] = [];
     let rescheduled = false;
     scheduler = new LocalCompileScheduler({
-      createWorker: () => {
-        throw new Error('no workers here');
-      },
+      createWorker: noWorker(),
       fallbackCompile: source => okResult(source),
       observer: {
         onTrace(event) {
@@ -635,9 +625,7 @@ describe('LocalCompileScheduler fallback generations', () => {
     const delivered: string[] = [];
     let rescheduled = false;
     scheduler = new LocalCompileScheduler({
-      createWorker: () => {
-        throw new Error('no workers here');
-      },
+      createWorker: noWorker(),
       fallbackCompile: source => diagnosticResult(source, source === 'old-source'
         ? ['old.first', 'old.second']
         : ['new.first']),
@@ -661,17 +649,11 @@ describe('LocalCompileScheduler fallback generations', () => {
   it('isolates observer exceptions while delivering a fallback outcome', () => {
     const results: LocalCompileOutcome[] = [];
     const scheduler = new LocalCompileScheduler({
-      createWorker: () => {
-        throw new Error('no workers here');
-      },
+      createWorker: noWorker(),
       fallbackCompile: source => diagnosticResult(source, ['local.test.warning']),
       observer: {
-        onTrace() {
-          throw new Error('trace observer failure');
-        },
-        onDiagnostic() {
-          throw new Error('diagnostic observer failure');
-        },
+        onTrace() { throw new Error('trace observer failure'); },
+        onDiagnostic() { throw new Error('diagnostic observer failure'); },
       },
       onResult: outcome => results.push(outcome),
     });
@@ -686,9 +668,7 @@ describe('LocalCompileScheduler fallback generations', () => {
     const results: LocalCompileOutcome[] = [];
     const delivered: string[] = [];
     scheduler = new LocalCompileScheduler({
-      createWorker: () => {
-        throw new Error('no workers here');
-      },
+      createWorker: noWorker(),
       fallbackCompile: source => diagnosticResult(source, ['local.test.first', 'local.test.second']),
       observer: {
         onDiagnostic(diagnostic) {

@@ -2,7 +2,6 @@ import { markStaticBlock } from '../../../local/compilation/static-block-identit
 import type { LocalNode } from '../../../local/types';
 import { sequenceItems, type Sequence } from './sequence';
 
-/** Body rows use line-relative ranges and keep their line endings in their widths. */
 export interface GreenTableBody {
   readonly from: number;
   readonly columns: number;
@@ -11,7 +10,6 @@ export interface GreenTableBody {
   readonly lexicalRows: number;
 }
 
-/** Positions are relative to the containing checkpoint span. */
 export interface GreenNode extends Omit<Readonly<LocalNode>, 'id' | 'range' | 'children' | 'attrs' | 'align' | 'lang' | 'start'> {
   readonly from: number;
   readonly to: number;
@@ -19,17 +17,13 @@ export interface GreenNode extends Omit<Readonly<LocalNode>, 'id' | 'range' | 'c
   readonly tableBody?: GreenTableBody;
   readonly attrs?: Readonly<Record<string, string>>;
   readonly align?: Readonly<NonNullable<LocalNode['align']>>;
-  /** ReactiveMD nodes reserve their legacy IDs before their enclosing Markdown. */
   readonly lexical?: true;
-  /** A leaf produced directly from a single-line component tag. */
   readonly componentLeaf?: true;
-  /** Reserve the body paragraph ID before unwrapping it for an inline component. */
   readonly discardedParagraph?: boolean;
   readonly lang?: string | null;
   readonly start?: number | null;
 }
 
-/** One complete top-level block or trivia line. The width includes its line ending. */
 export interface GreenBlock {
   readonly width: number;
   readonly node?: GreenNode;
@@ -39,160 +33,12 @@ export interface GreenBlock {
   readonly hasAuthorOrDeclarations: boolean;
 }
 
-export function shiftNodes(nodes: readonly GreenNode[], delta: number): readonly GreenNode[] {
-  if (!delta) return nodes;
-  return nodes.map(node => ({
-    ...node,
-    from: node.from + delta,
-    to: node.to + delta,
-    ...(node.children ? { children: shiftNodes(node.children, delta) } : {}),
-    ...(node.tableBody ? { tableBody: { ...node.tableBody, from: node.tableBody.from + delta } } : {}),
-  }));
-}
-
-const staticMarkdown = new Set([
-  'heading', 'paragraph', 'text', 'emphasis', 'strong', 'delete',
-  'inlineCode', 'code', 'blockquote', 'break', 'thematicBreak', 'list', 'listItem', 'htmlIsland',
-]);
-
-export function syntaxFacts(node: GreenNode): Omit<GreenBlock, 'width' | 'node'> {
-  let syntaxNodes = 0;
-  let hasLexical = false;
-  let hasSemantics = false;
-  let hasAuthorOrDeclarations = false;
-  const pending = [node];
-  while (pending.length) {
-    const current = pending.pop()!;
-    syntaxNodes += current.discardedParagraph ? 2 : 1;
-    hasLexical ||= isLexical(current);
-    if (current.tableBody) {
-      syntaxNodes += current.tableBody.syntaxNodes;
-      hasLexical ||= current.tableBody.lexicalRows > 0;
-    }
-    hasSemantics ||= !staticMarkdown.has(current.type) || current.attrs !== undefined
-      || (current.type === 'code' && current.lang?.trim().toLowerCase() === 'reactive-md');
-    hasAuthorOrDeclarations ||= current.type === 'authorCss' || current.type === 'authorJavaScript' || current.type === 'extendedHtmlRaw'
-      || ((current.type === 'component' || current.type === 'hostComponent') && current.attrs !== undefined
-        && (Object.hasOwn(current.attrs, 'css') || Object.hasOwn(current.attrs, 'action-id')))
-      || (current.type === 'component' && (current.name === 'computed' || current.name === 'const'
-        || current.name === 'external' || current.name === 'dataset'));
-    for (const child of current.children ?? []) pending.push(child);
-  }
-  return { syntaxNodes, hasLexical, hasSemantics, hasAuthorOrDeclarations };
-}
-
-function isLexical(node: GreenNode): boolean {
-  return node.lexical === true || node.type === 'interpolation' || node.type === 'inlineMath' || node.type === 'math';
-}
-
-/**
- * Count nodes reserved during the lexical pass (including unnumbered
- * descendants inside lexical nodes and discarded inline paragraphs).
- */
-export function countLexicalNodes(node: GreenNode): number {
-  let total = 0;
-  function visit(current: GreenNode): number {
-    let sub = 0;
-    for (const child of current.children ?? []) sub += visit(child);
-    if (current.tableBody?.lexicalRows) {
-      for (const row of sequenceItems(current.tableBody.rows)) {
-        if (row.node && row.hasLexical) sub += visit(row.node);
-      }
-    }
-    if (isLexical(current)) {
-      total += sub + 1 + (current.discardedParagraph ? 1 : 0);
-      return 0;
-    }
-    return sub + 1;
-  }
-  visit(node);
-  return total;
-}
-
-/**
- * Locate the exact (maxSyntaxNodes + 1)-th node using the same two-phase
- * postorder allocation as `lowerSyntax` and `document-parser.ts`.
- */
-export function findSyntaxNodeOverflow(
-  blocks: Sequence<GreenBlock> | readonly GreenBlock[],
-  maxSyntaxNodes: number,
-  hasLexical: boolean,
-  firstId = 0,
-): { start: number; end: number } | undefined {
-  let serial = firstId;
-  const reserved = hasLexical ? new Set<GreenNode>() : undefined;
-  let found: { start: number; end: number } | undefined;
-
-  function claim(node: GreenNode, base: number): boolean {
-    if (reserved?.has(node)) return false;
-    for (const child of node.children ?? []) {
-      if (claim(child, base)) return true;
-    }
-    const body = node.tableBody;
-    if (body) {
-      let rowStart = base + body.from;
-      for (const row of sequenceItems(body.rows)) {
-        if (row.node && claim(row.node, rowStart)) return true;
-        rowStart += row.width;
-      }
-    }
-    if (node.discardedParagraph) {
-      if (serial >= maxSyntaxNodes) {
-        found = { start: base + node.from, end: base + node.to };
-        return true;
-      }
-      serial++;
-    }
-    if (serial >= maxSyntaxNodes) {
-      found = { start: base + node.from, end: base + node.to };
-      return true;
-    }
-    serial++;
-    return false;
-  }
-
-  function reserve(node: GreenNode, base: number): boolean {
-    for (const child of node.children ?? []) {
-      if (reserve(child, base)) return true;
-    }
-    const body = node.tableBody;
-    if (body?.lexicalRows) {
-      let rowStart = base + body.from;
-      for (const row of sequenceItems(body.rows)) {
-        if (row.node && row.hasLexical && reserve(row.node, rowStart)) return true;
-        rowStart += row.width;
-      }
-    }
-    if (isLexical(node)) {
-      if (claim(node, base)) return true;
-      reserved!.add(node);
-    }
-    return false;
-  }
-
-  const list = Array.isArray(blocks) ? blocks : null;
-  if (hasLexical) {
-    let start = 0;
-    for (const block of list ?? sequenceItems(blocks as Sequence<GreenBlock>)) {
-      if (block.node && block.hasLexical && reserve(block.node, start)) return found;
-      start += block.width;
-    }
-  }
-  let start = 0;
-  for (const block of list ?? sequenceItems(blocks as Sequence<GreenBlock>)) {
-    if (block.node && claim(block.node, start)) return found;
-    start += block.width;
-  }
-  return undefined;
-}
-
 export interface CheckpointNodeFacts {
   hasElse: boolean;
   hasLegacyFence: boolean;
   hasDisplayMath: boolean;
 }
 
-/** Project source coordinates and compatibility IDs only at the existing semantic boundary. */
 export interface LoweringFragment {
   readonly nodes: readonly LocalNode[];
   readonly regionNodes: number;
@@ -200,126 +46,185 @@ export interface LoweringFragment {
   readonly facts: Readonly<CheckpointNodeFacts>;
 }
 
-export function lowerSyntax(blocks: Sequence<GreenBlock> | FlatBlock[], hasLexical: boolean, window?: {
-  firstSpan: number; from: number; to: number; firstId: number;
-}, markStatic = false, output?: { ownedAttrs?: Record<string, string>[]; facts: CheckpointNodeFacts; regionNodes?: number; syntaxNodes?: number },
+export type FlatBlock = Pick<GreenBlock, 'node' | 'width'>;
+
+export function shiftNodes(nodes: readonly GreenNode[], delta: number): readonly GreenNode[] {
+  return !delta ? nodes : nodes.map(node => ({
+    ...node, from: node.from + delta, to: node.to + delta,
+    ...(node.children && { children: shiftNodes(node.children, delta) }),
+    ...(node.tableBody && { tableBody: { ...node.tableBody, from: node.tableBody.from + delta } }),
+  }));
+}
+
+const staticMarkdown = new Set([
+  'heading', 'paragraph', 'text', 'emphasis', 'strong', 'delete',
+  'inlineCode', 'code', 'blockquote', 'break', 'thematicBreak', 'list', 'listItem', 'htmlIsland',
+]);
+const DECL_COMPONENTS = new Set(['computed', 'const', 'external', 'dataset']);
+const isLexical = (node: GreenNode) => node.lexical === true || node.type === 'interpolation' || node.type === 'inlineMath' || node.type === 'math';
+const isReactiveMdFence = (node: GreenNode) => node.type === 'code' && (node.lang ?? '').trim().toLowerCase() === 'reactive-md';
+
+function visitTableRows(
+  body: GreenTableBody | undefined, base: number, lexicalOnly: boolean,
+  visit: (node: GreenNode, rowStart: number) => boolean | void,
+): boolean {
+  if (!body || (lexicalOnly && !body.lexicalRows)) return false;
+  let rowStart = base + body.from;
+  for (const row of sequenceItems(body.rows)) {
+    if (row.node && (!lexicalOnly || row.hasLexical) && visit(row.node, rowStart)) return true;
+    rowStart += row.width;
+  }
+  return false;
+}
+
+export function syntaxFacts(node: GreenNode): Omit<GreenBlock, 'width' | 'node'> {
+  let syntaxNodes = 0, hasLexical = false, hasSemantics = false, hasAuthorOrDeclarations = false;
+  for (const pending = [node]; pending.length;) {
+    const cur = pending.pop()!;
+    syntaxNodes += (cur.discardedParagraph ? 2 : 1) + (cur.tableBody?.syntaxNodes ?? 0);
+    hasLexical ||= isLexical(cur) || (cur.tableBody?.lexicalRows ?? 0) > 0;
+    hasSemantics ||= !staticMarkdown.has(cur.type) || cur.attrs !== undefined || isReactiveMdFence(cur);
+    hasAuthorOrDeclarations ||= cur.type === 'authorCss' || cur.type === 'authorJavaScript' || cur.type === 'extendedHtmlRaw'
+      || ((cur.type === 'component' || cur.type === 'hostComponent') && cur.attrs !== undefined
+        && (Object.hasOwn(cur.attrs, 'css') || Object.hasOwn(cur.attrs, 'action-id')))
+      || (cur.type === 'component' && DECL_COMPONENTS.has(cur.name ?? ''));
+    if (cur.children) for (const child of cur.children) pending.push(child);
+  }
+  return { syntaxNodes, hasLexical, hasSemantics, hasAuthorOrDeclarations };
+}
+
+/** Count nodes reserved during the lexical pass (including discarded inline paragraphs). */
+export function countLexicalNodes(node: GreenNode): number {
+  let total = 0;
+  const visit = (cur: GreenNode): number => {
+    let sub = 0;
+    for (const child of cur.children ?? []) sub += visit(child);
+    visitTableRows(cur.tableBody, 0, true, row => { sub += visit(row); });
+    if (isLexical(cur)) { total += sub + 1 + Number(!!cur.discardedParagraph); return 0; }
+    return sub + 1;
+  };
+  visit(node);
+  return total;
+}
+
+/** Locate the exact (maxSyntaxNodes + 1)-th node using the two-phase postorder allocation. */
+export function findSyntaxNodeOverflow(
+  blocks: Sequence<GreenBlock> | readonly GreenBlock[], maxSyntaxNodes: number, hasLexical: boolean, firstId = 0,
+): { start: number; end: number } | undefined {
+  let serial = firstId, found: { start: number; end: number } | undefined;
+  const reserved = hasLexical ? new Set<GreenNode>() : undefined;
+  const take = (node: GreenNode, base: number): boolean => {
+    if (serial >= maxSyntaxNodes) { found = { start: base + node.from, end: base + node.to }; return true; }
+    serial++;
+    return false;
+  };
+  const claim = (node: GreenNode, base: number): boolean => !reserved?.has(node)
+    && ((node.children?.some(c => claim(c, base)) ?? false) || visitTableRows(node.tableBody, base, false, claim)
+      || (!!node.discardedParagraph && take(node, base)) || take(node, base));
+  const reserve = (node: GreenNode, base: number): boolean =>
+    (node.children?.some(c => reserve(c, base)) ?? false) || visitTableRows(node.tableBody, base, true, reserve)
+    || (isLexical(node) && (claim(node, base) || (reserved!.add(node), false)));
+  const scan = (fn: (node: GreenNode, base: number) => boolean, lexicalOnly: boolean): boolean => {
+    let start = 0;
+    for (const block of Array.isArray(blocks) ? blocks : sequenceItems(blocks as Sequence<GreenBlock>)) {
+      if (block.node && (!lexicalOnly || block.hasLexical) && fn(block.node, start)) return true;
+      start += block.width;
+    }
+    return false;
+  };
+  if (hasLexical && scan(reserve, true)) return found;
+  scan(claim, false);
+  return found;
+}
+
+export function lowerSyntax(
+  blocks: Sequence<GreenBlock> | FlatBlock[], hasLexical: boolean,
+  window?: { firstSpan: number; from: number; to: number; firstId: number },
+  markStatic = false,
+  output?: { ownedAttrs?: Record<string, string>[]; facts: CheckpointNodeFacts; regionNodes?: number; syntaxNodes?: number },
   fragments?: ReadonlyMap<FlatBlock, LoweringFragment>,
 ): LocalNode[] {
   let serial = window?.firstId ?? 0;
   const reserved = hasLexical ? new Map<GreenNode, LocalNode>() : undefined;
-  // Shared parsing allocates HTML/token subtrees before converting root
-  // Markdown. Keep both allocation phases, including discarded IDs.
   const fragmentBases = fragments && new Map<FlatBlock, number>();
-  function lowerFragment(fragment: LoweringFragment, lexicalBase: number, base: number): LocalNode[] {
-    const markdownBase = serial - fragment.regionNodes;
-    serial += fragment.syntaxNodes - fragment.regionNodes;
-    function place(node: LocalNode): LocalNode {
-      const n = Number(node.id.slice(6));
-      return { ...node, id: 'local-' + (n + (n < fragment.regionNodes ? lexicalBase : markdownBase)),
-        range: { start: node.range.start + base, end: node.range.end + base },
-        ...(node.children && { children: node.children.map(place) }) };
-    }
-    return fragment.nodes.map(place);
-  }
   const nextId = () => 'local-' + serial++;
-  function copyAttrs(node: GreenNode): Record<string, string> {
+  const copyAttrs = (node: GreenNode): Record<string, string> => {
     const attrs = Object.assign(Object.create(null), node.attrs) as Record<string, string>;
     output?.ownedAttrs?.push(attrs);
     return attrs;
-  }
-  function materialize(node: GreenNode, base: number): LocalNode {
-    if (node.type === 'text') {
+  };
+  const lowerFragment = (fragment: LoweringFragment, lexicalBase: number, base: number): LocalNode[] => {
+    const markdownBase = serial - fragment.regionNodes;
+    serial += fragment.syntaxNodes - fragment.regionNodes;
+    const place = (node: LocalNode): LocalNode => {
+      const n = Number(node.id.slice(6));
       return {
-        type: 'text', id: nextId(), range: { start: base + node.from, end: base + node.to }, value: node.value,
+        ...node, id: 'local-' + (n + (n < fragment.regionNodes ? lexicalBase : markdownBase)),
+        range: { start: node.range.start + base, end: node.range.end + base },
+        ...(node.children && { children: node.children.map(place) }),
       };
+    };
+    return fragment.nodes.map(place);
+  };
+  const materialize = (node: GreenNode, base: number): LocalNode => {
+    // Plain text needs neither a reserved ID lookup nor document fact tracking.
+    if (node.type === 'text') {
+      return { type: 'text', id: nextId(), range: { start: base + node.from, end: base + node.to }, value: node.value };
     }
     const existing = reserved?.get(node);
     if (existing) return existing;
+    const range = { start: base + node.from, end: base + node.to };
     if (output) {
       if (node.type === 'component' && node.name === 'else') output.facts.hasElse = true;
-      else if (node.type === 'code' && (node.lang ?? '').trim().toLowerCase() === 'reactive-md') {
-        output.facts.hasLegacyFence = true;
-      } else if (node.type === 'math' || node.type === 'inlineMath') output.facts.hasDisplayMath = true;
+      else if (isReactiveMdFence(node)) output.facts.hasLegacyFence = true;
+      else if (node.type === 'math' || node.type === 'inlineMath') output.facts.hasDisplayMath = true;
     }
     if (node.componentLeaf) {
-      return {
-        type: node.type,
-        id: nextId(),
-        range: { start: base + node.from, end: base + node.to },
-        name: node.name!,
-        ...(node.hostForm ? { hostForm: node.hostForm } : {}),
-        attrs: copyAttrs(node),
-        children: [],
-      };
+      return { type: node.type, id: nextId(), range, name: node.name!, ...(node.hostForm && { hostForm: node.hostForm }), attrs: copyAttrs(node), children: [] };
     }
-    // Common parser nodes have fixed shapes; avoid copying Green-only fields
-    // and building temporary rest objects for every row cell and prose node.
     switch (node.type) {
       case 'paragraph': case 'heading': case 'strong': case 'emphasis':
       case 'delete': case 'blockquote': case 'linkReference':
       case 'tableCell': case 'tableRow': {
         const children = node.children!.map(child => materialize(child, base));
         const id = nextId();
-        const range = { start: base + node.from, end: base + node.to };
-        return node.type === 'heading'
-          ? { type: node.type, id, range, depth: node.depth, children }
-          : { type: node.type, id, range, children };
+        return node.type === 'heading' ? { type: node.type, id, range, depth: node.depth, children } : { type: node.type, id, range, children };
       }
       case 'interpolation': case 'math': case 'inlineMath': case 'inlineCode':
-        return { type: node.type, id: nextId(), range: { start: base + node.from, end: base + node.to }, value: node.value };
+        return { type: node.type, id: nextId(), range, value: node.value };
     }
-    const { type, from, to, lexical: _lexical, componentLeaf: _componentLeaf, discardedParagraph, attrs, align, children, tableBody, ...fields } = node;
+    const { type, from: _f, to: _t, lexical: _l, componentLeaf: _c, discardedParagraph, attrs, align, children, tableBody, ...fields } = node;
     let lowered = children?.map(child => materialize(child, base));
     if (tableBody) {
       lowered ??= [];
-      let rowStart = base + tableBody.from;
-      for (const row of sequenceItems(tableBody.rows)) {
-        if (row.node) lowered.push(materialize(row.node, rowStart));
-        rowStart += row.width;
-      }
+      visitTableRows(tableBody, base, false, (row, rowStart) => { lowered!.push(materialize(row, rowStart)); });
     }
     if (discardedParagraph) serial++;
     return {
-      type,
-      id: nextId(),
-      range: { start: base + from, end: base + to },
-      ...fields,
-      ...(attrs ? { attrs: copyAttrs(node) } : {}),
-      ...(align ? { align: [...align] } : {}),
-      ...(lowered ? { children: lowered } : {}),
+      type, id: nextId(), range, ...fields,
+      ...(attrs && { attrs: copyAttrs(node) }),
+      ...(align && { align: [...align] }),
+      ...(lowered && { children: lowered }),
     } as LocalNode;
-  }
-
-  function reserve(node: GreenNode, base: number): void {
+  };
+  const reserve = (node: GreenNode, base: number): void => {
     for (const child of node.children ?? []) reserve(child, base);
-    const body = node.tableBody;
-    if (body?.lexicalRows) {
-      let rowStart = base + body.from;
-      for (const row of sequenceItems(body.rows)) {
-        if (row.node && row.hasLexical) reserve(row.node, rowStart);
-        rowStart += row.width;
-      }
-    }
+    visitTableRows(node.tableBody, base, true, (row, rowStart) => { reserve(row, rowStart); });
     if (isLexical(node)) reserved!.set(node, materialize(node, base));
-  }
-
+  };
   if ((hasLexical || fragments) && !Array.isArray(blocks)) {
     let start = 0;
     for (const block of sequenceItems(blocks)) {
       const fragment = fragments?.get(block);
-      if (fragment) {
-        fragmentBases!.set(block, serial);
-        serial += fragment.regionNodes;
-      } else if (block.node && block.hasLexical) reserve(block.node, start);
+      if (fragment) { fragmentBases!.set(block, serial); serial += fragment.regionNodes; }
+      else if (block.node && block.hasLexical) reserve(block.node, start);
       start += block.width;
     }
   }
-
   if (output) output.regionNodes = serial;
   let start = window?.from ?? 0;
   const result: LocalNode[] = [];
-  const items = Array.isArray(blocks) ? blocks : sequenceItems(blocks, window?.firstSpan);
-  for (const block of items) {
+  for (const block of Array.isArray(blocks) ? blocks : sequenceItems(blocks, window?.firstSpan)) {
     if (window && start >= window.to) break;
     const fragment = fragments?.get(block);
     if (fragment) {
@@ -339,6 +244,3 @@ export function lowerSyntax(blocks: Sequence<GreenBlock> | FlatBlock[], hasLexic
   if (output) output.syntaxNodes = serial;
   return result;
 }
-
-/** One-shot, absolute-coordinate static roots need no checkpoint index. */
-export type FlatBlock = Pick<GreenBlock, 'node' | 'width'>;

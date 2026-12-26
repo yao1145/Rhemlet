@@ -1,10 +1,9 @@
 import type { StandaloneServices } from './services';
 import { createLocalStateFile, parseLocalState, type LocalStateFile } from '../local/runtime/state-core';
-import type { Diagnostic, LocalCompileOptions, LocalDocument, LocalValue } from '../local/types';
+import { LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalCompileOptions, type LocalDocument, type LocalValue } from '../local/types';
 import { resolveStateBaseline } from '../local/runtime/state-baseline';
-import { ReactiveMDMountError, standaloneDiagnostic } from './diagnostics';
-import { LOCAL_SYNTAX_VERSION } from '../local/types';
 import { compileLegacyHtmlLocal } from '../compiler/core/semantics/compiler-core';
+import { ReactiveMDMountError, standaloneDiagnostic } from './diagnostics';
 
 export interface PreparedStandaloneDocument {
   document: LocalDocument;
@@ -15,18 +14,14 @@ export interface PreparedStandaloneDocument {
   diagnostics: Diagnostic[];
 }
 
+function mountError(detail: string, diagnostics: Diagnostic[]): never {
+  throw new ReactiveMDMountError(`Cannot mount a Reactive MD document: ${detail}`, diagnostics);
+}
+
 /**
- * Compile the source once and, when an exported state is supplied, rebase it
- * through `resolveLocalStateBaseline` so first render and Reset both start from
- * the shared values. Native HTML compile failures become literal source views;
- * invalid ReactiveMD source, host options or state still throw before mounting.
- *
- * `theme` is an optional host-only override (used by `<reactive-md-doc theme>`):
- * it replaces the document-level theme on a shallow, immutable clone so the
- * source, nodes, bindings, digest and validated state stay intact.
- *
- * `compileOptions` replays the capability flags and limits an export was
- * created with; omitting them keeps the default ReactiveMD route.
+ * Compile the source once and rebase any exported state through
+ * `resolveLocalStateBaseline`. Invalid ReactiveMD source, host options or state
+ * throw before mounting; native HTML compile failures become literal fallbacks.
  */
 export function prepareWithServices(
   services: StandaloneServices,
@@ -40,10 +35,7 @@ export function prepareWithServices(
   offlineIr?: string,
 ): PreparedStandaloneDocument {
   if (typeof source !== 'string') {
-    throw new ReactiveMDMountError(
-      'Cannot mount a Reactive MD document: source must be a string.',
-      [standaloneDiagnostic('standalone.source', 'source must be a string.')],
-    );
+    mountError('source must be a string.', [standaloneDiagnostic('standalone.source', 'source must be a string.')]);
   }
 
   const effectiveOptions = legacyPayload && compileOptions?.enableCss === undefined
@@ -56,20 +48,19 @@ export function prepareWithServices(
   const compiled = legacyHtml
     ? compileLegacyHtmlLocal(source, options, services.views.html!.document)
     : restored ?? services.compile(source, effectiveOptions);
+
   let document: LocalDocument;
   if (!compiled.ok) {
-    if (!legacyHtml) {
-      throw new ReactiveMDMountError(
-        'Cannot mount a Reactive MD document: the source contains syntax errors.',
-        compiled.diagnostics,
-      );
-    }
-    // A literal document carries no bindings or executable markup. Keep the
-    // failed compile's diagnostics while allowing standalone mounts to show it.
+    if (!legacyHtml) mountError('the source contains syntax errors.', compiled.diagnostics);
+    // Keep the failed compile's diagnostics while displaying literal source.
     document = {
-      syntax: 'local', syntaxVersion: LOCAL_SYNTAX_VERSION, source,
-      html: options.html, initialState: {}, bindings: {},
-      nodes: [{type: 'fallback', id: 'local-0', range: {start: 0, end: source.length}, value: source}],
+      syntax: 'local',
+      syntaxVersion: LOCAL_SYNTAX_VERSION,
+      source,
+      html: options.html,
+      initialState: {},
+      bindings: {},
+      nodes: [{ type: 'fallback', id: 'local-0', range: { start: 0, end: source.length }, value: source }],
     };
   } else {
     document = compiled.document;
@@ -79,28 +70,21 @@ export function prepareWithServices(
   let restoredValues: PreparedStandaloneDocument['restoredValues'];
   if (state !== undefined || macroState !== undefined) {
     const parsed = parseLocalState(state ?? createLocalStateFile(document, document.initialState));
-    if (!parsed.ok) {
-      throw new ReactiveMDMountError(
-        'Cannot mount a Reactive MD document: the state payload is invalid.',
-        parsed.diagnostics,
-      );
-    }
+    if (!parsed.ok) mountError('the state payload is invalid.', parsed.diagnostics);
     const baseline = resolveStateBaseline(services.createRuntime, document, parsed.file, macroState);
-    if (!baseline.ok) {
-      throw new ReactiveMDMountError(
-        'Cannot mount a Reactive MD document: the state does not match this source.',
-        baseline.diagnostics,
-      );
-    }
+    if (!baseline.ok) mountError('the state does not match this source.', baseline.diagnostics);
     document = baseline.baseline.document;
     if (macroState !== undefined) restoredValues = baseline.baseline.state;
   }
 
   if (typeof theme === 'string' && theme.trim().length > 0) {
-    // Shallow clone: all content stays shared and immutable; only the theme
-    // name changes for this host.
     document = { ...document, theme: theme.trim(), themeRange: undefined };
   }
 
-  return { document, ...(restored ? { precompiled: true } : {}), ...(restoredValues ? { restoredValues } : {}), diagnostics: compiled.diagnostics.slice() };
+  return {
+    document,
+    ...(restored ? { precompiled: true } : {}),
+    ...(restoredValues ? { restoredValues } : {}),
+    diagnostics: compiled.diagnostics.slice(),
+  };
 }

@@ -4,7 +4,7 @@ import type { LocalWorkerCompileSession } from '../../compiler/core/session/work
 import { compilerModule, type CompilerSelection } from './backend';
 import { createCompilerV3SessionWithModule, type CompilerV3Stats } from '../../compiler/dispatch/wasm-session';
 
-/** One stable backend per document. A fault replays the current revision in JS. */
+/** One stable backend per document; faults replay the current revision in JS. */
 export class LocalCompileSession implements LocalWorkerCompileSession {
   readonly supportsDocumentExpressionUpdates = true;
   private readonly selected: ReturnType<typeof createJsSession> | ReturnType<typeof createCompilerV3SessionWithModule>;
@@ -23,29 +23,18 @@ export class LocalCompileSession implements LocalWorkerCompileSession {
   compile(...args: Parameters<LocalWorkerCompileSession['compile']>): LocalCompileResult {
     return this.selected.compile(...args);
   }
-
   compileShared(...args: Parameters<NonNullable<LocalWorkerCompileSession['compileShared']>>): LocalCompileResult {
     return this.selected.compileShared(...args);
   }
-
   /** @deprecated Checkpoints are prepared during compilation. */
   get hasPendingPreparation(): boolean { return false; }
   /** @deprecated Checkpoints are prepared during compilation. */
   prepare(): boolean { return false; }
   /** @deprecated Checkpoints are prepared during compilation. */
-  async prepareAsync(_signal?: { readonly aborted: boolean }, _yieldTask?: () => Promise<void>): Promise<boolean> {
-    return false;
-  }
-
+  async prepareAsync(_signal?: { readonly aborted: boolean }, _yieldTask?: () => Promise<void>): Promise<boolean> { return false; }
   clear(): void { this.selected.clear(); }
   dispose(): void { this.selected.dispose(); }
 }
 
-/** Keep the historical session entry's return type and instanceof contract. */
-export function createCompilerV2CompileSession(): LocalCompileSession {
-  return new LocalCompileSession({ backend: 'v2' });
-}
-
-export function createLocalCompileSession(selection?: CompilerSelection): LocalCompileSession {
-  return new LocalCompileSession(selection);
-}
+export const createCompilerV2CompileSession = (): LocalCompileSession => new LocalCompileSession({ backend: 'v2' });
+export const createLocalCompileSession = (selection?: CompilerSelection): LocalCompileSession => new LocalCompileSession(selection);

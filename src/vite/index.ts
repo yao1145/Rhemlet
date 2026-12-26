@@ -5,49 +5,29 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build, type Plugin, type ResolvedConfig, type ViteDevServer } from 'vite';
 import { buildLocalStandaloneBundle, LocalBuildError } from '../build';
+import { isRecord, messageOf, normalizePath } from '../build/diagnostics';
 import type { LocalReactHost } from '../react/package';
 import { readLocalFontAliases, type LocalFontAliases } from '../contracts/font-aliases';
 import { discoverDirectories, type DirectoryDiscovery } from './discovery';
 import {
-  createDirectoryRegistration,
-  discoveredThemes,
-  discoveryMetadata,
-  mergeDiscoveredAssets,
-  type DirectoryRegistrationSource,
+  createDirectoryRegistration, discoveredThemes, discoveryMetadata,
+  mergeDiscoveredAssets, type DirectoryRegistrationSource,
 } from './registration';
 
 /** Directory mode: discover `theme/` and `plugin/` entries relative to the Vite root. */
 export interface ReactiveMdDirectoryOptions {
-  /** Theme root relative to the Vite root. Defaults to `theme`. */
   readonly themeDir?: string;
-  /** Package entry root relative to the Vite root. Defaults to `plugin`. */
   readonly pluginDir?: string;
-  /**
-   * Select the base preset. `true` (default) keeps the complete compatibility
-   * preset, `minimal` installs the core set, and `false` starts with no preset.
-   */
   readonly defaultPreset?: boolean | 'minimal';
-  /**
-   * Also expose `virtual:reactive-md-minimal-host` and
-   * `virtual:reactive-md-minimal-bundle` from the same discovery snapshot.
-   * They install the minimal base preset but keep every discovered package,
-   * preset identity, dependency and resource in the normal order.
-   */
   readonly includeMinimal?: boolean;
-  /** Source aliases for font families loaded by the host. */
   readonly fonts?: LocalFontAliases;
 }
 
 /** Manual mode: one local module exporting `host = createReactHost(...)`. */
 export interface ReactiveMdExtensionsOptions {
-  /** Local module exporting `host = createReactHost(...)`. Relative to Vite root. */
   readonly extensions: string;
 }
 
-/**
- * Passing `extensions` selects manual registration. Omitting every option, or
- * passing only `themeDir`/`pluginDir`, enables directory registration.
- */
 export type ReactiveMdViteOptions = ReactiveMdDirectoryOptions | ReactiveMdExtensionsOptions;
 
 const HOST = 'virtual:reactive-md/host';
@@ -58,13 +38,11 @@ const MINIMAL_HOST = 'virtual:reactive-md-minimal-host';
 const MINIMAL_BUNDLE = 'virtual:reactive-md-minimal-bundle';
 const MINIMAL_REGISTRATION = 'virtual:reactive-md/registration-minimal';
 const RESOLVED = (id: string): string => `\0${id}`;
-/** Virtual modules a dependency edit must rebuild before the page reloads. */
 const VIRTUAL_MODULES: readonly string[] = [
   HOST, PREPARED_HOST, BUNDLE, REGISTRATION, MINIMAL_HOST, MINIMAL_BUNDLE, MINIMAL_REGISTRATION,
 ];
 const PLUGIN_ENTRY = /^index\.(?:ts|tsx|js|jsx|mts|mjs)$/;
-const normalize = (file: string): string => file.replaceAll('\\', '/');
-const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error);
+const OPTION_KEYS = new Set(['extensions', 'themeDir', 'pluginDir', 'defaultPreset', 'includeMinimal', 'fonts']);
 
 type RegistrationMode =
   | { readonly kind: 'manual'; readonly entry: string }
@@ -77,7 +55,8 @@ type RegistrationMode =
     readonly fonts?: LocalFontAliases;
   };
 
-const OPTION_KEYS = new Set(['extensions', 'themeDir', 'pluginDir', 'defaultPreset', 'includeMinimal', 'fonts']);
+const shortHash = (input: string): string => createHash('sha256').update(input).digest('hex').slice(0, 16);
+const insidePath = (file: string, directory: string): boolean => file === directory || file.startsWith(`${directory}/`);
 
 function readLocalModule(value: unknown): string {
   if (typeof value !== 'string' || !value.trim() || /^[a-z]+:\/\//i.test(value)) {
@@ -91,7 +70,7 @@ function readRelativeDirectory(value: unknown, key: string): string {
     throw new TypeError(`reactiveMd ${key} must be a non-empty directory path.`);
   }
   const path = value.trim();
-  const normalized = normalize(path);
+  const normalized = normalizePath(path);
   if (/^[a-z]+:\/\//i.test(path) || isAbsolute(path) || normalized.startsWith('/')
     || /^[A-Za-z]:\//.test(normalized) || normalized.split('/').includes('..')) {
     throw new TypeError(`reactiveMd ${key} must be a relative directory inside the Vite root.`);
@@ -99,58 +78,41 @@ function readRelativeDirectory(value: unknown, key: string): string {
   return path;
 }
 
-/** Directory and manual options cannot be combined; nothing is guessed. */
 function readOptions(value: unknown): RegistrationMode {
   if (value === undefined) return { kind: 'directories' };
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError('reactiveMd options must be an object.');
-  }
-  const record = value as Record<string, unknown>;
-  for (const key of Object.keys(record)) {
+  if (!isRecord(value)) throw new TypeError('reactiveMd options must be an object.');
+  for (const key of Object.keys(value)) {
     if (!OPTION_KEYS.has(key)) throw new TypeError(`reactiveMd does not accept the "${key}" option.`);
   }
-  const hasExtensions = Object.hasOwn(record, 'extensions');
-  const hasThemeDir = Object.hasOwn(record, 'themeDir');
-  const hasPluginDir = Object.hasOwn(record, 'pluginDir');
-  const hasDefaultPreset = Object.hasOwn(record, 'defaultPreset');
-  const hasIncludeMinimal = Object.hasOwn(record, 'includeMinimal');
-  const hasFonts = Object.hasOwn(record, 'fonts');
-  if (hasExtensions && (hasThemeDir || hasPluginDir || hasDefaultPreset || hasIncludeMinimal || hasFonts)) {
-    throw new TypeError(
-      'reactiveMd options cannot mix "extensions" with "themeDir", "pluginDir", "defaultPreset", "includeMinimal" or "fonts".',
-    );
+  const has = (key: string) => Object.hasOwn(value, key);
+  if (has('extensions') && ['themeDir', 'pluginDir', 'defaultPreset', 'includeMinimal', 'fonts'].some(has)) {
+    throw new TypeError('reactiveMd options cannot mix "extensions" with "themeDir", "pluginDir", "defaultPreset", "includeMinimal" or "fonts".');
   }
-  if (hasDefaultPreset && typeof record.defaultPreset !== 'boolean' && record.defaultPreset !== 'minimal') {
+  if (has('defaultPreset') && typeof value.defaultPreset !== 'boolean' && value.defaultPreset !== 'minimal') {
     throw new TypeError('reactiveMd defaultPreset must be a boolean or "minimal".');
   }
-  if (hasIncludeMinimal && typeof record.includeMinimal !== 'boolean') {
+  if (has('includeMinimal') && typeof value.includeMinimal !== 'boolean') {
     throw new TypeError('reactiveMd includeMinimal must be a boolean.');
   }
-  if (hasExtensions) return { kind: 'manual', entry: readLocalModule(record.extensions) };
-  const fonts = readLocalFontAliases(record.fonts, 'reactiveMd fonts');
-  const directory: RegistrationMode = {
+  if (has('extensions')) return { kind: 'manual', entry: readLocalModule(value.extensions) };
+  const fonts = readLocalFontAliases(value.fonts, 'reactiveMd fonts');
+  return {
     kind: 'directories',
-    ...(hasThemeDir ? { themeDir: readRelativeDirectory(record.themeDir, 'themeDir') } : {}),
-    ...(hasPluginDir ? { pluginDir: readRelativeDirectory(record.pluginDir, 'pluginDir') } : {}),
-    ...(hasDefaultPreset ? { defaultPreset: record.defaultPreset as boolean | 'minimal' } : {}),
-    ...(hasIncludeMinimal ? { includeMinimal: record.includeMinimal as boolean } : {}),
+    ...(has('themeDir') ? { themeDir: readRelativeDirectory(value.themeDir, 'themeDir') } : {}),
+    ...(has('pluginDir') ? { pluginDir: readRelativeDirectory(value.pluginDir, 'pluginDir') } : {}),
+    ...(has('defaultPreset') ? { defaultPreset: value.defaultPreset as boolean | 'minimal' } : {}),
+    ...(has('includeMinimal') ? { includeMinimal: value.includeMinimal as boolean } : {}),
     ...(fonts ? { fonts } : {}),
   };
-  return directory;
 }
 
-/**
- * A project may map the historical React facade to its source file. Do not mix
- * a different installed SDK into that registry. Package-wide aliases and explicit
- * subpath overrides still resolve the narrow published entry as before.
- */
 function useAliasedReactHost(aliases: ResolvedConfig['resolve']['alias']): boolean {
   const facade = 'reactive-md/react', narrow = 'reactive-md/react/worker-render';
-  const matches = (find: string | RegExp, id: string) => typeof find === 'string'
-    ? id === find || id.startsWith(find + '/') : id.search(find) !== -1;
-  const old = aliases.find(alias => matches(alias.find, facade));
+  const matches = (find: string | RegExp, id: string) =>
+    typeof find === 'string' ? id === find || id.startsWith(`${find}/`) : id.search(find) !== -1;
+  const old = aliases.find((alias) => matches(alias.find, facade));
   if (!old || (typeof old.find === 'string' ? old.find !== facade : matches(old.find, narrow))) return false;
-  const next = aliases.find(alias => matches(alias.find, narrow));
+  const next = aliases.find((alias) => matches(alias.find, narrow));
   return !next || next === old || matches(next.find, facade);
 }
 
@@ -159,9 +121,11 @@ function packageEntries(): string[] {
   for (let depth = 0; depth < 5; depth += 1) {
     try {
       const metadata = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
-      if (metadata.name === 'reactive-md') return Object.entries(metadata.exports as Record<string, unknown>)
-        .filter(([, value]) => value && typeof value === 'object' && 'import' in value)
-        .map(([name]) => name === '.' ? 'reactive-md' : `reactive-md/${name.slice(2)}`);
+      if (metadata.name === 'reactive-md') {
+        return Object.entries(metadata.exports as Record<string, unknown>)
+          .filter(([, value]) => isRecord(value) && 'import' in value)
+          .map(([name]) => (name === '.' ? 'reactive-md' : `reactive-md/${name.slice(2)}`));
+      }
     } catch { /* Continue to the installed package root. */ }
     directory = dirname(directory);
   }
@@ -169,14 +133,12 @@ function packageEntries(): string[] {
 }
 
 interface HostBuildSource {
-  /** Manual registration module. */
   readonly entry?: string;
-  /** Directory registration module generated from the current snapshot. */
   readonly registration?: DirectoryRegistrationSource;
 }
 
 async function buildNodeHost(root: string, source: HostBuildSource, watch?: (file: string) => void) {
-  const registration = source.registration;
+  const { registration } = source;
   const nodeBuild = await build({
     root, configFile: false, logLevel: 'warn', publicDir: false,
     ssr: { noExternal: true }, oxc: { jsx: { development: false } },
@@ -190,14 +152,10 @@ async function buildNodeHost(root: string, source: HostBuildSource, watch?: (fil
       load(id) {
         if (registration && id === RESOLVED(REGISTRATION)) return registration.forExport();
         if (id !== '\0rmd-node-host') return null;
-        const entry = registration ? REGISTRATION : normalize(source.entry ?? '');
-        return `import {host} from ${JSON.stringify(entry)};
-export {host};
-export const {config,reactConfig,resources,notices}=host;
-export const root=${JSON.stringify(root)};
-export const allowlist=[root];`;
+        const entry = registration ? REGISTRATION : normalizePath(source.entry ?? '');
+        return `import {host} from ${JSON.stringify(entry)};\nexport {host};\nexport const {config,reactConfig,resources,notices}=host;\nexport const root=${JSON.stringify(root)};\nexport const allowlist=[root];`;
       },
-      moduleParsed(info) { if (!info.id.startsWith('\0')) watch?.(normalize(info.id.split('?')[0])); },
+      moduleParsed(info) { if (!info.id.startsWith('\0')) watch?.(normalizePath(info.id.split('?')[0])); },
     }],
     build: {
       write: false, ssr: true, minify: false,
@@ -209,23 +167,22 @@ export const allowlist=[root];`;
     },
   });
   if (Array.isArray(nodeBuild) || !('output' in nodeBuild)) throw new Error('Unexpected ReactiveMD host build output.');
-  const chunks = nodeBuild.output.filter(item => item.type === 'chunk');
+  const chunks = nodeBuild.output.filter((item) => item.type === 'chunk');
   if (chunks.length !== 1 || nodeBuild.output.length !== 1) throw new Error('The host must build to one ESM module with inline resources.');
   return chunks[0].code;
 }
 
 async function buildHost(config: ResolvedConfig, source: HostBuildSource, watch: (file: string) => void) {
   const code = await buildNodeHost(config.root, source, watch);
-  const digest = createHash('sha256').update(code).digest('hex');
   const directory = join(config.root, '.reactive-md');
   await mkdir(directory, { recursive: true });
-  const hostEntry = join(directory, `host-${digest}.mjs`);
+  const hostEntry = join(directory, `host-${createHash('sha256').update(code).digest('hex')}.mjs`);
   await writeFile(hostEntry, code);
   try {
     return await buildLocalStandaloneBundle({ entry: hostEntry });
   } catch (error) {
     if (error instanceof LocalBuildError && error.diagnostics.length > 0
-      && error.diagnostics.every(item => item.code === 'local.extension.export-capability')) {
+      && error.diagnostics.every((item) => item.code === 'local.extension.export-capability')) {
       return { error: error.message, diagnostics: error.diagnostics };
     }
     throw error;
@@ -249,144 +206,106 @@ export async function loadLocalDirectoryHost(
   try {
     await writeFile(entry, code);
     const { host } = await import(pathToFileURL(entry).href) as { host: LocalReactHost };
-    const bundle = interactive
-      ? mergeDiscoveredAssets(await buildLocalStandaloneBundle({ entry }), discovery.assets)
-      : undefined;
+    const bundle = interactive ? mergeDiscoveredAssets(await buildLocalStandaloneBundle({ entry }), discovery.assets) : undefined;
     return { host, bundle };
   } finally {
-    try {
-      await unlink(entry);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-    } finally {
-      await rmdir(directory);
-    }
+    try { await unlink(entry); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    finally { await rmdir(directory); }
   }
 }
 
 interface DirectoryState {
   readonly discovery: DirectoryDiscovery;
   readonly registration: DirectoryRegistrationSource;
-  /** Generated only with `includeMinimal`; same snapshot, minimal base preset. */
   readonly minimalRegistration?: DirectoryRegistrationSource;
   readonly themeRoot: string;
   readonly pluginRoot: string;
   readonly files: ReadonlySet<string>;
 }
 
-function insidePath(file: string, directory: string): boolean {
-  return file === directory || file.startsWith(`${directory}/`);
-}
+const HOST_REEXPORT = (target: string) =>
+  `export { host, config, reactConfig, resources, css, notices, discovery, extensions } from ${JSON.stringify(target)};`;
 
-/**
- * Optional Node-only adapter. Directory mode discovers `theme/` and `plugin/`
- * once per snapshot and generates one registration module; manual mode keeps
- * the explicit `extensions` entry. Registration and code execution stay
- * explicit on the consumer side.
- */
+/** Optional Node-only Vite adapter supporting directory and manual registration modes. */
 export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
   const mode = readOptions(options);
   let config: ResolvedConfig;
   let manualEntry: string | undefined;
-  let themeOption: string | undefined;
-  let pluginOption: string | undefined;
   let themeRoot = '';
   let pluginRoot = '';
   let state: DirectoryState | undefined;
   let knownFiles: ReadonlySet<string> = new Set();
   let generation = 0;
   let inflight: { readonly generation: number; readonly promise: Promise<DirectoryState> } | undefined;
-  let pending: Promise<Awaited<ReturnType<typeof buildHost>>> | undefined;
-  let minimalPending: Promise<Awaited<ReturnType<typeof buildHost>>> | undefined;
+  const pending: { full?: Promise<Awaited<ReturnType<typeof buildHost>>>; minimal?: Promise<Awaited<ReturnType<typeof buildHost>>> } = {};
   const watched = new Set<string>();
   const includeMinimal = mode.kind === 'directories' && mode.includeMinimal === true;
+  const themeOption = mode.kind === 'directories' ? mode.themeDir : undefined;
+  const pluginOption = mode.kind === 'directories' ? mode.pluginDir : undefined;
 
-  if (mode.kind === 'directories') {
-    themeOption = mode.themeDir;
-    pluginOption = mode.pluginDir;
-  }
-
-  function invalidateAll(): void {
+  const invalidateAll = () => {
     generation += 1;
     state = undefined;
     inflight = undefined;
-    pending = undefined;
-    minimalPending = undefined;
-  }
+    pending.full = undefined;
+    pending.minimal = undefined;
+  };
 
   async function loadSnapshot(): Promise<DirectoryState> {
     const discovery = await discoverDirectories(config.root, Object.freeze({
       ...(themeOption === undefined ? {} : { themeDir: themeOption }),
       ...(pluginOption === undefined ? {} : { pluginDir: pluginOption }),
     }));
-    const base = createHash('sha256').update(config.root).digest('hex').slice(0, 16);
-    const registration = createDirectoryRegistration(
-      discovery,
-      base,
-      { defaultPreset: mode.kind === 'directories' ? mode.defaultPreset : undefined,
-        fonts: mode.kind === 'directories' ? mode.fonts : undefined, useAliasedReactHost: useAliasedReactHost(config.resolve.alias) },
-    );
-    // The minimal variant is the same discovery through a different base
-    // preset: preset identities, dependencies, order and resources are
-    // produced by one shared assembly, so they cannot drift.
+    const base = shortHash(config.root);
+    const fonts = mode.kind === 'directories' ? mode.fonts : undefined;
+    const registration = createDirectoryRegistration(discovery, base, {
+      defaultPreset: mode.kind === 'directories' ? mode.defaultPreset : undefined,
+      fonts, useAliasedReactHost: useAliasedReactHost(config.resolve.alias),
+    });
     const minimalRegistration = includeMinimal
-      ? createDirectoryRegistration(discovery, `${base}-minimal`, {
-        defaultPreset: 'minimal', fonts: mode.kind === 'directories' ? mode.fonts : undefined,
-      })
+      ? createDirectoryRegistration(discovery, `${base}-minimal`, { defaultPreset: 'minimal', fonts })
       : undefined;
-    const value: DirectoryState = Object.freeze({
-      discovery,
-      registration,
+    return Object.freeze({
+      discovery, registration,
       ...(minimalRegistration === undefined ? {} : { minimalRegistration }),
       themeRoot: resolve(config.root, themeOption ?? 'theme'),
       pluginRoot: resolve(config.root, pluginOption ?? 'plugin'),
-      files: new Set(discovery.files.map(normalize)),
+      files: new Set(discovery.files.map(normalizePath)),
     });
-    return value;
   }
 
   function snapshot(): Promise<DirectoryState> {
     if (state) return Promise.resolve(state);
     const current = generation;
     if (inflight?.generation === current) return inflight.promise;
-    const promise = (async () => {
-      const value = await loadSnapshot();
+    const promise = loadSnapshot().then((value) => {
       if (current !== generation) return snapshot();
       state = value;
       knownFiles = value.files;
       return value;
-    })();
+    });
     const record = { generation: current, promise };
     inflight = record;
     promise.finally(() => { if (inflight === record) inflight = undefined; }).catch(() => {});
     return promise;
   }
 
-  /** `style` is a theme stylesheet/asset refresh; `structure` needs a reload. */
   function classify(file: string): 'style' | 'structure' | 'none' {
     if (mode.kind !== 'directories') return 'none';
-    const target = normalize(file);
-    const theme = normalize(themeRoot);
-    const plugin = normalize(pluginRoot);
-    if (insidePath(target, plugin)) {
+    const target = normalizePath(file);
+    if (insidePath(target, normalizePath(pluginRoot))) {
       const name = target.slice(target.lastIndexOf('/') + 1);
-      if (PLUGIN_ENTRY.test(name) || name === 'component.css') return 'structure';
-      // Resources inlined while discovering a package need a fresh snapshot;
-      // ordinary helper modules stay with the Vite dependency graph.
-      return knownFiles.has(target) ? 'structure' : 'none';
+      return PLUGIN_ENTRY.test(name) || name === 'component.css' || knownFiles.has(target) ? 'structure' : 'none';
     }
-    if (insidePath(target, theme)) {
-      return target.toLowerCase().endsWith('.json') ? 'structure' : 'style';
-    }
-    // Dependencies outside the owned roots have no known owner; rebuild the
-    // snapshot and reload instead of guessing at a stylesheet-only update.
+    if (insidePath(target, normalizePath(themeRoot))) return target.toLowerCase().endsWith('.json') ? 'structure' : 'style';
     return knownFiles.has(target) ? 'structure' : 'none';
   }
 
   function invalidateVirtualModules(server: ViteDevServer, ids: readonly string[]): void {
     for (const id of ids) {
-      const module = server.moduleGraph.getModuleById(RESOLVED(id));
-      if (module) server.moduleGraph.invalidateModule(module);
+      const mod = server.moduleGraph.getModuleById(RESOLVED(id));
+      if (mod) server.moduleGraph.invalidateModule(mod);
     }
   }
 
@@ -396,188 +315,127 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
     server.ws.send({ type: 'full-reload' });
   }
 
-  /**
-   * Implementation edits outside the discovered roots reach the host only
-   * through `buildNodeHost`'s `moduleParsed` tracking. Rebuild every virtual
-   * module from that record instead of relying on the Vite config key.
-   */
-  function reloadDependencies(server: ViteDevServer): void {
-    invalidateAll();
-    invalidateVirtualModules(server, VIRTUAL_MODULES);
-    server.ws.send({ type: 'full-reload' });
-  }
-
-  /**
-   * Re-run discovery and push the new theme packages to the page. The document
-   * runtime keeps running; only the managed host stylesheet is replaced.
-   */
   async function refreshThemeStyles(server: ViteDevServer): Promise<void> {
     invalidateAll();
     let current: DirectoryState;
-    try {
-      current = await snapshot();
-    } catch (error) {
-      server.config.logger.error(`[reactive-md] ${messageOf(error)}`);
-      return;
-    }
+    try { current = await snapshot(); }
+    catch (error) { server.config.logger.error(`[reactive-md] ${messageOf(error)}`); return; }
     server.watcher.add([...current.discovery.files]);
     invalidateVirtualModules(server, VIRTUAL_MODULES);
     server.ws.send({
-      type: 'custom',
-      event: 'reactive-md:themes',
+      type: 'custom', event: 'reactive-md:themes',
       data: { themes: discoveredThemes(current.discovery), discovery: discoveryMetadata(current.discovery) },
     });
-    const bundleModule = server.moduleGraph.getModuleById(RESOLVED(BUNDLE));
-    if (bundleModule) await server.reloadModule(bundleModule);
-    const minimalBundleModule = server.moduleGraph.getModuleById(RESOLVED(MINIMAL_BUNDLE));
-    if (minimalBundleModule) await server.reloadModule(minimalBundleModule);
+    for (const id of [BUNDLE, MINIMAL_BUNDLE]) {
+      const mod = server.moduleGraph.getModuleById(RESOLVED(id));
+      if (mod) await server.reloadModule(mod);
+    }
   }
 
-  async function bundle() {
-    if (pending) return pending;
+  function buildBundle(slot: 'full' | 'minimal') {
+    if (pending[slot]) return pending[slot]!;
     const task = (async () => {
-      if (mode.kind === 'manual') {
-        return buildHost(config, { entry: manualEntry }, file => watched.add(file));
+      if (slot === 'full' && mode.kind === 'manual') {
+        return buildHost(config, { entry: manualEntry }, (file) => watched.add(file));
       }
       const current = await snapshot();
-      for (const file of current.discovery.files) watched.add(normalize(file));
-      const built = await buildHost(config, { registration: current.registration }, file => watched.add(file));
+      const registration = slot === 'minimal' ? current.minimalRegistration : current.registration;
+      if (!registration) throw new Error('reactiveMd includeMinimal is required for the minimal bundle.');
+      for (const file of current.discovery.files) watched.add(normalizePath(file));
+      const built = await buildHost(config, { registration }, (file) => watched.add(file));
       return 'error' in built ? built : mergeDiscoveredAssets(built, current.discovery.assets);
     })();
-    pending = task;
-    task.catch(() => { if (pending === task) pending = undefined; });
+    pending[slot] = task;
+    task.catch(() => { if (pending[slot] === task) pending[slot] = undefined; });
     return task;
   }
 
-  /** Minimal standalone bundle from the same discovery snapshot. */
-  async function minimalBundle() {
-    if (minimalPending) return minimalPending;
-    const task = (async () => {
-      const current = await snapshot();
-      if (current.minimalRegistration === undefined) {
-        throw new Error('reactiveMd includeMinimal is required for the minimal bundle.');
-      }
-      for (const file of current.discovery.files) watched.add(normalize(file));
-      const built = await buildHost(config, { registration: current.minimalRegistration }, file => watched.add(file));
-      return 'error' in built ? built : mergeDiscoveredAssets(built, current.discovery.assets);
-    })();
-    minimalPending = task;
-    task.catch(() => { if (minimalPending === task) minimalPending = undefined; });
-    return task;
-  }
+  const addExistingWatchFiles = (ctx: { addWatchFile(id: string): void }, files: Iterable<string>) => {
+    for (const file of files) if (existsSync(file)) ctx.addWatchFile(normalizePath(file));
+  };
 
   return {
     name: 'reactive-md',
-    config() { return {
+    config: () => ({
       optimizeDeps: { exclude: packageEntries(), include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'] },
       resolve: { dedupe: ['react', 'react-dom'] },
-    }; },
+    }),
     configResolved(value) {
       config = value;
       if (mode.kind === 'manual') {
         manualEntry = resolve(config.root, mode.entry);
-        watched.add(normalize(manualEntry));
-        return;
+        watched.add(normalizePath(manualEntry));
+      } else {
+        themeRoot = resolve(config.root, themeOption ?? 'theme');
+        pluginRoot = resolve(config.root, pluginOption ?? 'plugin');
       }
-      themeRoot = resolve(config.root, themeOption ?? 'theme');
-      pluginRoot = resolve(config.root, pluginOption ?? 'plugin');
     },
     configureServer(server) {
       if (mode.kind !== 'directories') return;
       server.watcher.add([themeRoot, pluginRoot]);
       const onDirectory = (directory: string): void => {
-        const target = normalize(directory);
-        if (!insidePath(target, normalize(themeRoot)) && !insidePath(target, normalize(pluginRoot))) return;
-        fullReload(server);
+        const target = normalizePath(directory);
+        if (insidePath(target, normalizePath(themeRoot)) || insidePath(target, normalizePath(pluginRoot))) fullReload(server);
       };
       const onFile = (file: string): void => {
         const kind = classify(file);
-        if (kind === 'structure' || (normalize(file).endsWith('/theme.css') && insidePath(normalize(file), normalize(themeRoot)))) fullReload(server);
+        if (kind === 'structure' || (normalizePath(file).endsWith('/theme.css') && insidePath(normalizePath(file), normalizePath(themeRoot)))) fullReload(server);
         else if (kind === 'style') void refreshThemeStyles(server);
       };
-      server.watcher.on('addDir', onDirectory);
-      server.watcher.on('unlinkDir', onDirectory);
-      // Vite 8 routes create/delete through `watchChange`, not the legacy
-      // `handleHotUpdate` hook, so additions and removals are watched here.
-      server.watcher.on('add', onFile);
-      server.watcher.on('unlink', onFile);
-      const cleanup = (): void => {
-        server.watcher.off('addDir', onDirectory);
-        server.watcher.off('unlinkDir', onDirectory);
-        server.watcher.off('add', onFile);
-        server.watcher.off('unlink', onFile);
-      };
-      server.httpServer?.once('close', cleanup);
+      const events: readonly (readonly [string, (path: string) => void])[] = [
+        ['addDir', onDirectory], ['unlinkDir', onDirectory], ['add', onFile], ['unlink', onFile],
+      ];
+      for (const [event, handler] of events) server.watcher.on(event, handler);
+      server.httpServer?.once('close', () => {
+        for (const [event, handler] of events) server.watcher.off(event, handler);
+      });
       void snapshot().then((current) => {
         server.watcher.add([...current.discovery.directories, ...current.discovery.files]);
-      }).catch(() => { /* The next load reports the discovery error. */ });
+      }).catch(() => {});
     },
     resolveId(id) {
       if (id === HOST || id === PREPARED_HOST || id === BUNDLE) return RESOLVED(id);
       if (mode.kind !== 'directories') return null;
-      if (id === REGISTRATION) return RESOLVED(id);
-      if (includeMinimal && (id === MINIMAL_HOST || id === MINIMAL_BUNDLE || id === MINIMAL_REGISTRATION)) {
+      if (id === REGISTRATION || (includeMinimal && (id === MINIMAL_HOST || id === MINIMAL_BUNDLE || id === MINIMAL_REGISTRATION))) {
         return RESOLVED(id);
       }
       return null;
     },
     async load(id) {
       if (id === RESOLVED(PREPARED_HOST)) {
-        // Manual hosts may own arbitrary render adapters; use their actual host
-        // and let IR preparation classify all such components conservatively.
         if (mode.kind === 'manual') return `export * from ${JSON.stringify(HOST)};`;
         const current = await snapshot();
-        for (const file of current.discovery.files) if (existsSync(file)) this.addWatchFile(normalize(file));
-        return createDirectoryRegistration(current.discovery, 'prepared-' + createHash('sha256').update(config.root).digest('hex').slice(0, 16),
-          { defaultPreset: mode.defaultPreset, fonts: mode.fonts, prepared: true }).code;
+        addExistingWatchFiles(this, current.discovery.files);
+        return createDirectoryRegistration(current.discovery, `prepared-${shortHash(config.root)}`, {
+          defaultPreset: mode.defaultPreset, fonts: mode.fonts, prepared: true,
+        }).code;
       }
-      if (id === RESOLVED(HOST)) {
-        if (mode.kind === 'manual') {
-          this.addWatchFile(manualEntry as string);
-          const styleId = createHash('sha256').update(manualEntry as string).digest('hex').slice(0, 16);
-          return `import * as extensions from ${JSON.stringify(normalize(manualEntry as string))};
-const {host}=extensions;
-export {host,extensions}; export const {config,reactConfig,resources,css,notices}=host;
-export const discovery=undefined;
-let style;
-if(typeof document!=='undefined'){
- style=document.createElement('style');style.dataset.reactiveMdHost=${JSON.stringify(styleId)};
- style.textContent=host.css;document.head.append(style);
-}
-if(import.meta.hot)import.meta.hot.dispose(()=>style?.remove());`;
+      if (id === RESOLVED(HOST) && mode.kind === 'manual') {
+        const entry = manualEntry as string;
+        this.addWatchFile(entry);
+        return `import * as extensions from ${JSON.stringify(normalizePath(entry))};\nconst {host}=extensions;\nexport {host,extensions}; export const {config,reactConfig,resources,css,notices}=host;\nexport const discovery=undefined;\nlet style;\nif(typeof document!=='undefined'){\n style=document.createElement('style');style.dataset.reactiveMdHost=${JSON.stringify(shortHash(entry))};\n style.textContent=host.css;document.head.append(style);\n}\nif(import.meta.hot)import.meta.hot.dispose(()=>style?.remove());`;
+      }
+      if (mode.kind === 'directories' && (
+        id === RESOLVED(HOST) || id === RESOLVED(REGISTRATION)
+        || (includeMinimal && id === RESOLVED(MINIMAL_HOST)) || id === RESOLVED(MINIMAL_REGISTRATION)
+      )) {
+        const current = await snapshot();
+        if (id === RESOLVED(MINIMAL_REGISTRATION) && current.minimalRegistration === undefined) {
+          return 'throw new Error("reactiveMd includeMinimal is not enabled; the minimal host is unavailable.");';
         }
-        const current = await snapshot();
-        for (const file of current.discovery.files) if (existsSync(file)) this.addWatchFile(normalize(file));
-        return `export { host, config, reactConfig, resources, css, notices, discovery, extensions } from ${JSON.stringify(REGISTRATION)};`;
-      }
-      if (mode.kind === 'directories' && includeMinimal && id === RESOLVED(MINIMAL_HOST)) {
-        const current = await snapshot();
-        for (const file of current.discovery.files) if (existsSync(file)) this.addWatchFile(normalize(file));
-        return `export { host, config, reactConfig, resources, css, notices, discovery, extensions } from ${JSON.stringify(MINIMAL_REGISTRATION)};`;
-      }
-      if (mode.kind === 'directories' && id === RESOLVED(REGISTRATION)) {
-        const current = await snapshot();
-        for (const file of current.discovery.files) if (existsSync(file)) this.addWatchFile(normalize(file));
-        return current.registration.code;
-      }
-      if (mode.kind === 'directories' && id === RESOLVED(MINIMAL_REGISTRATION)) {
-        const current = await snapshot();
-        if (current.minimalRegistration === undefined) {
-          return `throw new Error("reactiveMd includeMinimal is not enabled; the minimal host is unavailable.");`;
-        }
-        for (const file of current.discovery.files) if (existsSync(file)) this.addWatchFile(normalize(file));
-        return current.minimalRegistration.code;
+        addExistingWatchFiles(this, current.discovery.files);
+        if (id === RESOLVED(HOST)) return HOST_REEXPORT(REGISTRATION);
+        if (id === RESOLVED(MINIMAL_HOST)) return HOST_REEXPORT(MINIMAL_REGISTRATION);
+        return id === RESOLVED(REGISTRATION) ? current.registration.code : current.minimalRegistration!.code;
       }
       if (id !== RESOLVED(BUNDLE) && id !== RESOLVED(MINIMAL_BUNDLE)) return null;
-      const built = id === RESOLVED(MINIMAL_BUNDLE) ? await minimalBundle() : await bundle();
-      for (const file of watched) if (existsSync(file)) this.addWatchFile(normalize(file));
+      const built = await buildBundle(id === RESOLVED(MINIMAL_BUNDLE) ? 'minimal' : 'full');
+      addExistingWatchFiles(this, watched);
       if (mode.kind === 'manual') return `export default ${JSON.stringify(built)};`;
-      return `let bundle=${JSON.stringify(built)};
-export {bundle as default};
-if(import.meta.hot)import.meta.hot.accept(next=>{if(next)bundle=next.default;});`;
+      return `let bundle=${JSON.stringify(built)};\nexport {bundle as default};\nif(import.meta.hot)import.meta.hot.accept(next=>{if(next)bundle=next.default;});`;
     },
     async generateBundle() {
-      const built = await bundle();
+      const built = await buildBundle('full');
       if ('error' in built) {
         this.emitFile({ type: 'asset', fileName: 'reactive-md-export.json', source: JSON.stringify(built, null, 2) });
       } else {
@@ -587,43 +445,22 @@ if(import.meta.hot)import.meta.hot.accept(next=>{if(next)bundle=next.default;});
       }
     },
     watchChange(id) {
-      const file = normalize(id);
+      const file = normalizePath(id);
       if (mode.kind === 'directories' && classify(file) !== 'none') invalidateAll();
-      else if (watched.has(file)) {
-        // An implementation edit can keep the same config key while changing
-        // the emitted code, so both bundles are rebuilt, not just re-checked.
-        pending = undefined;
-        minimalPending = undefined;
-      }
+      else if (watched.has(file)) { pending.full = undefined; pending.minimal = undefined; }
     },
     async handleHotUpdate(context): Promise<void | []> {
+      const file = normalizePath(context.file);
       if (mode.kind === 'manual') {
-        if (!watched.has(normalize(context.file))) return;
-        pending = undefined;
-        for (const id of [HOST, PREPARED_HOST, BUNDLE]) {
-          const module = context.server.moduleGraph.getModuleById(RESOLVED(id));
-          if (module) context.server.moduleGraph.invalidateModule(module);
-        }
+        if (!watched.has(file)) return;
+        pending.full = undefined;
+        invalidateVirtualModules(context.server, [HOST, PREPARED_HOST, BUNDLE]);
         context.server.ws.send({ type: 'full-reload' });
         return [];
       }
       const kind = classify(context.file);
-      if (kind === 'structure') {
-        fullReload(context.server);
-        return [];
-      }
-      if (kind === 'style') {
-        await refreshThemeStyles(context.server);
-        return [];
-      }
-      // Transitive implementation dependencies recorded by `buildNodeHost`
-      // never live in the discovery snapshot; their edits still change the
-      // host and both export bundles.
-      if (watched.has(normalize(context.file))) {
-        reloadDependencies(context.server);
-        return [];
-      }
-      return;
+      if (kind === 'structure' || (kind !== 'style' && watched.has(file))) { fullReload(context.server); return []; }
+      if (kind === 'style') { await refreshThemeStyles(context.server); return []; }
     },
   };
 }

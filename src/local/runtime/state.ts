@@ -3,27 +3,12 @@ import { resolveStateWithRuntime, type LocalStateResolutionOptions } from './sta
 import type { LocalDocument } from '../types';
 
 export {
-  localSourceDigest,
-  LOCAL_STATE_FORMAT,
-  LOCAL_MACRO_STATE_FORMAT,
-  type LocalStateGenerator,
-  type LocalStateFile,
-  type LocalMacroStateFile,
-  type LocalMacroStateParseResult,
-  type LocalStateParseResult,
-  type LocalStateResolution,
-  parseLocalMacroState,
-  createLocalMacroStateFile,
-  captureLocalMacroState,
-  createLocalStateFile,
-  parseLocalState,
-  type LocalStateResolutionOptions,
-  applyLocalState,
-  exportLocalState,
-  importLocalState,
-  serializeLocalState,
+  localSourceDigest, LOCAL_STATE_FORMAT, LOCAL_MACRO_STATE_FORMAT,
+  parseLocalMacroState, createLocalMacroStateFile, captureLocalMacroState,
+  createLocalStateFile, parseLocalState, applyLocalState, exportLocalState, importLocalState, serializeLocalState,
+  type LocalStateGenerator, type LocalStateFile, type LocalMacroStateFile, type LocalMacroStateParseResult,
+  type LocalStateParseResult, type LocalStateResolution, type LocalStateResolutionOptions,
 } from './state-core';
 
-export function resolveLocalState(document: LocalDocument, input: unknown, options?: LocalStateResolutionOptions) {
-  return resolveStateWithRuntime(createLocalRuntime, document, input, options);
-}
+export const resolveLocalState = (document: LocalDocument, input: unknown, options?: LocalStateResolutionOptions) =>
+  resolveStateWithRuntime(createLocalRuntime, document, input, options);

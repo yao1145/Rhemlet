@@ -11,38 +11,25 @@ import { certifiedDisplay } from './display-grammar';
 const transformedDisplay = Symbol('transformed-display');
 
 export function createAssembly(preset: SinglePassDefaults) {
-  // The independent assembly owns its default embedding identity.
   const options = { ...preset, embedding: readEmbedding(undefined)! };
-  async function evaluate(source: string, parsed: ParsedLocal, parserCapabilities: readonly string[],
-    cold: ColdSyntaxFacts) {
+  async function evaluate(source: string, parsed: ParsedLocal, parserCapabilities: readonly string[], cold: ColdSyntaxFacts) {
     const hasMath = parsed.checkpointFacts?.hasDisplayMath || cold.hasMacroSyntax;
     const inspect = hasMath && !cold.displayFormulas.every(certifiedDisplay)
       ? (await import('../../../local/evaluation/math/display')).inspectLocalMathDisplay : undefined;
-    // Repeated valid formulas have the same display diagnostics. Keep this
-    // set local to the current call; malformed formulas still report at each site.
     const valid = new Set<string>();
     const display = hasMath ? ((formula: string, block = true) => {
-      if (!inspect) {
-        if (!certifiedDisplay(formula)) throw transformedDisplay;
-        return [];
-      }
+      if (!inspect) { if (!certifiedDisplay(formula)) throw transformedDisplay; return []; }
       const key = (block ? 'B' : 'I') + formula;
       if (valid.has(key)) return [];
       const issues = inspect(formula, block);
       if (!issues.length && valid.size < 128) valid.add(key);
       return issues;
     }) : undefined;
-    const ready = performance.now();
-    const timings: Record<string, number> = {};
-    let previous = ready;
-    let evaluated = ready;
+    const ready = performance.now(), timings: Record<string, number> = {};
+    let previous = ready, evaluated = ready;
     const result = evaluateOneShot(source, parsed, options, cold, { parserCapabilities, display, plotMath }, {
       registerMacroFacts,
-      mark(stage) {
-        const now = performance.now();
-        if (!stage.endsWith('-start')) timings['core.' + stage] = now - previous;
-        previous = now;
-      },
+      mark(stage) { const now = performance.now(); if (!stage.endsWith('-start')) timings['core.' + stage] = now - previous; previous = now; },
       beforePublish() { evaluated = performance.now(); },
     });
     return result && { result, ready, evaluated, timings };
@@ -56,10 +43,7 @@ export function createAssembly(preset: SinglePassDefaults) {
         return candidate;
       } catch (error) {
         if (await deferredRetry(epoch, error)) return 'retry' as const;
-        // A macro expansion or rewrite introduced an unverified formula.
-        // Discard this private snapshot and recompile through the full entry.
         if (error !== transformedDisplay && error !== needsSession) throw error;
-        return undefined;
       }
     },
   };

@@ -1,19 +1,6 @@
 /**
- * Compatibility catalog of default React-free editor components.
- *
- * The data no longer lives here: titles, descriptions, groups, keywords and
- * templates are the default preset authoring data in
- * `src/presets/default-authoring.ts`, and the same manifests are validated by
- * the default preset. This module only projects that single source into the
- * legacy `NATIVE_COMPONENTS` shape so existing editor and host code keeps
- * working.
- *
- * Templates stay close to the documented authoring syntax:
- * - `{{bind:base}}` is resolved by `renderNativeSnippet` to a fresh bind name.
- * - `{{selection}}`, `{{selection:fallback}}`, `{{caret}}` and `{{select:value}}`
- *   are left for the toolbar's `insertTemplate` handler.
- * - Leaf components never receive a closing tag; container bodies use blank
- *   lines so inserted Markdown keeps a natural block layout.
+ * Compatibility catalog of default React-free editor components projected from
+ * `src/presets/default-authoring.ts`.
  */
 
 import {
@@ -43,12 +30,16 @@ export interface NativeComponentDefinition {
   template: string;
 }
 
-export const NATIVE_COMPONENT_GROUPS: readonly NativeComponentGroup[] = Object.freeze(
-  DEFAULT_AUTHORING_GROUPS.map((group) => ({
+export interface NativeComponentCatalog {
+  groups: readonly NativeComponentGroup[];
+  components: readonly NativeComponentDefinition[];
+}
+
+const nativeGroups = (locale: EditorLocale): readonly NativeComponentGroup[] =>
+  Object.freeze(DEFAULT_AUTHORING_GROUPS.map((group) => ({
     id: group.id,
-    label: pickDefaultAuthoringText(group.title, 'en', group.id),
-  })),
-);
+    label: pickDefaultAuthoringText(group.title, locale, group.id),
+  })));
 
 function nativeComponent(name: string, locale: EditorLocale): NativeComponentDefinition {
   const data = DEFAULT_COMPONENT_AUTHORING[name];
@@ -63,24 +54,16 @@ function nativeComponent(name: string, locale: EditorLocale): NativeComponentDef
   };
 }
 
-export const NATIVE_COMPONENTS: readonly NativeComponentDefinition[] = DEFAULT_AUTHORING_ORDER.map(
-  (name) => nativeComponent(name, 'en'),
-);
+const isExtended = (component: NativeComponentDefinition): boolean =>
+  DEFAULT_COMPONENT_AUTHORING[component.id]?.extended === true;
 
-export const NATIVE_COMPONENT_GROUPS_ZH: readonly NativeComponentGroup[] = Object.freeze(
-  DEFAULT_AUTHORING_GROUPS.map((group) => ({
-    id: group.id,
-    label: pickDefaultAuthoringText(group.title, 'zh', group.id),
-  })),
-);
+export const NATIVE_COMPONENT_GROUPS: readonly NativeComponentGroup[] = nativeGroups('en');
+export const NATIVE_COMPONENT_GROUPS_ZH: readonly NativeComponentGroup[] = nativeGroups('zh');
+export const NATIVE_COMPONENTS: readonly NativeComponentDefinition[] = DEFAULT_AUTHORING_ORDER.map((n) => nativeComponent(n, 'en'));
+export const NATIVE_COMPONENTS_ZH: readonly NativeComponentDefinition[] = DEFAULT_AUTHORING_ORDER.map((n) => nativeComponent(n, 'zh'));
 
-export const NATIVE_COMPONENTS_ZH: readonly NativeComponentDefinition[] = DEFAULT_AUTHORING_ORDER.map(
-  (name) => nativeComponent(name, 'zh'),
-);
-
-/** The legacy extended subset, derived from the same preset data. */
-export const EXTENDED_NATIVE_COMPONENTS: readonly NativeComponentDefinition[] =
-  NATIVE_COMPONENTS.filter((component) => DEFAULT_COMPONENT_AUTHORING[component.id]?.extended === true);
+/** Legacy extended subset derived from the same preset data. */
+export const EXTENDED_NATIVE_COMPONENTS: readonly NativeComponentDefinition[] = NATIVE_COMPONENTS.filter(isExtended);
 
 /** Chinese copy for the legacy extended subset. */
 export const EXTENDED_NATIVE_COMPONENT_COPY_ZH: Readonly<Record<string, {
@@ -89,35 +72,19 @@ export const EXTENDED_NATIVE_COMPONENT_COPY_ZH: Readonly<Record<string, {
   readonly keywords: readonly string[];
   readonly template: string;
 }>> = Object.freeze(Object.fromEntries(
-  NATIVE_COMPONENTS_ZH
-    .filter((component) => DEFAULT_COMPONENT_AUTHORING[component.id]?.extended === true)
-    .map((component) => [component.id, Object.freeze({
-      label: component.label,
-      description: component.description,
-      keywords: Object.freeze([...component.keywords]),
-      template: component.template,
-    })] as const),
+  NATIVE_COMPONENTS_ZH.filter(isExtended).map((c) => [c.id, Object.freeze({
+    label: c.label,
+    description: c.description,
+    keywords: Object.freeze([...c.keywords]),
+    template: c.template,
+  })] as const),
 ));
 
-export interface NativeComponentCatalog {
-  groups: readonly NativeComponentGroup[];
-  components: readonly NativeComponentDefinition[];
-}
-
-/**
- * Catalog for the active UI language. Labels, descriptions and templates are
- * localized; keywords keep both English and Chinese terms so either query
- * works in either language.
- */
+/** Localized catalog; keywords include both English and Chinese terms. */
 export function getNativeComponentCatalog(locale: EditorLocale = 'en'): NativeComponentCatalog {
-  if (locale === 'zh') {
-    return { groups: NATIVE_COMPONENT_GROUPS_ZH, components: NATIVE_COMPONENTS_ZH };
-  }
-  return { groups: NATIVE_COMPONENT_GROUPS, components: NATIVE_COMPONENTS };
-}
-
-function collectIdentifiers(source: string): Set<string> {
-  return new Set(source.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []);
+  return locale === 'zh'
+    ? { groups: NATIVE_COMPONENT_GROUPS_ZH, components: NATIVE_COMPONENTS_ZH }
+    : { groups: NATIVE_COMPONENT_GROUPS, components: NATIVE_COMPONENTS };
 }
 
 function normalizeBindBase(rawBase: string): string {
@@ -133,27 +100,19 @@ function uniqueBindName(base: string, used: Set<string>): string {
   return `${base}${suffix}`;
 }
 
-/**
- * Render one toolbar template for insertion into `source`.
- *
- * Only `{{bind:base}}` is resolved here. Selection, caret and selectable tokens
- * stay intact for the toolbar's `insertTemplate` step. `selectedText` is kept
- * for future use; it never replaces the tokens here.
- */
+/** Resolve `{{bind:base}}` tokens to fresh names, leaving selection/caret tokens intact. */
 export function renderNativeSnippet(
   component: NativeComponentDefinition,
   source: string,
   selectedText?: string,
 ): string {
   void selectedText;
-  const used = collectIdentifiers(source);
+  const used = new Set(source.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []);
   const rendered = new Map<string, string>();
-
   return component.template.replace(/\{\{bind:([^{}]+)\}\}/g, (_token: string, rawBase: string) => {
     const key = rawBase.trim();
     const existing = rendered.get(key);
     if (existing) return existing;
-
     const name = uniqueBindName(normalizeBindBase(key), used);
     used.add(name);
     rendered.set(key, name);

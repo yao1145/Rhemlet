@@ -1,8 +1,6 @@
 /**
  * SDK protocol identities and package version.
- *
- * These revisions are independent from each other and from the document
- * syntax revision: a package release may move one without changing the others.
+ * Independent from each other and from the document syntax revision.
  */
 export const LOCAL_SDK_VERSION = '0.7.0' as const;
 /** Engine package release identity. Must match package.json. */
@@ -41,17 +39,21 @@ export interface LocalVersionRange {
 }
 
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
-const LEADING_ZERO = /^0\d+$/;
+const cmp = (a: string | number, b: string | number) => (a === b ? 0 : a < b ? -1 : 1);
+const mainVersion = (major: number, minor: number, patch: number): ParsedVersion =>
+  ({ major, minor, patch, prerelease: Object.freeze([]) });
 
 function parsePrerelease(text: string | undefined): readonly (string | number)[] | null {
   if (text === undefined) return Object.freeze([]);
-  const parts = text.split('.');
   const parsed: (string | number)[] = [];
-  for (const part of parts) {
+  for (const part of text.split('.')) {
     if (part.length === 0) return null;
-    if (LEADING_ZERO.test(part) && part !== '0' && /^\d+$/.test(part)) return null;
-    if (/^\d+$/.test(part) && !Number.isSafeInteger(Number(part))) return null;
-    parsed.push(/^\d+$/.test(part) ? Number(part) : part);
+    if (/^\d+$/.test(part)) {
+      if ((part.length > 1 && part.startsWith('0')) || !Number.isSafeInteger(Number(part))) return null;
+      parsed.push(Number(part));
+    } else {
+      parsed.push(part);
+    }
   }
   return Object.freeze(parsed);
 }
@@ -59,73 +61,49 @@ function parsePrerelease(text: string | undefined): readonly (string | number)[]
 function parseVersion(text: string): ParsedVersion | null {
   const match = VERSION.exec(text);
   if (!match) return null;
-  const [, majorText, minorText, patchText, prereleaseText] = match;
-  for (const part of [majorText, minorText, patchText]) {
-    if (part.length > 1 && part.startsWith('0')) return null;
-    if (!Number.isSafeInteger(Number(part))) return null;
-  }
-  const prerelease = parsePrerelease(prereleaseText);
-  if (prerelease === null) return null;
-  return {
-    major: Number(majorText),
-    minor: Number(minorText),
-    patch: Number(patchText),
-    prerelease,
-  };
-}
-
-function compareIdentifier(left: string | number, right: string | number): number {
-  if (typeof left === 'number' && typeof right === 'number') return left === right ? 0 : left < right ? -1 : 1;
-  if (typeof left === 'number') return -1;
-  if (typeof right === 'number') return 1;
-  return left === right ? 0 : left < right ? -1 : 1;
+  const [, major, minor, patch, pre] = match;
+  if ([major, minor, patch].some((p) => (p.length > 1 && p.startsWith('0')) || !Number.isSafeInteger(Number(p)))) return null;
+  const prerelease = parsePrerelease(pre);
+  return prerelease ? { major: Number(major), minor: Number(minor), patch: Number(patch), prerelease } : null;
 }
 
 function compareVersions(left: ParsedVersion, right: ParsedVersion): number {
-  for (const key of ['major', 'minor', 'patch'] as const) {
-    if (left[key] !== right[key]) return left[key] < right[key] ? -1 : 1;
-  }
-  if (left.prerelease.length === 0 && right.prerelease.length === 0) return 0;
-  if (left.prerelease.length === 0) return 1;
-  if (right.prerelease.length === 0) return -1;
-  const length = Math.min(left.prerelease.length, right.prerelease.length);
-  for (let index = 0; index < length; index += 1) {
-    const order = compareIdentifier(left.prerelease[index], right.prerelease[index]);
+  const core = cmp(left.major, right.major) || cmp(left.minor, right.minor) || cmp(left.patch, right.patch);
+  if (core !== 0) return core;
+  if (!left.prerelease.length && !right.prerelease.length) return 0;
+  if (!left.prerelease.length) return 1;
+  if (!right.prerelease.length) return -1;
+  const len = Math.min(left.prerelease.length, right.prerelease.length);
+  for (let i = 0; i < len; i += 1) {
+    const a = left.prerelease[i];
+    const b = right.prerelease[i];
+    const order = typeof a === typeof b ? cmp(a, b) : typeof a === 'number' ? -1 : 1;
     if (order !== 0) return order;
   }
-  return left.prerelease.length === right.prerelease.length ? 0 : left.prerelease.length < right.prerelease.length ? -1 : 1;
-}
-
-function mainVersion(major: number, minor: number, patch: number): ParsedVersion {
-  return { major, minor, patch, prerelease: Object.freeze([]) };
+  return cmp(left.prerelease.length, right.prerelease.length);
 }
 
 function expandComparator(operator: LocalVersionOperator | '^' | '~', version: ParsedVersion): LocalVersionComparator[] {
   if (operator === '^') {
-    const upper = version.major > 0
-      ? mainVersion(version.major + 1, 0, 0)
-      : version.minor > 0
-        ? mainVersion(0, version.minor + 1, 0)
-        : mainVersion(0, 0, version.patch + 1);
-    return [
-      { operator: '>=', version },
-      { operator: '<', version: upper },
-    ];
+    const upper = version.major > 0 ? mainVersion(version.major + 1, 0, 0)
+      : version.minor > 0 ? mainVersion(0, version.minor + 1, 0) : mainVersion(0, 0, version.patch + 1);
+    return [{ operator: '>=', version }, { operator: '<', version: upper }];
   }
   if (operator === '~') {
-    return [
-      { operator: '>=', version },
-      { operator: '<', version: mainVersion(version.major, version.minor + 1, 0) },
-    ];
+    return [{ operator: '>=', version }, { operator: '<', version: mainVersion(version.major, version.minor + 1, 0) }];
   }
   return [{ operator, version }];
 }
 
-/**
- * Parse a bounded semver range. Unsupported syntax (`*`, `||`, hyphen ranges,
- * wildcards, `v` prefixes, spaced operators) returns null instead of being
- * approximated.
- */
+const OP_MATCH: Readonly<Record<string, (order: number) => boolean>> = {
+  '=': (o) => o === 0,
+  '>': (o) => o > 0,
+  '>=': (o) => o >= 0,
+  '<': (o) => o < 0,
+  '<=': (o) => o <= 0,
+};
+
+/** Parse a bounded semver range; unsupported syntax returns null. */
 export function parseLocalVersionRange(source: unknown): LocalVersionRange | null {
   if (typeof source !== 'string') return null;
   const text = source.trim();
@@ -133,70 +111,36 @@ export function parseLocalVersionRange(source: unknown): LocalVersionRange | nul
   const tokens = text.split(/\s+/);
   if (tokens.length === 0 || tokens.length > MAX_LOCAL_VERSION_COMPARATORS) return null;
   const comparators: LocalVersionComparator[] = [];
-  try {
-    for (const token of tokens) {
-      let operator: LocalVersionOperator | '^' | '~' = '=';
-      let body = token;
-      if (token.startsWith('>=') || token.startsWith('<=')) {
-        operator = token.slice(0, 2) as LocalVersionOperator;
-        body = token.slice(2);
-      } else if (token.startsWith('>') || token.startsWith('<') || token.startsWith('=')) {
-        operator = token[0] as LocalVersionOperator;
-        body = token.slice(1);
-      } else if (token.startsWith('^') || token.startsWith('~')) {
-        operator = token[0] as '^' | '~';
-        body = token.slice(1);
-      }
-      const version = parseVersion(body);
-      if (version === null) return null;
-      comparators.push(...expandComparator(operator, version));
-      if (comparators.length > MAX_LOCAL_VERSION_COMPARATORS * 2) return null;
-    }
-  } catch {
-    return null;
+  for (const token of tokens) {
+    const m = /^(>=|<=|>|<|=|\^|~)?(.+)$/.exec(token);
+    if (!m) return null;
+    const version = parseVersion(m[2]);
+    if (!version) return null;
+    comparators.push(...expandComparator((m[1] as LocalVersionOperator | '^' | '~') ?? '=', version));
+    if (comparators.length > MAX_LOCAL_VERSION_COMPARATORS * 2) return null;
   }
   return Object.freeze({ source: text, comparators: Object.freeze(comparators) });
 }
 
 /** True when `version` is a valid, complete semantic version. */
-export function isLocalVersion(value: unknown): value is string {
-  return typeof value === 'string' && parseVersion(value) !== null;
-}
+export const isLocalVersion = (value: unknown): value is string =>
+  typeof value === 'string' && parseVersion(value) !== null;
 
-/**
- * Check one installed version against a parsed or textual range. Invalid
- * versions or ranges never satisfy the range.
- */
+/** Check one installed version against a parsed or textual range. */
 export function localVersionSatisfies(version: string, range: string | LocalVersionRange): boolean {
   try {
     const installed = parseVersion(version);
-    if (installed === null) return false;
     const parsed = typeof range === 'string' ? parseLocalVersionRange(range) : range;
-    if (!parsed || !Array.isArray(parsed.comparators) || parsed.comparators.length === 0) return false;
-    if (installed.prerelease.length && !parsed.comparators.some(({ version: candidate }) =>
-      candidate.prerelease.length && candidate.major === installed.major
-      && candidate.minor === installed.minor && candidate.patch === installed.patch)) return false;
+    if (!installed || !parsed || !Array.isArray(parsed.comparators) || parsed.comparators.length === 0) return false;
+    if (installed.prerelease.length && !parsed.comparators.some(({ version: c }) =>
+      c.prerelease.length && c.major === installed.major && c.minor === installed.minor && c.patch === installed.patch)) {
+      return false;
+    }
     for (const comparator of parsed.comparators) {
-      const order = compareVersions(installed, comparator.version);
-      switch (comparator.operator) {
-        case '=':
-          if (order !== 0) return false;
-          break;
-        case '>':
-          if (order <= 0) return false;
-          break;
-        case '>=':
-          if (order < 0) return false;
-          break;
-        case '<':
-          if (order >= 0) return false;
-          break;
-        case '<=':
-          if (order > 0) return false;
-          break;
-        default:
-          return false;
-      }
+      if (!comparator) return false;
+      const { operator, version: target } = comparator;
+      if (typeof operator !== 'string' || !Object.hasOwn(OP_MATCH, operator)) return false;
+      if (!OP_MATCH[operator](compareVersions(installed, target))) return false;
     }
     return true;
   } catch {
@@ -204,8 +148,7 @@ export function localVersionSatisfies(version: string, range: string | LocalVers
   }
 }
 
-export function isLocalVersionRange(value: unknown): value is LocalVersionRange {
-  return typeof value === 'object' && value !== null
-    && typeof (value as LocalVersionRange).source === 'string'
-    && Array.isArray((value as LocalVersionRange).comparators);
-}
+export const isLocalVersionRange = (value: unknown): value is LocalVersionRange =>
+  typeof value === 'object' && value !== null
+  && typeof (value as LocalVersionRange).source === 'string'
+  && Array.isArray((value as LocalVersionRange).comparators);

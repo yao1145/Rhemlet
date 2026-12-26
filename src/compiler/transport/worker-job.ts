@@ -8,15 +8,14 @@ import { analyzeWorkerResult } from './worker-result-analysis';
 export {
   compilePhaseMetrics, LOCAL_COMPILE_DELAY_MS, LOCAL_COMPILE_PREPARATION_DELAY_MS, messageOf, now, safeDuration,
 } from './worker-job-core';
-
-export function analyzeResult(source: string, options: LocalCompileOptions | undefined, result: LocalCompileResult, assembly = standardAssembly): AuthorAnalysis {
-  return analyzeWorkerResult(assembly, source, options, result);
-}
-
 export { standardTransportKeys };
-export function snapshotCompileOptions(options: LocalCompileOptions | undefined, assembly = standardTransportKeys) {
-  return snapshotWorkerOptions(assembly, options);
-}
-export function localWorkerOptionsKey(options?: LocalCompileOptions, assembly = standardTransportKeys) {
-  return workerOptionsKey(assembly, options);
-}
+
+export const analyzeResult = (
+  source: string, options: LocalCompileOptions | undefined, result: LocalCompileResult, assembly = standardAssembly,
+): AuthorAnalysis => analyzeWorkerResult(assembly, source, options, result);
+
+export const snapshotCompileOptions = (options: LocalCompileOptions | undefined, assembly = standardTransportKeys) =>
+  snapshotWorkerOptions(assembly, options);
+
+export const localWorkerOptionsKey = (options?: LocalCompileOptions, assembly = standardTransportKeys) =>
+  workerOptionsKey(assembly, options);

@@ -1,39 +1,18 @@
 import type { LocalValue, LocalValueKind, SourceRange } from './runtime-types';
 
 export type KernelComponentForm = 'leaf' | 'inline' | 'container';
-
 export type KernelLabel = 'none' | 'required' | 'optional';
 
 export type KernelInitialRule =
-  | 'empty'
-  | 'false'
-  | 'nearest-zero'
-  | 'min'
-  | 'max-step'
-  | 'first-option'
-  | 'first-tab'
-  | 'first-step'
-  | 'first-node'
-  | 'checked'
-  | 'duration'
-  | 'empty-array'
-  | 'none';
+  | 'empty' | 'false' | 'nearest-zero' | 'min' | 'max-step'
+  | 'first-option' | 'first-tab' | 'first-step' | 'first-node'
+  | 'checked' | 'duration' | 'empty-array' | 'none';
 
 export type KernelChildRule =
-  | 'none'
-  | 'any'
-  | 'inline'
+  | 'none' | 'any' | 'inline'
   /** Container body delivered as one lazy `rawBody` node; Markdown is never parsed. */
-  | 'raw-body'
-  | 'content'
-  | 'table'
-  | 'plot'
-  | 'diagram'
-  | 'quiz'
-  | 'options'
-  | 'tabs'
-  | 'steps'
-  | 'components';
+  | 'raw-body' | 'content' | 'table' | 'plot' | 'diagram'
+  | 'quiz' | 'options' | 'tabs' | 'steps' | 'components';
 
 export interface KernelPropSchema {
   kind: 'string' | 'number' | 'boolean' | 'enum';
@@ -57,9 +36,7 @@ export interface KernelPropSchema {
   nullable?: boolean;
 }
 
-export type KernelBindingConstraint =
-  | { readonly literal: number }
-  | { readonly prop: string };
+export type KernelBindingConstraint = { readonly literal: number } | { readonly prop: string };
 
 export interface KernelBindingSchema {
   kind: LocalValueKind;
@@ -115,15 +92,7 @@ export interface KernelStructure {
 export type KernelRule =
   /* attribute relations */
   | { kind: 'required-one-of'; attributes: readonly string[] }
-  | {
-      kind: 'numeric-range';
-      min?: string;
-      max?: string;
-      step?: string;
-      order?: 'nondecreasing' | 'increasing';
-      integer?: string;
-      positiveInteger?: string;
-    }
+  | { kind: 'numeric-range'; min?: string; max?: string; step?: string; order?: 'nondecreasing' | 'increasing'; integer?: string; positiveInteger?: string }
   | { kind: 'text-length'; min?: string; max?: string }
   | { kind: 'date-bounds'; min?: string; max?: string; required?: string }
   | { kind: 'nonempty'; attribute: string }
@@ -136,90 +105,28 @@ export type KernelRule =
   | { kind: 'no-components' }
   | { kind: 'single-table'; fallbackSingle?: boolean }
   | { kind: 'math-body' }
-  | {
-      kind: 'options-body';
-      child: string;
-      valueAttribute: string;
-      unique: boolean;
-      max?: number;
-      forbidSeparator?: string;
-    }
-  | {
-      kind: 'value-sequence';
-      child: string;
-      valueAttribute: string;
-      min: number;
-      generatedPrefix: string;
-      unique: boolean;
-      duplicateCode?: string;
-    }
-  | {
-      kind: 'only-children';
-      children: readonly string[];
-      min: number;
-      max?: number;
-      maxCode?: string;
-      onlyCode?: string;
-    }
-  | {
-      kind: 'diagram-body';
-      node: string;
-      edge: string;
-      id: string;
-      from: string;
-      to: string;
-      label?: string;
-    }
-  | {
-      kind: 'quiz-body';
-      type: string;
-      answer: string;
-      tolerance: string;
-      child: string;
-      valueAttribute: string;
-      max?: number;
-    }
+  | { kind: 'options-body'; child: string; valueAttribute: string; unique: boolean; max?: number; forbidSeparator?: string }
+  | { kind: 'value-sequence'; child: string; valueAttribute: string; min: number; generatedPrefix: string; unique: boolean; duplicateCode?: string }
+  | { kind: 'only-children'; children: readonly string[]; min: number; max?: number; maxCode?: string; onlyCode?: string }
+  | { kind: 'diagram-body'; node: string; edge: string; id: string; from: string; to: string; label?: string }
+  | { kind: 'quiz-body'; type: string; answer: string; tolerance: string; child: string; valueAttribute: string; max?: number }
   | { kind: 'checklist-body'; itemLimit: number }
   /* expression scopes */
   | { kind: 'dynamic-constraints'; attributes: readonly string[] }
   | { kind: 'require-full-interpolation'; attributes: readonly string[] }
   | { kind: 'scoped-expressions'; attributes: readonly string[]; scope: 'row' | 'validation' }
   | { kind: 'row-values'; rows: string; key: string; child: string; childValue: string }
-  | {
-      kind: 'validation-rule';
-      when: string;
-      fields: string;
-      message: string;
-      placement: 'container' | 'prose';
-      max: number;
-    }
+  | { kind: 'validation-rule'; when: string; fields: string; message: string; placement: 'container' | 'prose'; max: number }
   /* navigation */
   | { kind: 'anchor'; id: string }
   | { kind: 'navigation'; target: string }
   /* data / visuals */
   | {
       kind: 'data-table';
-      rows: string;
-      key: string;
-      child: string;
-      childValue: string;
-      label: string;
-      maxRows: string;
-      defaultMaxRows: number;
-      documentRows: number;
-      documentCells: number;
-      maxColumns: number;
+      rows: string; key: string; child: string; childValue: string; label: string;
+      maxRows: string; defaultMaxRows: number; documentRows: number; documentCells: number; maxColumns: number;
     }
-  | {
-      kind: 'plot-math';
-      min: string;
-      max: string;
-      samples: string;
-      /** Optional higher-priority attribute for the requested sample count. */
-      samplesAlias?: string;
-      curves: number;
-      points: number;
-    }
+  | { kind: 'plot-math'; min: string; max: string; samples: string; samplesAlias?: string; curves: number; points: number }
   | { kind: 'chart-table'; chartKind: string; x: string; y: string }
   | { kind: 'timeline-table'; headerSets: readonly (readonly string[])[] }
   | { kind: 'table-selection'; key: string; bindings: readonly string[] }
@@ -249,12 +156,7 @@ export interface KernelLegacySlot {
   readonly initialRule?: string;
 }
 
-/**
- * Structural view of a component schema the kernel needs. `LocalComponentSchema`
- * satisfies it directly once the registry populates `structure`, `rules`,
- * `bindings` and `slotRelations`; legacy phase-one schemas satisfy it through
- * the derived accessors below.
- */
+/** Structural view of a component schema the kernel needs. */
 export interface KernelComponentSchema {
   name: string;
   form: KernelComponentForm;
@@ -277,15 +179,7 @@ export interface KernelComponentSchema {
   legacyHost?: boolean;
 }
 
-/**
- * The single component model the compiler and runtime consume.
- *
- * Every field is explicit: bindings are normalized (`family`, `bind`,
- * `initial`, `initialRule`), structure and rules are always present, and
- * attributes owned by bindings are synthesized. Inputs are converted once at
- * the configuration entry, so later stages never have to check whether a new
- * field exists before falling back to a legacy one.
- */
+/** The single normalized component model consumed by the compiler and runtime. */
 export interface NormalizedComponent {
   readonly name: string;
   readonly form: KernelComponentForm;
@@ -297,113 +191,6 @@ export interface NormalizedComponent {
   readonly legacyHost: boolean;
 }
 
-function normalizeBinding(
-  binding: KernelBindingSchema | undefined,
-  name: string,
-  fallbackRule?: KernelInitialRule,
-): KernelBindingSchema | undefined {
-  if (!binding) return undefined;
-  const legacy = binding as KernelBindingSchema & {
-    readonly min?: number;
-    readonly max?: number;
-    readonly step?: number;
-    readonly family?: string;
-  };
-  const options = binding.options ?? [];
-  const constraints = binding.constraints ?? (
-    legacy.min !== undefined || legacy.max !== undefined || legacy.step !== undefined
-      ? {
-          ...(legacy.min !== undefined ? { min: { literal: legacy.min } } : {}),
-          ...(legacy.max !== undefined ? { max: { literal: legacy.max } } : {}),
-          ...(legacy.step !== undefined ? { step: { literal: legacy.step } } : {}),
-        }
-      : undefined
-  );
-  const family = binding.family
-    ?? (binding.kind === 'number' ? 'number'
-      : binding.kind === 'boolean' ? 'boolean'
-        : binding.kind === 'array' ? 'multi-select'
-          : options.length ? 'choice' : 'text');
-  return {
-    ...binding,
-    family,
-    bind: binding.bind ?? 'bind',
-    initial: binding.initial ?? 'initial',
-    initialRule: binding.initialRule
-      ?? fallbackRule
-      ?? (name === 'value'
-        ? (binding.kind === 'boolean' ? 'false' : binding.kind === 'number' ? 'nearest-zero' : 'empty')
-        : 'nearest-zero'),
-    ...(constraints ? { constraints } : {}),
-  };
-}
-
-/** The scalar `value` binding of a normalized component. */
-export function kernelValueBinding(schema: NormalizedComponent): KernelBindingSchema | undefined {
-  return schema.bindings.value;
-}
-
-/** Named slot bindings in declaration order, excluding `value`. */
-export function kernelSlotBindings(
-  schema: NormalizedComponent,
-): readonly (KernelBindingSchema & { slot: string })[] {
-  const slots: (KernelBindingSchema & { slot: string })[] = [];
-  for (const [name, binding] of Object.entries(schema.bindings)) {
-    if (name === 'value') continue;
-    slots.push({ ...binding, slot: name });
-  }
-  return slots;
-}
-
-/** Declared order relations between slots (e.g. range start <= end). */
-export function kernelSlotRelations(schema: NormalizedComponent): readonly KernelSlotRelation[] {
-  return schema.slotRelations;
-}
-
-/** Derived structure view for legacy inputs, used only during normalization. */
-function legacyKernelStructure(schema: KernelComponentSchema): KernelStructure {
-  if (schema.structure) return schema.structure;
-  const rule = (schema.childRule as KernelChildRule | undefined)
-    ?? (schema.form === 'leaf' ? 'none' : schema.form === 'inline' ? 'inline' : 'any');
-  return {
-    rule,
-    label: schema.label ?? 'none',
-    ...(schema.parent ? { parents: schema.parent } : {}),
-  };
-}
-
-/** Structure of a normalized component. */
-export function kernelStructure(schema: NormalizedComponent): KernelStructure {
-  return schema.structure;
-}
-
-export function kernelRules(schema: KernelComponentSchema): readonly KernelRule[] {
-  return schema.rules ?? [];
-}
-
-export function kernelRule<K extends KernelRule['kind']>(
-  schema: KernelComponentSchema,
-  kind: K,
-): Extract<KernelRule, { kind: K }> | undefined {
-  for (const rule of kernelRules(schema)) {
-    if (rule.kind === kind) return rule as Extract<KernelRule, { kind: K }>;
-  }
-  return undefined;
-}
-
-export function kernelRulesOf<K extends KernelRule['kind']>(
-  schema: KernelComponentSchema,
-  kind: K,
-): Extract<KernelRule, { kind: K }>[] {
-  return kernelRules(schema).filter((rule): rule is Extract<KernelRule, { kind: K }> => rule.kind === kind);
-}
-
-/** Phase-one manifest input adapters keep their diagnostic wording. */
-export function kernelUsesLegacyDiagnostics(schema: KernelComponentSchema): boolean {
-  return schema.legacyHost === true;
-}
-
-/** Definition-level fields the registry adds; all optional for compatibility. */
 export interface KernelDefinitionFields {
   readonly structure?: KernelStructure;
   readonly rules?: readonly KernelRule[];
@@ -412,26 +199,82 @@ export interface KernelDefinitionFields {
   readonly legacyHost?: boolean;
 }
 
-function bindingAttrProp(binding: KernelBindingSchema, attribute: string): KernelPropSchema {
-  if (attribute === binding.bind) {
-    return binding.options ? { kind: 'string', static: true } : { kind: 'string', static: true };
-  }
-  switch (binding.kind) {
-    case 'number':
-      return { kind: 'number', static: true };
-    case 'boolean':
-      return { kind: 'boolean', static: true };
-    default:
-      return { kind: 'string', static: true };
+function normalizeBinding(
+  binding: KernelBindingSchema,
+  name: string,
+  fallbackRule?: KernelInitialRule,
+): KernelBindingSchema {
+  const legacy = binding as KernelBindingSchema & { readonly min?: number; readonly max?: number; readonly step?: number };
+  const hasLegacyBounds = legacy.min !== undefined || legacy.max !== undefined || legacy.step !== undefined;
+  const constraints = binding.constraints ?? (hasLegacyBounds ? {
+    ...(legacy.min !== undefined ? { min: { literal: legacy.min } } : {}),
+    ...(legacy.max !== undefined ? { max: { literal: legacy.max } } : {}),
+    ...(legacy.step !== undefined ? { step: { literal: legacy.step } } : {}),
+  } : undefined);
+  const family = binding.family
+    ?? (binding.kind === 'number' ? 'number'
+      : binding.kind === 'boolean' ? 'boolean'
+        : binding.kind === 'array' ? 'multi-select'
+          : binding.options?.length ? 'choice' : 'text');
+  const defaultRule: KernelInitialRule = name === 'value'
+    ? (binding.kind === 'boolean' ? 'false' : binding.kind === 'number' ? 'nearest-zero' : 'empty')
+    : 'nearest-zero';
+  return {
+    ...binding,
+    family,
+    bind: binding.bind ?? 'bind',
+    initial: binding.initial ?? 'initial',
+    initialRule: binding.initialRule ?? fallbackRule ?? defaultRule,
+    ...(constraints ? { constraints } : {}),
+  };
+}
+
+/** The scalar `value` binding of a normalized component. */
+export const kernelValueBinding = (schema: NormalizedComponent): KernelBindingSchema | undefined =>
+  schema.bindings.value;
+
+/** Named slot bindings in declaration order, excluding `value`. */
+export const kernelSlotBindings = (
+  schema: NormalizedComponent,
+): readonly (KernelBindingSchema & { slot: string })[] =>
+  Object.entries(schema.bindings)
+    .filter(([name]) => name !== 'value')
+    .map(([slot, binding]) => ({ ...binding, slot }));
+
+/** Declared order relations between slots (e.g. range start <= end). */
+export const kernelSlotRelations = (schema: NormalizedComponent): readonly KernelSlotRelation[] =>
+  schema.slotRelations;
+
+/** Structure of a normalized component. */
+export const kernelStructure = (schema: NormalizedComponent): KernelStructure => schema.structure;
+
+export const kernelRules = (schema: KernelComponentSchema): readonly KernelRule[] => schema.rules ?? [];
+
+export const kernelRule = <K extends KernelRule['kind']>(
+  schema: KernelComponentSchema,
+  kind: K,
+): Extract<KernelRule, { kind: K }> | undefined =>
+  kernelRules(schema).find((rule): rule is Extract<KernelRule, { kind: K }> => rule.kind === kind);
+
+export const kernelRulesOf = <K extends KernelRule['kind']>(
+  schema: KernelComponentSchema,
+  kind: K,
+): Extract<KernelRule, { kind: K }>[] =>
+  kernelRules(schema).filter((rule): rule is Extract<KernelRule, { kind: K }> => rule.kind === kind);
+
+/** Phase-one manifest input adapters keep their diagnostic wording. */
+export const kernelUsesLegacyDiagnostics = (schema: KernelComponentSchema): boolean =>
+  schema.legacyHost === true;
+
+function addBindingAttrs(props: Record<string, KernelPropSchema>, binding: KernelBindingSchema): void {
+  if (!Object.hasOwn(props, binding.bind)) props[binding.bind] = { kind: 'string', static: true };
+  if (!Object.hasOwn(props, binding.initial)) {
+    const kind = binding.kind === 'number' || binding.kind === 'boolean' ? binding.kind : 'string';
+    props[binding.initial] = { kind, static: true };
   }
 }
 
-/**
- * Merge the compatibility schema with definition-level phase-two fields and
- * synthesize the attributes every declared binding owns implicitly. This keeps
- * the compiler's attribute table independent of how the registry represents
- * built-in versus external manifests.
- */
+/** Merge compatibility schema with phase-two fields and synthesize binding-owned attributes. */
 export function kernelSchemaFor(
   schema: KernelComponentSchema,
   definition?: KernelDefinitionFields,
@@ -439,47 +282,35 @@ export function kernelSchemaFor(
   const props: Record<string, KernelPropSchema> = { ...schema.props };
   const bindings = definition?.bindings ?? schema.bindings;
   const scalar = bindings?.value ?? schema.binding;
-  const slotBindings = bindings
-    ? Object.entries(bindings).filter(([name]) => name !== 'value').map(([, binding]) => binding)
+  const slotBindings: readonly KernelBindingSchema[] = bindings
+    ? Object.entries(bindings).filter(([name]) => name !== 'value').map(([, b]) => b)
     : (schema.slots ?? []).map((slot) => ({
         kind: slot.kind,
         family: slot.family,
         bind: slot.bind,
         initial: slot.initial,
         initialRule: (slot.initialRule as KernelInitialRule | undefined) ?? 'nearest-zero',
-      } as KernelBindingSchema));
-  for (const binding of scalar ? [scalar] : []) {
-    if (!Object.hasOwn(props, binding.bind)) props[binding.bind] = bindingAttrProp(binding, binding.bind);
-    if (!Object.hasOwn(props, binding.initial)) props[binding.initial] = bindingAttrProp(binding, binding.initial);
-    if (!Object.hasOwn(props, 'disabled')) {
-      props.disabled = { kind: 'boolean', dynamic: true, default: false };
-    }
+      }));
+  if (scalar) {
+    addBindingAttrs(props, scalar);
+    if (!Object.hasOwn(props, 'disabled')) props.disabled = { kind: 'boolean', dynamic: true, default: false };
   }
-  for (const binding of slotBindings) {
-    if (!Object.hasOwn(props, binding.bind)) props[binding.bind] = bindingAttrProp(binding, binding.bind);
-    if (!Object.hasOwn(props, binding.initial)) props[binding.initial] = bindingAttrProp(binding, binding.initial);
-  }
+  for (const b of slotBindings) addBindingAttrs(props, b);
+  const structure = definition?.structure ?? schema.structure;
+  const rules = definition?.rules ?? schema.rules;
+  const slotRelations = definition?.slotRelations ?? schema.slotRelations;
   return {
     ...schema,
     props,
-    ...(definition?.structure ?? schema.structure ? { structure: definition?.structure ?? schema.structure } : {}),
-    ...(definition?.rules ?? schema.rules ? { rules: definition?.rules ?? schema.rules } : {}),
+    ...(structure ? { structure } : {}),
+    ...(rules ? { rules } : {}),
     ...(bindings ? { bindings } : {}),
-    ...(definition?.slotRelations ?? schema.slotRelations
-      ? { slotRelations: definition?.slotRelations ?? schema.slotRelations }
-      : {}),
+    ...(slotRelations ? { slotRelations } : {}),
     ...(definition?.legacyHost === true || schema.legacyHost === true ? { legacyHost: true } : {}),
   };
 }
 
-/**
- * Normalize one component at the configuration entry.
- *
- * This is the only place that reads legacy compatibility fields (`binding`,
- * `slots`, `childRule`, `label`, `parent`, `initialRule`) and the only place
- * that fills defaults for `structure`, `rules` and `bindings`. Compilers and
- * runtimes receive the normalized model and read fields directly.
- */
+/** Normalize one component at the configuration entry. */
 export function normalizeComponent(
   schema: KernelComponentSchema,
   definition?: KernelDefinitionFields,
@@ -488,21 +319,15 @@ export function normalizeComponent(
   const bindings: Record<string, KernelBindingSchema> = {};
   const inputBindings = definition?.bindings ?? schema.bindings;
   if (inputBindings) {
-    for (const [name, binding] of Object.entries(inputBindings)) {
-      const normalized = normalizeBinding(
-        binding,
-        name,
-        name === 'value' ? (schema.initialRule as KernelInitialRule | undefined) : undefined,
-      );
-      if (normalized) bindings[name] = normalized;
+    for (const [name, b] of Object.entries(inputBindings)) {
+      bindings[name] = normalizeBinding(b, name, name === 'value' ? schema.initialRule as KernelInitialRule | undefined : undefined);
     }
   } else if (schema.binding) {
-    const normalized = normalizeBinding(schema.binding, 'value', schema.initialRule as KernelInitialRule | undefined);
-    if (normalized) bindings.value = normalized;
+    bindings.value = normalizeBinding(schema.binding, 'value', schema.initialRule as KernelInitialRule | undefined);
   }
   for (const slot of schema.slots ?? []) {
     if (bindings[slot.name] !== undefined) continue;
-    const normalized = normalizeBinding({
+    bindings[slot.name] = normalizeBinding({
       kind: slot.kind,
       family: slot.family,
       bind: slot.bind,
@@ -510,26 +335,26 @@ export function normalizeComponent(
       ...(slot.exclusive !== undefined ? { exclusive: slot.exclusive } : {}),
       ...(slot.initialRule !== undefined ? { initialRule: slot.initialRule as KernelInitialRule } : {}),
     } as KernelBindingSchema, slot.name);
-    if (normalized) bindings[slot.name] = normalized;
   }
-  // Public manifests spell allowed literals as `enum`; the kernel uses
-  // `values`. Normalize once here instead of making every reader check both.
   const props: Record<string, KernelPropSchema> = {};
   for (const [name, prop] of Object.entries(merged.props)) {
     const values = prop.values ?? prop.enum;
-    if (values === undefined) {
-      props[name] = prop;
-      continue;
-    }
+    if (values === undefined) { props[name] = prop; continue; }
     const { enum: _enum, ...rest } = prop;
     props[name] = { ...rest, values };
   }
+  const structure: KernelStructure = merged.structure ?? {
+    rule: (merged.childRule as KernelChildRule | undefined)
+      ?? (merged.form === 'leaf' ? 'none' : merged.form === 'inline' ? 'inline' : 'any'),
+    label: merged.label ?? 'none',
+    ...(merged.parent ? { parents: merged.parent } : {}),
+  };
   return Object.freeze({
     name: merged.name,
     form: merged.form,
     props: Object.freeze(props),
     bindings: Object.freeze(bindings),
-    structure: legacyKernelStructure(merged),
+    structure,
     rules: merged.rules ?? [],
     slotRelations: merged.slotRelations ?? [],
     legacyHost: merged.legacyHost === true,
@@ -556,48 +381,29 @@ export interface KernelDiagnosticIssue {
   params?: Readonly<Record<string, string | number | boolean | null>>;
 }
 
-function staticNumber(
+function staticAttr<T extends 'number' | 'string'>(
   schema: KernelComponentSchema,
   attrs: KernelAttrMap,
   name: string | undefined,
-): number | undefined {
+  kind: T,
+): (T extends 'number' ? number : string) | undefined {
   if (name === undefined) return undefined;
   const info = attrs[name];
-  if (info) return !info.dynamic && typeof info.value === 'number' ? info.value : undefined;
-  const fallback = schema.props[name]?.default;
-  return typeof fallback === 'number' ? fallback : undefined;
+  const val = info ? (info.dynamic ? undefined : info.value) : schema.props[name]?.default;
+  return typeof val === kind ? val as T extends 'number' ? number : string : undefined;
 }
 
-function staticString(
-  schema: KernelComponentSchema,
-  attrs: KernelAttrMap,
-  name: string | undefined,
-): string | undefined {
-  if (name === undefined) return undefined;
-  const info = attrs[name];
-  if (info) return !info.dynamic && typeof info.value === 'string' ? info.value : undefined;
-  const fallback = schema.props[name]?.default;
-  return typeof fallback === 'string' ? fallback : undefined;
-}
+const attrOffset = (attrs: KernelAttrMap, fallback: number, name?: string): number =>
+  name === undefined ? fallback : attrs[name]?.offset ?? fallback;
 
-function attrOffset(attrs: KernelAttrMap, fallback: number, name: string | undefined): number {
-  if (name === undefined) return fallback;
-  return attrs[name]?.offset ?? fallback;
-}
-
-/**
- * Evaluate the declarative attribute-relation rules of one component.
- * Diagnostic codes and offsets mirror the phase-one checks exactly; the rule
- * kind, not the tag name, decides which relation applies.
- */
+/** Evaluate the declarative attribute-relation rules of one component. */
 export function kernelAttributeIssues(
   schema: KernelComponentSchema,
   attrs: KernelAttrMap,
   nodeRange: SourceRange,
 ): KernelDiagnosticIssue[] {
   const issues: KernelDiagnosticIssue[] = [];
-  const name = schema.name;
-  const component = name;
+  const component = schema.name;
   const report = (
     code: string,
     message: string,
@@ -611,7 +417,7 @@ export function kernelAttributeIssues(
   for (const rule of kernelRules(schema)) {
     switch (rule.kind) {
       case 'required-one-of': {
-        if (rule.attributes.some(attribute => Object.hasOwn(attrs, attribute))) break;
+        if (rule.attributes.some((attr) => Object.hasOwn(attrs, attr))) break;
         const attributes = rule.attributes.join(', ');
         issues.push({
           code: 'local.attribute.required',
@@ -624,102 +430,51 @@ export function kernelAttributeIssues(
         break;
       }
       case 'numeric-range': {
-        const min = staticNumber(schema, attrs, rule.min);
-        const max = staticNumber(schema, attrs, rule.max);
-        if (min !== undefined && max !== undefined) {
-          const bad = rule.order === 'increasing' ? !(min < max) : min > max;
-          if (bad) {
-            report(
-              'local.constraint',
-              rule.order === 'increasing'
-                ? `${name} ${rule.min ?? 'min'} must be less than ${rule.max ?? 'max'}.`
-                : `Component <${name}> min cannot exceed max.`,
-              attrOffset(attrs, nodeRange.start, rule.min),
-              rule.order === 'increasing'
-                ? 'local.constraint.plot-range'
-                : 'local.constraint.number-min-max',
-              rule.order === 'increasing' ? undefined : { component },
-            );
-          }
-        }
-        const step = staticNumber(schema, attrs, rule.step);
-        if (step !== undefined && (!(step > 0) || !Number.isFinite(step))) {
+        const min = staticAttr(schema, attrs, rule.min, 'number');
+        const max = staticAttr(schema, attrs, rule.max, 'number');
+        if (min !== undefined && max !== undefined && (rule.order === 'increasing' ? !(min < max) : min > max)) {
+          const inc = rule.order === 'increasing';
           report(
             'local.constraint',
-            `Component <${name}> step must be greater than 0.`,
-            attrOffset(attrs, nodeRange.start, rule.step),
-            'local.constraint.number-step',
-            { component },
+            inc ? `${component} ${rule.min ?? 'min'} must be less than ${rule.max ?? 'max'}.` : `Component <${component}> min cannot exceed max.`,
+            attrOffset(attrs, nodeRange.start, rule.min),
+            inc ? 'local.constraint.plot-range' : 'local.constraint.number-min-max',
+            inc ? undefined : { component },
           );
         }
-        const integerName = rule.integer;
-        if (integerName !== undefined) {
-          const value = staticNumber(schema, attrs, integerName);
-          if (value !== undefined && !Number.isInteger(value)) {
-            report(
-              'local.constraint',
-              `Attribute ${integerName} must be a whole number.`,
-              attrOffset(attrs, nodeRange.start, integerName),
-              'local.constraint.integer',
-              { name: integerName, component },
-            );
-          }
+        const step = staticAttr(schema, attrs, rule.step, 'number');
+        if (step !== undefined && (!(step > 0) || !Number.isFinite(step))) {
+          report('local.constraint', `Component <${component}> step must be greater than 0.`, attrOffset(attrs, nodeRange.start, rule.step), 'local.constraint.number-step', { component });
         }
-        if (rule.positiveInteger !== undefined) {
-          const value = staticNumber(schema, attrs, rule.positiveInteger);
-          if (value !== undefined && (!Number.isInteger(value) || value <= 0)) {
-            report(
-              'local.constraint',
-              `Attribute ${rule.positiveInteger} must be a positive whole number.`,
-              attrOffset(attrs, nodeRange.start, rule.positiveInteger),
-              'local.constraint.positive-integer',
-              { name: rule.positiveInteger, component },
-            );
-          }
+        const intVal = staticAttr(schema, attrs, rule.integer, 'number');
+        if (rule.integer !== undefined && intVal !== undefined && !Number.isInteger(intVal)) {
+          report('local.constraint', `Attribute ${rule.integer} must be a whole number.`, attrOffset(attrs, nodeRange.start, rule.integer), 'local.constraint.integer', { name: rule.integer, component });
+        }
+        const posVal = staticAttr(schema, attrs, rule.positiveInteger, 'number');
+        if (rule.positiveInteger !== undefined && posVal !== undefined && (!Number.isInteger(posVal) || posVal <= 0)) {
+          report('local.constraint', `Attribute ${rule.positiveInteger} must be a positive whole number.`, attrOffset(attrs, nodeRange.start, rule.positiveInteger), 'local.constraint.positive-integer', { name: rule.positiveInteger, component });
         }
         break;
       }
       case 'text-length': {
-        const minimum = staticNumber(schema, attrs, rule.min) ?? 0;
-        const maximum = staticNumber(schema, attrs, rule.max);
+        const minimum = staticAttr(schema, attrs, rule.min, 'number') ?? 0;
+        const maximum = staticAttr(schema, attrs, rule.max, 'number');
         if (maximum !== undefined && maximum < minimum) {
-          report(
-            'local.constraint',
-            'max-length cannot be less than min-length.',
-            attrOffset(attrs, nodeRange.start, rule.max),
-            'local.constraint.length-order',
-          );
+          report('local.constraint', 'max-length cannot be less than min-length.', attrOffset(attrs, nodeRange.start, rule.max), 'local.constraint.length-order');
         }
         break;
       }
       case 'date-bounds': {
-        const min = staticString(schema, attrs, rule.min);
-        const max = staticString(schema, attrs, rule.max);
+        const min = staticAttr(schema, attrs, rule.min, 'string');
+        const max = staticAttr(schema, attrs, rule.max, 'string');
         if (min !== undefined && !isKernelDate(min)) {
-          report(
-            'local.attribute.type',
-            `Date lower bound ${min} is not a valid YYYY-MM-DD.`,
-            attrOffset(attrs, nodeRange.start, rule.min),
-            'local.attribute.type.date-lower',
-            { value: min },
-          );
+          report('local.attribute.type', `Date lower bound ${min} is not a valid YYYY-MM-DD.`, attrOffset(attrs, nodeRange.start, rule.min), 'local.attribute.type.date-lower', { value: min });
         }
         if (max !== undefined && !isKernelDate(max)) {
-          report(
-            'local.attribute.type',
-            `Date upper bound ${max} is not a valid YYYY-MM-DD.`,
-            attrOffset(attrs, nodeRange.start, rule.max),
-            'local.attribute.type.date-upper',
-            { value: max },
-          );
+          report('local.attribute.type', `Date upper bound ${max} is not a valid YYYY-MM-DD.`, attrOffset(attrs, nodeRange.start, rule.max), 'local.attribute.type.date-upper', { value: max });
         }
         if (min && max && min > max) {
-          report(
-            'local.constraint',
-            'Date min cannot be later than max.',
-            attrOffset(attrs, nodeRange.start, rule.min),
-            'local.constraint.date-order',
-          );
+          report('local.constraint', 'Date min cannot be later than max.', attrOffset(attrs, nodeRange.start, rule.min), 'local.constraint.date-order');
         }
         break;
       }
@@ -728,68 +483,39 @@ export function kernelAttributeIssues(
         if (!info || info.dynamic) break;
         const text = typeof info.value === 'string' ? info.value : String(info.raw ?? '');
         if (!text.trim()) {
-          report(
-            'local.constraint',
-            `Attribute ${rule.attribute} of <${name}> cannot be empty.`,
-            info.offset,
-            `local.constraint.${name}-${rule.attribute}`,
-            { name: rule.attribute, component },
-          );
+          report('local.constraint', `Attribute ${rule.attribute} of <${component}> cannot be empty.`, info.offset, `local.constraint.${component}-${rule.attribute}`, { name: rule.attribute, component });
         }
         break;
       }
       case 'progress-bounds': {
-        const max = staticNumber(schema, attrs, rule.max) ?? rule.defaultMax;
+        const max = staticAttr(schema, attrs, rule.max, 'number') ?? rule.defaultMax;
         const info = attrs[rule.value];
-        if (info && !info.dynamic && typeof info.value === 'number') {
-          if (info.value < 0 || info.value > max) {
-            report(
-              'local.constraint',
-              `progress value must be between 0 and ${max}, got ${info.value}.`,
-              info.offset,
-              'local.constraint.progress-range',
-              { max, value: info.value },
-            );
-          }
+        if (info && !info.dynamic && typeof info.value === 'number' && (info.value < 0 || info.value > max)) {
+          report('local.constraint', `progress value must be between 0 and ${max}, got ${info.value}.`, info.offset, 'local.constraint.progress-range', { max, value: info.value });
         }
         break;
       }
       case 'timer-duration': {
-        const duration = staticNumber(schema, attrs, rule.attribute) ?? rule.default;
+        const duration = staticAttr(schema, attrs, rule.attribute, 'number') ?? rule.default;
         if (!Number.isInteger(duration) || duration <= 0) {
-          report(
-            'local.constraint',
-            'timer duration must be a positive whole number of seconds.',
-            attrOffset(attrs, nodeRange.start, rule.attribute),
-            'local.constraint.timer-duration',
-          );
+          report('local.constraint', 'timer duration must be a positive whole number of seconds.', attrOffset(attrs, nodeRange.start, rule.attribute), 'local.constraint.timer-duration');
         }
         break;
       }
       case 'option-count': {
-        const maximum = staticNumber(schema, attrs, rule.max);
+        const maximum = staticAttr(schema, attrs, rule.max, 'number');
         if (maximum !== undefined && (!Number.isInteger(maximum) || maximum < 0)) {
-          report(
-            'local.constraint',
-            `${name} ${rule.max} must be a nonnegative whole number.`,
-            attrOffset(attrs, nodeRange.start, rule.max),
-            `local.constraint.${name}`,
-          );
+          report('local.constraint', `${component} ${rule.max} must be a nonnegative whole number.`, attrOffset(attrs, nodeRange.start, rule.max), `local.constraint.${component}`);
         }
         break;
       }
       case 'selection-requires': {
         if (Object.hasOwn(attrs, rule.key)) break;
-        for (const attribute of rule.attributes) {
-          const info = attrs[attribute];
-          if (!info) continue;
-          report(
-            'local.selection.key',
-            `<${name}> ${attribute} requires a key attribute naming the selection column.`,
-            info.offset,
-            'local.selection.key.required',
-            { component, name: attribute },
-          );
+        for (const attr of rule.attributes) {
+          const info = attrs[attr];
+          if (info) {
+            report('local.selection.key', `<${component}> ${attr} requires a key attribute naming the selection column.`, info.offset, 'local.selection.key.required', { component, name: attr });
+          }
         }
         break;
       }
@@ -801,19 +527,17 @@ export function kernelAttributeIssues(
 }
 
 const DISPLAY_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 /** A bounded YYYY-MM-DD check independent of the compiler's date helpers. */
 export function isKernelDate(value: string): boolean {
   if (value === '') return true;
   const match = DISPLAY_DATE.exec(value);
   if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   if (year < 1 || month < 1 || month > 12 || day < 1) return false;
-  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return day <= days[month - 1];
+  const leap = month === 2 && ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0);
+  return day <= DAYS_IN_MONTH[month - 1] + (leap ? 1 : 0);
 }
 
 export interface KernelNumericConstraints {
@@ -831,37 +555,27 @@ function constraintLiteral(
 ): number | undefined {
   if (constraint === undefined) return undefined;
   if ('literal' in constraint) return constraint.literal;
-  const raw = attrs[constraint.prop];
-  if (raw) {
-    if (raw.dynamic) return undefined;
-    return typeof raw.value === 'number' ? raw.value : undefined;
-  }
-  const fallback = schema.props[constraint.prop]?.default;
-  return typeof fallback === 'number' ? fallback : undefined;
+  return staticAttr(schema, attrs, constraint.prop, 'number');
 }
 
-/**
- * Effective numeric constraints of a binding. Literal constraints and prop
- * references resolve from the node's own attributes/defaults; full
- * interpolations stay dynamic and are recorded separately.
- */
+/** Effective numeric constraints of a binding. */
 export function kernelNumericConstraints(
   schema: KernelComponentSchema,
   binding: KernelBindingSchema,
   attrs: KernelAttrMap,
 ): KernelNumericConstraints {
-  const constraints = binding.constraints;
-  if (!constraints) return { step: 1 };
-  const min = constraintLiteral(schema, attrs, constraints.min);
-  const max = constraintLiteral(schema, attrs, constraints.max);
-  const step = constraintLiteral(schema, attrs, constraints.step) ?? 1;
-  const dynamicOf = (constraint: KernelBindingConstraint | undefined): string | undefined => {
-    if (constraint === undefined || !('prop' in constraint)) return undefined;
+  const c = binding.constraints;
+  if (!c) return { step: 1 };
+  const min = constraintLiteral(schema, attrs, c.min);
+  const max = constraintLiteral(schema, attrs, c.max);
+  const step = constraintLiteral(schema, attrs, c.step) ?? 1;
+  const dynamicOf = (constraint?: KernelBindingConstraint): string | undefined => {
+    if (!constraint || !('prop' in constraint)) return undefined;
     const info = attrs[constraint.prop];
     return info?.dynamic ? (info.expression ?? '').trim() : undefined;
   };
-  const dynamicMin = dynamicOf(constraints.min);
-  const dynamicMax = dynamicOf(constraints.max);
+  const dynamicMin = dynamicOf(c.min);
+  const dynamicMax = dynamicOf(c.max);
   return {
     ...(min !== undefined ? { min } : {}),
     ...(max !== undefined ? { max } : {}),
@@ -872,46 +586,31 @@ export function kernelNumericConstraints(
 }
 
 /** Resolve a `maxItems` constraint to a literal cap. */
-export function kernelMaxItems(
+export const kernelMaxItems = (
   schema: KernelComponentSchema,
   binding: KernelBindingSchema,
   attrs: KernelAttrMap,
-): number | undefined {
-  return constraintLiteral(schema, attrs, binding.maxItems);
-}
+): number | undefined => constraintLiteral(schema, attrs, binding.maxItems);
 
 /** Bounds are compatible only when both sides are the same literal or expression. */
-export function kernelSameNumericBound(
-  a: KernelNumericConstraints,
-  b: KernelNumericConstraints,
-  bound: 'min' | 'max',
-): boolean {
+export function kernelSameNumericBound(a: KernelNumericConstraints, b: KernelNumericConstraints, bound: 'min' | 'max'): boolean {
   const dynamicA = bound === 'min' ? a.dynamicMin : a.dynamicMax;
   const dynamicB = bound === 'min' ? b.dynamicMin : b.dynamicMax;
-  if (dynamicA !== undefined || dynamicB !== undefined) return dynamicA === dynamicB;
-  return a[bound] === b[bound];
+  return dynamicA !== undefined || dynamicB !== undefined ? dynamicA === dynamicB : a[bound] === b[bound];
 }
 
-export function kernelDescribeConstraints(constraints: KernelNumericConstraints): string {
-  const min = constraints.dynamicMin !== undefined
-    ? `{{ ${constraints.dynamicMin} }}`
-    : constraints.min === undefined ? '-∞' : String(constraints.min);
-  const max = constraints.dynamicMax !== undefined
-    ? `{{ ${constraints.dynamicMax} }}`
-    : constraints.max === undefined ? '∞' : String(constraints.max);
-  return `[${min}, ${max}] / ${constraints.step}`;
+export function kernelDescribeConstraints(c: KernelNumericConstraints): string {
+  const fmt = (dyn: string | undefined, lit: number | undefined, inf: string) =>
+    dyn !== undefined ? `{{ ${dyn} }}` : lit === undefined ? inf : String(lit);
+  return `[${fmt(c.dynamicMin, c.min, '-∞')}, ${fmt(c.dynamicMax, c.max, '∞')}] / ${c.step}`;
 }
 
 export function kernelOnStep(value: number, base: number, step: number): boolean {
-  const quotient = (value - base) / step;
-  return Math.abs(quotient - Math.round(quotient)) <= 1e-9 * Math.max(1, Math.abs(quotient));
+  const q = (value - base) / step;
+  return Math.abs(q - Math.round(q)) <= 1e-9 * Math.max(1, Math.abs(q));
 }
 
-export function kernelNearestZero(
-  min: number | undefined,
-  max: number | undefined,
-  step: number,
-): number | null {
+export function kernelNearestZero(min: number | undefined, max: number | undefined, step: number): number | null {
   const base = min ?? 0;
   const lower = min === undefined ? Number.NEGATIVE_INFINITY : Math.ceil((min - base) / step);
   const upper = max === undefined ? Number.POSITIVE_INFINITY : Math.floor((max - base) / step);
@@ -921,19 +620,14 @@ export function kernelNearestZero(
   for (const candidate of [Math.floor(target), Math.ceil(target)]) {
     const index = Math.min(upper, Math.max(lower, candidate));
     if (!Number.isFinite(index)) continue;
-    if (best === null) {
-      best = index;
-      continue;
-    }
+    if (best === null) { best = index; continue; }
     const value = base + index * step;
     const current = base + best * step;
-    if (Math.abs(value) < Math.abs(current) || (Math.abs(value) === Math.abs(current) && value < current)) {
-      best = index;
-    }
+    if (Math.abs(value) < Math.abs(current) || (Math.abs(value) === Math.abs(current) && value < current)) best = index;
   }
   if (best === null) return null;
   const value = base + best * step;
-  return min !== undefined && value < min ? null : max !== undefined && value > max ? null : value;
+  return (min !== undefined && value < min) || (max !== undefined && value > max) ? null : value;
 }
 
 /** Derive the default initial value for any binding without tag names. */
@@ -942,18 +636,15 @@ export function kernelDefaultInitial(
   constraints: KernelNumericConstraints | undefined,
   options: readonly string[],
 ): { value: LocalValue } | { error: 'no-step' | 'cannot-derive' } {
+  const local = constraints ?? { step: 1 };
   switch (rule) {
     case 'empty':
+    case 'none':
       return { value: '' };
     case 'false':
       return { value: false };
     case 'min':
       return { value: constraints?.min ?? 0 };
-    case 'nearest-zero': {
-      const local = constraints ?? { step: 1 };
-      const value = kernelNearestZero(local.min, local.max, local.step);
-      return value === null ? { error: 'no-step' } : { value };
-    }
     case 'duration':
       return { value: constraints?.max ?? 60 };
     case 'first-option':
@@ -962,51 +653,29 @@ export function kernelDefaultInitial(
     case 'first-node':
       return { value: options[0] ?? '' };
     case 'checked':
-      return { value: [] };
     case 'empty-array':
       return { value: [] };
-    case 'max-step': {
-      const local = constraints ?? { step: 1 };
-      const base = local.min ?? 0;
-      const span = (local.max ?? base) - base;
-      const index = Math.max(0, Math.floor(span / local.step + 1e-9));
-      const value = base + index * local.step;
-      return {
-        value: Math.min(local.max ?? value, Math.max(local.min ?? value, value)),
-      };
+    case 'nearest-zero': {
+      const value = kernelNearestZero(local.min, local.max, local.step);
+      return value === null ? { error: 'no-step' } : { value };
     }
-    case 'none':
-      return { value: '' };
+    case 'max-step': {
+      const base = local.min ?? 0;
+      const value = base + Math.max(0, Math.floor(((local.max ?? base) - base) / local.step + 1e-9)) * local.step;
+      return { value: Math.min(local.max ?? value, Math.max(local.min ?? value, value)) };
+    }
     default:
       return { error: 'cannot-derive' };
   }
 }
 
-export type KernelProjectionKind =
-  | 'options'
-  | 'tabs'
-  | 'steps'
-  | 'selection'
-  | 'diagram-nodes'
-  | 'checklist';
+export type KernelProjectionKind = 'options' | 'tabs' | 'steps' | 'selection' | 'diagram-nodes' | 'checklist';
+
+const PROJECTION_BY_FAMILY: Readonly<Record<string, KernelProjectionKind>> = {
+  choice: 'options', 'multi-select': 'options', tabs: 'tabs', steps: 'steps',
+  selection: 'selection', diagram: 'diagram-nodes', checklist: 'checklist',
+};
 
 /** Binding family -> projection kind. Family semantics are kernel-owned. */
-export function kernelProjectionForFamily(family: string): KernelProjectionKind | undefined {
-  switch (family) {
-    case 'choice':
-    case 'multi-select':
-      return 'options';
-    case 'tabs':
-      return 'tabs';
-    case 'steps':
-      return 'steps';
-    case 'selection':
-      return 'selection';
-    case 'diagram':
-      return 'diagram-nodes';
-    case 'checklist':
-      return 'checklist';
-    default:
-      return undefined;
-  }
-}
+export const kernelProjectionForFamily = (family: string): KernelProjectionKind | undefined =>
+  Object.hasOwn(PROJECTION_BY_FAMILY, family) ? PROJECTION_BY_FAMILY[family] : undefined;

@@ -13,105 +13,55 @@ import {
 import { defaultReactPreset } from '../../components/default-preset';
 
 /**
- * Legacy fixture adapter.
- *
- * Older visual/data-table tests build a `LocalNode` and pass a minimal runtime
- * instead of going through `LocalDocumentView`. This module adapts exactly that
- * shape into the public component context and resolves the actual implementation
- * from the default React preset by manifest name. It is a compatibility entry,
- * not a second renderer: all markup comes from `src/components/**`.
+ * Legacy fixture adapter resolving nodes from the default React preset into
+ * the public component context for older visual/data-table tests.
  */
-
 export interface LegacyComponentAdapterOptions {
   readonly node: LocalNode;
   readonly runtime: LocalRuntime;
   readonly mode?: LocalRenderMode;
   readonly visible?: boolean;
-  /** Legacy block renderer used for the component's parsed children. */
   readonly render?: (nodes?: LocalNode[], visible?: boolean) => ReactNode;
-  /** Legacy localizer; defaults to English. */
   readonly t?: Localize;
   readonly locale?: LocalLocale;
   readonly report?: (diagnostics: Diagnostic[]) => void;
 }
 
 let viewIndex: ReadonlyMap<string, LocalReactComponent> | null = null;
+const defaultViews = () => (viewIndex ??= new Map(defaultReactPreset.components.map(c => [c.definition.name, c])));
 
-function defaultViews(): ReadonlyMap<string, LocalReactComponent> {
-  if (!viewIndex) {
-    const index = new Map<string, LocalReactComponent>();
-    for (const component of defaultReactPreset.components) {
-      index.set(component.definition.name, component);
-    }
-    viewIndex = index;
-  }
-  return viewIndex;
-}
+const LITERAL_TEXT_TYPES = new Set(['text', 'inlineCode', 'code', 'rawBody', 'fallback', 'inlineMath', 'math']);
 
-function plainNodeText(
-  runtime: Pick<LocalRuntime, 'evaluate'>,
-  nodes: LocalNode[] | undefined,
-  t: Localize,
-  depth = 0,
-): string {
+function plainNodeText(runtime: Pick<LocalRuntime, 'evaluate'>, nodes: LocalNode[] | undefined, t: Localize, depth = 0): string {
   if (!nodes || depth > 64) return '';
   let text = '';
   for (const node of nodes) {
-    switch (node.type) {
-      case 'text':
-      case 'inlineCode':
-      case 'code':
-      case 'rawBody':
-      case 'fallback':
-        text += node.value ?? '';
-        break;
-      case 'interpolation':
-        try {
-          const value: LocalValue = runtime.evaluate((node.value ?? '').trim());
-          if (value === null) text += '';
-          else if (typeof value === 'string') text += value;
-          else if (typeof value === 'number' && Number.isFinite(value)) text += String(value);
-          else if (typeof value === 'boolean') text += value ? 'true' : 'false';
-          else text += t('Cannot compute', '无法计算');
-        } catch {
-          text += t('Cannot compute', '无法计算');
-        }
-        break;
-      case 'break':
-        text += ' ';
-        break;
-      case 'inlineMath':
-      case 'math':
-        text += node.value ?? '';
-        break;
-      case 'image':
-        text += node.alt ?? '';
-        break;
-      default:
-        text += plainNodeText(runtime, node.children, t, depth + 1);
-        break;
-    }
+    if (LITERAL_TEXT_TYPES.has(node.type)) text += node.value ?? '';
+    else if (node.type === 'break') text += ' ';
+    else if (node.type === 'image') text += node.alt ?? '';
+    else if (node.type === 'interpolation') {
+      try {
+        const value: LocalValue = runtime.evaluate((node.value ?? '').trim());
+        text += value === null ? ''
+          : typeof value === 'string' ? value
+          : typeof value === 'number' && Number.isFinite(value) ? String(value)
+          : typeof value === 'boolean' ? String(value)
+          : t('Cannot compute', '无法计算');
+      } catch {
+        text += t('Cannot compute', '无法计算');
+      }
+    } else text += plainNodeText(runtime, node.children, t, depth + 1);
   }
   return text;
 }
 
-/**
- * Build the public context for one legacy fixture node. The returned context
- * only exposes public services; the node stays inside this adapter.
- */
-export function createLegacyComponentContext(
-  options: LegacyComponentAdapterOptions,
-): LocalComponentContext {
+/** Build the public context for one legacy fixture node. */
+export function createLegacyComponentContext(options: LegacyComponentAdapterOptions): LocalComponentContext {
   const locale = options.locale ?? 'en';
-  const t = options.t ?? ((en: string, zh: string) => localize(locale, en, zh));
+  const t = options.t ?? ((en, zh) => localize(locale, en, zh));
   const render = options.render ?? (() => null);
-  const report = options.report ?? (() => {});
   let resetToken = 0;
-  try {
-    resetToken = options.runtime.resetToken(options.node);
-  } catch {
-    resetToken = 0;
-  }
+  try { resetToken = options.runtime.resetToken(options.node); } catch { resetToken = 0; }
   const environment: LocalComponentAdapterEnvironment = {
     runtime: options.runtime,
     mode: options.mode ?? 'interactive',
@@ -127,7 +77,7 @@ export function createLegacyComponentContext(
     renderChildren: (nodes, visible) => render(nodes ?? [], visible),
     renderInline: (nodes, visible) => render(nodes ?? [], visible),
     renderToText: (nodes) => plainNodeText(options.runtime, nodes, t),
-    report,
+    report: options.report ?? (() => {}),
     targetId: () => undefined,
     anchorId: () => undefined,
     jumpAllowed: () => false,
@@ -136,17 +86,10 @@ export function createLegacyComponentContext(
   return createLocalComponentContext(options.node, environment);
 }
 
-/**
- * Render one legacy fixture node through the default manifest implementation.
- * Unknown names keep the previous `null` result.
- */
-export function renderLegacyComponent(
-  name: string,
-  options: LegacyComponentAdapterOptions,
-): ReactNode {
+/** Render one legacy fixture node through the default manifest implementation. */
+export function renderLegacyComponent(name: string, options: LegacyComponentAdapterOptions): ReactNode {
   const implementation = defaultViews().get(name);
-  if (!implementation) return null;
-  return createElement(implementation.render, createLegacyComponentContext(options));
+  return implementation ? createElement(implementation.render, createLegacyComponentContext(options)) : null;
 }
 
 export interface DataTableViewProps {
@@ -156,33 +99,17 @@ export interface DataTableViewProps {
   t: Localize;
 }
 
-/**
- * Minimal runtime for fixture-only rendering. The view only needs
- * `evaluate`; everything else stays inert so no kernel state is touched.
- */
-function fixtureRuntime(runtime: Pick<LocalRuntime, 'evaluate'>): LocalRuntime {
-  return {
-    get: () => null,
-    set: () => [],
-    setMany: () => [],
+/** Compatibility wrapper around the public `<data-table>` view. */
+export function DataTableView({ node, visible, runtime, t }: DataTableViewProps): ReactNode {
+  const stub = {
+    get: () => null, set: () => [], setMany: () => [],
     evaluate: (expression: string) => runtime.evaluate(expression),
     snapshot: () => ({ revision: 0, state: {} }),
-    validate: () => [],
-    text: (template: string) => template,
-    reset: () => {},
-    resetToken: () => 0,
+    validate: () => [], text: (template: string) => template,
+    reset: () => {}, resetToken: () => 0,
   } as unknown as LocalRuntime;
-}
-
-/** Compatibility wrapper around the actual public `<data-table>` view. */
-export function DataTableView({ node, visible, runtime, t }: DataTableViewProps): ReactNode {
   return renderLegacyComponent('data-table', {
-    node,
-    runtime: fixtureRuntime(runtime),
-    mode: 'interactive',
-    visible,
-    t,
-    locale: t('en', 'zh') === 'zh' ? 'zh' : 'en',
-    render: () => null,
+    node, runtime: stub, mode: 'interactive', visible, t,
+    locale: t('en', 'zh') === 'zh' ? 'zh' : 'en', render: () => null,
   });
 }

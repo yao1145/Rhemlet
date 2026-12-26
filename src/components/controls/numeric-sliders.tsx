@@ -1,11 +1,8 @@
-import {
-  useId,
-  type CSSProperties,
-} from 'react';
+import { useId, type CSSProperties } from 'react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
-  PrintValue,
   FieldError,
+  PrintValue,
   accentStyle,
   clamp,
   currentValue,
@@ -25,10 +22,89 @@ import {
 } from '../../react/component-utils';
 import { Slider } from '../uiarc/slider/slider';
 import sliderStyles from '../uiarc/slider/slider.module.css';
+import { disabledError } from './options';
 
 /** Plain numeric text: no digit wheels, and no binary noise from repeated steps. */
-function sliderNumber(value: number): string {
-  return String(Number(value.toFixed(12)));
+const sliderNumber = (value: number): string => String(Number(value.toFixed(12)));
+
+function StaticSlider({
+  label,
+  readout,
+  from,
+  to,
+  positions,
+  disabled,
+  invalid,
+}: {
+  label: string;
+  readout: string;
+  from: number;
+  to: number;
+  positions: readonly number[];
+  disabled: boolean;
+  invalid: boolean;
+}) {
+  return (
+    <div
+      className={[sliderStyles.root, 'local-slider-arc'].join(' ')}
+      data-rmd-component="slider"
+      data-rmd-part="root"
+      data-rmd-slider="arc"
+      data-disabled={disabled || undefined}
+      data-invalid={invalid || undefined}
+    >
+      <div className={sliderStyles.header} data-rmd-part="header">
+        <span className={sliderStyles.label} data-rmd-part="label">{label}</span>
+        <span className={sliderStyles.readout} data-rmd-part="readout">
+          <span className="md-slider-value" data-local-static-value={positions.length === 1 ? '' : undefined}>{readout}</span>
+        </span>
+      </div>
+      <div className={sliderStyles.body}>
+        <div className={sliderStyles.control} data-rmd-part="control">
+          <div className={sliderStyles.track} data-rmd-part="track">
+            <div className={sliderStyles.fill} data-rmd-part="fill" style={{ '--from': from, '--to': to } as CSSProperties} />
+          </div>
+          <div className={sliderStyles.thumbs} data-rmd-part="thumbs">
+            {positions.map((at, index) => (
+              <div key={index} className={sliderStyles.thumbLayer} data-rmd-part="thumb-layer" style={{ '--at': at } as CSSProperties}>
+                <div className={sliderStyles.thumb} data-rmd-part="thumb" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NativeRangeProxy(props: {
+  id?: string;
+  className?: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  disabled: boolean;
+  ariaLabel?: string;
+}) {
+  return (
+    <input
+      id={props.id}
+      type="range"
+      className={props.className}
+      min={props.min}
+      max={props.max}
+      step={props.step}
+      value={props.value}
+      disabled={props.disabled}
+      aria-label={props.ariaLabel}
+      tabIndex={-1}
+      aria-hidden="true"
+      data-rmd-native-proxy=""
+      style={{ display: 'none' }}
+      onChange={() => {}}
+    />
+  );
 }
 
 export function SliderView(context: LocalComponentContext) {
@@ -51,49 +127,17 @@ export function SliderView(context: LocalComponentContext) {
   const readout = String(rawValue);
   const value = Math.min(max, Math.max(min, rawValue));
   const storedProblem = typeof stored === 'number' && Number.isFinite(stored)
-    ? (stored < min ? t(`Must be at least ${min}`, `不能小于 ${min}`)
-      : stored > max ? t(`Must be at most ${max}`, `不能大于 ${max}`)
-      : null)
+    ? stored < min ? t(`Must be at least ${min}`, `不能小于 ${min}`)
+      : stored > max ? t(`Must be at most ${max}`, `不能大于 ${max}`) : null
     : null;
   const invalid = Boolean(validation.invalid || storedProblem || constraintError);
+  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rmd-stock-slider': '', 'data-rmd-part': 'control' };
 
   if (mode === 'static') {
     const percent = max > min ? clamp(((value - min) / (max - min)) * 100, 0, 100) : 0;
     return (
-      <div
-        className="md-control md-slider local-slider local-static-control"
-        {...authorRoot(accentStyle(localColor(content)))}
-        data-rmd-stock-slider=""
-        data-rmd-part="control"
-        data-disabled={disabled || undefined}
-      >
-        <div
-          className={[sliderStyles.root, 'local-slider-arc'].join(' ')}
-          data-rmd-component="slider"
-          data-rmd-part="root"
-          data-rmd-slider="arc"
-          data-disabled={disabled || undefined}
-          data-invalid={invalid || undefined}
-        >
-          <div className={sliderStyles.header} data-rmd-part="header">
-            <span className={sliderStyles.label} data-rmd-part="label">{label}</span>
-            <span className={sliderStyles.readout} data-rmd-part="readout">
-              <span className="md-slider-value" data-local-static-value="">{readout}</span>
-            </span>
-          </div>
-          <div className={sliderStyles.body}>
-            <div className={sliderStyles.control} data-rmd-part="control">
-              <div className={sliderStyles.track} data-rmd-part="track">
-                <div className={sliderStyles.fill} data-rmd-part="fill" style={{ '--from': 0, '--to': percent } as CSSProperties} />
-              </div>
-              <div className={sliderStyles.thumbs} data-rmd-part="thumbs">
-                <div className={sliderStyles.thumbLayer} data-rmd-part="thumb-layer" style={{ '--at': percent } as CSSProperties}>
-                  <div className={sliderStyles.thumb} data-rmd-part="thumb" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="md-control md-slider local-slider local-static-control" {...rootProps} data-disabled={disabled || undefined}>
+        <StaticSlider label={label} readout={readout} from={0} to={percent} positions={[percent]} disabled={disabled} invalid={invalid} />
       </div>
     );
   }
@@ -101,10 +145,8 @@ export function SliderView(context: LocalComponentContext) {
   return (
     <div
       className="md-control md-slider local-slider"
-      {...authorRoot(accentStyle(localColor(content)))}
+      {...rootProps}
       {...sourceAttrs}
-      data-rmd-stock-slider=""
-      data-rmd-part="control"
       aria-invalid={invalid || undefined}
       aria-describedby={validation.describedBy}
     >
@@ -121,32 +163,14 @@ export function SliderView(context: LocalComponentContext) {
         invalid={invalid}
         describedBy={validation.describedBy}
         resetSignal={resetToken}
-        onValueChange={(next) => {
-          write(next);
-        }}
+        onValueChange={write}
       />
-      {/* Keeps a native range element in the rendered document for hosts and
-          tests that look for one; the UIArc thumb owns interaction. */}
-      <input
-        id={`${domId}-slider`}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        tabIndex={-1}
-        aria-hidden="true"
-        data-rmd-native-proxy=""
-        style={{ display: 'none' }}
-        onChange={() => {}}
-      />
+      <NativeRangeProxy id={`${domId}-slider`} min={min} max={max} step={step} value={value} disabled={disabled} />
       <PrintValue value={readout} />
-      <FieldError message={disabledInvalid || constraintError ? t('Cannot compute', '无法计算') : (error ?? storedProblem)} />
+      <FieldError message={disabledError(t, disabledInvalid || constraintError, error ?? storedProblem)} />
     </div>
   );
 }
-
 
 export function RangeSliderView(context: LocalComponentContext) {
   const authorRoot = useAuthorComponentRoot(context);
@@ -157,14 +181,11 @@ export function RangeSliderView(context: LocalComponentContext) {
   const validation = useValidationField(context);
   const { min, max, step } = numericRange(context, 'min', 'max', 0, 100, 1);
   const steps = Math.floor((max - min) / step + 1e-9);
-  const defaultStart = min;
   const defaultEnd = clamp(min + Math.max(0, steps) * step, min, max);
-  let start = snapToStep(slotNumber(context, 'start', defaultStart), min, max, step);
-  let end = snapToStep(slotNumber(context, 'end', defaultEnd), min, max, step);
+  let start = snapToStep(slotNumber(context, 'start', min), min, max, step);
+  const end = snapToStep(slotNumber(context, 'end', defaultEnd), min, max, step);
   if (start > end) start = end;
-  useResetToken(context, () => {
-    setError(null);
-  });
+  useResetToken(context, () => setError(null));
 
   const startName = t('Start', '起点');
   const endName = t('End', '终点');
@@ -172,49 +193,27 @@ export function RangeSliderView(context: LocalComponentContext) {
   const rangeSpan = max - min;
   const startPercent = rangeSpan > 0 ? ((start - min) / rangeSpan) * 100 : 0;
   const endPercent = rangeSpan > 0 ? ((end - min) / rangeSpan) * 100 : 100;
+  const rootProps = {
+    ...authorRoot({
+      ...(accentStyle(localColor(content)) ?? {}),
+      '--local-range-start': startPercent,
+      '--local-range-end': endPercent,
+    } as CSSProperties),
+    'data-rmd-part': 'control',
+  };
 
   if (mode === 'static') {
     return (
-      <div
-        className="md-control local-range-slider local-static-control"
-        {...authorRoot({
-          ...(accentStyle(localColor(content)) ?? {}),
-          '--local-range-start': startPercent,
-          '--local-range-end': endPercent,
-        } as CSSProperties)}
-        data-rmd-part="control"
-        data-disabled={disabled || undefined}
-      >
-        <div
-          className={[sliderStyles.root, 'local-slider-arc'].join(' ')}
-          data-rmd-component="slider"
-          data-rmd-part="root"
-          data-rmd-slider="arc"
-          data-disabled={disabled || undefined}
-          data-invalid={validation.invalid || undefined}
-        >
-          <div className={sliderStyles.header} data-rmd-part="header">
-            <span className={sliderStyles.label} data-rmd-part="label">{label}</span>
-            <span className={sliderStyles.readout} data-rmd-part="readout">
-              <span className="md-slider-value">{`${start} – ${end}`}</span>
-            </span>
-          </div>
-          <div className={sliderStyles.body}>
-            <div className={sliderStyles.control} data-rmd-part="control">
-              <div className={sliderStyles.track} data-rmd-part="track">
-                <div className={sliderStyles.fill} data-rmd-part="fill" style={{ '--from': startPercent, '--to': endPercent } as CSSProperties} />
-              </div>
-              <div className={sliderStyles.thumbs} data-rmd-part="thumbs">
-                <div className={sliderStyles.thumbLayer} data-rmd-part="thumb-layer" style={{ '--at': startPercent } as CSSProperties}>
-                  <div className={sliderStyles.thumb} data-rmd-part="thumb" />
-                </div>
-                <div className={sliderStyles.thumbLayer} data-rmd-part="thumb-layer" style={{ '--at': endPercent } as CSSProperties}>
-                  <div className={sliderStyles.thumb} data-rmd-part="thumb" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="md-control local-range-slider local-static-control" {...rootProps} data-disabled={disabled || undefined}>
+        <StaticSlider
+          label={label}
+          readout={`${start} – ${end}`}
+          from={startPercent}
+          to={endPercent}
+          positions={[startPercent, endPercent]}
+          disabled={disabled}
+          invalid={Boolean(validation.invalid)}
+        />
         <span className="local-static-sr" data-local-static-value="">{rangeSummary}</span>
       </div>
     );
@@ -223,12 +222,7 @@ export function RangeSliderView(context: LocalComponentContext) {
   return (
     <div
       className="md-control local-range-slider"
-      {...authorRoot({
-        ...(accentStyle(localColor(content)) ?? {}),
-        '--local-range-start': startPercent,
-        '--local-range-end': endPercent,
-      } as CSSProperties)}
-      data-rmd-part="control"
+      {...rootProps}
       role="group"
       aria-label={label}
       aria-invalid={validation.invalid || undefined}
@@ -248,48 +242,14 @@ export function RangeSliderView(context: LocalComponentContext) {
         invalid={validation.invalid}
         describedBy={validation.describedBy}
         resetSignal={resetToken}
-        onValueChange={(next) => {
-          const [nextStart, nextEnd] = next;
-          if (nextStart === start && nextEnd === end) return;
-          writeMany({ start: nextStart, end: nextEnd });
+        onValueChange={([nextStart, nextEnd]) => {
+          if (nextStart !== start || nextEnd !== end) writeMany({ start: nextStart, end: nextEnd });
         }}
       />
-      {/* Native range proxies keep the slot labels and values discoverable to
-          hosts and older stylesheet contracts; the UIArc thumbs handle input. */}
-      <input
-        type="range"
-        className="local-range-input local-range-input-start"
-        min={min}
-        max={max}
-        step={step}
-        value={start}
-        disabled={disabled}
-        aria-label={`${label} ${startName}`}
-        tabIndex={-1}
-        aria-hidden="true"
-        data-rmd-native-proxy=""
-        style={{ display: 'none' }}
-        onChange={() => {}}
-      />
-      <input
-        type="range"
-        className="local-range-input local-range-input-end"
-        min={min}
-        max={max}
-        step={step}
-        value={end}
-        disabled={disabled}
-        aria-label={`${label} ${endName}`}
-        tabIndex={-1}
-        aria-hidden="true"
-        data-rmd-native-proxy=""
-        style={{ display: 'none' }}
-        onChange={() => {}}
-      />
+      <NativeRangeProxy className="local-range-input local-range-input-start" min={min} max={max} step={step} value={start} disabled={disabled} ariaLabel={`${label} ${startName}`} />
+      <NativeRangeProxy className="local-range-input local-range-input-end" min={min} max={max} step={step} value={end} disabled={disabled} ariaLabel={`${label} ${endName}`} />
       <PrintValue value={rangeSummary} />
-      <FieldError
-        message={disabledInvalid ? t('Cannot compute', '无法计算') : error}
-      />
+      <FieldError message={disabledError(t, disabledInvalid, error)} />
     </div>
   );
 }

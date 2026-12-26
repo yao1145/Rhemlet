@@ -1,6 +1,6 @@
 import { flatNumericControls } from './control-label-edit';
 import { plainCompiledData } from '../publication/compiled-data';
-import type { LocalCompileResult, LocalDocumentKernel } from '../../../local/types';
+import type { LocalCompileResult } from '../../../local/types';
 
 type Success = Extract<LocalCompileResult, { ok: true }>;
 
@@ -12,6 +12,15 @@ export function isFlatControlSnapshot(result: LocalCompileResult): result is Suc
 export function publishFlatControls(result: Success): Success {
   const { document } = result;
   const { source, nodes, initialState, bindings, kernel, dependencies, ...metadata } = document;
+  const mapRecord = <T, U>(record: Record<string, T>, fn: (v: T) => U) =>
+    Object.fromEntries(Object.entries(record).map(([key, value]) => [key, fn(value)]));
+  const copyKernel = kernel && (() => {
+    const { bindingAttributes, ...rest } = kernel;
+    return {
+      ...plainCompiledData(rest),
+      ...(bindingAttributes && { bindingAttributes: Object.freeze(mapRecord(bindingAttributes, a => ({ ...a }))) }),
+    };
+  })();
   return {
     ...result,
     diagnostics: [],
@@ -19,27 +28,10 @@ export function publishFlatControls(result: Success): Success {
       ...document,
       ...plainCompiledData(metadata),
       source,
-      nodes: nodes.map(node => ({
-        ...node, attrs: { ...node.attrs }, range: { ...node.range },
-        ...(node.children && { children: [] }),
-      })),
+      nodes: nodes.map(node => ({ ...node, attrs: { ...node.attrs }, range: { ...node.range }, ...(node.children && { children: [] }) })),
       initialState: { ...initialState },
-      bindings: Object.fromEntries(Object.entries(bindings).map(([key, binding]) => [
-        key, { ...binding, nodeIds: binding.nodeIds.slice() },
-      ])),
-      ...(kernel && { kernel: copyKernel(kernel) }),
+      bindings: mapRecord(bindings, binding => ({ ...binding, nodeIds: binding.nodeIds.slice() })),
+      ...(copyKernel && { kernel: copyKernel }),
     },
-  };
-}
-
-// The dependency record and its arrays are frozen. The kernel's binding
-// attribute record is frozen too, but its individual entries are mutable.
-function copyKernel(kernel: LocalDocumentKernel): LocalDocumentKernel {
-  const { bindingAttributes, ...metadata } = kernel;
-  return {
-    ...plainCompiledData(metadata),
-    ...(bindingAttributes && { bindingAttributes: Object.freeze(Object.fromEntries(
-      Object.entries(bindingAttributes).map(([key, attributes]) => [key, { ...attributes }]),
-    )) }),
   };
 }

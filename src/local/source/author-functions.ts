@@ -21,7 +21,6 @@ export interface AuthorFunction {
   parameters: readonly { name: string; kind: 'number' }[];
   result: 'number';
   signature: string;
-  /** Implicit host dependencies have no fictitious source reference. */
   dependencies: string[];
   calls: AuthorFunctionCall[];
 }
@@ -29,7 +28,6 @@ export interface AuthorFunction {
 export interface AuthorSignatureHelp {
   declaration: AuthorFunction;
   call: AuthorFunctionCall;
-  /** Zero-based; null on the function name. Excess arguments keep their actual index. */
   activeParameter: number | null;
 }
 
@@ -39,15 +37,13 @@ export function authorFunctions(contract: AnyLocalDocumentExpressionContract): A
     return {
       name: fn.name, origin: 'host', protocol: contract.protocol, version: fn.version,
       parameters, result: fn.result, dependencies: fn.dependencies.map(dep => dep.name),
-      signature: fn.name + '(' + parameters.map(p => p.name + ': ' + p.kind).join(', ') + '): ' + fn.result,
+      signature: `${fn.name}(${parameters.map(p => `${p.name}: ${p.kind}`).join(', ')}): ${fn.result}`,
       calls: [],
     };
   });
 }
 
-/** Only the outer call of a complete expression is a document function.
- * The shared scanner also retains partial slots while typing. Attribute
- * entities are mapped back to their raw UTF-16 positions here, exactly once. */
+/** Record an outer document-function call, mapping raw attribute offsets once. */
 export function recordAuthorCall(
   declarations: AuthorFunction[], source: string, start: number, end: number, offsets?: readonly number[],
 ): void {
@@ -58,15 +54,15 @@ export function recordAuthorCall(
   const call = scanDocumentCall(inner, at);
   if (!call) return;
   const fn = declarations.find(item => item.name === call.name);
-  if (!fn || call.close !== undefined && inner.slice(call.close + 1).trim()) return;
-  const position = (i: number) => offsets?.[start + i] ?? start + i;
-  const raw = (start: number, end: number) => ({ start: position(start), end: position(end) });
+  if (!fn || (call.close !== undefined && inner.slice(call.close + 1).trim())) return;
+  const pos = (i: number) => offsets?.[start + i] ?? start + i;
+  const raw = (from: number, to: number) => ({ start: pos(from), end: pos(to) });
   fn.calls.push({
     range: raw(at, call.close === undefined ? inner.length : call.close + 1),
-    nameRange: raw(at, call.nameEnd), open: position(call.open),
-    ...(call.close === undefined ? {} : { close: position(call.close) }),
+    nameRange: raw(at, call.nameEnd), open: pos(call.open),
+    ...(call.close === undefined ? {} : { close: pos(call.close) }),
     args: call.args.map(arg => raw(arg.start, arg.end)),
-    commas: call.commas.map(position),
+    commas: call.commas.map(pos),
   });
 }
 
@@ -111,23 +107,22 @@ export function validAuthorFunctions(
     if (!ref.parameters.every((p, i) => fn.parameters[i]?.name === p.name && fn.parameters[i]?.kind === p.kind)
       || !ref.dependencies.every((dep, i) => fn.dependencies[i] === dep)) return false;
     let previous = -1;
-    for (const call of fn.calls as AuthorFunctionCall[]) {
-      if (!call || !call.range || !call.nameRange || !Array.isArray(call.args) || !Array.isArray(call.commas)) return false;
+    for (const call of fn.calls) {
+      if (!call?.range || !call.nameRange || !Array.isArray(call.args) || !Array.isArray(call.commas)) return false;
       const { start, end } = call.range;
       const stop = call.close ?? end;
-      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || !Number.isSafeInteger(stop)
-        || !Number.isSafeInteger(call.open) || start <= previous || end > source.length
+      if (![start, end, stop, call.open].every(Number.isSafeInteger) || start <= previous || end > source.length
         || call.nameRange.start !== start || call.nameRange.end !== start + ref.name.length
         || source.slice(start, call.nameRange.end) !== ref.name || call.open < call.nameRange.end
         || source[call.open] !== '(' || call.open >= stop
-        || call.close !== undefined && (stop + 1 !== end || source[stop] !== ')')
+        || (call.close !== undefined && (stop + 1 !== end || source[stop] !== ')'))
         || call.commas.length !== Math.max(0, call.args.length - 1) || call.args.length > end - start) return false;
       let from = call.open + 1;
       for (const [i, arg] of call.args.entries()) {
         const to = call.commas[i] ?? stop;
-        if (!arg || !Number.isSafeInteger(arg.start) || !Number.isSafeInteger(arg.end) || !Number.isSafeInteger(to)
+        if (!arg || ![arg.start, arg.end, to].every(Number.isSafeInteger)
           || arg.start < from || arg.end < arg.start || arg.end > to || to > stop
-          || i < call.commas.length && source[to] !== ',') return false;
+          || (i < call.commas.length && source[to] !== ',')) return false;
         from = to + 1;
       }
       previous = start;

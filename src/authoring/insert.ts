@@ -6,20 +6,12 @@ import { readLocalCompileOptions } from '../assemblies/default-options';
 import type { LocalCompileOptions } from '../local/types';
 import { readLocalConfig } from '../assemblies/default-config';
 import type { LocalConfig } from '../sdk/types';
-import {
-  createLocalComponentCatalogForOptions,
-  type LocalComponentCatalogEntry,
-} from './catalog';
-import { renderNativeSnippet, type NativeComponentDefinition } from './native-components';
+import { createLocalComponentCatalogForOptions, type LocalComponentCatalogEntry } from './catalog';
+import { renderNativeSnippet } from './native-components';
 
 /**
- * Insert one catalog component with the same configuration the editor uses.
- *
- * Binding tokens are resolved first, then existing literal declarations are
- * retargeted to fresh names so repeated insertion never silently reuses a
- * binding. `insertTemplate` expands selection/caret tokens and applies block
- * padding. The resulting edit is a single source change, so the editor's normal
- * undo/redo history covers it.
+ * Insert one catalog component using the editor's active configuration,
+ * retargeting binding tokens and literal declarations to fresh names.
  */
 
 const IDENTIFIERS = /[A-Za-z_][A-Za-z0-9_]*/g;
@@ -37,31 +29,13 @@ function freshSnippetBindings(
   let result = template;
   for (const original of declarations) {
     let name = original;
-    let suffix = 2;
-    while (used.has(name) || RESERVED_NAMES.has(name) || (name !== original && declared.has(name))) {
+    for (let suffix = 2; used.has(name) || RESERVED_NAMES.has(name) || (name !== original && declared.has(name)); suffix += 1) {
       name = `${original}${suffix}`;
-      suffix += 1;
     }
     used.add(name);
     if (name !== original) result = renameLocalBinding(result, original, name, options).source;
   }
   return result;
-}
-
-function nativeDefinition(entry: {
-  id: string;
-  title: string;
-  description: string;
-  insertText: string;
-}): NativeComponentDefinition {
-  return {
-    id: entry.id,
-    label: entry.title,
-    description: entry.description,
-    group: 'input',
-    keywords: [],
-    template: entry.insertText,
-  };
 }
 
 /** Insert one already-resolved catalog entry. */
@@ -71,18 +45,18 @@ export function insertCatalogEntryFromOptions(
   source: string,
   selection: EditorSelection,
 ): EditorEdit {
-  const snippet = renderNativeSnippet(nativeDefinition(entry), source);
-  const rewritten = freshSnippetBindings(snippet, options, source);
-  return insertTemplate(source, selection, rewritten, { block: !entry.inline });
+  const snippet = renderNativeSnippet({
+    id: entry.id,
+    label: entry.title,
+    description: entry.description,
+    group: 'input',
+    keywords: [],
+    template: entry.insertText,
+  }, source);
+  return insertTemplate(source, selection, freshSnippetBindings(snippet, options, source), { block: !entry.inline });
 }
 
-/**
- * Insert one component id from the compile-option catalog.
- *
- * The public catalog validates external templates before offering them, so a
- * snippet taken from it inserts a document that compiles. Conformance uses
- * `insertCatalogEntryFromOptions` with an unchecked catalog instead.
- */
+/** Insert one component id from the compile-option catalog. */
 export function insertLocalComponentFromOptions(
   options: LocalCompileOptions | undefined,
   componentId: string,
@@ -96,8 +70,8 @@ export function insertLocalComponentFromOptions(
   }
   const check = readLocalCompileOptions(options);
   if (!check.ok) throw new Error(`Invalid compile options: ${check.message}`);
-  const catalog = createLocalComponentCatalogForOptions(options, locale);
-  const entry = catalog.find((item) => item.id === componentId || item.name === componentId);
+  const entry = createLocalComponentCatalogForOptions(options, locale)
+    .find((item) => item.id === componentId || item.name === componentId);
   if (!entry) throw new Error(`Unknown local component "${componentId}".`);
   return insertCatalogEntryFromOptions(entry, options, source, selection);
 }
@@ -110,12 +84,5 @@ export function insertLocalComponent(
   selection: EditorSelection,
   locale: EditorLocale = 'en',
 ): EditorEdit {
-  const validated = readLocalConfig(config);
-  return insertLocalComponentFromOptions(
-    { config: validated },
-    componentId,
-    source,
-    selection,
-    locale,
-  );
+  return insertLocalComponentFromOptions({ config: readLocalConfig(config) }, componentId, source, selection, locale);
 }

@@ -5,6 +5,7 @@ import { ITERATION_NAMES } from '../evaluation/expression/syntax';
 import type { LocalComponentSchema, LocalPropSchema } from '../../contracts/schema-core';
 import {
   closingTagOf,
+  compareRanges,
   decodedAttribute,
   expressionIdentifiers,
   rawInterpolations,
@@ -16,17 +17,31 @@ import { LOCAL_HTML_NAMES } from '../../contracts/html-names';
 import { HTML_TABLE_NAMES } from '../html/html-table-names';
 import { authorFunctions, recordAuthorCall, type AuthorFunction } from './author-functions';
 import { LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2 } from '../../sdk/document-expressions';
-
 import type { AuthorAnalysis, AuthorBinding, AuthorMacroDefinition, AuthorToken } from './authoring';
 import type { LocalOptionCheck } from '../configuration/options-core';
 import { parseDocumentSyntax, type ParsedLocal } from '../../compiler/core/syntax/document-parser';
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
-
-/** Mirrors the compiler's repeated-name guard. */
 const MAX_NAME_LENGTH = 128;
 const MACRO_AUTHOR_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const MACRO_AUTHOR_ARGUMENT = /^[a-z][a-z0-9]*$/;
+const INACTIVE_NODE_TYPES = new Set([
+  'code', 'inlineCode', 'math', 'inlineMath', 'fallback', 'comment', 'footnoteDefinition',
+  'authorCss', 'authorJavaScript', 'extendedHtmlRaw', 'rawBody',
+]);
+
+export const sortedRange = (range: SourceRange): SourceRange => ({ start: range.start, end: range.end });
+export const validBindingName = (name: string): boolean =>
+  name.length > 0 && name.length <= MAX_NAME_LENGTH && IDENTIFIER.test(name) && !RESERVED_NAMES.has(name);
+export const authoringProps = (name: string, hostComponents: readonly LocalComponentSchema[]): Readonly<Record<string, LocalPropSchema>> | undefined =>
+  hostComponents.find(component => component.name === name)?.props;
+
+function pushRange(map: Map<string, SourceRange[]>, key: string, range: SourceRange): void {
+  const copy = sortedRange(range);
+  const list = map.get(key);
+  if (list) list.push(copy);
+  else map.set(key, [copy]);
+}
 
 export function macroDefinitions(source: string, nodes: readonly LocalNode[], registry: ReadonlyMap<string, LocalComponentSchema>): AuthorMacroDefinition[] {
   const definitions = new Map<string, AuthorMacroDefinition>();
@@ -39,62 +54,38 @@ export function macroDefinitions(source: string, nodes: readonly LocalNode[], re
     const opening = readTagAt(source, node.range.start);
     const closing = opening && closingTagOf(source, node, opening.end);
     if (!opening || !closing) continue;
-    const nameAttribute = opening.attrs.find(attr => attr.name === 'name' && attr.valueRange);
+    const nameAttr = opening.attrs.find(attr => attr.name === 'name' && attr.valueRange);
     definitions.set(name, {
       name,
       params: signature(node.attrs?.params).filter(param => param !== 'macro'),
       outputs: signature(node.attrs?.outputs),
       range: sortedRange(node.range),
       bodyRange: { start: opening.end, end: closing.start },
-      ...(nameAttribute?.valueRange ? { nameRange: sortedRange(nameAttribute.valueRange) } : {}),
+      ...(nameAttr?.valueRange ? { nameRange: sortedRange(nameAttr.valueRange) } : {}),
     });
     if (definitions.size === 50) break;
   }
-  if (definitions.size === 0) return [];
+  if (!definitions.size) return [];
   const usesByName = new Map<string, SourceRange[]>();
   const visitUses = (list: readonly LocalNode[]): void => {
     for (const node of list) {
       if (INACTIVE_NODE_TYPES.has(node.type)) continue;
       if (isMacroCall(node, registry)) {
-        const opening = readTagAt(source, node.range.start);
-        const macroAttr = opening?.attrs.find(attr => attr.name === 'macro' && attr.valueRange);
+        const macroAttr = readTagAt(source, node.range.start)?.attrs.find(attr => attr.name === 'macro' && attr.valueRange);
         if (macroAttr?.valueRange) {
           const macroName = decodedAttribute(source, macroAttr.valueRange).text;
-          if (definitions.has(macroName)) {
-            const listForName = usesByName.get(macroName);
-            const useRange = sortedRange(macroAttr.valueRange);
-            if (listForName) listForName.push(useRange);
-            else usesByName.set(macroName, [useRange]);
-          }
+          if (definitions.has(macroName)) pushRange(usesByName, macroName, macroAttr.valueRange);
         }
       }
       if (node.children?.length) visitUses(node.children);
     }
   };
   visitUses(nodes);
-  return [...definitions.values()].map((definition) => {
+  return [...definitions.values()].map(definition => {
     const uses = usesByName.get(definition.name);
     if (!uses?.length) return definition;
-    uses.sort((left, right) => left.start - right.start || left.end - right.end);
-    return { ...definition, uses };
+    return { ...definition, uses: uses.sort(compareRanges) };
   });
-}
-
-const INACTIVE_NODE_TYPES = new Set([
-  'code', 'inlineCode', 'math', 'inlineMath', 'fallback', 'comment', 'footnoteDefinition',
-  'authorCss', 'authorJavaScript', 'extendedHtmlRaw',
-  // A raw-body container body is opaque source: no tags, attributes,
-  // interpolations, bindings, comments or completions come from it.
-  'rawBody',
-]);
-
-/** Parse-level failures leave parts of the document opaque, so renaming is unsafe. */
-export function validBindingName(name: string): boolean {
-  return name.length > 0 && name.length <= MAX_NAME_LENGTH && IDENTIFIER.test(name) && !RESERVED_NAMES.has(name);
-}
-
-export function sortedRange(range: SourceRange): SourceRange {
-  return { start: range.start, end: range.end };
 }
 
 interface AnalysisData {
@@ -112,8 +103,7 @@ export function collectInactive(nodes: LocalNode[], out: SourceRange[] = []): So
   return out;
 }
 
-// Comments are dropped by the public parser. Shield literal regions and tag
-// attributes before recovering their source ranges for highlighting/completion.
+/** Recover HTML comment ranges outside inactive regions and component opening tags. */
 export function commentRanges(source: string, nodes: LocalNode[]): SourceRange[] {
   const shields = collectInactive(nodes);
   const visit = (list: LocalNode[]): void => {
@@ -128,9 +118,7 @@ export function commentRanges(source: string, nodes: LocalNode[]): SourceRange[]
   visit(nodes);
   shields.sort((a, b) => a.start - b.start || b.end - a.end);
   const result: SourceRange[] = [];
-  let cursor = 0;
-  let shieldIndex = 0;
-  while (cursor < source.length) {
+  for (let cursor = 0, shieldIndex = 0; cursor < source.length;) {
     const start = source.indexOf('<!--', cursor);
     if (start < 0) break;
     while (shieldIndex < shields.length && shields[shieldIndex].end <= start) shieldIndex++;
@@ -144,21 +132,17 @@ export function commentRanges(source: string, nodes: LocalNode[]): SourceRange[]
   return result;
 }
 
-export function authoringProps(name: string, hostComponents: readonly LocalComponentSchema[]): Readonly<Record<string, LocalPropSchema>> | undefined {
-  return hostComponents.find(component => component.name === name)?.props;
-}
-
-export function buildAnalysisData(source: string, nodes: LocalNode[], registry: ReadonlyMap<string, LocalComponentSchema>,
-  metadata?: Pick<LocalDocument, 'computations' | 'themeRange'>, functions?: AuthorFunction[]): AnalysisData {
-  // Rendering removes declarations from nodes. Their source ranges let author
-  // tools recover the original tags without parsing the document again.
+export function buildAnalysisData(
+  source: string, nodes: LocalNode[], registry: ReadonlyMap<string, LocalComponentSchema>,
+  metadata?: Pick<LocalDocument, 'computations' | 'themeRange'>, functions?: AuthorFunction[],
+): AnalysisData {
+  // Recover declaration tags removed during rendering using their original source ranges.
   const recovered: LocalNode[] = [];
-  if (metadata?.themeRange) recovered.push({type:'component',name:'theme',id:'author-theme',range:metadata.themeRange});
+  if (metadata?.themeRange) recovered.push({ type: 'component', name: 'theme', id: 'author-theme', range: metadata.themeRange });
   for (const entry of Object.values(metadata?.computations ?? {})) {
-    recovered.push({type:'component',name:entry.kind,id:entry.nodeId,range:entry.range});
+    recovered.push({ type: 'component', name: entry.kind, id: entry.nodeId, range: entry.range });
   }
-  const typedDatasets = new Set(nodes.filter(node => node.name === 'dataset' && node.attrs?.types !== undefined)
-    .map(node => node.attrs!.name));
+  const typedDatasets = new Set(nodes.filter(n => n.name === 'dataset' && n.attrs?.types !== undefined).map(n => n.attrs!.name));
   const roots = recovered.length ? nodes.concat(recovered) : nodes;
   const visitedTags = new Set<number>();
   const tokens: AuthorToken[] = [];
@@ -167,19 +151,15 @@ export function buildAnalysisData(source: string, nodes: LocalNode[], registry: 
   const references: IdentifierRange[] = [];
   const mathReferences: IdentifierRange[] = [];
   let macroBody = false;
-  const recordReference = (reference: IdentifierRange) => {
-    if (!macroBody) references.push(reference);
-  };
 
+  const recordReference = (reference: IdentifierRange): void => { if (!macroBody) references.push(reference); };
   const addDeclaration = (name: string, range: SourceRange, kind?: LocalValueKind): void => {
     if (macroBody) return;
     if (kind) declaredKinds?.set(name, kind);
-    const list = declarations.get(name);
-    if (list) list.push(sortedRange(range));
-    else declarations.set(name, [sortedRange(range)]);
+    pushRange(declarations, name, range);
   };
 
-  const visitComponent = (node: LocalNode, _parent?: string): void => {
+  const visitComponent = (node: LocalNode): void => {
     if (visitedTags.has(node.range.start)) return;
     const tag = readTagAt(source, node.range.start);
     if (!tag || tag.closing) return;
@@ -187,15 +167,15 @@ export function buildAnalysisData(source: string, nodes: LocalNode[], registry: 
     tokens.push({ kind: 'tag', range: sortedRange(tag.nameRange) });
     const component = registry.get(node.name!);
     const slots = component?.bindings && Object.values(component.bindings);
+    const macroUse = isMacroCall(node, registry);
     for (const attribute of tag.attrs) {
       tokens.push({ kind: 'attribute', range: sortedRange(attribute.nameRange) });
       if (!attribute.valueRange) continue;
       const prop = component?.props[attribute.name];
-      const macroUse = isMacroCall(node, registry);
       const bindAttribute = slots?.find(binding => binding.bind === attribute.name
         && (binding.requiresAttributes ?? []).every(name => tag.attrs.some(attr => attr.name === name)));
       const namedValue = (node.name === 'computed' || node.name === 'const' || node.name === 'external'
-        || node.name === 'dataset' && node.attrs?.types !== undefined) && attribute.name === 'name';
+        || (node.name === 'dataset' && node.attrs?.types !== undefined)) && attribute.name === 'name';
       const rawValue = source.slice(attribute.valueRange.start, attribute.valueRange.end);
       const decoded = decodedAttribute(source, attribute.valueRange);
       if (component?.rules?.some(rule => rule.kind === 'validation-rule' && rule.fields === attribute.name)) {
@@ -209,29 +189,24 @@ export function buildAnalysisData(source: string, nodes: LocalNode[], registry: 
       }
       const mappedOutput = macroUse && attribute.name.startsWith('bind-');
       const segments = (prop && !prop.static) || (macroUse && !mappedOutput && attribute.name !== 'macro')
-        ? rawInterpolations(decoded.text, 0, decoded.text.length)
-        : [];
+        ? rawInterpolations(decoded.text, 0, decoded.text.length) : [];
       if (functions?.[0]?.protocol === LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2
         && (node.name === 'computed' || node.name === 'const') && attribute.name === 'value') {
         const open = decoded.text.search(/\S/);
-        if (open >= 0 && decoded.text.startsWith('{{', open)) {
-          const end = segments[0]?.innerEnd ?? decoded.text.length;
-          if (!segments.length || !decoded.text.slice(segments[0].end).trim()) {
-            recordAuthorCall(functions, decoded.text, open + 2, end, decoded.offsets);
-          }
+        if (open >= 0 && decoded.text.startsWith('{{', open) && (!segments.length || !decoded.text.slice(segments[0].end).trim())) {
+          recordAuthorCall(functions, decoded.text, open + 2, segments[0]?.innerEnd ?? decoded.text.length, decoded.offsets);
         }
       }
-      if (segments.length > 0) {
-        const rowScope = component?.rules?.some(rule => rule.kind === 'scoped-expressions'
-          && rule.scope === 'row' && rule.attributes.includes(attribute.name)
-          || rule.kind === 'row-values' && rule.key === attribute.name)
-          && !component.rules.some(rule => rule.kind === 'options-body' && attribute.name === 'options'
-            || rule.kind === 'chart-table' && attribute.name === 'rows');
+      if (segments.length) {
+        const rowScope = component?.rules?.some(rule =>
+          (rule.kind === 'scoped-expressions' && rule.scope === 'row' && rule.attributes.includes(attribute.name))
+          || (rule.kind === 'row-values' && rule.key === attribute.name))
+          && !component.rules.some(rule =>
+            (rule.kind === 'options-body' && attribute.name === 'options')
+            || (rule.kind === 'chart-table' && attribute.name === 'rows'));
         let cursor = 0;
         for (const segment of segments) {
-          if (segment.start > cursor) {
-            tokens.push({ kind: 'string', range: { start: decoded.offsets[cursor], end: decoded.offsets[segment.start] } });
-          }
+          if (segment.start > cursor) tokens.push({ kind: 'string', range: { start: decoded.offsets[cursor], end: decoded.offsets[segment.start] } });
           tokens.push({ kind: 'expression', range: { start: decoded.offsets[segment.start], end: decoded.offsets[segment.end] } });
           for (const reference of expressionIdentifiers(decoded.text, segment.innerStart, segment.innerEnd, false, typedDatasets)) {
             if (rowScope && ITERATION_NAMES.has(reference.name)) continue;
@@ -243,9 +218,7 @@ export function buildAnalysisData(source: string, nodes: LocalNode[], registry: 
           }
           cursor = segment.end;
         }
-        if (cursor < decoded.text.length) {
-          tokens.push({ kind: 'string', range: { start: decoded.offsets[cursor], end: attribute.valueRange.end } });
-        }
+        if (cursor < decoded.text.length) tokens.push({ kind: 'string', range: { start: decoded.offsets[cursor], end: attribute.valueRange.end } });
         continue;
       }
       if ((bindAttribute || namedValue || mappedOutput) && validBindingName(rawValue)) {
@@ -261,7 +234,7 @@ export function buildAnalysisData(source: string, nodes: LocalNode[], registry: 
 
   const walk = (list: LocalNode[], parent?: string): void => {
     for (const node of list) {
-      if ((node.type === 'component' || node.type === 'hostComponent') && node.name) visitComponent(node, parent);
+      if ((node.type === 'component' || node.type === 'hostComponent') && node.name) visitComponent(node);
       else if (node.type === 'interpolation') {
         tokens.push({ kind: 'expression', range: sortedRange(node.range) });
         const start = node.range.start + 2;
@@ -272,29 +245,23 @@ export function buildAnalysisData(source: string, nodes: LocalNode[], registry: 
         for (const reference of expressionIdentifiers(source, start, end, tablePipes, typedDatasets)) recordReference(reference);
       } else if (node.type === 'math' || node.type === 'inlineMath') {
         tokens.push({ kind: 'math', range: sortedRange(node.range) });
-        if (registry.get(parent ?? '')?.rules?.some(rule => rule.kind === 'inline-math-reads') && node.type === 'math') {
+        if (node.type === 'math' && registry.get(parent ?? '')?.rules?.some(rule => rule.kind === 'inline-math-reads')) {
           const start = node.range.start + 2;
           try {
             for (const reference of localLatexReferences(source.slice(start, node.range.end - 2))) {
-              const item = { name: reference.name, range: {
-                start: start + reference.range.start, end: start + reference.range.end,
-              } };
+              const item = { name: reference.name, range: { start: start + reference.range.start, end: start + reference.range.end } };
               recordReference(item);
               if (!macroBody) mathReferences.push(item);
             }
           } catch { /* Formula diagnostics come from the compiler. */ }
         }
-      } else if (node.type === 'code' || node.type === 'inlineCode') {
-        tokens.push({ kind: 'code', range: sortedRange(node.range) });
-      } else if (node.type === 'comment') {
-        tokens.push({ kind: 'comment', range: sortedRange(node.range) });
-      }
-      // Native HTML becomes div/heading/strong/etc. nodes. Recover only tags
-      // represented by active nodes; code, comments and fallback stay opaque.
+      } else if (node.type === 'code' || node.type === 'inlineCode') tokens.push({ kind: 'code', range: sortedRange(node.range) });
+      else if (node.type === 'comment') tokens.push({ kind: 'comment', range: sortedRange(node.range) });
       if (!INACTIVE_NODE_TYPES.has(node.type) && source[node.range.start] === '<' && !visitedTags.has(node.range.start)) {
         const tag = readTagAt(source, node.range.start);
-        if (tag && !tag.closing && (LOCAL_HTML_NAMES.has(tag.name.toLowerCase()) || HTML_TABLE_NAMES.has(tag.name.toLowerCase()))) {
-          visitComponent({...node,name:tag.name}, parent);
+        const lower = tag?.name.toLowerCase();
+        if (tag && !tag.closing && lower && (LOCAL_HTML_NAMES.has(lower) || HTML_TABLE_NAMES.has(lower))) {
+          visitComponent({ ...node, name: tag.name });
         }
       }
       if (node.type !== 'fallback' && node.children) {
@@ -308,14 +275,11 @@ export function buildAnalysisData(source: string, nodes: LocalNode[], registry: 
   walk(roots);
   for (const range of commentRanges(source, roots)) tokens.push({ kind: 'comment', range });
 
-  // Tokens are lexical and must never overlap: attribute values split around
-  // interpolation segments, and component tags contribute only names.
-  tokens.sort((a, b) => a.range.start - b.range.start || a.range.end - b.range.end);
+  tokens.sort((a, b) => compareRanges(a.range, b.range));
   const ordered: AuthorToken[] = [];
   for (const token of tokens) {
     if (token.range.end <= token.range.start) continue;
-    const previous = ordered[ordered.length - 1];
-    if (previous && token.range.start < previous.range.end) continue;
+    if (ordered.length && token.range.start < ordered[ordered.length - 1].range.end) continue;
     ordered.push(token);
   }
 
@@ -324,17 +288,14 @@ export function buildAnalysisData(source: string, nodes: LocalNode[], registry: 
     if (!declarations.has(name)) continue;
     let ranges = byName.get(name);
     if (!ranges) byName.set(name, ranges = new Map());
-    ranges.set(range.start + ':' + range.end, sortedRange(range));
+    ranges.set(`${range.start}:${range.end}`, sortedRange(range));
   }
   const bindings: AuthorBinding[] = [];
   for (const [name, ranges] of declarations) {
-    const ownReferences = [...(byName.get(name)?.values() ?? [])];
-    ownReferences.sort((a, b) => a.start - b.start || a.end - b.end);
-    ranges.sort((a, b) => a.start - b.start || a.end - b.end);
-    const binding: AuthorBinding = { name, declarations: ranges, references: ownReferences };
+    const ownReferences = [...(byName.get(name)?.values() ?? [])].sort(compareRanges);
+    ranges.sort(compareRanges);
     const kind = ranges.length === 1 && declaredKinds?.get(name);
-    if (kind) binding.declaredKind = kind;
-    bindings.push(binding);
+    bindings.push({ name, declarations: ranges, references: ownReferences, ...(kind ? { declaredKind: kind } : {}) });
   }
   bindings.sort((a, b) => a.declarations[0].start - b.declarations[0].start || a.name.localeCompare(b.name));
   return { tokens: ordered, bindings, references, mathReferences };
@@ -350,8 +311,6 @@ export function analyzeCheckedSource(
   const functions = check.documentExpressions && authorFunctions(check.documentExpressions);
   const data = buildAnalysisData(source, document.nodes, check.schemaByName, document, functions);
   if (functions) {
-    // Parse recovery reports only active openings. A raw search here would
-    // accidentally turn fenced code, opaque containers or prose into calls.
     for (const diagnostic of 'diagnostics' in document ? document.diagnostics : []) {
       if (diagnostic.code !== 'local.interpolation') continue;
       const { start, end } = diagnostic.range;
@@ -366,7 +325,7 @@ export function analyzeCheckedSource(
     tokens: data.tokens,
     bindings: data.bindings,
     ...(functions ? { functions } : {}),
-    diagnostics: diagnostics,
+    diagnostics,
     ...(macros.length ? { macros } : {}),
     ...(document.themeRange && document.theme ? { theme: document.theme } : {}),
   };

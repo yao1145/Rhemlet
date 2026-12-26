@@ -47,250 +47,73 @@ export const LOCAL_DIAGNOSTIC_MESSAGES = {
   'local.upgrade.text-length': { en: 'Text length constraints change from UTF-16 units to Unicode code points; explicitly accept this semantic change before migration.', zh: '文本长度约束从 UTF-16 单元改为 Unicode 码点计数；迁移前须明确接受这一语义变化。' },
   'local.upgrade.expression': { en: 'This expression uses array syntax or a function introduced in local-draft-2; it is outside automatic draft-1 migration.', zh: '此表达式使用了 local-draft-2 新增的数组语法或函数，不属于 draft-1 自动迁移范围。' },
   'local.upgrade.version-missing': { en: 'The source has no syntax declaration; migration will pin {version}.', zh: '源码尚未声明语法版本；迁移将固定为 {version}。' },
-  'capability.html': {
-    en: 'This compiler assembly does not include the native HTML document branch.',
-    zh: '当前编译器装配不包含原生 HTML 文档分支。',
-  },
-  'capability.plot': {
-    en: 'This compiler assembly does not include plot formula support.',
-    zh: '当前编译器装配不包含绘图公式支持。',
-  },
-  'parse.sourceType': {
-    en: 'Document source must be a string.',
-    zh: '文档源必须是字符串。',
-  },
-  'parse.markdownFailed': {
-    en: 'Cannot parse the Markdown document.',
-    zh: '无法解析 Markdown 文档。',
-  },
-  'parse.failed': {
-    en: 'Cannot parse document: {detail}',
-    zh: '无法解析文档：{detail}',
-  },
-  'budget.document': {
-    en: 'Document exceeds the {limit}-character limit.',
-    zh: '文档超过 {limit} 个字符的上限。',
-  },
-  'budget.inlineImage': {
-    en: 'Inline image exceeds {limit} MiB.',
-    zh: '单张内嵌图片超过 {limit} MiB。',
-  },
-  'budget.inlineTotal': {
-    en: 'Combined inline images exceed {limit} MiB.',
-    zh: '内嵌图片总大小超过 {limit} MiB。',
-  },
-  'budget.syntaxNodes': {
-    en: 'Syntax nodes exceed the limit of {limit}.',
-    zh: '语法节点数量超过上限 {limit}。',
-  },
-  'budget.parseWork': {
-    en: 'Parsing work exceeds the limit of {limit}.',
-    zh: '解析工作量超过上限 {limit}。',
-  },
-  'budget.markdownDepth': {
-    en: 'Markdown nesting exceeds the {limit}-level limit.',
-    zh: 'Markdown 嵌套超过 {limit} 层上限。',
-  },
-  'budget.raw': {
-    en: 'Raw body of <{name}> exceeds the {limit}-character limit.',
-    zh: '组件 <{name}> 的原始正文超过 {limit} 个字符的上限。',
-  },
-  'budget.nesting': {
-    en: 'Component nesting exceeds the {limit}-level limit.',
-    zh: '组件嵌套超过 {limit} 层上限。',
-  },
-  'options.notObject': {
-    en: 'Compile options must be an object.',
-    zh: '编译选项必须是对象。',
-  },
-  'options.limitsNotObject': {
-    en: 'Compile option limits must be an object.',
-    zh: '编译选项 limits 必须是对象。',
-  },
-  'options.maxSyntaxNodes': {
-    en: 'Compile option limits.maxSyntaxNodes must be a positive safe integer.',
-    zh: '编译选项 limits.maxSyntaxNodes 必须是正安全整数。',
-  },
-  'options.maxParseWork': {
-    en: 'Compile option limits.maxParseWork must be a positive safe integer.',
-    zh: '编译选项 limits.maxParseWork 必须是正安全整数。',
-  },
-  'options.maxMarkdownDepth': {
-    en: 'Compile option limits.maxMarkdownDepth must be a positive safe integer.',
-    zh: '编译选项 limits.maxMarkdownDepth 必须是正安全整数。',
-  },
-  'options.maxRawBodyChars': {
-    en: 'Compile option limits.maxRawBodyChars must be a positive safe integer no greater than 1000000.',
-    zh: '编译选项 limits.maxRawBodyChars 必须是正安全整数，且不能超过 1000000。',
-  },
-  'options.hostBody': {
-    en: 'Compile option hostComponents body must be "markdown" or "raw", and only containers accept it.',
-    zh: '编译选项 hostComponents 的 body 只能是 "markdown" 或 "raw"，且仅容器组件可声明。',
-  },
-  'options.unknownLimit': {
-    en: 'Compile option limits.{detail} is not supported.',
-    zh: '编译选项 limits.{detail} 不受支持。',
-  },
-  'options.hostComponents': {
-    en: 'Compile option hostComponents is invalid: {detail}',
-    zh: '编译选项 hostComponents 无效：{detail}',
-  },
+  'capability.html': { en: 'This compiler assembly does not include the native HTML document branch.', zh: '当前编译器装配不包含原生 HTML 文档分支。' },
+  'capability.plot': { en: 'This compiler assembly does not include plot formula support.', zh: '当前编译器装配不包含绘图公式支持。' },
+  'parse.sourceType': { en: 'Document source must be a string.', zh: '文档源必须是字符串。' },
+  'parse.markdownFailed': { en: 'Cannot parse the Markdown document.', zh: '无法解析 Markdown 文档。' },
+  'parse.failed': { en: 'Cannot parse document: {detail}', zh: '无法解析文档：{detail}' },
+  'budget.document': { en: 'Document exceeds the {limit}-character limit.', zh: '文档超过 {limit} 个字符的上限。' },
+  'budget.inlineImage': { en: 'Inline image exceeds {limit} MiB.', zh: '单张内嵌图片超过 {limit} MiB。' },
+  'budget.inlineTotal': { en: 'Combined inline images exceed {limit} MiB.', zh: '内嵌图片总大小超过 {limit} MiB。' },
+  'budget.syntaxNodes': { en: 'Syntax nodes exceed the limit of {limit}.', zh: '语法节点数量超过上限 {limit}。' },
+  'budget.parseWork': { en: 'Parsing work exceeds the limit of {limit}.', zh: '解析工作量超过上限 {limit}。' },
+  'budget.markdownDepth': { en: 'Markdown nesting exceeds the {limit}-level limit.', zh: 'Markdown 嵌套超过 {limit} 层上限。' },
+  'budget.raw': { en: 'Raw body of <{name}> exceeds the {limit}-character limit.', zh: '组件 <{name}> 的原始正文超过 {limit} 个字符的上限。' },
+  'budget.nesting': { en: 'Component nesting exceeds the {limit}-level limit.', zh: '组件嵌套超过 {limit} 层上限。' },
+  'options.notObject': { en: 'Compile options must be an object.', zh: '编译选项必须是对象。' },
+  'options.limitsNotObject': { en: 'Compile option limits must be an object.', zh: '编译选项 limits 必须是对象。' },
+  'options.maxSyntaxNodes': { en: 'Compile option limits.maxSyntaxNodes must be a positive safe integer.', zh: '编译选项 limits.maxSyntaxNodes 必须是正安全整数。' },
+  'options.maxParseWork': { en: 'Compile option limits.maxParseWork must be a positive safe integer.', zh: '编译选项 limits.maxParseWork 必须是正安全整数。' },
+  'options.maxMarkdownDepth': { en: 'Compile option limits.maxMarkdownDepth must be a positive safe integer.', zh: '编译选项 limits.maxMarkdownDepth 必须是正安全整数。' },
+  'options.maxRawBodyChars': { en: 'Compile option limits.maxRawBodyChars must be a positive safe integer no greater than 1000000.', zh: '编译选项 limits.maxRawBodyChars 必须是正安全整数，且不能超过 1000000。' },
+  'options.hostBody': { en: 'Compile option hostComponents body must be "markdown" or "raw", and only containers accept it.', zh: '编译选项 hostComponents 的 body 只能是 "markdown" 或 "raw"，且仅容器组件可声明。' },
+  'options.unknownLimit': { en: 'Compile option limits.{detail} is not supported.', zh: '编译选项 limits.{detail} 不受支持。' },
+  'options.hostComponents': { en: 'Compile option hostComponents is invalid: {detail}', zh: '编译选项 hostComponents 无效：{detail}' },
 
-  'theme.expression': {
-    en: 'Theme names must be static text, not expressions.',
-    zh: '主题名称必须是静态文本，不能是表达式。',
-  },
-  'theme.nameRequired': {
-    en: 'A theme declaration requires a quoted name attribute.',
-    zh: '主题声明需要一个带引号的 name 属性。',
-  },
-  'theme.attributeOnly': {
-    en: 'Theme declarations only accept a quoted name attribute.',
-    zh: '主题声明只接受带引号的 name 属性。',
-  },
-  'theme.nameInvalid': {
-    en: 'Theme name "{name}" must use lowercase letters, digits and single hyphens (maximum {limit} characters).',
-    zh: '主题名称“{name}”只能使用小写字母、数字和单个连字符（最多 {limit} 个字符）。',
-  },
-  'theme.malformedMissingClose': {
-    en: 'Theme declaration is missing >.',
-    zh: '主题声明缺少 >。',
-  },
-  'theme.malformedClosing': {
-    en: 'A theme declaration cannot be a closing tag.',
-    zh: '主题声明不能是结束标签。',
-  },
-  'theme.malformedStandalone': {
-    en: 'A theme declaration must be on its own line before the document content.',
-    zh: '主题声明必须单独占一行并位于文档内容之前。',
-  },
-  'theme.duplicateDeclaration': {
-    en: 'Only one theme declaration is allowed before the document content; this declaration is ignored.',
-    zh: '文档内容之前只允许一个主题声明；此声明将被忽略。',
-  },
-  'theme.late': {
-    en: 'Theme declarations after document content are ignored.',
-    zh: '文档内容之后的主题声明将被忽略。',
-  },
-  'theme.nested': {
-    en: 'Theme declarations inside document content are ignored.',
-    zh: '文档内容内部的主题声明将被忽略。',
-  },
-  'theme.invalidDeclaration': {
-    en: 'Invalid theme declaration.',
-    zh: '无效的主题声明。',
-  },
+  'theme.expression': { en: 'Theme names must be static text, not expressions.', zh: '主题名称必须是静态文本，不能是表达式。' },
+  'theme.nameRequired': { en: 'A theme declaration requires a quoted name attribute.', zh: '主题声明需要一个带引号的 name 属性。' },
+  'theme.attributeOnly': { en: 'Theme declarations only accept a quoted name attribute.', zh: '主题声明只接受带引号的 name 属性。' },
+  'theme.nameInvalid': { en: 'Theme name "{name}" must use lowercase letters, digits and single hyphens (maximum {limit} characters).', zh: '主题名称“{name}”只能使用小写字母、数字和单个连字符（最多 {limit} 个字符）。' },
+  'theme.malformedMissingClose': { en: 'Theme declaration is missing >.', zh: '主题声明缺少 >。' },
+  'theme.malformedClosing': { en: 'A theme declaration cannot be a closing tag.', zh: '主题声明不能是结束标签。' },
+  'theme.malformedStandalone': { en: 'A theme declaration must be on its own line before the document content.', zh: '主题声明必须单独占一行并位于文档内容之前。' },
+  'theme.duplicateDeclaration': { en: 'Only one theme declaration is allowed before the document content; this declaration is ignored.', zh: '文档内容之前只允许一个主题声明；此声明将被忽略。' },
+  'theme.late': { en: 'Theme declarations after document content are ignored.', zh: '文档内容之后的主题声明将被忽略。' },
+  'theme.nested': { en: 'Theme declarations inside document content are ignored.', zh: '文档内容内部的主题声明将被忽略。' },
+  'theme.invalidDeclaration': { en: 'Invalid theme declaration.', zh: '无效的主题声明。' },
 
-  'attribute.lowercase': {
-    en: 'Attribute names must use lowercase kebab-case.',
-    zh: '属性名必须使用小写 kebab-case。',
-  },
-  'budget.attributeName': {
-    en: 'Attribute name exceeds the {limit}-character limit.',
-    zh: '属性名超过 {limit} 个字符的上限。',
-  },
-  'attribute.nameInvalid': {
-    en: 'Attribute name {name} must use lowercase kebab-case.',
-    zh: '属性名 {name} 必须使用小写 kebab-case。',
-  },
-  'attribute.valueQuoted': {
-    en: 'Attribute {name} value must be quoted.',
-    zh: '属性 {name} 的值必须加引号。',
-  },
-  'attribute.valueUnclosed': {
-    en: 'Attribute {name} is missing a closing quote.',
-    zh: '属性 {name} 缺少结束引号。',
-  },
-  'attribute.duplicate': {
-    en: 'Duplicate attribute {name}.',
-    zh: '重复的属性 {name}。',
-  },
-  'attribute.separator': {
-    en: 'Attributes must be separated by whitespace.',
-    zh: '属性之间必须用空白分隔。',
-  },
-  'budget.tagName': {
-    en: 'Tag name exceeds the {limit}-character limit.',
-    zh: '标签名超过 {limit} 个字符的上限。',
-  },
-  'tag.missingClose': {
-    en: 'Tag {name} is missing >.',
-    zh: '标签 {name} 缺少 >。',
-  },
-  'tag.closingAttributes': {
-    en: 'Closing tag </{name}> cannot have attributes.',
-    zh: '结束标签 </{name}> 不能带属性。',
-  },
-  'tag.nameInvalid': {
-    en: 'Tag name {name} must use lowercase kebab-case.',
-    zh: '标签名 {name} 必须使用小写 kebab-case。',
-  },
-  'tag.unclosedPaired': {
-    en: '<{name}> is missing </{name}>.',
-    zh: '<{name}> 缺少 </{name}>。',
-  },
-  'tag.mismatchRoot': {
-    en: 'Closing tag </{name}> does not match the document root.',
-    zh: '结束标签 </{name}> 与文档根不匹配。',
-  },
-  'tag.mismatchParent': {
-    en: 'Closing tag </{name}> does not match <{parent}>.',
-    zh: '结束标签 </{name}> 与 <{parent}> 不匹配。',
-  },
-  'tag.requiresClose': {
-    en: '<{name}> requires a closing tag.',
-    zh: '<{name}> 需要结束标签。',
-  },
+  'attribute.lowercase': { en: 'Attribute names must use lowercase kebab-case.', zh: '属性名必须使用小写 kebab-case。' },
+  'budget.attributeName': { en: 'Attribute name exceeds the {limit}-character limit.', zh: '属性名超过 {limit} 个字符的上限。' },
+  'attribute.nameInvalid': { en: 'Attribute name {name} must use lowercase kebab-case.', zh: '属性名 {name} 必须使用小写 kebab-case。' },
+  'attribute.valueQuoted': { en: 'Attribute {name} value must be quoted.', zh: '属性 {name} 的值必须加引号。' },
+  'attribute.valueUnclosed': { en: 'Attribute {name} is missing a closing quote.', zh: '属性 {name} 缺少结束引号。' },
+  'attribute.duplicate': { en: 'Duplicate attribute {name}.', zh: '重复的属性 {name}。' },
+  'attribute.separator': { en: 'Attributes must be separated by whitespace.', zh: '属性之间必须用空白分隔。' },
+  'budget.tagName': { en: 'Tag name exceeds the {limit}-character limit.', zh: '标签名超过 {limit} 个字符的上限。' },
+  'tag.missingClose': { en: 'Tag {name} is missing >.', zh: '标签 {name} 缺少 >。' },
+  'tag.closingAttributes': { en: 'Closing tag </{name}> cannot have attributes.', zh: '结束标签 </{name}> 不能带属性。' },
+  'tag.nameInvalid': { en: 'Tag name {name} must use lowercase kebab-case.', zh: '标签名 {name} 必须使用小写 kebab-case。' },
+  'tag.unclosedPaired': { en: '<{name}> is missing </{name}>.', zh: '<{name}> 缺少 </{name}>。' },
+  'tag.mismatchRoot': { en: 'Closing tag </{name}> does not match the document root.', zh: '结束标签 </{name}> 与文档根不匹配。' },
+  'tag.mismatchParent': { en: 'Closing tag </{name}> does not match <{parent}>.', zh: '结束标签 </{name}> 与 <{parent}> 不匹配。' },
+  'tag.requiresClose': { en: '<{name}> requires a closing tag.', zh: '<{name}> 需要结束标签。' },
 
-  'footnote.unsupported': {
-    en: 'Footnotes are not part of the local interaction syntax and are shown as source.',
-    zh: '脚注不属于本地交互语法，将按源文本显示。',
-  },
-  'interpolation.unclosed': {
-    en: 'Interpolation is missing }}.',
-    zh: '插值缺少 }}。',
-  },
-  'math.unclosed': {
-    en: 'Formula is missing its closing delimiter.',
-    zh: '公式缺少结束定界符。',
-  },
-  'math.whitespace': {
-    en: 'Inline math cannot start or end with whitespace.',
-    zh: '行内公式不能以空白开头或结尾。',
-  },
-  'budget.math': {
-    en: 'Formula exceeds the {limit}-character limit.',
-    zh: '公式超过 {limit} 个字符的上限。',
-  },
-  'html.raw': {
-    en: 'Raw HTML is not part of the local interaction syntax.',
-    zh: '原始 HTML 不属于本地交互语法。',
-  },
-  'html.fallback': {
-    en: 'Native HTML was safely converted to inert source text.',
-    zh: '原生 HTML 已安全回退为惰性源码文本。',
-  },
-  'html.fallbackAttribute': {
-    en: 'Native HTML attribute {name} is unsupported; the element was safely converted to inert source text.',
-    zh: '原生 HTML 属性 {name} 不受支持；该元素已安全回退为惰性源码文本。',
-  },
+  'footnote.unsupported': { en: 'Footnotes are not part of the local interaction syntax and are shown as source.', zh: '脚注不属于本地交互语法，将按源文本显示。' },
+  'interpolation.unclosed': { en: 'Interpolation is missing }}.', zh: '插值缺少 }}。' },
+  'math.unclosed': { en: 'Formula is missing its closing delimiter.', zh: '公式缺少结束定界符。' },
+  'math.whitespace': { en: 'Inline math cannot start or end with whitespace.', zh: '行内公式不能以空白开头或结尾。' },
+  'budget.math': { en: 'Formula exceeds the {limit}-character limit.', zh: '公式超过 {limit} 个字符的上限。' },
+  'html.raw': { en: 'Raw HTML is not part of the local interaction syntax.', zh: '原始 HTML 不属于本地交互语法。' },
+  'html.fallback': { en: 'Native HTML was safely converted to inert source text.', zh: '原生 HTML 已安全回退为惰性源码文本。' },
+  'html.fallbackAttribute': { en: 'Native HTML attribute {name} is unsupported; the element was safely converted to inert source text.', zh: '原生 HTML 属性 {name} 不受支持；该元素已安全回退为惰性源码文本。' },
   'html.table.structure': { en: 'Invalid native HTML table structure in <{tag}>.', zh: '原生 HTML 表格的 <{tag}> 结构无效。' },
   'html.table.mixed': { en: 'Keep text and Markdown inside cells or captions; native HTML table structure cannot mix with Markdown table rows.', zh: '文字和 Markdown 应写在单元格或标题内；原生 HTML 表格结构不能混用 Markdown 表格行。' },
   'html.table.attribute': { en: 'Attribute {name} is not supported on native HTML <{tag}>. ReactiveMD table options require a Markdown table body.', zh: '原生 HTML <{tag}> 不支持属性 {name}。ReactiveMD 表格选项只适用于 Markdown 表格正文。' },
   'html.table.value': { en: 'Invalid value for {name} on native HTML <{tag}>.', zh: '原生 HTML <{tag}> 的 {name} 属性值无效。' },
   'html.table.unclosed': { en: 'Native HTML table is missing </table>.', zh: '原生 HTML 表格缺少 </table>。' },
-  'html.extended': {
-    en: 'HTML element <{name}> requires enableExtendedHtml in this mode; it is shown as source.',
-    zh: '此模式下 HTML 元素 <{name}> 需要启用 enableExtendedHtml；已按源码显示。',
-  },
-  'html.attribute': {
-    en: 'HTML attribute {name} on <{tag}> is not supported; the element is shown as source.',
-    zh: '<{tag}> 上的 HTML 属性 {name} 不受支持；该元素已按源码显示。',
-  },
-  'html.unsafeUrl': {
-    en: 'Unsafe URL in attribute {name} was removed.',
-    zh: '属性 {name} 中的不安全 URL 已移除。',
-  },
+  'html.extended': { en: 'HTML element <{name}> requires enableExtendedHtml in this mode; it is shown as source.', zh: '此模式下 HTML 元素 <{name}> 需要启用 enableExtendedHtml；已按源码显示。' },
+  'html.attribute': { en: 'HTML attribute {name} on <{tag}> is not supported; the element is shown as source.', zh: '<{tag}> 上的 HTML 属性 {name} 不受支持；该元素已按源码显示。' },
+  'html.unsafeUrl': { en: 'Unsafe URL in attribute {name} was removed.', zh: '属性 {name} 中的不安全 URL 已移除。' },
   'local.author.disabled': { en: 'Author {feature} is disabled by the compile options.', zh: '编译选项已关闭作者 {feature}。' },
   'local.author.placement': { en: 'Use paired tags for this declaration.', zh: '请使用成对标签声明此能力。' },
   'local.author.unclosed': { en: 'Close the <{name}> declaration.', zh: '请补全 <{name}> 声明的结束标签。' },
@@ -303,479 +126,125 @@ export const LOCAL_DIAGNOSTIC_MESSAGES = {
   'local.author.action-invalid': { en: 'Invalid or unsupported action target "{id}".', zh: '动作目标 "{id}" 无效或不受支持。' },
   'local.author.action-duplicate': { en: 'Duplicate action target "{id}".', zh: '动作目标 "{id}" 重复。' },
   'local.author.fragment-tag': { en: 'Use a document declaration or an extended element instead of <{name}>.', zh: '<{name}> 已按原文显示。请使用文档声明或扩展元素。' },
-  'html.capability': {
-    en: 'Author {feature} was disabled by the compile options.',
-    zh: '编译选项已禁用作者提供的{feature}。',
-  },
-  'recovery.unclosed': {
-    en: 'An unclosed RMD fragment was rendered as literal source; its components and expressions are inactive.',
-    zh: '未闭合的 RMD 片段已按原文显示，片段中的组件和表达式不执行。',
-  },
-  'recovery.mismatch': {
-    en: 'A fragment with mismatched tags was rendered as literal source; its components and expressions are inactive.',
-    zh: '标签不匹配的片段已按原文显示，片段中的组件和表达式不执行。',
-  },
-  'recovery.strayClose': {
-    en: 'A stray closing tag was rendered as literal source.',
-    zh: '孤立的结束标签已按原文显示。',
-  },
-  'recovery.htmlRepair': {
-    en: 'Malformed native HTML was structurally repaired for display.',
-    zh: 'HTML 结构已修复后显示。',
-  },
-  'recovery.htmlLiteral': {
-    en: 'Native HTML could not be safely repaired and was rendered as literal source.',
-    zh: 'HTML 片段无法安全恢复，已按原文显示。',
-  },
-  'options.htmlFlag': {
-    en: 'Compile option {name} must be a boolean.',
-    zh: '编译选项 {name} 必须是布尔值。',
-  },
-  'options.markdownBreaks': {
-    en: 'Compile option markdownBreaks must be a boolean.',
-    zh: '编译选项 markdownBreaks 必须为布尔值。',
-  },
-  'options.strict': {
-    en: 'Compile option strict must be a boolean.',
-    zh: '编译选项 strict 必须为布尔值。',
-  },
-  'component.unknownSuggestion': {
-    en: 'Unknown component <{name}>. Did you mean <{suggestion}>?',
-    zh: '未知组件 <{name}>。是否想使用 <{suggestion}>？',
-  },
-  'component.unknownPlain': {
-    en: 'Unknown component <{name}>. This mode only accepts local interaction components.',
-    zh: '未知组件 <{name}>。此模式只接受本地交互组件。',
-  },
+  'html.capability': { en: 'Author {feature} was disabled by the compile options.', zh: '编译选项已禁用作者提供的{feature}。' },
+  'recovery.unclosed': { en: 'An unclosed RMD fragment was rendered as literal source; its components and expressions are inactive.', zh: '未闭合的 RMD 片段已按原文显示，片段中的组件和表达式不执行。' },
+  'recovery.mismatch': { en: 'A fragment with mismatched tags was rendered as literal source; its components and expressions are inactive.', zh: '标签不匹配的片段已按原文显示，片段中的组件和表达式不执行。' },
+  'recovery.strayClose': { en: 'A stray closing tag was rendered as literal source.', zh: '孤立的结束标签已按原文显示。' },
+  'recovery.htmlRepair': { en: 'Malformed native HTML was structurally repaired for display.', zh: 'HTML 结构已修复后显示。' },
+  'recovery.htmlLiteral': { en: 'Native HTML could not be safely repaired and was rendered as literal source.', zh: 'HTML 片段无法安全恢复，已按原文显示。' },
+  'options.htmlFlag': { en: 'Compile option {name} must be a boolean.', zh: '编译选项 {name} 必须是布尔值。' },
+  'options.markdownBreaks': { en: 'Compile option markdownBreaks must be a boolean.', zh: '编译选项 markdownBreaks 必须为布尔值。' },
+  'options.strict': { en: 'Compile option strict must be a boolean.', zh: '编译选项 strict 必须为布尔值。' },
+  'component.unknownSuggestion': { en: 'Unknown component <{name}>. Did you mean <{suggestion}>?', zh: '未知组件 <{name}>。是否想使用 <{suggestion}>？' },
+  'component.unknownPlain': { en: 'Unknown component <{name}>. This mode only accepts local interaction components.', zh: '未知组件 <{name}>。此模式只接受本地交互组件。' },
 
-  'legacy.fence': {
-    en: 'Legacy reactive-md configuration fences (state/data/computed/actions, etc.) are not part of the local interaction syntax; select legacy mode explicitly in the host.',
-    zh: '旧版 reactive-md 配置围栏（state/data/computed/actions 等）不属于本地交互语法；请在宿主中显式选择旧版模式。',
-  },
-  'attribute.unknownSuggestion': {
-    en: 'Component <{component}> does not support attribute {name}. Did you mean {suggestion}?',
-    zh: '组件 <{component}> 不支持属性 {name}。是否想使用 {suggestion}？',
-  },
-  'attribute.unknownPlain': {
-    en: 'Component <{component}> does not support attribute {name}.',
-    zh: '组件 <{component}> 不支持属性 {name}。',
-  },
-  'budget.attribute': {
-    en: 'Attribute {name} on component <{component}> exceeds the {limit}-character limit.',
-    zh: '组件 <{component}> 的属性 {name} 超过 {limit} 个字符的上限。',
-  },
-  'attribute.color': {
-    en: 'Attribute {name} on component <{component}> must be a standard CSS named color or #RGB/#RRGGBB, got "{value}".',
-    zh: '组件 <{component}> 的属性 {name} 必须是标准 CSS 命名颜色或 #RGB/#RRGGBB，当前为“{value}”。',
-  },
-  'attribute.required': {
-    en: 'Component <{component}> is missing required attribute {name}.',
-    zh: '组件 <{component}> 缺少必需属性 {name}。',
-  },
-  'attribute.requiredOneOf': {
-    en: 'Component <{component}> requires at least one of: {attributes}.',
-    zh: '组件 <{component}> 至少需要填写以下一项属性：{attributes}。',
-  },
-  'label.requiredMissing': {
-    en: 'Component <{name}> requires a label.',
-    zh: '组件 <{name}> 需要 label。',
-  },
-  'label.requiredEmpty': {
-    en: 'Component <{name}> label cannot be empty.',
-    zh: '组件 <{name}> 的 label 不能为空。',
-  },
-  'attribute.static': {
-    en: 'Attribute {name} is static and cannot contain interpolations.',
-    zh: '属性 {name} 是静态的，不能包含插值。',
-  },
-  'host.attributeUnknown': {
-    en: 'Component <{component}> does not support attribute {name}.',
-    zh: '组件 <{component}> 不支持属性 {name}。',
-  },
-  'host.attributeRequired': {
-    en: 'Component <{component}> is missing required attribute {name}.',
-    zh: '组件 <{component}> 缺少必需属性 {name}。',
-  },
-  'host.attributeStatic': {
-    en: 'Attribute {name} is static and cannot contain interpolations.',
-    zh: '属性 {name} 是静态的，不能包含插值。',
-  },
-  'host.attributeType': {
-    en: 'Attribute {name} requires a {kind}, got "{value}".',
-    zh: '属性 {name} 需要 {kind}，当前为“{value}”。',
-  },
-  'host.attributeEnum': {
-    en: 'Attribute {name} must be one of {values}, got "{value}".',
-    zh: '属性 {name} 必须是 {values} 之一，当前为“{value}”。',
-  },
-  'host.attributePattern': {
-    en: 'Attribute {name} must match pattern {pattern}.',
-    zh: '属性 {name} 必须匹配模式 {pattern}。',
-  },
-  'host.attributeInterpolation': {
-    en: 'Attribute {name} must be a literal matching {pattern} or one full interpolation.',
-    zh: '属性 {name} 必须是匹配 {pattern} 的字面值，或一个完整插值。',
-  },
-  'expression.emptyAttribute': {
-    en: 'Attribute {name} interpolation cannot be empty.',
-    zh: '属性 {name} 的插值不能为空。',
-  },
-  'expression.emptyInterpolation': {
-    en: 'Interpolation expression cannot be empty.',
-    zh: '插值表达式不能为空。',
-  },
-  'attribute.numberInvalid': {
-    en: 'Attribute {name} requires a number, got "{value}".',
-    zh: '属性 {name} 需要数字，当前为“{value}”。',
-  },
-  'attribute.numberInterpolationInvalid': {
-    en: 'Attribute {name} requires a number or a full number interpolation, got "{value}".',
-    zh: '属性 {name} 需要数字或完整的数字插值，当前为“{value}”。',
-  },
-  'attribute.integer': {
-    en: 'Attribute {name} requires an integer.',
-    zh: '属性 {name} 需要整数。',
-  },
-  'attribute.positive': {
-    en: 'Attribute {name} requires a positive number.',
-    zh: '属性 {name} 需要正数。',
-  },
-  'attribute.rangeMin': {
-    en: 'Attribute {name} must be at least {min}.',
-    zh: '属性 {name} 必须至少为 {min}。',
-  },
-  'attribute.rangeMax': {
-    en: 'Attribute {name} must be at most {max}.',
-    zh: '属性 {name} 必须至多为 {max}。',
-  },
-  'attribute.booleanInvalid': {
-    en: 'Attribute {name} requires true or false.',
-    zh: '属性 {name} 需要 true 或 false。',
-  },
-  'attribute.booleanInterpolationInvalid': {
-    en: 'Attribute {name} requires true or false, or a full boolean interpolation.',
-    zh: '属性 {name} 需要 true 或 false，或完整的布尔插值。',
-  },
-  'attribute.enumInvalid': {
-    en: 'Attribute {name} must be one of {values}, got "{value}".',
-    zh: '属性 {name} 必须是 {values} 之一，当前为“{value}”。',
-  },
-  'attribute.enumOrPositiveNumber': {
-    en: 'Attribute {name} must be one of {values} or a positive number, got "{value}".',
-    zh: '属性 {name} 必须是 {values} 之一或正数，当前为“{value}”。',
-  },
-  'attribute.dateLower': {
-    en: 'Date lower bound {value} is not a valid YYYY-MM-DD.',
-    zh: '日期下界 {value} 不是有效的 YYYY-MM-DD。',
-  },
-  'attribute.dateUpper': {
-    en: 'Date upper bound {value} is not a valid YYYY-MM-DD.',
-    zh: '日期上界 {value} 不是有效的 YYYY-MM-DD。',
-  },
-  'constraint.componentMinMax': {
-    en: 'Component <{name}> min cannot exceed max.',
-    zh: '组件 <{name}> 的 min 不能大于 max。',
-  },
-  'constraint.componentStep': {
-    en: 'Component <{name}> step must be greater than 0.',
-    zh: '组件 <{name}> 的 step 必须大于 0。',
-  },
-  'constraint.lengthRange': {
-    en: 'max-length cannot be less than min-length.',
-    zh: 'max-length 不能小于 min-length。',
-  },
-  'constraint.dateOrder': {
-    en: 'Date min cannot be later than max.',
-    zh: '日期 min 不能晚于 max。',
-  },
-  'constraint.progressRange': {
-    en: 'progress value must be between 0 and {max}, got {value}.',
-    zh: 'progress 的 value 必须在 0 到 {max} 之间，当前为 {value}。',
-  },
-  'constraint.plotRange': {
-    en: 'plot min must be less than max.',
-    zh: 'plot 的 min 必须小于 max。',
-  },
-  'constraint.timerDuration': {
-    en: 'timer duration must be a positive whole number of seconds.',
-    zh: 'timer 的 duration 必须是正整数秒。',
-  },
-  'constraint.rangeSliderOrder': {
-    en: 'range-slider min cannot exceed max.',
-    zh: 'range-slider 的 min 不能大于 max。',
-  },
-  'constraint.rangeSliderStep': {
-    en: 'range-slider step must be a finite positive number.',
-    zh: 'range-slider 的 step 必须是有限正数。',
-  },
-  'constraint.coordinateOrder': {
-    en: 'coordinate {axis}-min cannot exceed {axis}-max.',
-    zh: 'coordinate 的 {axis}-min 不能大于 {axis}-max。',
-  },
-  'constraint.coordinateStep': {
-    en: 'coordinate step must be a finite positive number.',
-    zh: 'coordinate 的 step 必须是有限正数。',
-  },
-  'constraint.multiSelectMax': {
-    en: 'multi-select max-selected must be a nonnegative whole number.',
-    zh: 'multi-select 的 max-selected 必须是非负整数。',
-  },
-  'constraint.quizTolerance': {
-    en: '<quiz> tolerance must be a nonnegative finite number.',
-    zh: '<quiz> 的 tolerance 必须是非负有限数。',
-  },
-  'selection.keyNeedsKey': {
-    en: '<{component}> {name} requires a key attribute naming the selection column.',
-    zh: '<{component}> 的 {name} 需要 key 属性来指定选择列。',
-  },
-  'structure.parent': {
-    en: '<{name}> can only appear directly inside {parents}.',
-    zh: '<{name}> 只能直接位于 {parents} 内。',
-  },
-  'dynamicOptions.conflict': {
-    en: 'Use either <option> children or an options expression, not both.',
-    zh: '请在 <option> 子项和 options 表达式之间二选一，不能同时使用。',
-  },
-  'dynamicOptions.type': {
-    en: 'The options expression must evaluate to a string array.',
-    zh: 'options 表达式必须求值为字符串数组。',
-  },
-  'dynamicOptions.cycle': {
-    en: 'The choices for "{binding}" depend on a cycle of selection bindings.',
-    zh: '“{binding}”的选项依赖存在循环的选择绑定。',
-  },
-  'else.withoutIf': {
-    en: '<else> must directly follow an <if> or a conditional <else> in the same container.',
-    zh: '<else> 必须紧跟在同一容器内的 <if> 之后。',
-  },
-  'else.duplicate': {
-    en: 'An unconditional <else> must end its branch chain.',
-    zh: '无条件的 <else> 必须位于分支链末尾。',
-  },
-  'dataset.placement': {
-    en: '<dataset> must be a standalone declaration at the document top level.',
-    zh: '<dataset> 必须独立声明在文档顶层。',
-  },
-  'dataset.name': {
-    en: 'Dataset name "{name}" must be an identifier of at most 128 characters.',
-    zh: '数据表名称“{name}”必须是最多 128 个字符的标识符。',
-  },
-  'dataset.duplicate': {
-    en: 'Dataset "{name}" is already declared.',
-    zh: '数据表“{name}”已经声明。',
-  },
-  'dataset.key': {
-    en: 'The dataset has no key column named "{column}".',
-    zh: '数据表中没有名为“{column}”的键列。',
-  },
-  'dataset.rowKey': {
-    en: 'Dataset row keys must be nonempty and unique.',
-    zh: '数据表的行键必须非空且唯一。',
-  },
-  'dataset.cell': {
-    en: 'Dataset cells must contain static text.',
-    zh: '数据表的单元格必须使用静态文本。',
-  },
-  'dataset.types': {
-    en: 'Specify one string, number or boolean type per column.',
-    zh: '请按表头顺序为每列指定 string、number 或 boolean 类型。',
-  },
-  'dataset.type': {
-    en: 'Column "{column}" expects a {type} value.',
-    zh: '“{column}”列需要 {type} 类型的值。',
-  },
-  'dataset.budget': {
-    en: 'The dataset exceeds the expression array or text budget.',
-    zh: '数据表超过表达式数组或文本的大小上限。',
-  },
-  'dataset.unknown': {
-    en: 'Dataset "{name}" is not declared.',
-    zh: '数据表“{name}”尚未声明。',
-  },
-  'structure.noBody': {
-    en: '<{name}> does not accept body content.',
-    zh: '<{name}> 不接受正文内容。',
-  },
-  'structure.inlineOnly': {
-    en: '<{name}> only accepts inline Markdown.',
-    zh: '<{name}> 只接受行内 Markdown。',
-  },
-  'structure.noNestedComponents': {
-    en: 'The body of <{name}> cannot contain other interactive components.',
-    zh: '<{name}> 的正文不能包含其他交互组件。',
-  },
-  'structure.noComponents': {
-    en: 'The body of <{name}> cannot contain interactive components.',
-    zh: '<{name}> 的正文不能包含交互组件。',
-  },
-  'structure.childrenMinimum': {
-    en: '<{name}> requires at least {min} {children}.',
-    zh: '<{name}> 至少需要 {min} 个 {children}。',
-  },
-  'structure.childrenOnly': {
-    en: 'Direct children of <{name}> must be {children}.',
-    zh: '<{name}> 的直接子元素必须是 {children}。',
-  },
-  'structure.sequenceMinimum': {
-    en: '<{name}> requires at least one <{child}>.',
-    zh: '<{name}> 至少需要一个 <{child}>。',
-  },
-  'structure.sequenceOnly': {
-    en: '<{name}> can only contain <{child}>.',
-    zh: '<{name}> 只能包含 <{child}>。',
-  },
-  'structure.accordionNeedsDisclosure': {
-    en: '<accordion> requires at least one <disclosure>.',
-    zh: '<accordion> 至少需要一个 <disclosure>。',
-  },
-  'structure.accordionOnly': {
-    en: '<accordion> can only contain <disclosure>.',
-    zh: '<accordion> 只能包含 <disclosure>。',
-  },
-  'structure.gridNeedsCard': {
-    en: '<grid> requires at least one <card>.',
-    zh: '<grid> 至少需要一个 <card>。',
-  },
-  'structure.gridOnlyCard': {
-    en: 'Direct children of <grid> must be <card>.',
-    zh: '<grid> 的直接子元素必须是 <card>。',
-  },
-  'structure.exactlyOneTable': {
-    en: 'The body of <{name}> must be exactly one Markdown table.',
-    zh: '<{name}> 的正文必须恰好是一个 Markdown 表格。',
-  },
-  'structure.plotNeedsFormula': {
-    en: '<plot> requires at least one $$...$$ formula block.',
-    zh: '<plot> 至少需要一个 $$...$$ 公式块。',
-  },
-  'structure.plotOnlyFormulas': {
-    en: 'The body of <plot> can only contain blank lines and $$...$$ formula blocks.',
-    zh: '<plot> 的正文只能包含空行和 $$...$$ 公式块。',
-  },
-  'structure.nodeNoComponents': {
-    en: 'The description of <node> cannot contain interactive components.',
-    zh: '<node> 的描述不能包含交互组件。',
-  },
-  'structure.optionsNeeded': {
-    en: '<{name}> requires at least one <option value="...">.',
-    zh: '<{name}> 至少需要一个 <option value="...">。',
-  },
-  'structure.optionsOnly': {
-    en: '<{name}> can only contain <option>.',
-    zh: '<{name}> 只能包含 <option>。',
-  },
-  'budget.options': {
-    en: '<{name}> options exceed the limit of {limit}.',
-    zh: '<{name}> 的选项数量超过上限 {limit}。',
-  },
-  'option.valueRequired': {
-    en: '<option> requires a non-empty value.',
-    zh: '<option> 需要非空 value。',
-  },
-  'option.valueComma': {
-    en: '<multi-select> option values cannot contain commas: "{value}".',
-    zh: '<multi-select> 的选项值不能包含逗号：“{value}”。',
-  },
-  'option.valueDuplicate': {
-    en: 'Option values in <{name}> must be unique; duplicate value "{value}".',
-    zh: '<{name}> 的选项值必须唯一；重复值“{value}”。',
-  },
-  'structure.optionNoComponents': {
-    en: 'The body of <option> cannot contain interactive components.',
-    zh: '<option> 的正文不能包含交互组件。',
-  },
-  'structure.tabsNeedsTab': {
-    en: '<tabs> requires at least one <tab>.',
-    zh: '<tabs> 至少需要一个 <tab>。',
-  },
-  'structure.tabsOnly': {
-    en: '<tabs> can only contain <tab>.',
-    zh: '<tabs> 只能包含 <tab>。',
-  },
-  'tab.valueDuplicate': {
-    en: 'Tab values in <tabs> must be unique; duplicate value "{value}".',
-    zh: '<tabs> 的标签值必须唯一；重复值“{value}”。',
-  },
-  'structure.stepsNeedsStep': {
-    en: '<steps> requires at least one <step>.',
-    zh: '<steps> 至少需要一个 <step>。',
-  },
-  'structure.stepsOnly': {
-    en: '<steps> can only contain <step>.',
-    zh: '<steps> 只能包含 <step>。',
-  },
-  'step.valueDuplicate': {
-    en: 'Step values in <steps> must be unique; duplicate value "{value}".',
-    zh: '<steps> 的步骤值必须唯一；重复值“{value}”。',
-  },
-  'quiz.answerRequired': {
-    en: '<quiz> requires a non-empty answer.',
-    zh: '<quiz> 需要非空 answer。',
-  },
-  'structure.quizNumericNoBody': {
-    en: 'A numeric <quiz> cannot have body content; use type="choice" for option-based quizzes.',
-    zh: '数值型 <quiz> 不能有正文内容；基于选项的测验请使用 type="choice"。',
-  },
-  'quiz.answerNumeric': {
-    en: 'A numeric <quiz> answer must be a finite number.',
-    zh: '数值型 <quiz> 的 answer 必须是有限数字。',
-  },
-  'quiz.answerNotOption': {
-    en: '<quiz> answer "{answer}" is not one of the option values: {options}.',
-    zh: '<quiz> 的 answer“{answer}”不在选项值中：{options}。',
-  },
-  'diagram.needsNode': {
-    en: '<diagram> requires at least one <node>.',
-    zh: '<diagram> 至少需要一个 <node>。',
-  },
-  'structure.diagramOnly': {
-    en: '<diagram> can only contain <node> and <edge>.',
-    zh: '<diagram> 只能包含 <node> 和 <edge>。',
-  },
-  'diagram.nodeInvalid': {
-    en: 'Node ID "{id}" may only contain letters, digits, underscores and hyphens, and cannot start with a digit.',
-    zh: '节点 ID“{id}”只能包含字母、数字、下划线和连字符，且不能以数字开头。',
-  },
-  'diagram.nodeDuplicate': {
-    en: 'Duplicate node ID "{id}".',
-    zh: '重复的节点 ID“{id}”。',
-  },
-  'diagram.edgeFromUnknown': {
-    en: 'Edge from references unknown node "{id}".',
-    zh: '连线起点引用了未知节点“{id}”。',
-  },
-  'diagram.edgeToUnknown': {
-    en: 'Edge to references unknown node "{id}".',
-    zh: '连线终点引用了未知节点“{id}”。',
-  },
-  'diagram.edgeDuplicate': {
-    en: 'Duplicate edge: {from} → {to}{label}.',
-    zh: '重复的连线：{from} → {to}{label}。',
-  },
-  'checklist.bodySingle': {
-    en: 'The body of <checklist> must be exactly one single-level Markdown task list.',
-    zh: '<checklist> 的正文必须恰好是一个单层 Markdown 任务列表。',
-  },
-  'checklist.needsItem': {
-    en: '<checklist> requires at least one task list item.',
-    zh: '<checklist> 至少需要一个任务列表项。',
-  },
-  'budget.checklistItems': {
-    en: '<checklist> items exceed the limit of {limit}.',
-    zh: '<checklist> 的任务项数量超过上限 {limit}。',
-  },
-  'checklist.taskOnly': {
-    en: '<checklist> can only contain task list items (- [ ] / - [x]).',
-    zh: '<checklist> 只能包含任务列表项（- [ ] / - [x]）。',
-  },
-  'checklist.noNested': {
-    en: '<checklist> does not support nested lists.',
-    zh: '<checklist> 不支持嵌套列表。',
-  },
-  'checklist.noComponents': {
-    en: '<checklist> items cannot contain interactive components.',
-    zh: '<checklist> 的任务项不能包含交互组件。',
-  },
+  'legacy.fence': { en: 'Legacy reactive-md configuration fences (state/data/computed/actions, etc.) are not part of the local interaction syntax; select legacy mode explicitly in the host.', zh: '旧版 reactive-md 配置围栏（state/data/computed/actions 等）不属于本地交互语法；请在宿主中显式选择旧版模式。' },
+  'attribute.unknownSuggestion': { en: 'Component <{component}> does not support attribute {name}. Did you mean {suggestion}?', zh: '组件 <{component}> 不支持属性 {name}。是否想使用 {suggestion}？' },
+  'attribute.unknownPlain': { en: 'Component <{component}> does not support attribute {name}.', zh: '组件 <{component}> 不支持属性 {name}。' },
+  'budget.attribute': { en: 'Attribute {name} on component <{component}> exceeds the {limit}-character limit.', zh: '组件 <{component}> 的属性 {name} 超过 {limit} 个字符的上限。' },
+  'attribute.color': { en: 'Attribute {name} on component <{component}> must be a standard CSS named color or #RGB/#RRGGBB, got "{value}".', zh: '组件 <{component}> 的属性 {name} 必须是标准 CSS 命名颜色或 #RGB/#RRGGBB，当前为“{value}”。' },
+  'attribute.required': { en: 'Component <{component}> is missing required attribute {name}.', zh: '组件 <{component}> 缺少必需属性 {name}。' },
+  'attribute.requiredOneOf': { en: 'Component <{component}> requires at least one of: {attributes}.', zh: '组件 <{component}> 至少需要填写以下一项属性：{attributes}。' },
+  'label.requiredMissing': { en: 'Component <{name}> requires a label.', zh: '组件 <{name}> 需要 label。' },
+  'label.requiredEmpty': { en: 'Component <{name}> label cannot be empty.', zh: '组件 <{name}> 的 label 不能为空。' },
+  'attribute.static': { en: 'Attribute {name} is static and cannot contain interpolations.', zh: '属性 {name} 是静态的，不能包含插值。' },
+  'host.attributeUnknown': { en: 'Component <{component}> does not support attribute {name}.', zh: '组件 <{component}> 不支持属性 {name}。' },
+  'host.attributeRequired': { en: 'Component <{component}> is missing required attribute {name}.', zh: '组件 <{component}> 缺少必需属性 {name}。' },
+  'host.attributeStatic': { en: 'Attribute {name} is static and cannot contain interpolations.', zh: '属性 {name} 是静态的，不能包含插值。' },
+  'host.attributeType': { en: 'Attribute {name} requires a {kind}, got "{value}".', zh: '属性 {name} 需要 {kind}，当前为“{value}”。' },
+  'host.attributeEnum': { en: 'Attribute {name} must be one of {values}, got "{value}".', zh: '属性 {name} 必须是 {values} 之一，当前为“{value}”。' },
+  'host.attributePattern': { en: 'Attribute {name} must match pattern {pattern}.', zh: '属性 {name} 必须匹配模式 {pattern}。' },
+  'host.attributeInterpolation': { en: 'Attribute {name} must be a literal matching {pattern} or one full interpolation.', zh: '属性 {name} 必须是匹配 {pattern} 的字面值，或一个完整插值。' },
+  'expression.emptyAttribute': { en: 'Attribute {name} interpolation cannot be empty.', zh: '属性 {name} 的插值不能为空。' },
+  'expression.emptyInterpolation': { en: 'Interpolation expression cannot be empty.', zh: '插值表达式不能为空。' },
+  'attribute.numberInvalid': { en: 'Attribute {name} requires a number, got "{value}".', zh: '属性 {name} 需要数字，当前为“{value}”。' },
+  'attribute.numberInterpolationInvalid': { en: 'Attribute {name} requires a number or a full number interpolation, got "{value}".', zh: '属性 {name} 需要数字或完整的数字插值，当前为“{value}”。' },
+  'attribute.integer': { en: 'Attribute {name} requires an integer.', zh: '属性 {name} 需要整数。' },
+  'attribute.positive': { en: 'Attribute {name} requires a positive number.', zh: '属性 {name} 需要正数。' },
+  'attribute.rangeMin': { en: 'Attribute {name} must be at least {min}.', zh: '属性 {name} 必须至少为 {min}。' },
+  'attribute.rangeMax': { en: 'Attribute {name} must be at most {max}.', zh: '属性 {name} 必须至多为 {max}。' },
+  'attribute.booleanInvalid': { en: 'Attribute {name} requires true or false.', zh: '属性 {name} 需要 true 或 false。' },
+  'attribute.booleanInterpolationInvalid': { en: 'Attribute {name} requires true or false, or a full boolean interpolation.', zh: '属性 {name} 需要 true 或 false，或完整的布尔插值。' },
+  'attribute.enumInvalid': { en: 'Attribute {name} must be one of {values}, got "{value}".', zh: '属性 {name} 必须是 {values} 之一，当前为“{value}”。' },
+  'attribute.enumOrPositiveNumber': { en: 'Attribute {name} must be one of {values} or a positive number, got "{value}".', zh: '属性 {name} 必须是 {values} 之一或正数，当前为“{value}”。' },
+  'attribute.dateLower': { en: 'Date lower bound {value} is not a valid YYYY-MM-DD.', zh: '日期下界 {value} 不是有效的 YYYY-MM-DD。' },
+  'attribute.dateUpper': { en: 'Date upper bound {value} is not a valid YYYY-MM-DD.', zh: '日期上界 {value} 不是有效的 YYYY-MM-DD。' },
+  'constraint.componentMinMax': { en: 'Component <{name}> min cannot exceed max.', zh: '组件 <{name}> 的 min 不能大于 max。' },
+  'constraint.componentStep': { en: 'Component <{name}> step must be greater than 0.', zh: '组件 <{name}> 的 step 必须大于 0。' },
+  'constraint.lengthRange': { en: 'max-length cannot be less than min-length.', zh: 'max-length 不能小于 min-length。' },
+  'constraint.dateOrder': { en: 'Date min cannot be later than max.', zh: '日期 min 不能晚于 max。' },
+  'constraint.progressRange': { en: 'progress value must be between 0 and {max}, got {value}.', zh: 'progress 的 value 必须在 0 到 {max} 之间，当前为 {value}。' },
+  'constraint.plotRange': { en: 'plot min must be less than max.', zh: 'plot 的 min 必须小于 max。' },
+  'constraint.timerDuration': { en: 'timer duration must be a positive whole number of seconds.', zh: 'timer 的 duration 必须是正整数秒。' },
+  'constraint.rangeSliderOrder': { en: 'range-slider min cannot exceed max.', zh: 'range-slider 的 min 不能大于 max。' },
+  'constraint.rangeSliderStep': { en: 'range-slider step must be a finite positive number.', zh: 'range-slider 的 step 必须是有限正数。' },
+  'constraint.coordinateOrder': { en: 'coordinate {axis}-min cannot exceed {axis}-max.', zh: 'coordinate 的 {axis}-min 不能大于 {axis}-max。' },
+  'constraint.coordinateStep': { en: 'coordinate step must be a finite positive number.', zh: 'coordinate 的 step 必须是有限正数。' },
+  'constraint.multiSelectMax': { en: 'multi-select max-selected must be a nonnegative whole number.', zh: 'multi-select 的 max-selected 必须是非负整数。' },
+  'constraint.quizTolerance': { en: '<quiz> tolerance must be a nonnegative finite number.', zh: '<quiz> 的 tolerance 必须是非负有限数。' },
+  'selection.keyNeedsKey': { en: '<{component}> {name} requires a key attribute naming the selection column.', zh: '<{component}> 的 {name} 需要 key 属性来指定选择列。' },
+  'structure.parent': { en: '<{name}> can only appear directly inside {parents}.', zh: '<{name}> 只能直接位于 {parents} 内。' },
+  'dynamicOptions.conflict': { en: 'Use either <option> children or an options expression, not both.', zh: '请在 <option> 子项和 options 表达式之间二选一，不能同时使用。' },
+  'dynamicOptions.type': { en: 'The options expression must evaluate to a string array.', zh: 'options 表达式必须求值为字符串数组。' },
+  'dynamicOptions.cycle': { en: 'The choices for "{binding}" depend on a cycle of selection bindings.', zh: '“{binding}”的选项依赖存在循环的选择绑定。' },
+  'else.withoutIf': { en: '<else> must directly follow an <if> or a conditional <else> in the same container.', zh: '<else> 必须紧跟在同一容器内的 <if> 之后。' },
+  'else.duplicate': { en: 'An unconditional <else> must end its branch chain.', zh: '无条件的 <else> 必须位于分支链末尾。' },
+  'dataset.placement': { en: '<dataset> must be a standalone declaration at the document top level.', zh: '<dataset> 必须独立声明在文档顶层。' },
+  'dataset.name': { en: 'Dataset name "{name}" must be an identifier of at most 128 characters.', zh: '数据表名称“{name}”必须是最多 128 个字符的标识符。' },
+  'dataset.duplicate': { en: 'Dataset "{name}" is already declared.', zh: '数据表“{name}”已经声明。' },
+  'dataset.key': { en: 'The dataset has no key column named "{column}".', zh: '数据表中没有名为“{column}”的键列。' },
+  'dataset.rowKey': { en: 'Dataset row keys must be nonempty and unique.', zh: '数据表的行键必须非空且唯一。' },
+  'dataset.cell': { en: 'Dataset cells must contain static text.', zh: '数据表的单元格必须使用静态文本。' },
+  'dataset.types': { en: 'Specify one string, number or boolean type per column.', zh: '请按表头顺序为每列指定 string、number 或 boolean 类型。' },
+  'dataset.type': { en: 'Column "{column}" expects a {type} value.', zh: '“{column}”列需要 {type} 类型的值。' },
+  'dataset.budget': { en: 'The dataset exceeds the expression array or text budget.', zh: '数据表超过表达式数组或文本的大小上限。' },
+  'dataset.unknown': { en: 'Dataset "{name}" is not declared.', zh: '数据表“{name}”尚未声明。' },
+  'structure.noBody': { en: '<{name}> does not accept body content.', zh: '<{name}> 不接受正文内容。' },
+  'structure.inlineOnly': { en: '<{name}> only accepts inline Markdown.', zh: '<{name}> 只接受行内 Markdown。' },
+  'structure.noNestedComponents': { en: 'The body of <{name}> cannot contain other interactive components.', zh: '<{name}> 的正文不能包含其他交互组件。' },
+  'structure.noComponents': { en: 'The body of <{name}> cannot contain interactive components.', zh: '<{name}> 的正文不能包含交互组件。' },
+  'structure.childrenMinimum': { en: '<{name}> requires at least {min} {children}.', zh: '<{name}> 至少需要 {min} 个 {children}。' },
+  'structure.childrenOnly': { en: 'Direct children of <{name}> must be {children}.', zh: '<{name}> 的直接子元素必须是 {children}。' },
+  'structure.sequenceMinimum': { en: '<{name}> requires at least one <{child}>.', zh: '<{name}> 至少需要一个 <{child}>。' },
+  'structure.sequenceOnly': { en: '<{name}> can only contain <{child}>.', zh: '<{name}> 只能包含 <{child}>。' },
+  'structure.accordionNeedsDisclosure': { en: '<accordion> requires at least one <disclosure>.', zh: '<accordion> 至少需要一个 <disclosure>。' },
+  'structure.accordionOnly': { en: '<accordion> can only contain <disclosure>.', zh: '<accordion> 只能包含 <disclosure>。' },
+  'structure.gridNeedsCard': { en: '<grid> requires at least one <card>.', zh: '<grid> 至少需要一个 <card>。' },
+  'structure.gridOnlyCard': { en: 'Direct children of <grid> must be <card>.', zh: '<grid> 的直接子元素必须是 <card>。' },
+  'structure.exactlyOneTable': { en: 'The body of <{name}> must be exactly one Markdown table.', zh: '<{name}> 的正文必须恰好是一个 Markdown 表格。' },
+  'structure.plotNeedsFormula': { en: '<plot> requires at least one $$...$$ formula block.', zh: '<plot> 至少需要一个 $$...$$ 公式块。' },
+  'structure.plotOnlyFormulas': { en: 'The body of <plot> can only contain blank lines and $$...$$ formula blocks.', zh: '<plot> 的正文只能包含空行和 $$...$$ 公式块。' },
+  'structure.nodeNoComponents': { en: 'The description of <node> cannot contain interactive components.', zh: '<node> 的描述不能包含交互组件。' },
+  'structure.optionsNeeded': { en: '<{name}> requires at least one <option value="...">.', zh: '<{name}> 至少需要一个 <option value="...">。' },
+  'structure.optionsOnly': { en: '<{name}> can only contain <option>.', zh: '<{name}> 只能包含 <option>。' },
+  'budget.options': { en: '<{name}> options exceed the limit of {limit}.', zh: '<{name}> 的选项数量超过上限 {limit}。' },
+  'option.valueRequired': { en: '<option> requires a non-empty value.', zh: '<option> 需要非空 value。' },
+  'option.valueComma': { en: '<multi-select> option values cannot contain commas: "{value}".', zh: '<multi-select> 的选项值不能包含逗号：“{value}”。' },
+  'option.valueDuplicate': { en: 'Option values in <{name}> must be unique; duplicate value "{value}".', zh: '<{name}> 的选项值必须唯一；重复值“{value}”。' },
+  'structure.optionNoComponents': { en: 'The body of <option> cannot contain interactive components.', zh: '<option> 的正文不能包含交互组件。' },
+  'structure.tabsNeedsTab': { en: '<tabs> requires at least one <tab>.', zh: '<tabs> 至少需要一个 <tab>。' },
+  'structure.tabsOnly': { en: '<tabs> can only contain <tab>.', zh: '<tabs> 只能包含 <tab>。' },
+  'tab.valueDuplicate': { en: 'Tab values in <tabs> must be unique; duplicate value "{value}".', zh: '<tabs> 的标签值必须唯一；重复值“{value}”。' },
+  'structure.stepsNeedsStep': { en: '<steps> requires at least one <step>.', zh: '<steps> 至少需要一个 <step>。' },
+  'structure.stepsOnly': { en: '<steps> can only contain <step>.', zh: '<steps> 只能包含 <step>。' },
+  'step.valueDuplicate': { en: 'Step values in <steps> must be unique; duplicate value "{value}".', zh: '<steps> 的步骤值必须唯一；重复值“{value}”。' },
+  'quiz.answerRequired': { en: '<quiz> requires a non-empty answer.', zh: '<quiz> 需要非空 answer。' },
+  'structure.quizNumericNoBody': { en: 'A numeric <quiz> cannot have body content; use type="choice" for option-based quizzes.', zh: '数值型 <quiz> 不能有正文内容；基于选项的测验请使用 type="choice"。' },
+  'quiz.answerNumeric': { en: 'A numeric <quiz> answer must be a finite number.', zh: '数值型 <quiz> 的 answer 必须是有限数字。' },
+  'quiz.answerNotOption': { en: '<quiz> answer "{answer}" is not one of the option values: {options}.', zh: '<quiz> 的 answer“{answer}”不在选项值中：{options}。' },
+  'diagram.needsNode': { en: '<diagram> requires at least one <node>.', zh: '<diagram> 至少需要一个 <node>。' },
+  'structure.diagramOnly': { en: '<diagram> can only contain <node> and <edge>.', zh: '<diagram> 只能包含 <node> 和 <edge>。' },
+  'diagram.nodeInvalid': { en: 'Node ID "{id}" may only contain letters, digits, underscores and hyphens, and cannot start with a digit.', zh: '节点 ID“{id}”只能包含字母、数字、下划线和连字符，且不能以数字开头。' },
+  'diagram.nodeDuplicate': { en: 'Duplicate node ID "{id}".', zh: '重复的节点 ID“{id}”。' },
+  'diagram.edgeFromUnknown': { en: 'Edge from references unknown node "{id}".', zh: '连线起点引用了未知节点“{id}”。' },
+  'diagram.edgeToUnknown': { en: 'Edge to references unknown node "{id}".', zh: '连线终点引用了未知节点“{id}”。' },
+  'diagram.edgeDuplicate': { en: 'Duplicate edge: {from} → {to}{label}.', zh: '重复的连线：{from} → {to}{label}。' },
+  'checklist.bodySingle': { en: 'The body of <checklist> must be exactly one single-level Markdown task list.', zh: '<checklist> 的正文必须恰好是一个单层 Markdown 任务列表。' },
+  'checklist.needsItem': { en: '<checklist> requires at least one task list item.', zh: '<checklist> 至少需要一个任务列表项。' },
+  'budget.checklistItems': { en: '<checklist> items exceed the limit of {limit}.', zh: '<checklist> 的任务项数量超过上限 {limit}。' },
+  'checklist.taskOnly': { en: '<checklist> can only contain task list items (- [ ] / - [x]).', zh: '<checklist> 只能包含任务列表项（- [ ] / - [x]）。' },
+  'checklist.noNested': { en: '<checklist> does not support nested lists.', zh: '<checklist> 不支持嵌套列表。' },
+  'checklist.noComponents': { en: '<checklist> items cannot contain interactive components.', zh: '<checklist> 的任务项不能包含交互组件。' },
   ...LOCAL_RUNTIME_DIAGNOSTIC_MESSAGES,
 } as const satisfies Record<string, { en: string; zh: string }>;
 

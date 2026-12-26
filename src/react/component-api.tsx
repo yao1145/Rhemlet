@@ -1,52 +1,28 @@
-import {
-  type ComponentType,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import { optionValues, usesDynamicOptions } from '../local/evaluation/choice-values';
 import { datasetName } from '../local/evaluation/expression/internal-names';
 import { nextConditionalSiblingIndex } from '../local/parsing/conditional-branches';
 import type {
-  Diagnostic,
-  LocalNode,
-  LocalRuntime,
-  LocalSnapshot,
-  LocalSubmissionFieldCheck,
-  LocalSubmissionFieldsResult,
-  LocalValue,
-  SourceRange,
+  Diagnostic, LocalNode, LocalRuntime, LocalSnapshot, LocalSubmissionFieldCheck,
+  LocalSubmissionFieldsResult, LocalValue, SourceRange,
 } from '../local/types';
-import type {
-  LocalRenderMode,
-  LocalSourceTarget,
-} from './rendering/render-types';
+import type { LocalRenderMode, LocalSourceTarget } from './rendering/render-types';
 import type { LocalUrlPolicy } from './rendering/document/LocalDocumentView';
 import type { LocalLocale } from './localization';
 import { localComponentDigest } from '../sdk/manifest';
 import { resolveLocalComponentProp } from '../sdk/props';
 import type {
-  LocalComponentDefinition,
-  LocalComponentPropsOf,
-  LocalComponentRequirement,
+  LocalComponentDefinition, LocalComponentPropsOf, LocalComponentRequirement, LocalExtensionRequirements,
 } from '../sdk/types';
-import type { LocalExtensionRequirements } from '../sdk/types';
-import type { LocalRuntimeServices } from '../runtime-services/runtime';
-import { createDetachedRuntimeServices } from '../runtime-services/runtime';
+import { createDetachedRuntimeServices, type LocalRuntimeServices } from '../runtime-services/runtime';
 import { deriveSeed, localSourceDigest, normalizeStateKey, resolveComponentSeed } from '../runtime-services/identity';
 import type { LocalComponentStateHandle } from '../runtime-services/component-state';
 import type { LocalClock, LocalScheduler } from '../runtime-services/scheduler';
 import { unavailableNetwork, type ComponentNetwork } from '../runtime-services/network';
 
-/* ------------------------------------------------------------------ values */
-
 /** A public component value. Arrays are the immutable collection form. */
 export type LocalComponentValue =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly string[]
-  | readonly number[];
+  | string | number | boolean | null | readonly string[] | readonly number[];
 
 /** @deprecated phase-one alias; scalar-only views can keep using it. */
 export type LocalComponentPropValue = string | number | boolean | null;
@@ -61,40 +37,23 @@ export interface LocalComponentBindingHandle {
   set(next: LocalComponentValue): LocalComponentSetResult;
 }
 
-/* --------------------------------------------------------------- content */
-
-/**
- * Normalized content projection handed to builtin and external components.
- *
- * This is deliberately not `LocalNode`: it carries only identity, the
- * component name, resolved props, explicitly requested raw attributes, plain
- * text/format and projected children. The adapter keeps the internal node
- * behind an opaque symbol that no component implementation can read.
- */
+/** Normalized content projection handed to builtin and external components (no raw AST). */
 export interface LocalComponentContent {
   readonly id: string;
-  /** `'component'` or the Markdown/content kind (text, table, list, math, ...). */
   readonly kind: string;
-  /** Component tag name for `kind: 'component'`, otherwise an empty string. */
   readonly name: string;
   readonly form?: 'leaf' | 'inline' | 'container';
   readonly props: Readonly<Record<string, LocalComponentValue>>;
-  /** Raw authored attributes, available only when a view explicitly asks. */
   readonly attrs: Readonly<Record<string, string>>;
-  /** Current binding value of this node (null when it owns no binding). */
   readonly value: LocalComponentValue;
-  /** Plain text for Markdown text/leaf nodes and math source. */
   readonly text: string;
-  /** Markdown/content format marker (`math`, `inlineMath`, code language, ...). */
   readonly format?: string;
-  /** Compiled symbol mapping for a macro's math content. */
   readonly macroMathScope?: Readonly<Record<string, string>>;
   readonly visible: boolean;
   readonly children: readonly LocalComponentContent[];
   readonly range: Readonly<SourceRange>;
 }
 
-/** Adapter-only mapping from a public projection to the kernel node. */
 const CONTENT_NODE = Symbol('reactive-md.content-node');
 
 export function readContentNode(content: LocalComponentContent): LocalNode {
@@ -103,24 +62,12 @@ export function readContentNode(content: LocalComponentContent): LocalNode {
 
 function attachNode(content: LocalComponentContent, node: LocalNode): LocalComponentContent {
   Object.defineProperty(content, CONTENT_NODE, {
-    value: node,
-    enumerable: false,
-    configurable: false,
-    writable: false,
+    value: node, enumerable: false, configurable: false, writable: false,
   });
   return Object.freeze(content);
 }
 
-/* --------------------------------------------------------------- tables */
-
-export type LocalComponentTableCellKind =
-  | 'number'
-  | 'string'
-  | 'boolean'
-  | 'null'
-  | 'array'
-  | 'empty'
-  | 'error';
+export type LocalComponentTableCellKind = 'number' | 'string' | 'boolean' | 'null' | 'array' | 'empty' | 'error';
 
 export interface LocalComponentTableCell {
   readonly text: string;
@@ -134,13 +81,8 @@ export interface LocalComponentTableCell {
 export interface LocalComponentTableProjection {
   readonly header: readonly LocalComponentTableCell[];
   readonly headerText: readonly string[];
-  readonly rows: readonly {
-    readonly index: number;
-    readonly cells: readonly LocalComponentTableCell[];
-  }[];
+  readonly rows: readonly { readonly index: number; readonly cells: readonly LocalComponentTableCell[] }[];
 }
-
-/* ---------------------------------------------------------- child helpers */
 
 export interface LocalComponentOption {
   readonly value: string;
@@ -149,11 +91,7 @@ export interface LocalComponentOption {
   render(): ReactNode;
 }
 
-export interface LocalComponentField {
-  readonly describedBy?: string;
-  readonly invalid: boolean;
-}
-
+export interface LocalComponentField { readonly describedBy?: string; readonly invalid: boolean; }
 export interface LocalComponentHint {
   readonly id: string;
   readonly failed: boolean;
@@ -161,26 +99,15 @@ export interface LocalComponentHint {
   readonly message: string;
 }
 
-/* --------------------------------------------------------------- services */
-
 export interface LocalComponentRuntime {
-  /** Opaque identity shared by components using the same document runtime. */
   readonly identity: object;
   get(item: LocalComponentContent, slot?: string): LocalComponentValue;
-  set(
-    item: LocalComponentContent,
-    next: LocalComponentValue,
-    slot?: string,
-  ): Diagnostic[];
-  setMany(
-    item: LocalComponentContent,
-    values: Readonly<Record<string, LocalComponentValue>>,
-  ): Diagnostic[];
+  set(item: LocalComponentContent, next: LocalComponentValue, slot?: string): Diagnostic[];
+  setMany(item: LocalComponentContent, values: Readonly<Record<string, LocalComponentValue>>): Diagnostic[];
   reset(item: LocalComponentContent): void;
   resetToken(item: LocalComponentContent): number;
   evaluate(expression: string): LocalComponentValue;
   snapshot(): LocalSnapshot;
-  /** Select public writable fields and check mounted controls for invalid drafts. */
   readSubmissionFields?(fields: readonly string[]): LocalSubmissionFieldsResult;
   registerSubmissionField?(item: LocalComponentContent, check: LocalSubmissionFieldCheck): () => void;
   validate(): Diagnostic[];
@@ -192,11 +119,8 @@ export interface LocalComponentChildrenApi {
   inline(): ReactNode;
   text(): string;
   items(): readonly LocalComponentContent[];
-  /** Render a projected child list as blocks. */
   renderItems(items: readonly LocalComponentContent[], visible?: boolean): ReactNode;
-  /** Render a projected child list as inline content. */
   renderInlineItems(items: readonly LocalComponentContent[], visible?: boolean): ReactNode;
-  /** Plain text of a projected child list (interpolations evaluated). */
   textOf(items: readonly LocalComponentContent[]): string;
   options(): readonly LocalComponentOption[];
   table(): LocalComponentTableProjection | null;
@@ -206,9 +130,7 @@ export interface LocalComponentChildrenApi {
 export interface LocalComponentNavigationApi {
   targetId(to: string): string | undefined;
   anchorId(): string | undefined;
-  /** Host URL policy check for an internal jump target. */
   allowed(to: string): boolean;
-  /** Focus and scroll to an anchor; returns why it failed otherwise. */
   jump(to: string): 'ok' | 'missing' | 'hidden';
 }
 
@@ -224,30 +146,22 @@ export interface LocalComponentLocaleApi {
 }
 
 export interface LocalRandomService {
-  /** Resolved seed for this component instance. */
   readonly seed: number;
-  /** Derive an independent stream seed from this component seed. */
   derive(label: string): number;
 }
 
-/** Per-instance runtime services exposed to component implementations. */
 export interface LocalComponentServices {
   readonly random: LocalRandomService;
   readonly clock: LocalClock;
   readonly scheduler: LocalScheduler;
   readonly state: LocalComponentStateHandle;
-  /** Present in SDK-created contexts, optional for older hand-built contexts. */
   readonly network?: ComponentNetwork;
 }
 
-/** Context passed to every SDK component. It contains no AST. */
 export interface LocalComponentContext {
   readonly props: Readonly<Record<string, LocalComponentValue>>;
-  /** Author declarations for the component's visible root. */
   readonly authorStyle?: CSSProperties;
-  /** Sanitized ordered declarations when repeated properties need browser fallbacks. */
   readonly authorStyleText?: string;
-  /** Return true when the current mount delegates this action to author JavaScript. */
   readonly dispatchAuthorAction?: (action: import('../local/runtime/author-script-protocol').AuthorAction) => boolean;
   readonly content: LocalComponentContent;
   readonly services: LocalComponentServices;
@@ -271,9 +185,7 @@ export interface LocalComponentContext {
     fieldFor(item: LocalComponentContent): LocalComponentField;
     hintFor(item: LocalComponentContent): LocalComponentHint | null;
   };
-  readonly source: {
-    attributes(item?: LocalComponentContent): Record<string, string>;
-  };
+  readonly source: { attributes(item?: LocalComponentContent): Record<string, string> };
   readonly navigation: LocalComponentNavigationApi;
   readonly url: LocalComponentUrlApi;
   readonly locale: LocalComponentLocaleApi;
@@ -304,19 +216,12 @@ export interface LocalReactPreset {
   readonly components: readonly LocalReactComponent[];
 }
 
-/* ------------------------------------------------------- adapter host API */
-
-/**
- * Host surface used by the adapter to construct public contexts. It exposes
- * internal nodes only to `component-api`, never to component implementations.
- */
 export interface LocalComponentAdapterEnvironment {
   readonly authorStyle?: LocalComponentContext['authorStyle'];
   readonly authorStyleText?: LocalComponentContext['authorStyleText'];
   readonly dispatchAuthorAction?: LocalComponentContext['dispatchAuthorAction'];
   readonly runtime: LocalRuntime;
   readonly network?: ComponentNetwork;
-  /** Optional runtime-scoped services. Falls back to detached services. */
   readonly services?: LocalRuntimeServices;
   readonly mode: LocalRenderMode;
   readonly locale: LocalLocale;
@@ -327,19 +232,11 @@ export interface LocalComponentAdapterEnvironment {
   readonly definitionFor: (name: string) => LocalComponentDefinition | undefined;
   readonly validationFieldFor: (node: LocalNode) => LocalComponentField;
   readonly validationHintFor: (node: LocalNode) => LocalComponentHint | null;
-  readonly sourceAttributes: (
-    node: LocalNode,
-    componentName?: string,
-  ) => Record<string, string>;
-  readonly renderChildren: (
-    nodes: LocalNode[] | undefined,
-    visible: boolean,
-    block?: boolean,
-  ) => ReactNode;
+  readonly sourceAttributes: (node: LocalNode, componentName?: string) => Record<string, string>;
+  readonly renderChildren: (nodes: LocalNode[] | undefined, visible: boolean, block?: boolean) => ReactNode;
   readonly renderInline: (nodes: LocalNode[] | undefined, visible: boolean) => ReactNode;
   readonly renderToText: (nodes: LocalNode[] | undefined) => string;
   readonly report: (diagnostics: Diagnostic[]) => void;
-  /** Optional source position for adapter-owned diagnostics. */
   readonly positionOf?: (offset: number) => { line: number; column: number };
   readonly targetId: (to: string) => string | undefined;
   readonly anchorId: (node: LocalNode) => string | undefined;
@@ -349,11 +246,31 @@ export interface LocalComponentAdapterEnvironment {
   readonly imageResolver?: (url: string) => string | null;
 }
 
-/* -------------------------------------------------------- prop resolution */
+/* -------------------------------------------------------- shared helpers */
 
 const NUMBER_TEXT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const EMPTY_PROPS: Readonly<Record<string, LocalComponentValue>> = Object.freeze({});
+const EMPTY_ATTRS: Readonly<Record<string, string>> = Object.freeze({});
+const EMPTY_CONTENT: readonly LocalComponentContent[] = Object.freeze([]);
+const DEFAULT_POSITION = { line: 1, column: 1 };
 
-function scalarText(value: LocalValue): string | null {
+const errMsg = (error: unknown): string => error instanceof Error ? error.message : String(error);
+const cannotCompute = (locale: LocalLocale): string => locale === 'zh' ? '无法计算' : 'Cannot compute';
+const arrayError = (locale: LocalLocale): string => locale === 'zh'
+  ? '数组需要先用 len 等函数转换' : 'Arrays must first be converted with a function such as len';
+
+function makeDiagnostic(
+  code: string, message: string, range: SourceRange, position = DEFAULT_POSITION,
+  extra?: Partial<Diagnostic>,
+): Diagnostic {
+  return {
+    code, message, severity: 'error',
+    range: { start: range.start, end: range.end },
+    line: position.line, column: position.column, ...extra,
+  };
+}
+
+export function scalarText(value: LocalValue | LocalComponentValue): string | null {
   if (value === null) return '';
   if (typeof value === 'string') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? String(value) : null;
@@ -366,46 +283,25 @@ export function formatComponentNumber(value: number): string {
   if (Object.is(value, -0)) return '0';
   const magnitude = Math.abs(value);
   if (magnitude >= 1e12 || (magnitude > 0 && magnitude < 1e-4)) {
-    return value
-      .toExponential(3)
-      .replace(/(\.\d*?)0+e/, '$1e')
-      .replace(/\.e/, 'e');
+    return value.toExponential(3).replace(/(\.\d*?)0+e/, '$1e').replace(/\.e/, 'e');
   }
   return Number(value.toFixed(6)).toString();
 }
 
 /** Public values are immutable; kernel arrays are copied on the way out. */
-export function publicComponentValue(
-  value: LocalValue | undefined,
-): LocalComponentValue {
-  if (Array.isArray(value)) {
-    return Object.freeze(value.slice()) as LocalComponentValue;
-  }
+export function publicComponentValue(value: LocalValue | undefined): LocalComponentValue {
+  if (Array.isArray(value)) return Object.freeze(value.slice()) as LocalComponentValue;
   return value === undefined || typeof value === 'object' ? null : value;
 }
 
-/** Copy a public array before handing it to the kernel. */
-function kernelValue(value: LocalComponentValue): LocalValue {
-  return (Array.isArray(value) ? value.slice() : value) as LocalValue;
-}
+const kernelValue = (value: LocalComponentValue): LocalValue =>
+  (Array.isArray(value) ? value.slice() : value) as LocalValue;
 
-export type LenientPropRead =
-  | { ok: true; value: LocalComponentValue }
-  | { ok: false; error: unknown };
+export type LenientPropRead = { ok: true; value: LocalComponentValue } | { ok: false; error: unknown };
 
-/**
- * Render-time prop read. Compile-time validation is kernel-owned; this helper
- * only re-derives the already validated value and keeps a failed dynamic prop
- * representable (null) instead of failing the whole component subtree, which
- * preserves the legacy visible field-error behavior. The failure is reported
- * separately by `resolveComponentProps`.
- */
 function readPropValue(
-  definition: LocalComponentDefinition,
-  name: string,
-  raw: string | undefined,
-  runtime: LocalRuntime,
-  literal: boolean,
+  definition: LocalComponentDefinition, name: string, raw: string | undefined,
+  runtime: LocalRuntime, literal: boolean,
 ): LenientPropRead {
   try {
     return { ok: true, value: resolveLocalComponentProp(definition, name, raw, runtime, literal) };
@@ -424,16 +320,15 @@ const trueCondition: LenientPropRead = Object.freeze({ ok: true, value: true });
 const falseCondition: LenientPropRead = Object.freeze({ ok: true, value: false });
 
 export function isConditionalBranch(
-  node: LocalNode | undefined,
-  name: 'if' | 'else',
+  node: LocalNode | undefined, name: 'if' | 'else',
   definitionFor: LocalComponentAdapterEnvironment['definitionFor'],
 ): node is LocalNode {
   return node?.type === 'component' && node.name === name && definitionFor(name)?.id === `reactive-md/${name}`;
 }
 
 function readWhen(node: LocalNode, definition: LocalComponentDefinition, runtime: LocalRuntime): LenientPropRead {
-  const read = readPropValue(definition, 'when', node.attrs?.when, runtime,
-    node.literalAttributes === true || node.macroLiteralAttrs?.includes('when') === true);
+  const literal = node.literalAttributes === true || node.macroLiteralAttrs?.includes('when') === true;
+  const read = readPropValue(definition, 'when', node.attrs?.when, runtime, literal);
   if (!read.ok) return read;
   return read.value === true ? trueCondition : read.value === false ? falseCondition : read;
 }
@@ -447,10 +342,10 @@ export function conditionalBranchReads(
   runtime: LocalRuntime,
 ): ReadonlyMap<LocalNode, () => LocalConditionalBranchRead> {
   if (nodes.length < 2) return EMPTY_BRANCH_READS;
+  const ifDef = definitionFor('if');
+  const elseDef = definitionFor('else');
+  if (ifDef?.id !== 'reactive-md/if' || elseDef?.id !== 'reactive-md/else') return EMPTY_BRANCH_READS;
   let reads: Map<LocalNode, () => LocalConditionalBranchRead> | undefined;
-  const ifDefinition = definitionFor('if');
-  const elseDefinition = definitionFor('else');
-  if (ifDefinition?.id !== 'reactive-md/if' || elseDefinition?.id !== 'reactive-md/else') return EMPTY_BRANCH_READS;
   for (let index = 0; index < nodes.length; index += 1) {
     const first = nodes[index];
     if (!isConditionalBranch(first, 'if', definitionFor)) continue;
@@ -471,10 +366,8 @@ export function conditionalBranchReads(
         let remaining = true;
         results = branches.map((item, position) => {
           if (!remaining) return { condition: skippedCondition, selection: false };
-          if (position > 0 && item.attrs?.when === undefined) {
-            return { condition: skippedCondition, selection: true };
-          }
-          const condition = readWhen(item, position === 0 ? ifDefinition : elseDefinition, runtime);
+          if (position > 0 && item.attrs?.when === undefined) return { condition: skippedCondition, selection: true };
+          const condition = readWhen(item, position === 0 ? ifDef : elseDef, runtime);
           const selection = condition.ok && typeof condition.value === 'boolean' ? condition.value : null;
           remaining = selection === false;
           return { condition, selection };
@@ -489,7 +382,6 @@ export function conditionalBranchReads(
 export interface PropFailureSink {
   readonly environment: LocalComponentAdapterEnvironment;
   readonly onFailure?: (diagnostic: Diagnostic) => void;
-  /** Minimal adapter-side identity; not an AST handle. */
   readonly node: {
     readonly id: string;
     readonly name?: string;
@@ -499,86 +391,56 @@ export interface PropFailureSink {
   };
 }
 
-/** Last reported failure signature per runtime/node/prop for interactive renders. */
-const propFailureState = new WeakMap<object, Map<string, string>>();
-/** Static-mode failures are deduplicated only within one render pass. */
-const staticPropFailureState = new WeakMap<object, Map<string, string>>();
-
-/**
- * Start one document render pass. Static rendering clears its per-pass prop
- * diagnostic memory so a later independent render still reports, while
- * nested contexts in the same pass do not duplicate the same failure.
- */
-export function beginLocalComponentRender(runtime: LocalRuntime): void {
-  staticPropFailureState.delete(runtimeIdentity(runtime));
-}
-
 interface PendingPropReport {
   diagnostics: Diagnostic[];
   scheduled: boolean;
   report: (diagnostics: Diagnostic[]) => void;
 }
 
+const runtimeIdentities = new WeakMap<LocalRuntime, object>();
+const propFailureState = new WeakMap<object, Map<string, string>>();
+const staticPropFailureState = new WeakMap<object, Map<string, string>>();
 const pendingPropReports = new WeakMap<object, PendingPropReport>();
 const MAX_PROP_FAILURE_ENTRIES = 4096;
 const MAX_PENDING_PROP_DIAGNOSTICS = 512;
 
 function runtimeIdentity(runtime: LocalRuntime): object {
   let identity = runtimeIdentities.get(runtime);
-  if (!identity) {
-    identity = Object.freeze({});
-    runtimeIdentities.set(runtime, identity);
-  }
+  if (!identity) runtimeIdentities.set(runtime, identity = Object.freeze({}));
   return identity;
 }
 
-function propFailureDiagnostic(
-  sink: PropFailureSink,
-  name: string,
-  error: unknown,
-): Diagnostic {
-  const { environment, node } = sink;
-  const position = environment.positionOf?.(node.range.start) ?? { line: 1, column: 1 };
-  const detail = error instanceof Error ? error.message : String(error);
-  return {
-    code: 'local.component.prop',
-    message: `Component <${node.name ?? node.id}> prop "${name}" is invalid: ${detail}`,
-    severity: 'error',
-    range: { start: node.range.start, end: node.range.end },
-    line: position.line,
-    column: position.column,
-  };
+/** Reset per-pass static diagnostic memory so independent renders still report. */
+export function beginLocalComponentRender(runtime: LocalRuntime): void {
+  staticPropFailureState.delete(runtimeIdentity(runtime));
 }
 
-/**
- * Deliver prop diagnostics without calling the host during an interactive
- * React render. Server rendering (no DOM) reports synchronously so strict SSR
- * and static export can fail on the same pass; browsers batch into one
- * microtask to avoid setState-during-render warnings and report floods.
- */
+function propFailureDiagnostic(sink: PropFailureSink, name: string, error: unknown): Diagnostic {
+  const { environment, node } = sink;
+  return makeDiagnostic(
+    'local.component.prop',
+    `Component <${node.name ?? node.id}> prop "${name}" is invalid: ${errMsg(error)}`,
+    node.range,
+    environment.positionOf?.(node.range.start),
+  );
+}
+
+/** Report synchronously in SSR; batch into one microtask in browsers to avoid setState-during-render. */
 function deliverPropDiagnostics(
-  environment: LocalComponentAdapterEnvironment,
-  identity: object,
-  diagnostics: Diagnostic[],
+  environment: LocalComponentAdapterEnvironment, identity: object, diagnostics: Diagnostic[],
 ): void {
   if (diagnostics.length === 0) return;
-  if (typeof window === 'undefined') {
-    environment.report(diagnostics);
-    return;
-  }
+  if (typeof window === 'undefined') { environment.report(diagnostics); return; }
   let pending = pendingPropReports.get(identity);
-  if (!pending) {
-    pending = { diagnostics: [], scheduled: false, report: environment.report };
-    pendingPropReports.set(identity, pending);
-  }
-  const entry: PendingPropReport = pending;
-  entry.report = environment.report;
+  if (!pending) pendingPropReports.set(identity, pending = { diagnostics: [], scheduled: false, report: environment.report });
+  pending.report = environment.report;
   for (const diagnostic of diagnostics) {
-    if (entry.diagnostics.length >= MAX_PENDING_PROP_DIAGNOSTICS) break;
-    entry.diagnostics.push(diagnostic);
+    if (pending.diagnostics.length >= MAX_PENDING_PROP_DIAGNOSTICS) break;
+    pending.diagnostics.push(diagnostic);
   }
-  if (entry.scheduled) return;
-  entry.scheduled = true;
+  if (pending.scheduled) return;
+  pending.scheduled = true;
+  const entry = pending;
   const flush = () => {
     entry.scheduled = false;
     const items = entry.diagnostics.splice(0);
@@ -598,33 +460,22 @@ export function resolveComponentProps(
   if (!definition) return {};
   const attributes = attrs ?? {};
   const output: Record<string, LocalComponentValue> = {};
-  // Browser static-first renders keep diagnostics stable across parent state
-  // updates. Only independent server passes reset static diagnostic memory.
   const staticMode = failure?.environment.mode === 'static' && typeof window === 'undefined';
-  const trackFailures = failure !== undefined;
   const identity = failure ? runtimeIdentity(runtime) : null;
   let state: Map<string, string> | null = null;
-  if (failure && identity && trackFailures) {
+  if (failure && identity) {
     const store = staticMode ? staticPropFailureState : propFailureState;
     state = store.get(identity) ?? null;
-    if (!state) {
-      state = new Map();
-      store.set(identity, state);
-    } else if (state.size > MAX_PROP_FAILURE_ENTRIES) {
-      state.clear();
-    }
+    if (!state) store.set(identity, state = new Map());
+    else if (state.size > MAX_PROP_FAILURE_ENTRIES) state.clear();
   }
   const diagnostics: Diagnostic[] = [];
   for (const name of Object.keys(definition.props)) {
-    const raw = Object.hasOwn(attributes, name) && typeof attributes[name] === 'string'
-      ? attributes[name]
-      : undefined;
-    // A dynamic option source is a string[] even though the manifest declares
-    // `options` as a text prop. Resolve it here so the typed component context
-    // carries the array and no scalar-prop failure is reported.
+    const raw = Object.hasOwn(attributes, name) && typeof attributes[name] === 'string' ? attributes[name] : undefined;
+    const stateKey = failure ? `${failure.node.id}\u0000${name}` : '';
     if (name === 'options' && usesDynamicOptions(definition) && raw !== undefined) {
       output[name] = dynamicOptionValues(definition, raw, runtime);
-      if (failure && state) state.delete(`${failure.node.id}\u0000${name}`);
+      state?.delete(stateKey);
       continue;
     }
     const condition = name === 'when' ? when : undefined;
@@ -632,58 +483,42 @@ export function resolveComponentProps(
       let result: LenientPropRead | undefined;
       Object.defineProperty(output, name, {
         enumerable: true,
-        get() {
-          const read = result ??= condition();
-          return read.ok ? read.value : null;
-        },
+        get: () => { const read = result ??= condition(); return read.ok ? read.value : null; },
       });
       continue;
     }
-    const read = condition ?? readPropValue(definition, name, raw, runtime,
-      failure?.node.literalAttributes === true || failure?.node.macroLiteralAttrs?.includes(name) === true);
+    const literal = failure?.node.literalAttributes === true || failure?.node.macroLiteralAttrs?.includes(name) === true;
+    const read = condition ?? readPropValue(definition, name, raw, runtime, literal);
     if (read.ok) {
       output[name] = read.value;
-      if (failure && state) state.delete(`${failure.node.id}\u0000${name}`);
+      state?.delete(stateKey);
       continue;
     }
     output[name] = null;
     if (!failure) continue;
-    if (failure.onFailure) {
-      failure.onFailure(propFailureDiagnostic(failure, name, read.error));
-      continue;
-    }
+    const diagnostic = propFailureDiagnostic(failure, name, read.error);
+    if (failure.onFailure) { failure.onFailure(diagnostic); continue; }
     if (state) {
-      const base = `${failure.node.id}\u0000${name}`;
-      const signature = `${raw ?? ''}\u0000${
-        read.error instanceof Error ? read.error.message : String(read.error)
-      }`;
-      if (state.get(base) === signature) continue;
-      state.set(base, signature);
+      const signature = `${raw ?? ''}\u0000${errMsg(read.error)}`;
+      if (state.get(stateKey) === signature) continue;
+      state.set(stateKey, signature);
     }
-    diagnostics.push(propFailureDiagnostic(failure, name, read.error));
+    diagnostics.push(diagnostic);
   }
   if (failure && identity) deliverPropDiagnostics(failure.environment, identity, diagnostics);
   return output;
 }
-
 
 /* --------------------------------------------------------------- adapter */
 
 function readBindingSlots(
   definition: LocalComponentDefinition | undefined,
 ): Readonly<Record<string, { bind?: string; initial?: string }>> {
-  const bindings = (definition as unknown as {
-    bindings?: Readonly<Record<string, { bind?: string; initial?: string }>>;
-  })?.bindings;
-  return bindings ?? {};
+  return (definition as unknown as { bindings?: Readonly<Record<string, { bind?: string; initial?: string }>> })?.bindings ?? {};
 }
 
-const EMPTY_CONTENT: readonly LocalComponentContent[] = Object.freeze([]);
-
 function projectionFor(
-  node: LocalNode,
-  environment: LocalComponentAdapterEnvironment,
-  visible: boolean,
+  node: LocalNode, environment: LocalComponentAdapterEnvironment, visible: boolean,
   cache: Map<LocalNode, LocalComponentContent> | undefined,
   when?: LenientPropRead | (() => LenientPropRead),
   onPropFailure?: (diagnostic: Diagnostic) => void,
@@ -694,12 +529,12 @@ function projectionFor(
   const isComponent = node.type === 'component' || node.type === 'hostComponent';
   const definition = isComponent ? environment.definitionFor(node.name ?? '') : undefined;
   const props = isComponent
-    ? Object.freeze(resolveComponentProps(definition, node.attrs, environment.runtime, {
-        environment,
-        node,
-        onFailure: onPropFailure,
-      }, when ?? (isConditionalBranch(node, 'else', environment.definitionFor) ? skippedCondition : undefined)))
-    : Object.freeze({});
+    ? Object.freeze(resolveComponentProps(
+      definition, node.attrs, environment.runtime,
+      { environment, node, onFailure: onPropFailure },
+      when ?? (isConditionalBranch(node, 'else', environment.definitionFor) ? skippedCondition : undefined),
+    ))
+    : EMPTY_PROPS;
   const childNodes = node.children;
   const childConditions = childNodes
     ? conditionalBranchReads(childNodes, environment.definitionFor, environment.runtime)
@@ -710,30 +545,26 @@ function projectionFor(
       : isConditionalBranch(child, 'if', environment.definitionFor)
         ? () => readWhen(child, environment.definitionFor('if')!, environment.runtime)
         : undefined;
-    return projectionFor(child, environment, visible, cache, childWhen, undefined,
-      child.name === 'option' ? onPropFailure : onOptionLabelFailure);
+    return projectionFor(
+      child, environment, visible, cache, childWhen, undefined,
+      child.name === 'option' ? onPropFailure : onOptionLabelFailure,
+    );
   }) : EMPTY_CONTENT;
   let value: LocalComponentValue = null;
   if (isComponent) {
-    try {
-      value = publicComponentValue(environment.runtime.get(node));
-    } catch {
-      value = null;
-    }
+    try { value = publicComponentValue(environment.runtime.get(node)); } catch { value = null; }
   } else if (node.type === 'interpolation') {
     try {
       value = publicComponentValue(environment.runtime.evaluate(node.value ?? ''));
     } catch (error) {
-      if (onOptionLabelFailure) {
-        onOptionLabelFailure({
-          code: 'local.runtime.render',
-          message: error instanceof Error ? error.message : String(error),
-          severity: 'error', phase: 'runtime', recoverable: true, range: node.range,
-          ...(environment.positionOf?.(node.range.start) ?? { line: 1, column: 1 }),
-        });
-      }
+      onOptionLabelFailure?.(makeDiagnostic(
+        'local.runtime.render', errMsg(error), node.range, environment.positionOf?.(node.range.start),
+        { phase: 'runtime', recoverable: true },
+      ));
     }
   }
+  const format = node.lang !== undefined ? node.lang
+    : node.type === 'math' || node.type === 'inlineMath' ? node.type : undefined;
   const content: LocalComponentContent = {
     id: node.id,
     kind: isComponent ? 'component' : node.type,
@@ -744,11 +575,7 @@ function projectionFor(
     value,
     text: typeof node.value === 'string' ? node.value : '',
     ...(node.macroMathScope ? { macroMathScope: node.macroMathScope } : {}),
-    ...(node.lang !== undefined
-      ? { format: node.lang }
-      : node.type === 'math' || node.type === 'inlineMath'
-        ? { format: node.type }
-        : {}),
+    ...(format !== undefined ? { format } : {}),
     visible,
     children: Object.freeze(children),
     range: Object.freeze({ start: node.range.start, end: node.range.end }),
@@ -758,7 +585,6 @@ function projectionFor(
   return attached;
 }
 
-const runtimeIdentities = new WeakMap<LocalRuntime, object>();
 const componentRuntimes = new WeakMap<LocalComponentRuntime, LocalRuntime>();
 type ComponentReporter = (diagnostics: Diagnostic[]) => void;
 const runtimeProjections = new WeakMap<LocalRuntime, WeakMap<ComponentReporter, Partial<Record<LocalRenderMode, LocalComponentRuntime>>>>();
@@ -766,7 +592,6 @@ const runtimeProjections = new WeakMap<LocalRuntime, WeakMap<ComponentReporter, 
 /** Resolve a free reference for an expression evaluated in a generated row scope. */
 export function readComponentExpressionDependency(runtime: LocalComponentRuntime, name: string): LocalValue {
   if (datasetName(name) !== undefined) {
-    // A dataset is a separate namespace. Its internal dependency symbol is not an expression.
     const dataset = componentRuntimes.get(runtime)?.document?.computations?.[name];
     if (dataset?.kind === 'const' && Array.isArray(dataset.value)) return dataset.value;
   }
@@ -774,123 +599,56 @@ export function readComponentExpressionDependency(runtime: LocalComponentRuntime
 }
 
 function contentRuntime(
-  runtime: LocalRuntime,
-  mode: LocalRenderMode,
-  report: ComponentReporter,
+  runtime: LocalRuntime, mode: LocalRenderMode, report: ComponentReporter,
 ): LocalComponentRuntime {
   let byReporter = runtimeProjections.get(runtime);
   if (!byReporter) runtimeProjections.set(runtime, byReporter = new WeakMap());
   let projections = byReporter.get(report);
   if (!projections) byReporter.set(report, projections = {});
-  const existing = projections[mode];
-  if (existing) return existing;
+  if (projections[mode]) return projections[mode]!;
 
   const readOnly = mode === 'static';
   const identity = runtimeIdentity(runtime);
-  const nodeOf = readContentNode;
-  const writeResult = (diagnostics: Diagnostic[]): Diagnostic[] => {
-    if (diagnostics.length > 0) report(diagnostics);
-    return diagnostics;
+  const failure = (item: LocalComponentContent, error: unknown): Diagnostic[] => [
+    makeDiagnostic('local.extension.write', `Component <${item.name || item.id}> write failed: ${errMsg(error)}`, item.range),
+  ];
+  const runWrite = (item: LocalComponentContent, fn: () => Diagnostic[]): Diagnostic[] => {
+    if (readOnly) return failure(item, new Error('Runtime is read-only in static mode.'));
+    try {
+      const diagnostics = fn();
+      if (diagnostics.length > 0) report(diagnostics);
+      return diagnostics;
+    } catch (error) {
+      return failure(item, error);
+    }
   };
-  const failure = (
-    item: LocalComponentContent,
-    error: unknown,
-  ): Diagnostic[] => {
-    const range = { start: item.range.start, end: item.range.end };
-    return [{
-      code: 'local.extension.write',
-      message: `Component <${item.name || item.id}> write failed: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-      severity: 'error',
-      range,
-      line: 1,
-      column: 1,
-    }];
-  };
-  const projected = Object.freeze({
+  const safe = <T,>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
+
+  const projected: LocalComponentRuntime = Object.freeze<LocalComponentRuntime>({
     identity,
-    get(item: LocalComponentContent, slot?: string): LocalComponentValue {
-      return publicComponentValue(runtime.get(nodeOf(item), slot === 'value' ? undefined : slot));
-    },
-    set(item: LocalComponentContent, next: LocalComponentValue, slot?: string): Diagnostic[] {
-      if (readOnly) return failure(item, new Error('Runtime is read-only in static mode.'));
-      try {
-        return writeResult(runtime.set(nodeOf(item), kernelValue(next), slot === 'value' ? undefined : slot));
-      } catch (error) {
-        return failure(item, error);
-      }
-    },
-    setMany(
-      item: LocalComponentContent,
-      values: Readonly<Record<string, LocalComponentValue>>,
-    ): Diagnostic[] {
-      if (readOnly) return failure(item, new Error('Runtime is read-only in static mode.'));
-      try {
-        const copied: Record<string, LocalValue> = {};
-        for (const [name, value] of Object.entries(values)) copied[name] = kernelValue(value);
-        return writeResult(runtime.setMany(nodeOf(item), copied));
-      } catch (error) {
-        return failure(item, error);
-      }
-    },
-    reset(item: LocalComponentContent): void {
-      if (readOnly) return;
-      try {
-        runtime.reset(nodeOf(item));
-      } catch {
-        /* A disposed runtime has no state to restore. */
-      }
-    },
-    resetToken(item: LocalComponentContent): number {
-      try {
-        return runtime.resetToken(nodeOf(item));
-      } catch {
-        return 0;
-      }
-    },
-    evaluate(expression: string): LocalComponentValue {
-      return publicComponentValue(runtime.evaluate(expression));
-    },
-    snapshot(): LocalSnapshot {
-      try {
-        const snapshot = runtime.snapshot();
-        const state: Record<string, LocalValue> = {};
-        for (const [name, value] of Object.entries(snapshot.state)) {
-          state[name] = publicComponentValue(value) as LocalValue;
-        }
-        return { revision: snapshot.revision, state: Object.freeze(state) };
-      } catch {
-        return { revision: 0, state: {} };
-      }
-    },
-    readSubmissionFields(fields: readonly string[]): LocalSubmissionFieldsResult {
+    get: (item, slot) => publicComponentValue(runtime.get(readContentNode(item), slot === 'value' ? undefined : slot)),
+    set: (item, next, slot) => runWrite(item, () => runtime.set(readContentNode(item), kernelValue(next), slot === 'value' ? undefined : slot)),
+    setMany: (item, values) => runWrite(item, () => {
+      const copied: Record<string, LocalValue> = {};
+      for (const [name, value] of Object.entries(values)) copied[name] = kernelValue(value);
+      return runtime.setMany(readContentNode(item), copied);
+    }),
+    reset: (item) => { if (!readOnly) safe(() => runtime.reset(readContentNode(item)), undefined); },
+    resetToken: (item) => safe(() => runtime.resetToken(readContentNode(item)), 0),
+    evaluate: (expression) => publicComponentValue(runtime.evaluate(expression)),
+    snapshot: () => safe(() => {
+      const snapshot = runtime.snapshot();
+      const state: Record<string, LocalValue> = {};
+      for (const [name, value] of Object.entries(snapshot.state)) state[name] = publicComponentValue(value) as LocalValue;
+      return { revision: snapshot.revision, state: Object.freeze(state) };
+    }, { revision: 0, state: {} }),
+    readSubmissionFields: (fields) => {
       const unavailable = { ok: false, field: fields[0] ?? '', reason: 'unavailable' } as const;
-      if (readOnly) return unavailable;
-      try {
-        return runtime.readSubmissionFields?.(fields) ?? unavailable;
-      } catch {
-        return unavailable;
-      }
+      return readOnly ? unavailable : safe(() => runtime.readSubmissionFields?.(fields) ?? unavailable, unavailable);
     },
-    registerSubmissionField(item: LocalComponentContent, check: LocalSubmissionFieldCheck): () => void {
-      if (readOnly) return () => {};
-      return runtime.registerSubmissionField?.(nodeOf(item), check) ?? (() => {});
-    },
-    validate(): Diagnostic[] {
-      try {
-        return runtime.validate();
-      } catch {
-        return [];
-      }
-    },
-    text(template: string): string {
-      try {
-        return runtime.text(template);
-      } catch {
-        return '';
-      }
-    },
+    registerSubmissionField: (item, check) => readOnly ? () => {} : runtime.registerSubmissionField?.(readContentNode(item), check) ?? (() => {}),
+    validate: () => safe(() => runtime.validate(), []),
+    text: (template) => safe(() => runtime.text(template), ''),
   });
   componentRuntimes.set(projected, runtime);
   projections[mode] = projected;
@@ -898,19 +656,10 @@ function contentRuntime(
 }
 
 function bindingHandle(
-  runtime: LocalComponentRuntime,
-  node: LocalComponentContent,
-  slot: string,
-  readOnly: boolean,
+  runtime: LocalComponentRuntime, node: LocalComponentContent, slot: string, readOnly: boolean,
 ): LocalComponentBindingHandle {
   return Object.freeze({
-    get: (): LocalComponentValue => {
-      try {
-        return runtime.get(node, slot);
-      } catch {
-        return null;
-      }
-    },
+    get: (): LocalComponentValue => { try { return runtime.get(node, slot); } catch { return null; } },
     set: (next: LocalComponentValue): LocalComponentSetResult => {
       if (readOnly) return { ok: false, diagnostics: [] };
       const diagnostics = runtime.set(node, next, slot);
@@ -920,111 +669,68 @@ function bindingHandle(
 }
 
 const OPTION_SOURCE_EXPRESSION = /^\s*\{\{([\s\S]*)\}\}\s*$/;
-const EMPTY_PROPS: Readonly<Record<string, LocalComponentValue>> = Object.freeze({});
-const EMPTY_ATTRS: Readonly<Record<string, string>> = Object.freeze({});
 
-/**
- * Evaluate a dynamic `options` source. Returns null when the attribute is
- * absent, is not exactly one interpolation, or does not evaluate to a string
- * array. Values are deduplicated in source order; empty strings are skipped.
- */
 function dynamicOptionValues(
-  definition: LocalComponentDefinition | undefined,
-  raw: string | undefined,
+  definition: LocalComponentDefinition | undefined, raw: string | undefined,
   runtime: Pick<LocalRuntime, 'evaluate'>,
 ): readonly string[] | null {
   if (!usesDynamicOptions(definition) || raw === undefined) return null;
   const match = OPTION_SOURCE_EXPRESSION.exec(raw);
   if (!match) return null;
-  let evaluated: LocalValue;
   try {
-    evaluated = runtime.evaluate(match[1]);
+    return optionValues(runtime.evaluate(match[1]));
   } catch {
     return null;
   }
-  return optionValues(evaluated);
 }
 
-/**
- * Project one dynamic option value as an option whose content renders as the
- * plain label. Identifiers are derived from the owning component id and the
- * option index, so they stay stable across renders and external updates.
- */
+function makeSyntheticContent(
+  id: string, kind: string, name: string, attrs: Readonly<Record<string, string>>, text: string,
+  visible: boolean, children: readonly LocalComponentContent[], range: Readonly<SourceRange>, node: LocalNode,
+): LocalComponentContent {
+  return attachNode({
+    id, kind, name, props: EMPTY_PROPS, attrs, value: null, text, visible,
+    children: Object.freeze(children), range,
+  }, node);
+}
+
 function dynamicOption(
-  content: LocalComponentContent,
-  environment: LocalComponentAdapterEnvironment,
-  label: string,
-  index: number,
+  content: LocalComponentContent, environment: LocalComponentAdapterEnvironment, label: string, index: number,
 ): LocalComponentOption {
   const id = `${content.id}:option:${index}`;
   const textId = `${id}:text`;
-  const { start, end } = content.range;
-  const textNode: LocalNode = { id: textId, type: 'text', value: label, range: { start, end } };
-  const textContent = attachNode({
-    id: textId,
-    kind: 'text',
-    name: '',
-    props: EMPTY_PROPS,
-    attrs: EMPTY_ATTRS,
-    value: null,
-    text: label,
-    visible: content.visible,
-    children: Object.freeze([]),
-    range: Object.freeze({ start, end }),
-  }, textNode);
-  const node: LocalNode = {
-    id,
-    type: 'component',
-    name: 'option',
-    attrs: { value: label },
-    children: [textNode],
-    range: { start, end },
-  };
-  const optionContent = attachNode({
-    id,
-    kind: 'component',
-    name: 'option',
-    props: EMPTY_PROPS,
-    attrs: Object.freeze({ value: label }),
-    value: null,
-    text: '',
-    visible: content.visible,
-    children: Object.freeze([textContent]),
-    range: Object.freeze({ start, end }),
-  }, node);
+  const range = Object.freeze({ start: content.range.start, end: content.range.end });
+  const textNode: LocalNode = { id: textId, type: 'text', value: label, range: { ...range } };
+  const textContent = makeSyntheticContent(textId, 'text', '', EMPTY_ATTRS, label, content.visible, [], range, textNode);
+  const node: LocalNode = { id, type: 'component', name: 'option', attrs: { value: label }, children: [textNode], range: { ...range } };
+  const optionContent = makeSyntheticContent(
+    id, 'component', 'option', Object.freeze({ value: label }), '', content.visible, [textContent], range, node,
+  );
   return Object.freeze({
-    value: label,
-    content: optionContent,
-    label,
+    value: label, content: optionContent, label,
     render: () => environment.renderInline(node.children, content.visible),
   });
 }
 
 function readOptions(
-  content: LocalComponentContent,
-  environment: LocalComponentAdapterEnvironment,
+  content: LocalComponentContent, environment: LocalComponentAdapterEnvironment,
 ): LocalComponentOption[] {
   const definition = environment.definitionFor(content.name);
   if (usesDynamicOptions(definition) && content.attrs.options !== undefined) {
-    const values = dynamicOptionValues(definition, content.attrs.options, environment.runtime) ?? [];
-    return values.map((value, index) => dynamicOption(content, environment, value, index));
+    return (dynamicOptionValues(definition, content.attrs.options, environment.runtime) ?? [])
+      .map((value, index) => dynamicOption(content, environment, value, index));
   }
-  const options: LocalComponentOption[] = [];
-  const children = content.children;
-  const rule = definition?.rules?.find(rule => rule.kind === 'options-body');
+  const rule = definition?.rules?.find(item => item.kind === 'options-body');
   const childName = rule?.kind === 'options-body' ? rule.child : definition?.structure?.child ?? 'option';
   const valueAttribute = rule?.kind === 'options-body' ? rule.valueAttribute : definition?.structure?.valueAttribute ?? 'value';
-  let optionIndex = 0;
-  for (const child of children) {
+  const options: LocalComponentOption[] = [];
+  for (const child of content.children) {
     if (child.kind !== 'component' || child.name !== childName) continue;
     const node = readContentNode(child);
-    const value = child.attrs[valueAttribute] ?? `option-${optionIndex + 1}`;
-    optionIndex += 1;
+    const value = child.attrs[valueAttribute] ?? `option-${options.length + 1}`;
     const label = environment.renderToText(node.children) || child.attrs[valueAttribute] || '';
     options.push(Object.freeze({
-      value,
-      content: child,
-      label,
+      value, content: child, label,
       render: () => environment.renderInline(node.children, content.visible),
     }));
   }
@@ -1032,198 +738,118 @@ function readOptions(
 }
 
 function tableCellNode(
-  node: LocalNode,
-  environment: LocalComponentAdapterEnvironment,
+  node: LocalNode, environment: LocalComponentAdapterEnvironment,
 ): LocalComponentTableCell {
+  const { locale, runtime } = environment;
   const children = node.children ?? [];
-  const significant = children.filter(
-    (child) => !(child.type === 'text' && !(child.value ?? '').trim()),
-  );
+  const significant = children.filter(child => !(child.type === 'text' && !(child.value ?? '').trim()));
   let value: LocalValue | undefined;
   let kind: LocalComponentTableCellKind = 'empty';
   let text = '';
   let numeric: number | null = null;
   let error: string | null = null;
+
   if (significant.length === 1 && significant[0].type === 'interpolation') {
     try {
-      value = environment.runtime.evaluate(significant[0].value ?? '');
-      const scalar = scalarText(value);
-      if (value === null) {
-        kind = 'null';
-        text = '';
-      } else if (typeof value === 'string') {
-        kind = 'string';
-        text = value;
-      } else if (typeof value === 'number') {
-        if (!Number.isFinite(value)) {
-          kind = 'error';
-          text = environment.locale === 'zh' ? '无法计算' : 'Cannot compute';
-          error = environment.locale === 'zh' ? '结果不是有限数字' : 'Result is not a finite number';
-        } else {
-          kind = 'number';
-          text = formatComponentNumber(value);
-          numeric = value;
-        }
-      } else if (typeof value === 'boolean') {
-        kind = 'boolean';
-        text = value ? 'true' : 'false';
+      value = runtime.evaluate(significant[0].value ?? '');
+      if (value === null) kind = 'null';
+      else if (typeof value === 'string') { kind = 'string'; text = value; }
+      else if (typeof value === 'boolean') { kind = 'boolean'; text = String(value); }
+      else if (typeof value === 'number') {
+        if (Number.isFinite(value)) { kind = 'number'; text = formatComponentNumber(value); numeric = value; }
+        else { kind = 'error'; text = cannotCompute(locale); error = locale === 'zh' ? '结果不是有限数字' : 'Result is not a finite number'; }
       } else {
-        kind = 'array';
-        text = scalar ?? '';
-        error = environment.locale === 'zh'
-          ? '数组需要先用 len 等函数转换'
-          : 'Arrays must first be converted with a function such as len';
+        kind = 'array'; text = scalarText(value) ?? ''; error = arrayError(locale);
       }
     } catch (cause) {
-      kind = 'error';
-      text = environment.locale === 'zh' ? '无法计算' : 'Cannot compute';
-      error = cause instanceof Error ? cause.message : String(cause);
+      kind = 'error'; text = cannotCompute(locale); error = errMsg(cause);
     }
   } else {
     let collected = '';
     let collectedError: string | null = null;
     const walk = (nodes: LocalNode[] | undefined): void => {
       for (const child of nodes ?? []) {
-        if (child.type === 'text' || child.type === 'inlineCode' || child.type === 'code') {
-          collected += child.value ?? '';
-          continue;
-        }
         if (child.type === 'interpolation') {
           try {
-            const evaluated = environment.runtime.evaluate(child.value ?? '');
-            const scalar = scalarText(evaluated);
-            if (scalar === null) {
-              collectedError ??= environment.locale === 'zh'
-                ? '数组需要先用 len 等函数转换'
-                : 'Arrays must first be converted with a function such as len';
-            } else {
-              collected += scalar;
-            }
+            const scalar = scalarText(runtime.evaluate(child.value ?? ''));
+            if (scalar === null) collectedError ??= arrayError(locale);
+            else collected += scalar;
           } catch (cause) {
-            collectedError ??= cause instanceof Error ? cause.message : String(cause);
-            collected += environment.locale === 'zh' ? '无法计算' : 'Cannot compute';
+            collectedError ??= errMsg(cause);
+            collected += cannotCompute(locale);
           }
-          continue;
-        }
-        if (child.type === 'inlineMath' || child.type === 'math') {
+        } else if (child.type === 'text' || child.type === 'inlineCode' || child.type === 'code' || child.type === 'inlineMath' || child.type === 'math') {
           collected += child.value ?? '';
-          continue;
-        }
-        if (child.type === 'image') {
+        } else if (child.type === 'image') {
           collected += child.alt ?? '';
-          continue;
-        }
-        if (child.children && child.children.length > 0) {
+        } else if (child.children?.length) {
           walk(child.children);
-          continue;
+        } else if (child.value) {
+          collected += child.value;
         }
-        if (child.value) collected += child.value;
       }
     };
     walk(children);
-    const plainText = significant.length > 0 && significant.every((child) => child.type === 'text');
     const trimmed = collected.trim();
-    if (plainText && NUMBER_TEXT.test(trimmed)) {
-      const parsed = Number(trimmed);
-      if (Number.isFinite(parsed)) {
-        kind = 'number';
-        text = collected;
-        numeric = parsed;
-        value = parsed;
-      }
-    }
-    if (kind === 'empty') {
-      if (collectedError) {
-        kind = 'error';
-        text = environment.locale === 'zh' ? '无法计算' : 'Cannot compute';
-        error = collectedError;
-      } else {
-        kind = trimmed === '' ? 'empty' : 'string';
-        text = collected;
-        value = collected;
-      }
+    const parsed = significant.length > 0 && significant.every(child => child.type === 'text') && NUMBER_TEXT.test(trimmed)
+      ? Number(trimmed) : NaN;
+    if (Number.isFinite(parsed)) {
+      kind = 'number'; text = collected; numeric = parsed; value = parsed;
+    } else if (collectedError) {
+      kind = 'error'; text = cannotCompute(locale); error = collectedError;
+    } else {
+      kind = trimmed === '' ? 'empty' : 'string'; text = collected; value = collected;
     }
   }
-  const cell: LocalComponentTableCell = Object.freeze({
-    text,
-    value,
-    kind,
-    numeric,
-    error,
-    render: () => environment.renderInline(children, true),
-  });
-  return cell;
+  return Object.freeze({ text, value, kind, numeric, error, render: () => environment.renderInline(children, true) });
 }
 
 function buildTableProjection(
-  content: LocalComponentContent,
-  environment: LocalComponentAdapterEnvironment,
+  content: LocalComponentContent, environment: LocalComponentAdapterEnvironment,
 ): LocalComponentTableProjection | null {
-  const table = content.children.find((child) => child.kind === 'table');
+  const table = content.children.find(child => child.kind === 'table');
   if (!table) return null;
-  const tableNode = readContentNode(table);
-  const rows = (tableNode.children ?? []).filter((child) => child.type === 'tableRow');
+  const rows = (readContentNode(table).children ?? []).filter(child => child.type === 'tableRow');
   if (rows.length === 0) return null;
-  const header = (rows[0].children ?? []).map((cell) => tableCellNode(cell, environment));
+  const projectRow = (row: LocalNode) => Object.freeze((row.children ?? []).map(cell => tableCellNode(cell, environment)));
+  const header = projectRow(rows[0]);
   return Object.freeze({
-    header: Object.freeze(header),
-    headerText: Object.freeze(header.map((cell) =>
-      cell.error
-        ? (environment.locale === 'zh' ? '无法计算' : 'Cannot compute')
-        : cell.text,
-    )),
-    rows: Object.freeze(rows.slice(1).map((row, index) => Object.freeze({
-      index,
-      cells: Object.freeze((row.children ?? []).map((cell) => tableCellNode(cell, environment))),
-    }))),
+    header,
+    headerText: Object.freeze(header.map(cell => cell.error ? cannotCompute(environment.locale) : cell.text)),
+    rows: Object.freeze(rows.slice(1).map((row, index) => Object.freeze({ index, cells: projectRow(row) }))),
   });
 }
 
 function componentStateKeyFrom(
-  props: Readonly<Record<string, LocalComponentValue>>,
-  attrs: Readonly<Record<string, string>>,
+  props: Readonly<Record<string, LocalComponentValue>>, attrs: Readonly<Record<string, string>>,
 ): string | undefined {
   const declared = props['state-key'];
-  if (typeof declared === 'string') return normalizeStateKey(declared);
-  return normalizeStateKey(attrs['state-key']);
+  return normalizeStateKey(typeof declared === 'string' ? declared : attrs['state-key']);
 }
 
-function runtimeSource(runtime: LocalRuntime): string {
-  try {
-    return runtime.document.source;
-  } catch {
-    return '';
-  }
-}
-
-/**
- * Hand-built runtimes have no service container. Cache one detached container
- * per runtime so component state survives re-renders and no browser listener
- * is installed by the inert fallback scheduler.
- */
 const detachedServices = new WeakMap<LocalRuntime, LocalRuntimeServices>();
 
 function runtimeServicesFor(runtime: LocalRuntime): LocalRuntimeServices {
   if (runtime.services !== undefined) return runtime.services;
   let services = detachedServices.get(runtime);
   if (services === undefined) {
-    services = createDetachedRuntimeServices({
-      sourceDigest: localSourceDigest(runtimeSource(runtime)),
-    });
+    let source = '';
+    try { source = runtime.document.source; } catch { /* detached */ }
+    services = createDetachedRuntimeServices({ sourceDigest: localSourceDigest(source) });
     detachedServices.set(runtime, services);
   }
   return services;
 }
 
-/**
- * Build the public context for one component node. Called by the renderer;
- * external implementations receive exactly this object.
- */
+const EMPTY_VALUE_HANDLE: LocalComponentBindingHandle = Object.freeze({
+  get: (): LocalComponentValue => null,
+  set: (): LocalComponentSetResult => ({ ok: false, diagnostics: [] }),
+});
+
+/** Build the public context for one component node. */
 export function createLocalComponentContext(
-  node: LocalNode,
-  environment: LocalComponentAdapterEnvironment,
-  condition?: LenientPropRead,
-  onPropFailure?: (diagnostic: Diagnostic) => void,
+  node: LocalNode, environment: LocalComponentAdapterEnvironment,
+  condition?: LenientPropRead, onPropFailure?: (diagnostic: Diagnostic) => void,
 ): LocalComponentContext {
   const definition = environment.definitionFor(node.name ?? '');
   const cache = node.children?.length ? new Map<LocalNode, LocalComponentContent>() : undefined;
@@ -1233,146 +859,32 @@ export function createLocalComponentContext(
   const componentId = definition?.id ?? node.name ?? node.type;
   const stateKey = componentStateKeyFrom(content.props, content.attrs);
   let stateHandle: LocalComponentStateHandle | null = null;
-  const stateHandleFor = (): LocalComponentStateHandle => {
-    if (stateHandle === null) {
-      stateHandle = runtimeServices.state.handle({
-        nodeId: node.id,
-        component: componentId,
-        componentVersion: definition?.version ?? '0.0.0',
-        stateKey,
-        stateVersion: 0,
-      });
-    }
-    return stateHandle;
-  };
-  const explicitSeed = typeof content.props.seed === 'number' && Number.isFinite(content.props.seed)
-    ? content.props.seed
-    : undefined;
+  const explicitSeed = typeof content.props.seed === 'number' && Number.isFinite(content.props.seed) ? content.props.seed : undefined;
   const seed = resolveComponentSeed({
-    explicitSeed,
-    documentSeed: runtimeServices.randomSeed,
-    componentId,
-    nodeId: node.id,
-    stateKey,
-  });
-  const services: LocalComponentServices = Object.freeze({
-    network: environment.mode === 'static' ? unavailableNetwork
-      : environment.network ?? environment.runtime.network ?? unavailableNetwork,
-    random: Object.freeze({
-      seed,
-      derive: (label: string): number => deriveSeed(seed, label),
-    }),
-    clock: runtimeServices.clock,
-    scheduler: runtimeServices.scheduler,
-    get state(): LocalComponentStateHandle {
-      return stateHandleFor();
-    },
+    explicitSeed, documentSeed: runtimeServices.randomSeed, componentId, nodeId: node.id, stateKey,
   });
   const readOnly = environment.mode === 'static';
-  const slots = readBindingSlots(definition);
   const handles: Record<string, LocalComponentBindingHandle> = {};
-  for (const slot of Object.keys(slots)) {
+  for (const slot of Object.keys(readBindingSlots(definition))) {
     handles[slot] = bindingHandle(runtime, content, slot, readOnly);
   }
-  const valueHandle = handles.value ?? Object.freeze({
-    get: (): LocalComponentValue => null,
-    set: (): LocalComponentSetResult => ({ ok: false, diagnostics: [] }),
-  });
-  const children: LocalComponentChildrenApi = Object.freeze({
-    render: () => environment.renderChildren(node.children, environment.visible),
-    inline: () => environment.renderInline(node.children, environment.visible),
-    text: () => environment.renderToText(node.children),
-    items: () => content.children,
-    renderItems: (items: readonly LocalComponentContent[], visible?: boolean) =>
-      environment.renderChildren(
-        items.map((item) => readContentNode(item)),
-        visible ?? environment.visible,
-      ),
-    renderInlineItems: (items: readonly LocalComponentContent[], visible?: boolean) =>
-      environment.renderInline(
-        items.map((item) => readContentNode(item)),
-        visible ?? environment.visible,
-      ),
-    textOf: (items: readonly LocalComponentContent[]) =>
-      environment.renderToText(items.map((item) => readContentNode(item))),
-    options: () => readOptions(content, environment),
-    table: () => buildTableProjection(content, environment),
-    math: () => content.children.filter(
-      (child) => child.kind === 'math' || child.kind === 'inlineMath',
-    ),
-  });
-  const bindings = Object.freeze({
-    value: valueHandle,
-    slots: Object.freeze(handles),
-    isReadOnly: readOnly,
-    get(name = 'value'): LocalComponentValue {
-      const handle = handles[name];
-      return handle ? handle.get() : null;
-    },
-    set(name: string, next: LocalComponentValue): LocalComponentSetResult {
-      const handle = handles[name];
-      if (!handle) {
-        return {
-          ok: false,
-          diagnostics: [{
-            code: 'local.extension.binding',
-            message: `Component <${content.name || content.id}> has no binding slot "${name}".`,
-            severity: 'error',
-            range: content.range,
-            line: 1,
-            column: 1,
-          }],
-        };
-      }
-      return handle.set(next);
-    },
-    setMany(values: Readonly<Record<string, LocalComponentValue>>): LocalComponentSetResult {
-      if (readOnly) return { ok: false, diagnostics: [] };
-      const diagnostics = runtime.setMany(content, values);
-      return { ok: diagnostics.length === 0, diagnostics };
-    },
-  });
-  const validation = Object.freeze({
-    fieldFor: (item: LocalComponentContent): LocalComponentField =>
-      environment.validationFieldFor(readContentNode(item)),
-    hintFor: (item: LocalComponentContent): LocalComponentHint | null =>
-      environment.validationHintFor(readContentNode(item)),
-  });
-  const navigation: LocalComponentNavigationApi = Object.freeze({
-    targetId: (to: string) => environment.targetId(to),
-    anchorId: () => environment.anchorId(node),
-    allowed: (to: string) => environment.jumpAllowed(to),
-    jump: (to: string) => {
-      const target = environment.targetId(to);
-      if (target === undefined) return 'missing';
-      return environment.jumpTo(target);
-    },
-  });
-  const url: LocalComponentUrlApi = Object.freeze({
-    resolve(raw: string | undefined, kind: 'image' | 'link'): string | null {
-      if (!raw) return null;
-      const trimmed = raw.trim();
+  const nodesOf = (items: readonly LocalComponentContent[]) => items.map(readContentNode);
+  const url: LocalComponentUrlApi = Object.freeze<LocalComponentUrlApi>({
+    resolve(raw, kind) {
+      const trimmed = raw?.trim();
       if (!trimmed) return null;
-      const normalized = trimmed.replace(/[\u0000- ]+/g, '');
-      const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(normalized);
+      const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(trimmed.replace(/[\u0000- ]+/g, ''));
       if (scheme) {
-        const name = scheme[1].toLowerCase();
-        const allowed = kind === 'image'
-          ? name === 'http' || name === 'https'
-          : name === 'http' || name === 'https' || name === 'mailto' || name === 'tel';
+        const s = scheme[1].toLowerCase();
+        const allowed = s === 'http' || s === 'https' || (kind === 'link' && (s === 'mailto' || s === 'tel'));
         if (!allowed) return null;
       }
       if (!environment.urlPolicy) return kind === 'image' ? null : trimmed;
-      try {
-        return environment.urlPolicy(trimmed, kind) ? trimmed : null;
-      } catch {
-        return null;
-      }
+      try { return environment.urlPolicy(trimmed, kind) ? trimmed : null; } catch { return null; }
     },
-    image(raw: string | undefined): string | null {
+    image(raw) {
       const accepted = url.resolve(raw, 'image');
-      if (!accepted) return null;
-      if (!environment.imageResolver) return accepted;
+      if (!accepted || !environment.imageResolver) return accepted;
       try {
         const mapped = environment.imageResolver(accepted);
         return typeof mapped === 'string' && mapped.trim() !== '' ? mapped : null;
@@ -1381,20 +893,52 @@ export function createLocalComponentContext(
       }
     },
   });
-  const locale: LocalComponentLocaleApi = Object.freeze({
-    locale: environment.locale,
-    t: (en: string, zh: string) => (environment.locale === 'zh' ? zh : en),
-    formatNumber: formatComponentNumber,
-  });
-  return Object.freeze({
+
+  return Object.freeze<LocalComponentContext>({
     props: content.props,
     authorStyle: environment.authorStyle,
     authorStyleText: environment.authorStyleText,
     dispatchAuthorAction: environment.dispatchAuthorAction,
     content,
-    services,
-    bindings,
-    children,
+    services: Object.freeze<LocalComponentContext['services']>({
+      network: readOnly ? unavailableNetwork : environment.network ?? environment.runtime.network ?? unavailableNetwork,
+      random: Object.freeze({ seed, derive: (label: string) => deriveSeed(seed, label) }),
+      clock: runtimeServices.clock,
+      scheduler: runtimeServices.scheduler,
+      get state(): LocalComponentStateHandle {
+        return stateHandle ??= runtimeServices.state.handle({
+          nodeId: node.id, component: componentId, componentVersion: definition?.version ?? '0.0.0', stateKey, stateVersion: 0,
+        });
+      },
+    }),
+    bindings: Object.freeze<LocalComponentContext['bindings']>({
+      value: handles.value ?? EMPTY_VALUE_HANDLE,
+      slots: Object.freeze(handles),
+      isReadOnly: readOnly,
+      get: (name = 'value') => handles[name]?.get() ?? null,
+      set: (name, next) => handles[name]?.set(next) ?? {
+        ok: false,
+        diagnostics: [makeDiagnostic('local.extension.binding',
+          `Component <${content.name || content.id}> has no binding slot "${name}".`, content.range)],
+      },
+      setMany: (values) => {
+        if (readOnly) return { ok: false, diagnostics: [] };
+        const diagnostics = runtime.setMany(content, values);
+        return { ok: diagnostics.length === 0, diagnostics };
+      },
+    }),
+    children: Object.freeze<LocalComponentContext['children']>({
+      render: () => environment.renderChildren(node.children, environment.visible),
+      inline: () => environment.renderInline(node.children, environment.visible),
+      text: () => environment.renderToText(node.children),
+      items: () => content.children,
+      renderItems: (items, visible) => environment.renderChildren(nodesOf(items), visible ?? environment.visible),
+      renderInlineItems: (items, visible) => environment.renderInline(nodesOf(items), visible ?? environment.visible),
+      textOf: (items) => environment.renderToText(nodesOf(items)),
+      options: () => readOptions(content, environment),
+      table: () => buildTableProjection(content, environment),
+      math: () => content.children.filter(child => child.kind === 'math' || child.kind === 'inlineMath'),
+    }),
     runtime,
     instance: Object.freeze({
       id: node.id,
@@ -1406,14 +950,28 @@ export function createLocalComponentContext(
     disabled: environment.disabled,
     disabledInvalid: environment.disabledInvalid,
     resetToken: environment.resetToken,
-    validation,
-    source: Object.freeze({
-      attributes: (item?: LocalComponentContent) =>
-        environment.sourceAttributes(item ? readContentNode(item) : node, node.name),
+    validation: Object.freeze<LocalComponentContext['validation']>({
+      fieldFor: (item) => environment.validationFieldFor(readContentNode(item)),
+      hintFor: (item) => environment.validationHintFor(readContentNode(item)),
     }),
-    navigation,
+    source: Object.freeze<LocalComponentContext['source']>({
+      attributes: (item) => environment.sourceAttributes(item ? readContentNode(item) : node, node.name),
+    }),
+    navigation: Object.freeze<LocalComponentContext['navigation']>({
+      targetId: (to) => environment.targetId(to),
+      anchorId: () => environment.anchorId(node),
+      allowed: (to) => environment.jumpAllowed(to),
+      jump: (to) => {
+        const target = environment.targetId(to);
+        return target === undefined ? 'missing' : environment.jumpTo(target);
+      },
+    }),
     url,
-    locale,
+    locale: Object.freeze<LocalComponentContext['locale']>({
+      locale: environment.locale,
+      t: (en, zh) => (environment.locale === 'zh' ? zh : en),
+      formatNumber: formatComponentNumber,
+    }),
     report: environment.report,
   });
 }
@@ -1421,13 +979,9 @@ export function createLocalComponentContext(
 /* ------------------------------------------------- component definitions */
 
 const CAPABILITY_KEYS = ['interactive', 'static', 'ssr', 'offline'] as const;
-type LocalComponentCapabilities = Partial<
-  Record<(typeof CAPABILITY_KEYS)[number], boolean>
->;
+type LocalComponentCapabilities = Partial<Record<(typeof CAPABILITY_KEYS)[number], boolean>>;
 
-function readCapabilities(
-  definition: Partial<LocalComponentDefinition>,
-): LocalComponentCapabilities | undefined {
+function readCapabilities(definition: Partial<LocalComponentDefinition>): LocalComponentCapabilities | undefined {
   const raw = (definition as { capabilities?: unknown }).capabilities;
   if (raw === undefined) return undefined;
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -1437,9 +991,7 @@ function readCapabilities(
   for (const key of CAPABILITY_KEYS) {
     const value = (raw as Record<string, unknown>)[key];
     if (value === undefined) continue;
-    if (typeof value !== 'boolean') {
-      throw new TypeError(`Component capability "${key}" must be a boolean.`);
-    }
+    if (typeof value !== 'boolean') throw new TypeError(`Component capability "${key}" must be a boolean.`);
     capabilities[key] = value;
   }
   return capabilities;
@@ -1451,43 +1003,30 @@ function assertSupportedCapabilities(
   implementation: LocalReactComponentImplementation,
 ): void {
   if (!capabilities) return;
-  if (typeof implementation.render !== 'function') {
-    throw new TypeError('defineReactComponent requires a render function.');
-  }
-  if (
-    implementation.renderStatic !== undefined
-    && typeof implementation.renderStatic !== 'function'
-  ) {
+  if (typeof implementation.render !== 'function') throw new TypeError('defineReactComponent requires a render function.');
+  if (implementation.renderStatic !== undefined && typeof implementation.renderStatic !== 'function') {
     throw new TypeError('defineReactComponent renderStatic must be a function.');
   }
+  const id = definition.id ?? '';
   if (capabilities.static === false && capabilities.ssr === true) {
-    throw new TypeError(
-      `Component "${definition.id ?? ''}" declares SSR without static rendering.`,
-    );
+    throw new TypeError(`Component "${id}" declares SSR without static rendering.`);
   }
   if (capabilities.static === false && capabilities.offline === true) {
-    throw new TypeError(
-      `Component "${definition.id ?? ''}" declares offline output without a static implementation.`,
-    );
+    throw new TypeError(`Component "${id}" declares offline output without a static implementation.`);
   }
   if (capabilities.interactive === false && capabilities.offline === true && capabilities.static !== true) {
-    throw new TypeError(
-      `Component "${definition.id ?? ''}" declares offline output without any renderable implementation.`,
-    );
+    throw new TypeError(`Component "${id}" declares offline output without any renderable implementation.`);
   }
 }
 
-function requireDefinition(definition: unknown): LocalComponentDefinition {
+export function requireDefinition(definition: unknown): LocalComponentDefinition {
   if (!definition || typeof definition !== 'object' || Array.isArray(definition)) {
     throw new TypeError('defineReactComponent requires a component definition object.');
   }
   return definition as LocalComponentDefinition;
 }
 
-/**
- * Bind a React implementation to a validated manifest. The digest is captured
- * here and rechecked when the config is assembled.
- */
+/** Bind a React implementation to a validated manifest, capturing its digest. */
 export function defineReactComponent<const D extends LocalComponentDefinition>(
   definition: D,
   implementation: {
@@ -1496,41 +1035,26 @@ export function defineReactComponent<const D extends LocalComponentDefinition>(
   },
 ): LocalReactComponent;
 export function defineReactComponent(
-  definition: LocalComponentDefinition,
-  implementation: LocalReactComponentImplementation,
+  definition: LocalComponentDefinition, implementation: LocalReactComponentImplementation,
 ): LocalReactComponent;
-export function defineReactComponent(
-  definition: LocalComponentDefinition,
-  supplied: unknown,
-): LocalReactComponent {
+export function defineReactComponent(definition: LocalComponentDefinition, supplied: unknown): LocalReactComponent {
   const manifest = requireDefinition(definition);
-  // The host rechecks the manifest digest and resolves its props before render.
   const implementation = supplied as LocalReactComponentImplementation;
   if (!implementation || typeof implementation !== 'object') {
     throw new TypeError('defineReactComponent requires an implementation object.');
   }
-  const capabilities = readCapabilities(manifest);
-  assertSupportedCapabilities(manifest, capabilities, implementation);
+  assertSupportedCapabilities(manifest, readCapabilities(manifest), implementation);
   let digest: string;
   try {
     digest = localComponentDigest(manifest);
   } catch (error) {
-    throw new TypeError(
-      `Cannot bind a React implementation to component "${manifest.id}": ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
+    throw new TypeError(`Cannot bind a React implementation to component "${manifest.id}": ${errMsg(error)}`);
   }
   return Object.freeze({
-    definition: manifest,
-    digest,
-    render: implementation.render,
-    ...(implementation.renderStatic === undefined
-      ? {}
-      : { renderStatic: implementation.renderStatic }),
+    definition: manifest, digest, render: implementation.render,
+    ...(implementation.renderStatic === undefined ? {} : { renderStatic: implementation.renderStatic }),
   });
 }
 
 export interface LocalExtensionRequirementsLike extends LocalExtensionRequirements {}
-
 export type { LocalComponentDefinition, LocalComponentRequirement, LocalSourceTarget };

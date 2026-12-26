@@ -7,19 +7,11 @@ export const cattca: LanguageFn = hljs => ({
   contains: [
     hljs.C_BLOCK_COMMENT_MODE,
     {
-      begin: /<\//,
-      end: /\/>/,
-      relevance: 10,
-      keywords: {
-        keyword: 'let set apply label goto if exit input case text log random',
-        literal: 'true false null undefined',
-      },
+      begin: /<\//, end: /\/>/, relevance: 10,
+      keywords: { keyword: 'let set apply label goto if exit input case text log random', literal: 'true false null undefined' },
       contains: [
-        hljs.C_BLOCK_COMMENT_MODE,
-        hljs.QUOTE_STRING_MODE,
-        hljs.APOS_STRING_MODE,
-        hljs.C_NUMBER_MODE,
-        {scope: 'operator', match: /->|===?|!==?|<=?|>=?|&&|\|\||[+*/%!-]/},
+        hljs.C_BLOCK_COMMENT_MODE, hljs.QUOTE_STRING_MODE, hljs.APOS_STRING_MODE, hljs.C_NUMBER_MODE,
+        { scope: 'operator', match: /->|===?|!==?|<=?|>=?|&&|\|\||[+*/%!-]/ },
       ],
     },
   ],
@@ -40,15 +32,16 @@ export const mermaid: LanguageFn = hljs => ({
     literal: 'TD TB BT LR RL true false',
   },
   contains: [
-    {scope: 'meta', begin: /%%\{/, end: /\}%%/},
-    hljs.COMMENT(/%%/, /$/),
-    hljs.QUOTE_STRING_MODE,
-    hljs.APOS_STRING_MODE,
-    {scope: 'string', begin: /\[/, end: /\]/, contains: [hljs.QUOTE_STRING_MODE]},
-    {scope: 'operator', match: /(?:<\|?|[ox])?[-=.]{1,3}(?:>|\|>|[ox])?|:::/},
+    { scope: 'meta', begin: /%%\{/, end: /\}%%/ },
+    hljs.COMMENT(/%%/, /$/), hljs.QUOTE_STRING_MODE, hljs.APOS_STRING_MODE,
+    { scope: 'string', begin: /\[/, end: /\]/, contains: [hljs.QUOTE_STRING_MODE] },
+    { scope: 'operator', match: /(?:<\|?|[ox])?[-=.]{1,3}(?:>|\|>|[ox])?|:::/ },
     hljs.C_NUMBER_MODE,
   ],
 });
+
+const vueBlock = (begin: RegExp, end: RegExp, subLanguage: string) =>
+  ({ begin, end, excludeBegin: true, excludeEnd: true, subLanguage });
 
 /** Vue SFCs combine HTML templates, JavaScript/TypeScript and CSS/SCSS. */
 export const vue: LanguageFn = hljs => ({
@@ -57,40 +50,10 @@ export const vue: LanguageFn = hljs => ({
   subLanguage: 'xml',
   contains: [
     hljs.COMMENT(/<!--/, /-->/),
-    {
-      begin: /<script\b(?=[^>]*\blang\s*=\s*["'](?:ts|typescript)["'])[^>]*>/,
-      end: /<\/script\s*>/,
-      excludeBegin: true,
-      excludeEnd: true,
-      subLanguage: 'typescript',
-    },
-    {
-      begin: /<script\b[^>]*>/,
-      end: /<\/script\s*>/,
-      excludeBegin: true,
-      excludeEnd: true,
-      subLanguage: 'javascript',
-    },
-    {
-      begin: /<style\b(?=[^>]*\blang\s*=\s*["']scss["'])[^>]*>/,
-      end: /<\/style\s*>/,
-      excludeBegin: true,
-      excludeEnd: true,
-      subLanguage: 'scss',
-    },
-    {
-      begin: /<style\b[^>]*>/,
-      end: /<\/style\s*>/,
-      excludeBegin: true,
-      excludeEnd: true,
-      subLanguage: 'css',
-    },
-    {
-      begin: /\{\{/,
-      end: /\}\}/,
-      excludeBegin: true,
-      excludeEnd: true,
-      subLanguage: 'javascript',
-    },
+    vueBlock(/<script\b(?=[^>]*\blang\s*=\s*["'](?:ts|typescript)["'])[^>]*>/, /<\/script\s*>/, 'typescript'),
+    vueBlock(/<script\b[^>]*>/, /<\/script\s*>/, 'javascript'),
+    vueBlock(/<style\b(?=[^>]*\blang\s*=\s*["']scss["'])[^>]*>/, /<\/style\s*>/, 'scss'),
+    vueBlock(/<style\b[^>]*>/, /<\/style\s*>/, 'css'),
+    vueBlock(/\{\{/, /\}\}/, 'javascript'),
   ],
 });

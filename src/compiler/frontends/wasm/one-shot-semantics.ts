@@ -7,9 +7,6 @@ import type { LocalNode } from '../../../local/types';
 import type { ColdSyntaxFacts } from './lower';
 import { staticRuns } from './static-runs';
 
-// Expansion and declaration stripping retain the fresh AST or clone its
-// records. No plugin or editor owns these nodes. Only attrs can have a null
-// prototype; macro scopes and source ranges are ordinary records.
 function normalizeNodes(nodes: LocalNode[]): boolean {
   for (const node of nodes) {
     if (node.fallback || node.synthetic || node.type === 'hostComponent') return false;
@@ -22,28 +19,17 @@ function normalizeNodes(nodes: LocalNode[]): boolean {
   return true;
 }
 
-/** The SDK provides synchronous services. The cold experiment loads them on
- * demand first; evaluation, budget checks and publication are otherwise shared. */
 export function evaluateOneShot(
   source: string, parsed: ParsedLocal, options: SinglePassDefaults, cold: ColdSyntaxFacts,
   services: LocalCompilerCoreServices,
-  hooks?: {
-    registerMacroFacts(parsed: ParsedLocal, cold: ColdSyntaxFacts): void;
-    mark(stage: string): void;
-    beforePublish(): void;
-  },
+  hooks?: { registerMacroFacts(parsed: ParsedLocal, cold: ColdSyntaxFacts): void; mark(stage: string): void; beforePublish(): void },
 ) {
-  const ownsNodes = parsed.hasAuthorOrDeclarations === false;
-  const runs = staticRuns(parsed.nodes);
+  const ownsNodes = parsed.hasAuthorOrDeclarations === false, runs = staticRuns(parsed.nodes);
   const active = runs ? { ...parsed, nodes: runs.members } : parsed;
   if (cold.hasMacroSyntax && !cold.plan) hooks?.registerMacroFacts(active, cold);
-  const result = compileLocalWithParser(source, undefined, options, () => active, {
-    ...services, ownedCheckpointNodes: ownsNodes,
-  }, undefined, hooks?.mark);
+  const result = compileLocalWithParser(source, undefined, options, () => active, { ...services, ownedCheckpointNodes: ownsNodes }, undefined, hooks?.mark);
   if (runs && result.ok && !runs.publish(result.document)) return;
   hooks?.beforePublish();
-  // Only freshly lowered, unreplaced nodes belong to this one-shot call.
-  // Do not normalize attribute maps until all semantic lookups have ended.
   let owned: Set<object> | undefined;
   if (result.ok && !result.diagnostics.length) {
     const { nodes, dependencies } = result.document;
@@ -52,17 +38,12 @@ export function evaluateOneShot(
       for (const map of cold.ownedAttrs) Object.setPrototypeOf(map, Object.prototype);
       owned.add(nodes);
     } else if (normalizeNodes(nodes)) owned.add(nodes);
-    // The dependency writer already freezes every string-array value.
     if (dependencies) {
-      const published = Object.getPrototypeOf(dependencies) === null
-        ? Object.freeze({ ...dependencies }) : dependencies;
+      const published = Object.getPrototypeOf(dependencies) === null ? Object.freeze({ ...dependencies }) : dependencies;
       result.document.dependencies = published;
       owned.add(published);
     }
   }
-  // Built-in definitions came from this build's frozen snapshot.
-  if (result.ok && result.document.componentDefinitions) {
-    (owned ??= new Set()).add(result.document.componentDefinitions);
-  }
+  if (result.ok && result.document.componentDefinitions) (owned ??= new Set()).add(result.document.componentDefinitions);
   return plainCompiledData(result, true, owned);
 }

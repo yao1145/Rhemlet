@@ -1,9 +1,11 @@
 import { readFile, stat } from 'node:fs/promises';
-import path from 'node:path';
 import { register } from 'node:module';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isPlainObject, parseLocale, parseOptions } from './args.mjs';
 import { CliError, EXIT, errorText, fsFailure, usageError } from './errors.mjs';
 import { checkHelp } from './help.mjs';
+import { loadSdk } from './package.mjs';
 
 const CHECK_SPEC = new Map([
   ['--locale', { key: 'locale' }],
@@ -11,160 +13,42 @@ const CHECK_SPEC = new Map([
   ['--help', { key: 'help', boolean: true }],
 ]);
 
-/**
- * @param {string[]} argv
- */
-function parseCheckOptions(argv) {
-  const positionals = [];
-  const options = {};
-  let literal = false;
+const checkFailure = (message) => new CliError(message, EXIT.DOCUMENT);
 
-  for (let index = 0; index < argv.length; index += 1) {
-    const token = argv[index];
-    if (literal) {
-      positionals.push(token);
-      continue;
-    }
-    if (token === '--') {
-      literal = true;
-      continue;
-    }
-    if (token === '-' || !token.startsWith('-')) {
-      positionals.push(token);
-      continue;
-    }
-
-    let name = token;
-    let inlineValue;
-    if (token.startsWith('--')) {
-      const equals = token.indexOf('=');
-      if (equals > 2) {
-        name = token.slice(0, equals);
-        inlineValue = token.slice(equals + 1);
-      }
-    }
-    const entry = CHECK_SPEC.get(name);
-    if (!entry) {
-      throw usageError(`Unknown option "${name}". Run "reactive-md check --help" for usage.`);
-    }
-    if (entry.boolean) {
-      if (inlineValue !== undefined) throw usageError(`Option "${name}" does not take a value.`);
-      options[entry.key] = true;
-      continue;
-    }
-    let value = inlineValue;
-    if (value === undefined) {
-      if (index + 1 >= argv.length) throw usageError(`Option "${name}" requires a value.`);
-      value = argv[index + 1];
-      index += 1;
-    }
-    options[entry.key] = value;
-  }
-
-  return { positionals, options };
-}
-
-/** @param {unknown} value */
-function parseLocale(value) {
-  if (value === undefined) return 'en';
-  const normalized = String(value).trim().toLowerCase();
-  if (normalized !== 'en' && normalized !== 'zh') {
-    throw usageError(`Invalid value for "--locale": "${value}". Expected en or zh.`);
-  }
-  return normalized;
-}
-
-/** @param {string} message */
-function checkFailure(message) {
-  return new CliError(message, EXIT.DOCUMENT);
-}
-
-/**
- * @param {string} packageRoot
- */
-async function loadSdk(packageRoot) {
-  const file = path.join(packageRoot, 'dist-library', 'reactive-md-sdk.js');
-  try {
-    return await import(pathToFileURL(file).href);
-  } catch (error) {
-    throw new CliError(
-      `Cannot load the SDK build at "${file}": ${errorText(error)}. Run "npm run build" from a source checkout.`,
-      EXIT.DOCUMENT,
-      { cause: error },
-    );
-  }
-}
-
-/**
- * @param {string} target
- */
 async function readPackage(target) {
-  let info;
-  try {
-    info = await stat(target);
-  } catch (error) {
-    throw fsFailure('Cannot inspect package path', target, error, EXIT.IO);
-  }
+  const info = await stat(target).catch((error) => { throw fsFailure('Cannot inspect package path', target, error, EXIT.IO); });
   const directory = info.isDirectory() ? target : path.dirname(target);
   const file = info.isDirectory() ? path.join(target, 'package.json') : target;
-  let text;
-  try {
-    text = await readFile(file, 'utf8');
-  } catch (error) {
-    throw fsFailure('Cannot read package metadata', file, error, EXIT.IO);
-  }
+  const text = await readFile(file, 'utf8').catch((error) => { throw fsFailure('Cannot read package metadata', file, error, EXIT.IO); });
   let metadata;
   try {
     metadata = JSON.parse(text);
   } catch (error) {
     throw checkFailure(`Package metadata at "${file}" is not valid JSON: ${errorText(error)}.`);
   }
-  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
-    throw checkFailure(`Package metadata at "${file}" must be a JSON object.`);
-  }
-  if (typeof metadata.name !== 'string' || metadata.name === '') {
-    throw checkFailure(`Package metadata at "${file}" does not declare a name.`);
-  }
-  if (typeof metadata.version !== 'string' || metadata.version === '') {
-    throw checkFailure(`Package metadata at "${file}" does not declare a version.`);
-  }
+  if (!isPlainObject(metadata)) throw checkFailure(`Package metadata at "${file}" must be a JSON object.`);
+  if (typeof metadata.name !== 'string' || !metadata.name) throw checkFailure(`Package metadata at "${file}" does not declare a name.`);
+  if (typeof metadata.version !== 'string' || !metadata.version) throw checkFailure(`Package metadata at "${file}" does not declare a version.`);
   return { directory, file, metadata };
 }
 
-/**
- * @param {Record<string, any>} metadata
- */
 function readExports(metadata) {
-  const exported = metadata.exports;
-  if (!exported || typeof exported !== 'object' || Array.isArray(exported)) {
-    throw checkFailure(`Package "${metadata.name}" does not declare an exports map.`);
-  }
+  if (!isPlainObject(metadata.exports)) throw checkFailure(`Package "${metadata.name}" does not declare an exports map.`);
   const entries = new Map();
-  for (const [key, entry] of Object.entries(exported)) {
+  for (const [key, entry] of Object.entries(metadata.exports)) {
     if (key === './package.json') continue;
-    let target;
-    let types;
-    if (typeof entry === 'string') {
-      target = entry;
-    } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-      target = typeof entry.import === 'string' ? entry.import : typeof entry.default === 'string' ? entry.default : undefined;
-      types = typeof entry.types === 'string' ? entry.types : undefined;
-    }
-    if (target === undefined && types === undefined) continue;
-    entries.set(key, { target, types });
+    const target = typeof entry === 'string'
+      ? entry
+      : isPlainObject(entry)
+        ? (typeof entry.import === 'string' ? entry.import : typeof entry.default === 'string' ? entry.default : undefined)
+        : undefined;
+    const types = isPlainObject(entry) && typeof entry.types === 'string' ? entry.types : undefined;
+    if (target !== undefined || types !== undefined) entries.set(key, { target, types });
   }
-  if (!entries.has('.')) {
-    throw checkFailure(`Package "${metadata.name}" must export "." for its public entry.`);
-  }
+  if (!entries.has('.')) throw checkFailure(`Package "${metadata.name}" must export "." for its public entry.`);
   return entries;
 }
 
-/**
- * @param {string} directory
- * @param {string} key
- * @param {string} field
- * @param {string | undefined} relative
- */
 async function assertExportFile(directory, key, field, relative) {
   if (relative === undefined) return;
   if (!relative.startsWith('./')) {
@@ -172,70 +56,32 @@ async function assertExportFile(directory, key, field, relative) {
   }
   const file = path.resolve(directory, relative);
   const inside = path.relative(directory, file);
-  if (inside === '' || inside.startsWith('..') || path.isAbsolute(inside)) {
+  if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) {
     throw checkFailure(`Export "${key}" ${field} escapes the package directory: "${relative}".`);
   }
-  let info;
-  try {
-    info = await stat(file);
-  } catch {
+  const info = await stat(file).catch(() => {
     throw checkFailure(`Export "${key}" ${field} points to a missing file: "${file}".`);
-  }
-  if (!info.isFile()) {
-    throw checkFailure(`Export "${key}" ${field} is not a regular file: "${file}".`);
-  }
+  });
+  if (!info.isFile()) throw checkFailure(`Export "${key}" ${field} is not a regular file: "${file}".`);
 }
 
-/**
- * @param {string} file
- * @param {string} label
- */
-async function importModule(file, label) {
-  try {
-    return await import(pathToFileURL(file).href);
-  } catch (error) {
-    throw new CliError(`Cannot load ${label} at "${file}": ${errorText(error)}`, EXIT.DOCUMENT, { cause: error });
-  }
-}
+const importModule = (file, label) => import(pathToFileURL(file).href).catch((error) => {
+  throw new CliError(`Cannot load ${label} at "${file}": ${errorText(error)}`, EXIT.DOCUMENT, { cause: error });
+});
 
-function isPreset(value, sdk) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-    && value.protocol === sdk.LOCAL_PRESET_PROTOCOL && Array.isArray(value.components);
-}
+const isPreset = (v, sdk) => isPlainObject(v) && v.protocol === sdk.LOCAL_PRESET_PROTOCOL && Array.isArray(v.components);
+const isReactPreset = (v, sdk) => isPlainObject(v) && v.protocol === sdk.LOCAL_REACT_PRESET_PROTOCOL && isPreset(v.preset, sdk);
+const isComponentDefinition = (v, sdk) => isPlainObject(v) && v.protocol === sdk.LOCAL_COMPONENT_PROTOCOL
+  && typeof v.id === 'string' && typeof v.name === 'string';
+const isComponentPackage = (v, sdk) => isPlainObject(v) && isComponentDefinition(v.definition, sdk) && Array.isArray(v.components);
 
-function isReactPreset(value, sdk) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-    && value.protocol === sdk.LOCAL_REACT_PRESET_PROTOCOL && isPreset(value.preset, sdk);
-}
-
-function isComponentDefinition(value, sdk) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-    && value.protocol === sdk.LOCAL_COMPONENT_PROTOCOL
-    && typeof value.id === 'string' && typeof value.name === 'string';
-}
-
-function isComponentPackage(value, sdk) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
-    && isComponentDefinition(value.definition, sdk) && Array.isArray(value.components);
-}
-
-/**
- * @param {any} config
- * @param {any} sdk
- */
 function verifyRoundtrip(config, sdk) {
   let structured;
   let json;
-  try {
-    structured = sdk.readLocalConfig(structuredClone(config));
-  } catch (error) {
-    throw checkFailure(`structuredClone round-trip failed: ${errorText(error)}`);
-  }
-  try {
-    json = sdk.readLocalConfig(JSON.parse(JSON.stringify(config)));
-  } catch (error) {
-    throw checkFailure(`JSON round-trip failed: ${errorText(error)}`);
-  }
+  try { structured = sdk.readLocalConfig(structuredClone(config)); }
+  catch (error) { throw checkFailure(`structuredClone round-trip failed: ${errorText(error)}`); }
+  try { json = sdk.readLocalConfig(JSON.parse(JSON.stringify(config))); }
+  catch (error) { throw checkFailure(`JSON round-trip failed: ${errorText(error)}`); }
   if (structured.key !== config.key || json.key !== config.key) {
     throw checkFailure('The configuration key changed after a structuredClone or JSON round-trip.');
   }
@@ -248,13 +94,6 @@ function verifyRoundtrip(config, sdk) {
   return { structured, json, registry };
 }
 
-/**
- * @param {readonly any[]} definitions
- * @param {readonly any[]} implementations
- * @param {readonly any[]} resources
- * @param {any} sdk
- * @param {string} label
- */
 function verifyImplementations(definitions, implementations, resources, sdk, label) {
   const semantic = new Map(definitions.map((definition) => [definition.id, definition]));
   const seen = new Set();
@@ -275,41 +114,29 @@ function verifyImplementations(definitions, implementations, resources, sdk, lab
   if (missing.length > 0) {
     throw checkFailure(`local.config.implementation-missing: ${label} is missing implementations for: ${missing.join(', ')}.`);
   }
-
-  const available = new Map(resources.map((resource) => [resource.id, resource.css]));
-  const required = [];
+  const available = new Set(resources.map((resource) => resource.id));
+  const required = new Set();
   for (const definition of definitions) {
     for (const id of definition.styles ?? []) {
-      if (!required.includes(id)) required.push(id);
-      if (!available.has(id)) {
-        throw checkFailure(`local.config.resource-missing: ${label} does not provide style resource "${id}".`);
-      }
+      required.add(id);
+      if (!available.has(id)) throw checkFailure(`local.config.resource-missing: ${label} does not provide style resource "${id}".`);
     }
   }
-  return { implementations: seen.size, requiredResources: required.length };
+  return { implementations: seen.size, requiredResources: required.size };
 }
 
-/**
- * @param {string[]} argv
- * @param {{packageRoot?: string, stdout: NodeJS.WritableStream, stderr: NodeJS.WritableStream}} context
- */
 export async function runCheck(argv, context) {
-  const { positionals, options } = parseCheckOptions(argv);
+  const { positionals, options } = parseOptions(argv, CHECK_SPEC, 'Run "reactive-md check --help" for usage.');
   const locale = parseLocale(options.locale);
-  if (options.help) {
-    context.stdout.write(checkHelp(locale));
-    return EXIT.OK;
-  }
-  if (positionals.length === 0) {
-    throw usageError('Missing package path. Usage: reactive-md check <package>.');
-  }
-  if (positionals.length > 1) {
-    throw usageError(`Expected one package path, received ${positionals.length}.`);
-  }
+  if (options.help) { context.stdout.write(checkHelp(locale)); return EXIT.OK; }
+  if (positionals.length === 0) throw usageError('Missing package path. Usage: reactive-md check <package>.');
+  if (positionals.length > 1) throw usageError(`Expected one package path, received ${positionals.length}.`);
 
-  const sdk = await loadSdk(context.packageRoot);
-  // Installed packages resolve their own dependencies. The fallback only
-  // applies to scaffolds checked from a source checkout.
+  const sdk = await loadSdk(context.packageRoot, [
+    'LOCAL_PRESET_PROTOCOL', 'LOCAL_REACT_PRESET_PROTOCOL', 'LOCAL_COMPONENT_PROTOCOL',
+    'readLocalConfig', 'getLocalComponentRegistry', 'localComponentDigest',
+    'createLocalConfig', 'defineLocalPreset',
+  ]);
   register(new URL('./package-loader.mjs', import.meta.url), {
     parentURL: import.meta.url,
     data: { packageRoot: context.packageRoot },
@@ -321,7 +148,6 @@ export async function runCheck(argv, context) {
     await assertExportFile(directory, key, 'import', entry.target);
     await assertExportFile(directory, key, 'types', entry.types);
   }
-
   const mainExport = exports.get('.');
   if (typeof mainExport.target !== 'string') {
     throw checkFailure(`Package "${metadata.name}" must declare an import target for ".".`);
@@ -329,34 +155,17 @@ export async function runCheck(argv, context) {
   const mainEntry = path.resolve(directory, mainExport.target);
   const main = await importModule(mainEntry, 'package entry');
 
-  /** @type {'preset' | 'react-preset' | 'component'} */
-  let kind;
-  let preset;
-  let reactPreset;
-  let componentPackage;
-  let definition;
+  let kind, preset, reactPreset, componentPackage, definition;
   const mainValues = [main.reactPreset, main.preset, main.default, main.componentPackage, main.manifest];
-  const reactMain = mainValues.find((value) => isReactPreset(value, sdk));
-  const presetMain = mainValues.find((value) => isPreset(value, sdk));
-  const packageMain = mainValues.find((value) => isComponentPackage(value, sdk));
-  const definitionMain = mainValues.find((value) => isComponentDefinition(value, sdk));
-  if (reactMain) {
-    kind = 'react-preset';
-    reactPreset = reactMain;
-    preset = reactMain.preset;
-  } else if (presetMain) {
-    kind = 'preset';
-    preset = presetMain;
-  } else if (packageMain) {
-    kind = 'component';
-    componentPackage = packageMain;
-    definition = packageMain.definition;
-  } else if (definitionMain) {
-    kind = 'component';
-    definition = definitionMain;
-  } else {
-    throw checkFailure(`Package entry "${mainEntry}" does not export a preset or component package.`);
-  }
+  const found = mainValues.find((v) => isReactPreset(v, sdk))
+    ?? mainValues.find((v) => isPreset(v, sdk))
+    ?? mainValues.find((v) => isComponentPackage(v, sdk))
+    ?? mainValues.find((v) => isComponentDefinition(v, sdk));
+  if (isReactPreset(found, sdk)) { kind = 'react-preset'; reactPreset = found; preset = found.preset; }
+  else if (isPreset(found, sdk)) { kind = 'preset'; preset = found; }
+  else if (isComponentPackage(found, sdk)) { kind = 'component'; componentPackage = found; definition = found.definition; }
+  else if (isComponentDefinition(found, sdk)) { kind = 'component'; definition = found; }
+  else throw checkFailure(`Package entry "${mainEntry}" does not export a preset or component package.`);
 
   const notes = [];
   if (exports.has('./react')) {
@@ -364,16 +173,11 @@ export async function runCheck(argv, context) {
     const reactModule = await importModule(reactEntry, 'React package entry');
     const value = reactModule.componentPackage ?? reactModule.reactPreset ?? reactModule.default;
     if (kind === 'component') {
-      if (isComponentPackage(value, sdk)) {
-        componentPackage = value;
-        definition = value.definition;
-      } else if (isComponentDefinition(value, sdk)) {
-        definition = value;
-      } else {
-        throw checkFailure(`Export "./react" must load a component package, but "${reactEntry}" does not.`);
-      }
+      if (isComponentPackage(value, sdk)) { componentPackage = value; definition = value.definition; }
+      else if (isComponentDefinition(value, sdk)) definition = value;
+      else throw checkFailure(`Export "./react" must load a component package, but "${reactEntry}" does not.`);
     } else if (isReactPreset(value, sdk)) {
-      if (reactPreset === undefined) reactPreset = value;
+      reactPreset ??= value;
     } else {
       throw checkFailure(`Export "./react" must load a React preset package, but "${reactEntry}" does not.`);
     }
@@ -382,32 +186,19 @@ export async function runCheck(argv, context) {
   }
 
   let config;
-  let implementationStats = { implementations: 0, requiredResources: 0 };
+  let stats = { implementations: 0, requiredResources: 0 };
   if (kind === 'component') {
     if (!definition) throw checkFailure('The component package does not declare a manifest definition.');
-    try {
-      config = sdk.createLocalConfig({ presets: [], components: [definition] });
-    } catch (error) {
-      throw checkFailure(`Invalid component configuration: ${errorText(error)}`);
-    }
+    try { config = sdk.createLocalConfig({ presets: [], components: [definition] }); }
+    catch (error) { throw checkFailure(`Invalid component configuration: ${errorText(error)}`); }
     if (componentPackage) {
-      implementationStats = verifyImplementations(
-        [componentPackage.definition ?? definition],
-        componentPackage.components,
-        componentPackage.resources ?? [],
-        sdk,
-        `component "${definition.id}"`,
-      );
+      stats = verifyImplementations([componentPackage.definition ?? definition], componentPackage.components, componentPackage.resources ?? [], sdk, `component "${definition.id}"`);
     } else {
       notes.push('The package does not provide a React component package; implementation and resource coverage was not checked.');
     }
   } else {
-    try {
-      preset = sdk.defineLocalPreset(preset);
-      config = sdk.createLocalConfig({ presets: [preset] });
-    } catch (error) {
-      throw checkFailure(`Invalid preset configuration: ${errorText(error)}`);
-    }
+    try { preset = sdk.defineLocalPreset(preset); config = sdk.createLocalConfig({ presets: [preset] }); }
+    catch (error) { throw checkFailure(`Invalid preset configuration: ${errorText(error)}`); }
     if (reactPreset) {
       if (reactPreset.preset.id !== preset.id || reactPreset.preset.version !== preset.version) {
         throw checkFailure(
@@ -415,30 +206,20 @@ export async function runCheck(argv, context) {
           + `but the semantic preset is "${preset.id}@${preset.version}".`,
         );
       }
-      implementationStats = verifyImplementations(
-        preset.components,
-        reactPreset.components,
-        reactPreset.resources ?? [],
-        sdk,
-        `preset "${preset.id}"`,
-      );
+      stats = verifyImplementations(preset.components, reactPreset.components, reactPreset.resources ?? [], sdk, `preset "${preset.id}"`);
     } else if (kind === 'preset') {
       notes.push('No React pairing was declared; implementation and resource coverage was not checked.');
     }
   }
 
   const roundtrip = verifyRoundtrip(config, sdk);
-  const label = kind === 'component' ? 'component' : 'preset';
-  context.stdout.write(`Checked ${label} package "${metadata.name}@${metadata.version}" at "${directory}".\n`);
+  context.stdout.write(`Checked ${kind === 'component' ? 'component' : 'preset'} package "${metadata.name}@${metadata.version}" at "${directory}".\n`);
   context.stdout.write(`  exports: ${[...exports.keys()].join(', ')}\n`);
   context.stdout.write(`  config: key=${config.key}, presets=${config.presets.length}, registry=${roundtrip.registry.length}\n`);
   context.stdout.write('  roundtrip: structuredClone ok, JSON ok, registry rebuilt\n');
-  if (kind !== 'component' && reactPreset) {
-    context.stdout.write(`  implementations: ${implementationStats.implementations}/${preset.components.length}\n`);
-  } else if (kind === 'component' && componentPackage) {
-    context.stdout.write(`  implementations: ${implementationStats.implementations}\n`);
-  }
-  context.stdout.write(`  resources: ${implementationStats.requiredResources} required, 0 missing\n`);
+  if (kind !== 'component' && reactPreset) context.stdout.write(`  implementations: ${stats.implementations}/${preset.components.length}\n`);
+  else if (kind === 'component' && componentPackage) context.stdout.write(`  implementations: ${stats.implementations}\n`);
+  context.stdout.write(`  resources: ${stats.requiredResources} required, 0 missing\n`);
   for (const note of notes) context.stdout.write(`  note: ${note}\n`);
   return EXIT.OK;
 }

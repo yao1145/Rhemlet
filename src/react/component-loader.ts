@@ -6,14 +6,11 @@ import { defineReactComponent, type LocalReactComponent } from './component-api'
 import { isStockView, markStockView } from './stock-view';
 
 export type LocalReactComponentResolver = (input: {
-  readonly name: string;
-  readonly definition: LocalComponentDefinition;
-  readonly signal: AbortSignal;
+  readonly name: string; readonly definition: LocalComponentDefinition; readonly signal: AbortSignal;
 }) => LocalReactComponent | null | PromiseLike<LocalReactComponent | null>;
 
 export type LocalReactSynchronousComponentResolver = (input: {
-  readonly name: string;
-  readonly definition: LocalComponentDefinition;
+  readonly name: string; readonly definition: LocalComponentDefinition;
 }) => LocalReactComponent | null;
 
 export interface LocalReactTraceContext {
@@ -30,18 +27,13 @@ type LoadState<Component> = typeof loading | typeof failed | { status: 'ready'; 
 type Subscriber = () => void;
 type LoadOutcome = 'ok' | 'failed' | 'cancelled';
 
-interface LoadWait {
-  subscribers: Set<Subscriber>;
-  finish: (status: LoadOutcome) => void;
-}
-
+interface LoadWait { subscribers: Set<Subscriber>; finish: (status: LoadOutcome) => void; }
 interface LoadObservation {
   id: string;
   waits: Map<LocalObserver, Map<string, LoadWait>>;
   finishRequest?: (status: LoadOutcome) => void;
   peakSubscribers: number;
 }
-
 interface LoadEntry<Component> {
   state: LoadState<Component>;
   subscribers: Map<Subscriber, LocalReactTraceContext | undefined>;
@@ -51,10 +43,8 @@ interface LoadEntry<Component> {
 
 const loadClock = () => globalThis.performance?.now() ?? Date.now();
 const elapsed = (started: number) => Math.max(0, Math.round(loadClock() - started));
-
-function waitKey(trace: LocalReactTraceContext, loadId: string): string {
-  return JSON.stringify([trace.traceId ?? loadId, trace.documentId, trace.sourceRevision, trace.sourcePhase]);
-}
+const waitKey = (trace: LocalReactTraceContext, loadId: string): string =>
+  JSON.stringify([trace.traceId ?? loadId, trace.documentId, trace.sourceRevision, trace.sourcePhase]);
 
 export class SharedComponentLoader<Definition extends { name: string; version?: string }, Component> {
   private readonly entries = new Map<string, LoadEntry<Component>>();
@@ -68,17 +58,11 @@ export class SharedComponentLoader<Definition extends { name: string; version?: 
 
   private identity(definition: Definition): string {
     let identity = this.identities.get(definition);
-    if (!identity) {
-      identity = this.identityFor(definition);
-      this.identities.set(definition, identity);
-    }
+    if (!identity) this.identities.set(definition, identity = this.identityFor(definition));
     return identity;
   }
 
-  snapshot(definition: Definition): LoadState<Component> {
-    return this.entries.get(this.identity(definition))?.state ?? loading;
-  }
-
+  snapshot(definition: Definition): LoadState<Component> { return this.entries.get(this.identity(definition))?.state ?? loading; }
   serverSnapshot(): LoadState<Component> { return loading; }
 
   subscribe(definition: Definition, subscriber: Subscriber, trace?: LocalReactTraceContext): () => void {
@@ -133,15 +117,20 @@ export class SharedComponentLoader<Definition extends { name: string; version?: 
     const observer = trace.observer!;
     const observation = entry.observation ??= { id: createLocalTraceId(), peakSubscribers: entry.subscribers.size, waits: new Map() };
     let waits = observation.waits.get(observer);
-    if (!waits) { waits = new Map(); observation.waits.set(observer, waits); }
+    if (!waits) observation.waits.set(observer, waits = new Map());
     const scope = waitKey(trace, observation.id);
     let wait = waits.get(scope);
     if (!wait) {
       const { traceId = observation.id, documentId, sourceRevision, sourcePhase } = trace;
       const started = loadClock();
-      wait = { subscribers: new Set(), finish: (status: LoadOutcome) => emitLocalTrace(observer, { type: 'component-load-wait-end',
-        traceId, documentId, sourceRevision, sourcePhase, loadId: observation.id, timestamp: Date.now(), status,
-        componentName: definition.name, componentVersion: definition.version, durationMs: elapsed(started) }) };
+      wait = {
+        subscribers: new Set(),
+        finish: (status: LoadOutcome) => emitLocalTrace(observer, {
+          type: 'component-load-wait-end', traceId, documentId, sourceRevision, sourcePhase,
+          loadId: observation.id, timestamp: Date.now(), status,
+          componentName: definition.name, componentVersion: definition.version, durationMs: elapsed(started),
+        }),
+      };
       waits.set(scope, wait);
     }
     wait.subscribers.add(subscriber);
@@ -161,9 +150,7 @@ export class SharedComponentLoader<Definition extends { name: string; version?: 
     const abort = new AbortController();
     entry.abort = abort;
     entry.state = loading;
-    for (const [subscriber, context] of entry.subscribers) {
-      if (context) this.observeWait(definition, entry, subscriber, context);
-    }
+    for (const [subscriber, context] of entry.subscribers) if (context) this.observeWait(definition, entry, subscriber, context);
     const finish = (state: LoadState<Component>) => {
       if (this.entries.get(key) !== entry || entry.abort !== abort) return;
       entry.abort = undefined;
@@ -175,17 +162,16 @@ export class SharedComponentLoader<Definition extends { name: string; version?: 
       if (abort.signal.aborted || !entry.subscribers.size) return null;
       const observation = entry.observation;
       if (observation) {
-        let context = trace?.observer?.onTrace ? trace : undefined;
-        if (!context) for (const value of entry.subscribers.values()) {
-          if (value?.observer?.onTrace) { context = value; break; }
-        }
+        const context = trace?.observer?.onTrace ? trace : [...entry.subscribers.values()].find(value => value?.observer?.onTrace);
         if (context?.observer) {
           const { observer, traceId = observation.id, documentId, sourceRevision, sourcePhase } = context;
           const identity = { traceId, documentId, sourceRevision, sourcePhase, loadId: observation.id,
             componentName: definition.name, componentVersion: definition.version };
           const started = loadClock();
-          observation.finishRequest = status => emitLocalTrace(observer, { ...identity, type: 'component-load-end',
-            timestamp: Date.now(), status, subscribers: observation.peakSubscribers, durationMs: elapsed(started) });
+          observation.finishRequest = status => emitLocalTrace(observer, {
+            ...identity, type: 'component-load-end', timestamp: Date.now(), status,
+            subscribers: observation.peakSubscribers, durationMs: elapsed(started),
+          });
           emitLocalTrace(observer, { ...identity, type: 'component-load-start', timestamp: Date.now() });
         }
       }
@@ -209,7 +195,7 @@ export class LocalComponentLoader extends SharedComponentLoader<LocalComponentDe
     if (!this.resolveSync) return null;
     const cached = this.synchronous.get(definition);
     if (cached !== undefined) return cached;
-    let resolved = null;
+    let resolved: LocalReactComponent | null = null;
     try {
       const component = this.resolveSync({ name: definition.name, definition });
       if (component) resolved = validatedImplementation(definition, component);

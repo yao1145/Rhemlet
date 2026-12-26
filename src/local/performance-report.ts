@@ -1,21 +1,9 @@
 import { safeLocalTraceEvent } from './observability';
 import type { LocalTraceEvent } from './observability-core';
 
-interface Outcomes {
-  succeeded: number;
-  failed: number;
-  cancelled: number;
-  budgetRejected: number;
-  successfulMs: number;
-}
-
-interface RenderTimings {
-  mountMs?: number;
-  mountedMs?: number;
-  unmountMs?: number;
-}
-
-interface RevisionPerformance {
+interface Outcomes { succeeded: number; failed: number; cancelled: number; budgetRejected: number; successfulMs: number }
+interface RenderTimings { mountMs?: number; mountedMs?: number; unmountMs?: number }
+interface RevisionPerformance extends RenderTimings {
   traceId: string;
   documentId?: string;
   sourceRevision?: number;
@@ -26,9 +14,6 @@ interface RevisionPerformance {
   rebuildMs?: number;
   compiledBlocks?: number;
   reusedBlocks?: number;
-  mountMs?: number;
-  mountedMs?: number;
-  unmountMs?: number;
   documentRender?: RenderTimings;
   componentRender?: RenderTimings;
   componentLoads: Outcomes;
@@ -37,13 +22,7 @@ interface RevisionPerformance {
   productionFinalMounts: number;
   productionRetained: number;
 }
-
-interface PoolPerformance {
-  workerPoolId: string;
-  readyMs?: number;
-  status?: string;
-}
-
+interface PoolPerformance { workerPoolId: string; readyMs?: number; status?: string }
 interface WorkerPerformance {
   workerId: number;
   workerPoolId?: string;
@@ -54,12 +33,7 @@ interface WorkerPerformance {
   spawnMs?: number;
   warmupMs?: number;
 }
-
-interface ComponentPerformance extends Outcomes {
-  name: string;
-  requests: number;
-  peakSubscribers: number;
-}
+interface ComponentPerformance extends Outcomes { name: string; requests: number; peakSubscribers: number }
 
 export interface LocalPerformanceReport {
   readonly schema: 'reactive-md-performance/v1';
@@ -71,11 +45,16 @@ export interface LocalPerformanceReport {
   readonly components: readonly ComponentPerformance[];
 }
 
-function outcomes(): Outcomes {
-  return { succeeded: 0, failed: 0, cancelled: 0, budgetRejected: 0, successfulMs: 0 };
-}
-
 type OutcomeKind = 'succeeded' | 'failed' | 'cancelled' | 'budgetRejected';
+
+const outcomes = (): Outcomes => ({ succeeded: 0, failed: 0, cancelled: 0, budgetRejected: 0, successfulMs: 0 });
+const compileMetrics = ['parseMs', 'semanticMs', 'reuseMs', 'rebuildMs', 'compiledBlocks', 'reusedBlocks'] as const;
+
+function getOrCreate<V>(map: Map<string, V>, key: string, create: () => V): V {
+  let value = map.get(key);
+  if (!value) map.set(key, value = create());
+  return value;
+}
 
 function outcomeKind(status: LocalTraceEvent['status']): OutcomeKind | undefined {
   if (status === 'ok') return 'succeeded';
@@ -85,40 +64,30 @@ function outcomeKind(status: LocalTraceEvent['status']): OutcomeKind | undefined
   return undefined;
 }
 
-function apply(target: Outcomes, kind: OutcomeKind, durationMs: number): void {
-  if (kind === 'succeeded') { target.succeeded++; target.successfulMs += durationMs; return; }
-  if (kind === 'failed') target.failed++;
-  else if (kind === 'cancelled') target.cancelled++;
-  else target.budgetRejected++;
-}
-
-function unapply(target: Outcomes, kind: OutcomeKind, durationMs: number): void {
-  if (kind === 'succeeded') { target.succeeded--; target.successfulMs -= durationMs; return; }
-  if (kind === 'failed') target.failed--;
-  else if (kind === 'cancelled') target.cancelled--;
-  else target.budgetRejected--;
+function adjust(target: Outcomes, kind: OutcomeKind, durationMs: number, delta: 1 | -1 = 1): void {
+  target[kind] += delta;
+  if (kind === 'succeeded') target.successfulMs += durationMs * delta;
 }
 
 /** Legacy per-event counting for events without a requestId; abandoned and retry stay unrecorded. */
 function record(target: Outcomes, event: LocalTraceEvent): void {
-  if (event.status === 'abandoned') return;
-  const kind = outcomeKind(event.status);
-  if (kind) apply(target, kind, event.durationMs ?? 0);
+  const kind = event.status === 'abandoned' ? undefined : outcomeKind(event.status);
+  if (kind) adjust(target, kind, event.durationMs ?? 0);
 }
 
-const compileMetrics = ['parseMs', 'semanticMs', 'reuseMs', 'rebuildMs', 'compiledBlocks', 'reusedBlocks'] as const;
-
-function recordCompileMetrics(revision: RevisionPerformance, event: LocalTraceEvent) {
+function recordCompileMetrics(revision: RevisionPerformance, event: LocalTraceEvent): void {
   for (const key of compileMetrics) {
     const value = event[key];
     if (value !== undefined) revision[key] = (revision[key] ?? 0) + value;
   }
 }
 
-function recordRender(target: RenderTimings, event: LocalTraceEvent) {
+function recordRender(target: RenderTimings, event: LocalTraceEvent): void {
   if (event.type === 'render-mount' && event.durationMs !== undefined) target.mountMs = (target.mountMs ?? 0) + event.durationMs;
-  if (event.type === 'render-unmount' && event.mountedMs !== undefined) target.mountedMs = (target.mountedMs ?? 0) + event.mountedMs;
-  if (event.type === 'render-unmount' && event.unmountMs !== undefined) target.unmountMs = (target.unmountMs ?? 0) + event.unmountMs;
+  if (event.type === 'render-unmount') {
+    if (event.mountedMs !== undefined) target.mountedMs = (target.mountedMs ?? 0) + event.mountedMs;
+    if (event.unmountMs !== undefined) target.unmountMs = (target.unmountMs ?? 0) + event.unmountMs;
+  }
 }
 
 /** Summarize the last 512 trace records. The input stays host-owned. */
@@ -129,6 +98,7 @@ export function createLocalPerformanceReport(events: readonly LocalTraceEvent[])
   const components = new Map<string, ComponentPerformance>();
   const terminalByRequest = new Map<string, { revision: RevisionPerformance; event: LocalTraceEvent; kind: OutcomeKind }>();
   let from = Number.POSITIVE_INFINITY, to = 0, eventCount = 0;
+
   for (const raw of events.slice(-512)) {
     const event = safeLocalTraceEvent(raw);
     if (!event) continue;
@@ -139,15 +109,13 @@ export function createLocalPerformanceReport(events: readonly LocalTraceEvent[])
     const compile = type === 'compile-end' || type === 'worker-response' || type === 'worker-cancel'
       || ((type === 'worker-error' || type === 'worker-timeout') && (workerPoolId === undefined || event.requestId !== undefined));
     const load = type === 'component-load-start' || type === 'component-load-end';
+
     if (compile || load || type === 'component-load-wait-end' || type === 'render-mount' || type === 'render-unmount' || type === 'render-retained') {
       const key = JSON.stringify([traceId, documentId, sourceRevision]);
-      let revision = revisions.get(key);
-      if (!revision) {
-        revision = { traceId, documentId, sourceRevision, compile: outcomes(), componentLoads: outcomes(),
-          developmentMounts: 0, productionMounts: 0,
-          productionFinalMounts: 0, productionRetained: 0 };
-        revisions.set(key, revision);
-      }
+      const revision = getOrCreate(revisions, key, () => ({
+        traceId, documentId, sourceRevision, compile: outcomes(), componentLoads: outcomes(),
+        developmentMounts: 0, productionMounts: 0, productionFinalMounts: 0, productionRetained: 0,
+      }));
       if (compile) {
         if (event.requestId === undefined) {
           record(revision.compile, event);
@@ -157,9 +125,9 @@ export function createLocalPerformanceReport(events: readonly LocalTraceEvent[])
           if (kind) {
             const requestKey = `${key}\u0000${event.requestId}`;
             const previous = terminalByRequest.get(requestKey);
-            if (previous) unapply(previous.revision.compile, previous.kind, previous.event.durationMs ?? 0);
+            if (previous) adjust(previous.revision.compile, previous.kind, previous.event.durationMs ?? 0, -1);
             terminalByRequest.set(requestKey, { revision, kind, event });
-            apply(revision.compile, kind, event.durationMs ?? 0);
+            adjust(revision.compile, kind, event.durationMs ?? 0);
           }
         }
       }
@@ -181,12 +149,9 @@ export function createLocalPerformanceReport(events: readonly LocalTraceEvent[])
       pools.set(workerPoolId, { workerPoolId, readyMs: event.durationMs, status: event.status });
     }
     if (workerId !== undefined) {
-      const key = JSON.stringify([workerPoolId, workerId]);
-      let worker = workers.get(key);
-      if (!worker) {
-        worker = { workerId, ...(workerPoolId === undefined ? {} : { workerPoolId }), attempts: 0, busyMs: 0, idleMs: 0, queueMs: 0 };
-        workers.set(key, worker);
-      }
+      const worker: WorkerPerformance = getOrCreate(workers, JSON.stringify([workerPoolId, workerId]), (): WorkerPerformance => ({
+        workerId, ...(workerPoolId === undefined ? {} : { workerPoolId }), attempts: 0, busyMs: 0, idleMs: 0, queueMs: 0,
+      }));
       if (type === 'worker-request') worker.attempts++;
       if (type === 'worker-response' || type === 'worker-timeout' || type === 'worker-error' || type === 'worker-warmup') {
         worker.busyMs += event.durationMs ?? 0;
@@ -197,11 +162,7 @@ export function createLocalPerformanceReport(events: readonly LocalTraceEvent[])
       if (type === 'worker-warmup' && event.durationMs !== undefined) worker.warmupMs = (worker.warmupMs ?? 0) + event.durationMs;
     }
     if (load && componentName) {
-      let component = components.get(componentName);
-      if (!component) {
-        component = { name: componentName, requests: 0, peakSubscribers: 0, ...outcomes() };
-        components.set(componentName, component);
-      }
+      const component = getOrCreate(components, componentName, () => ({ name: componentName, requests: 0, peakSubscribers: 0, ...outcomes() }));
       if (type === 'component-load-start') component.requests++;
       else {
         record(component, event);
@@ -212,6 +173,8 @@ export function createLocalPerformanceReport(events: readonly LocalTraceEvent[])
   for (const { revision, event, kind } of terminalByRequest.values()) {
     if (kind === 'succeeded') recordCompileMetrics(revision, event);
   }
-  return { schema: 'reactive-md-performance/v1', eventCount, window: eventCount ? { from, to } : null,
-    revisions: [...revisions.values()], workers: [...workers.values()], pools: [...pools.values()], components: [...components.values()] };
+  return {
+    schema: 'reactive-md-performance/v1', eventCount, window: eventCount ? { from, to } : null,
+    revisions: [...revisions.values()], workers: [...workers.values()], pools: [...pools.values()], components: [...components.values()],
+  };
 }

@@ -1,21 +1,11 @@
+import { defaultTreeAdapter, parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import { mayContainUnavailableExtension } from './render-markers';
-import { defaultTreeAdapter, parseFragment } from 'parse5';
-import type { DefaultTreeAdapterTypes } from 'parse5';
 
-/**
- * Structural markers emitted by the renderer when an extension cannot render.
- * Text that merely contains these names (prose, inline code, attribute
- * examples) is not an error, so the check reads the parsed DOM instead of
- * scanning the serialized string.
- */
 export type UnavailableExtensionReason = 'extension-error' | 'sdk-unavailable';
 
 export interface UnavailableExtensionMarkup {
-  /** `extension-error` is the document-level alert block; `sdk-unavailable` a component placeholder. */
   readonly reason: UnavailableExtensionReason;
-  /** Host component tag name when the placeholder records one. */
   readonly component?: string;
-  /** Renderer-supplied messages, bounded for diagnostics. */
   readonly detail?: string;
 }
 
@@ -25,27 +15,13 @@ const HOST_COMPONENT_ATTRIBUTE = 'data-local-host-component';
 const SDK_UNAVAILABLE_CLASS = 'local-sdk-unavailable';
 const MAX_DETAIL_LENGTH = 300;
 
-function attributeValue(
-  element: DefaultTreeAdapterTypes.Element,
-  name: string,
-): string | undefined {
-  for (const attribute of element.attrs) {
-    // HTML attribute names are lowercased by the parser; foreign content is not.
-    if (attribute.name.toLowerCase() === name) return attribute.value;
-  }
-  return undefined;
-}
+const attributeValue = (element: DefaultTreeAdapterTypes.Element, name: string): string | undefined =>
+  element.attrs.find((attr) => attr.name.toLowerCase() === name)?.value;
 
-function hasClassToken(element: DefaultTreeAdapterTypes.Element, token: string): boolean {
-  const value = attributeValue(element, 'class');
-  return value !== undefined && value.split(/\s+/).includes(token);
-}
-
-function boundedDetail(value: string | undefined): string | undefined {
+const boundedDetail = (value: string | undefined): string | undefined => {
   const text = value?.replace(/\s+/g, ' ').trim();
-  if (!text) return undefined;
-  return text.length > MAX_DETAIL_LENGTH ? `${text.slice(0, MAX_DETAIL_LENGTH)}…` : text;
-}
+  return !text ? undefined : text.length > MAX_DETAIL_LENGTH ? `${text.slice(0, MAX_DETAIL_LENGTH)}…` : text;
+};
 
 function inspectElement(element: DefaultTreeAdapterTypes.Element): UnavailableExtensionMarkup | undefined {
   const errorMessage = attributeValue(element, ERROR_ATTRIBUTE);
@@ -53,40 +29,23 @@ function inspectElement(element: DefaultTreeAdapterTypes.Element): UnavailableEx
     const detail = boundedDetail(errorMessage);
     return { reason: 'extension-error', ...(detail === undefined ? {} : { detail }) };
   }
-  // The document-level alert flag is only produced by parsing an actual
-  // attribute, so plain text or attribute examples never reach this branch.
   if (attributeValue(element, ERROR_FLAG_ATTRIBUTE) !== undefined) return { reason: 'extension-error' };
-  // The SDK failure placeholder carries the marker class and the host
-  // component attribute together. Requiring the pair (not either alone) keeps
-  // an author's ordinary class or attribute example from matching.
   const hostComponent = attributeValue(element, HOST_COMPONENT_ATTRIBUTE);
-  if (hostComponent !== undefined && hasClassToken(element, SDK_UNAVAILABLE_CLASS)) {
+  if (hostComponent !== undefined && (attributeValue(element, 'class')?.split(/\s+/).includes(SDK_UNAVAILABLE_CLASS) ?? false)) {
     const component = boundedDetail(hostComponent);
     return { reason: 'sdk-unavailable', ...(component === undefined ? {} : { component }) };
   }
   return undefined;
 }
 
-/**
- * Find the first unavailable-extension marker in rendered static markup.
- * Traverses in document order, including `<template>` contents. Text nodes,
- * attribute examples and `srcdoc` payloads are not inspected.
- */
+/** Find the first unavailable-extension marker in rendered static markup. */
 export function findUnavailableExtensionMarkup(markup: string): UnavailableExtensionMarkup | null {
-  if (typeof markup !== 'string' || markup.trim() === '') return null;
-  if (!mayContainUnavailableExtension(markup)) return null;
+  if (typeof markup !== 'string' || markup.trim() === '' || !mayContainUnavailableExtension(markup)) return null;
   let fragment: DefaultTreeAdapterTypes.DocumentFragment;
-  try {
-    fragment = parseFragment(markup, { scriptingEnabled: false });
-  } catch {
-    // parse5 is resilient for strings; an unexpected parser failure means the
-    // markup cannot be attributed to a renderer node.
-    return null;
-  }
-  // Explicit stack: caller markup may nest deeper than the JS call stack.
-  // Nodes are pushed in reverse so popping visits them in document order.
-  const stack: DefaultTreeAdapterTypes.ChildNode[] = [];
-  pushChildren(fragment, stack);
+  try { fragment = parseFragment(markup, { scriptingEnabled: false }); }
+  catch { return null; }
+
+  const stack: DefaultTreeAdapterTypes.ChildNode[] = [...fragment.childNodes].reverse();
   while (stack.length > 0) {
     const node = stack.pop()!;
     if (!defaultTreeAdapter.isElementNode(node)) continue;
@@ -95,16 +54,9 @@ export function findUnavailableExtensionMarkup(markup: string): UnavailableExten
     const children = node.tagName.toLowerCase() === 'template'
       ? defaultTreeAdapter.getTemplateContent(node as DefaultTreeAdapterTypes.Template).childNodes
       : node.childNodes;
-    for (let index = children.length - 1; index >= 0; index -= 1) stack.push(children[index]);
+    for (let i = children.length - 1; i >= 0; i -= 1) stack.push(children[i]);
   }
   return null;
-}
-
-function pushChildren(
-  parent: DefaultTreeAdapterTypes.ParentNode,
-  stack: DefaultTreeAdapterTypes.ChildNode[],
-): void {
-  for (let index = parent.childNodes.length - 1; index >= 0; index -= 1) stack.push(parent.childNodes[index]);
 }
 
 /** One-line diagnostic text for a marker found by {@link findUnavailableExtensionMarkup}. */

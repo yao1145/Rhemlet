@@ -1,7 +1,7 @@
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import type { ComponentType } from 'react';
 import type { LocalDocumentViewProps, LocalImageResolver, LocalUrlPolicy } from '../react/rendering/document/LocalDocumentViewCore';
-import type { LocalLocale } from '../local/types';
+import type { Diagnostic, LocalCompileOptions, LocalLocale, LocalRuntime } from '../local/types';
 import { restoreLocalRuntimeValues } from '../local/runtime/runtime-core';
 import {
   captureLocalMacroState,
@@ -11,53 +11,47 @@ import {
   type LocalStateGenerator,
 } from '../local/runtime/state-core';
 import type { LocalColorScheme, LocalThemeDefinition } from '../themes/document-theme';
-import type { Diagnostic, LocalCompileOptions, LocalRuntime } from '../local/types';
-import { diagnosticsFromError, errorText, ReactiveMDMountError, standaloneDiagnostic } from './diagnostics';
-import { REACTIVE_MD_DIAGNOSTICS_EVENT } from './events';
-import { parsePayload } from './payload-core';
-import { prepareWithServices } from './prepare-core';
-import { REACTIVE_MD_STANDALONE_GENERATOR } from './version';
 import type { LocalReactConfig } from '../react/sdk-core';
 import type { LocalExtensionRequirements } from '../sdk/types';
-import type { StandaloneServices } from './services';
+import type { LocalStyleResource } from '../sdk/theme';
+import { LOCAL_STYLE_LAYER_ORDER } from '../themes/contract';
 import { validateLocalExtensionRequirements } from '../export/contract-check';
 import type { LocalRestorationRequirements } from '../export/restoration';
 import { checkRestorationRequirements } from '../export/restoration-core';
-import type { LocalStyleResource } from '../sdk/theme';
-import { LOCAL_STYLE_LAYER_ORDER } from '../themes/contract';
 import { readLocalExportResources } from '../export/resources';
+import {
+  diagnosticsFromError,
+  dispatchStandaloneEvent,
+  errorText,
+  ReactiveMDMountError,
+  standaloneDiagnostic,
+  tryRun,
+} from './diagnostics';
+import { REACTIVE_MD_DIAGNOSTICS_EVENT } from './events';
+import { DATA_IMAGE, MAX_IMAGES, parsePayload } from './payload-core';
+import { prepareWithServices } from './prepare-core';
+import type { StandaloneServices } from './services';
+import { REACTIVE_MD_STANDALONE_GENERATOR } from './version';
 
 export interface ReactiveMDMountOptions {
   source: string;
-  /** Versioned, shareable state; validated against the compiled source. */
   state?: LocalStateFile | string;
-  /** Private macro values restored before the first render. */
   macroState?: LocalMacroStateFile | string;
   locale?: LocalLocale;
   colorScheme?: LocalColorScheme;
   themes?: readonly LocalThemeDefinition[];
   urlPolicy?: LocalUrlPolicy;
   imageResolver?: LocalImageResolver;
-  /** Verified relative image URL -> inline raster data URL for shareable exports. */
   images?: Readonly<Record<string, string>>;
-  /** True when hydrating server-rendered static-first markup. */
   hydrate?: boolean;
   generator?: LocalStateGenerator;
-  /**
-   * Capability flags and limits used by the export.
-   */
   compileOptions?: LocalCompileOptions;
-  /** Trusted implementations explicitly installed by the standalone host. */
   reactConfig?: LocalReactConfig;
-  /** Companion contracts checked before state restoration. */
   extensions?: LocalExtensionRequirements;
   restoration?: LocalRestorationRequirements;
   resources?: readonly LocalStyleResource[];
-  /** Stable document identity used to scope component state. */
   documentId?: string;
-  /** Document-level seed for component randomness. */
   randomSeed?: number;
-  /** Validated component-state sidecar restored before the first render. */
   componentState?: unknown;
 }
 
@@ -70,10 +64,8 @@ export interface ReactiveMDHandle {
 
 /** Internal hooks used by the Web Component; not part of the public mount API. */
 export interface StandaloneHostHooks {
-  /** Version 1 and 2 payloads created before sourceSemantics was introduced. */
   legacyPayload?: boolean;
   offlineIr?: string;
-  /** Host-only theme override, applied to an immutable document clone. */
   theme?: string;
   onDiagnostics?: (diagnostics: Diagnostic[]) => void;
   onStateChange?: (state: LocalStateFile) => void;
@@ -81,8 +73,15 @@ export interface StandaloneHostHooks {
 
 export const REACTIVE_MD_MOUNTED_ATTRIBUTE = 'data-reactive-md-mounted';
 const AUTO_MOUNT_SELECTOR = 'script[type="application/reactive-md+json"][data-reactive-md-auto]';
-const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
-const MAX_IMAGES = 64;
+const mountedElements = new WeakSet<HTMLElement>();
+
+export function isReactiveMDMounted(element: HTMLElement): boolean {
+  return mountedElements.has(element) || element.hasAttribute(REACTIVE_MD_MOUNTED_ATTRIBUTE);
+}
+
+function failMount(message: string, code: string, detail: string): never {
+  throw new ReactiveMDMountError(message, [standaloneDiagnostic(code, detail)]);
+}
 
 function imageCallbacks(images: Readonly<Record<string, string>> | undefined): {
   urlPolicy?: LocalUrlPolicy;
@@ -102,35 +101,7 @@ function imageCallbacks(images: Readonly<Record<string, string>> | undefined): {
   };
 }
 
-/** Targets mounted by this module; the attribute also covers other bundles/copies. */
-const mountedElements = new WeakSet<HTMLElement>();
-
-export function isReactiveMDMounted(element: HTMLElement): boolean {
-  return mountedElements.has(element) || element.hasAttribute(REACTIVE_MD_MOUNTED_ATTRIBUTE);
-}
-
-function captureState(
-  runtime: LocalRuntime,
-  generator: LocalStateGenerator,
-): LocalStateFile {
-  return exportLocalState(runtime, generator);
-}
-
-function safeInvoke(callback: (() => void) | undefined): void {
-  if (!callback) return;
-  try {
-    callback();
-  } catch {
-    /* Host callbacks never break the runtime. */
-  }
-}
-
-/**
- * Collect a bounded set of static-first fallback markers after hydration. The
- * coordinator's `staticFirst` effect restores interactive markup; these markers
- * only exist as CSS safety nets, so removing them a frame later cannot change
- * document content or state.
- */
+/** Collect static-first fallback markers a frame after hydration. */
 function clearStaticFirstMarkers(element: HTMLElement): () => void {
   const clean = (): void => {
     const article = element.querySelector('article.local-document');
@@ -142,15 +113,12 @@ function clearStaticFirstMarkers(element: HTMLElement): () => void {
     element.classList.remove('local-static-first', 'reactive-md-static-first');
     element.removeAttribute('data-static-first');
   };
-
   if (typeof requestAnimationFrame !== 'function') {
     clean();
     return () => {};
   }
-
-  let first = 0;
   let second = 0;
-  first = requestAnimationFrame(() => {
+  const first = requestAnimationFrame(() => {
     clean();
     second = requestAnimationFrame(clean);
   });
@@ -164,7 +132,6 @@ function clearStaticFirstMarkers(element: HTMLElement): () => void {
 
 /**
  * Mount a compiled document and wrap the live runtime in a disposable handle.
- * Used by the public API and by `<reactive-md-doc>`, which supplies host hooks.
  */
 export function createStandaloneMountWithView(
   services: StandaloneServices,
@@ -174,31 +141,22 @@ export function createStandaloneMountWithView(
   hooks: StandaloneHostHooks = {},
 ): ReactiveMDHandle {
   if (!element || typeof element !== 'object' || !('nodeType' in element) || !element.hasAttribute) {
-    throw new ReactiveMDMountError(
-      'Cannot mount a Reactive MD document: element must be an HTMLElement.',
-      [standaloneDiagnostic('standalone.element', 'element must be an HTMLElement.')],
-    );
+    failMount('Cannot mount a Reactive MD document: element must be an HTMLElement.', 'standalone.element', 'element must be an HTMLElement.');
   }
   if (isReactiveMDMounted(element)) {
-    throw new ReactiveMDMountError(
-      'Cannot mount a Reactive MD document: this element is already mounted.',
-      [standaloneDiagnostic('standalone.mount', 'The target element already hosts a Reactive MD document.')],
-    );
+    failMount('Cannot mount a Reactive MD document: this element is already mounted.', 'standalone.mount', 'The target element already hosts a Reactive MD document.');
   }
   if (!options || typeof options !== 'object') {
-    throw new ReactiveMDMountError(
-      'Cannot mount a Reactive MD document: options are required.',
-      [standaloneDiagnostic('standalone.options', 'mount requires an options object with a source string.')],
-    );
+    failMount('Cannot mount a Reactive MD document: options are required.', 'standalone.options', 'mount requires an options object with a source string.');
   }
 
   let compileOptions = options.compileOptions;
   if (options.reactConfig) {
     if (compileOptions?.hostComponents !== undefined || options.themes !== undefined) {
-      throw new ReactiveMDMountError('Conflicting extension registration.', [standaloneDiagnostic('local.extension.config', 'reactConfig cannot be combined with hostComponents or themes.')]);
+      failMount('Conflicting extension registration.', 'local.extension.config', 'reactConfig cannot be combined with hostComponents or themes.');
     }
     if (compileOptions?.config && services.readConfig(compileOptions.config).key !== options.reactConfig.config.key) {
-      throw new ReactiveMDMountError('The export configuration differs from the installed bundle.', [standaloneDiagnostic('local.extension.config', 'Compile configuration does not match installed implementations.')]);
+      failMount('The export configuration differs from the installed bundle.', 'local.extension.config', 'Compile configuration does not match installed implementations.');
     }
     compileOptions = { ...compileOptions, config: options.reactConfig.config };
   }
@@ -206,23 +164,29 @@ export function createStandaloneMountWithView(
   if (requirementErrors.length) throw new ReactiveMDMountError('Extension requirements are not satisfied.', requirementErrors);
   const restorationErrors = checkRestorationRequirements(services.readConfig, options.restoration, {
     config: options.reactConfig?.config ?? compileOptions?.config,
-    source: options.source, resources: options.resources,
+    source: options.source,
+    resources: options.resources,
   });
   if (restorationErrors.length) throw new ReactiveMDMountError('Restoration requirements are not satisfied.', restorationErrors);
   const styleResources = readLocalExportResources(options.resources ?? []);
   if (styleResources.diagnostics.length) throw new ReactiveMDMountError('Style resources are invalid.', styleResources.diagnostics);
+
   const prepared = prepareWithServices(
     services,
     options.source,
     options.state,
     hooks.theme,
     compileOptions,
-    document => {
-      const errors = validateLocalExtensionRequirements(document.extensions, options.reactConfig?.config, services.assembly.readConfig);
-      errors.push(...checkRestorationRequirements(services.readConfig, options.restoration, {
-        config: options.reactConfig?.config ?? compileOptions?.config, source: options.source,
-        resources: options.resources, document,
-      }));
+    (document) => {
+      const errors = [
+        ...validateLocalExtensionRequirements(document.extensions, options.reactConfig?.config, services.assembly.readConfig),
+        ...checkRestorationRequirements(services.readConfig, options.restoration, {
+          config: options.reactConfig?.config ?? compileOptions?.config,
+          source: options.source,
+          resources: options.resources,
+          document,
+        }),
+      ];
       if (errors.length) throw new ReactiveMDMountError('Installed contracts must match before state recovery.', errors);
     },
     hooks.legacyPayload,
@@ -246,55 +210,35 @@ export function createStandaloneMountWithView(
       ...(legacyConfigKeys.length === 0 ? {} : { legacyConfigKeys }),
     });
   } catch (error) {
-    throw new ReactiveMDMountError(
-      'Cannot mount a Reactive MD document: the interactive runtime could not be created.',
-      [standaloneDiagnostic('standalone.runtime', errorText(error))],
-    );
+    failMount('Cannot mount a Reactive MD document: the interactive runtime could not be created.', 'standalone.runtime', errorText(error));
   }
   if (prepared.restoredValues) {
-    const errors = restoreLocalRuntimeValues(runtime, prepared.restoredValues);
+    const errors = restoreLocalRuntimeValues(runtime!, prepared.restoredValues);
     if (errors.length) {
-      runtime.dispose();
+      runtime!.dispose();
       throw new ReactiveMDMountError('Cannot mount a Reactive MD document: macro state restoration failed.', errors);
     }
   }
 
   const generator = options.generator ?? REACTIVE_MD_STANDALONE_GENERATOR;
-  const embeddedImages = imageCallbacks(options.images);
-  const urlPolicy = options.urlPolicy ?? embeddedImages.urlPolicy;
-  const imageResolver = options.imageResolver ?? embeddedImages.imageResolver;
-
-  const capture = (): LocalStateFile => captureState(runtime, generator);
+  const capture = (): LocalStateFile => exportLocalState(runtime, generator);
 
   let initialState: LocalStateFile;
   try {
     initialState = capture();
   } catch (error) {
-    try {
-      runtime.dispose();
-    } catch {
-      /* best effort */
-    }
-    throw new ReactiveMDMountError(
-      'Cannot mount a Reactive MD document: the initial state could not be captured.',
-      [standaloneDiagnostic('standalone.state', errorText(error))],
-    );
+    tryRun(() => runtime.dispose());
+    failMount('Cannot mount a Reactive MD document: the initial state could not be captured.', 'standalone.state', errorText(error));
   }
 
   let disposed = false;
   const handleDiagnostics = (diagnostics: Diagnostic[]): void => {
-    if (disposed) return;
-    safeInvoke(hooks.onDiagnostics ? () => hooks.onDiagnostics!(diagnostics) : undefined);
+    if (!disposed) tryRun(hooks.onDiagnostics ? () => hooks.onDiagnostics!(diagnostics) : undefined);
   };
-  /** Restore/persistence problems reported by the component-state registry. */
-  const serviceDiagnostics = (() => {
-    try {
-      return runtime.services?.state.diagnostics() ?? [];
-    } catch {
-      return [];
-    }
-  })();
+  let serviceDiagnostics: readonly Diagnostic[] = [];
+  try { serviceDiagnostics = runtime.services?.state.diagnostics() ?? []; } catch { /* ignore */ }
 
+  const embeddedImages = imageCallbacks(options.images);
   const hydrating = options.hydrate === true && element.hasChildNodes();
   const view = (
     <DocumentView
@@ -302,49 +246,36 @@ export function createStandaloneMountWithView(
       capabilityGrants={compileOptions}
       runtime={runtime}
       onDiagnostics={handleDiagnostics}
-      urlPolicy={urlPolicy}
+      urlPolicy={options.urlPolicy ?? embeddedImages.urlPolicy}
       locale={options.locale ?? 'en'}
       themes={options.themes}
       reactConfig={options.reactConfig}
       colorScheme={options.colorScheme ?? 'auto'}
       mode="interactive"
       staticFirst={hydrating}
-      imageResolver={imageResolver}
+      imageResolver={options.imageResolver ?? embeddedImages.imageResolver}
     />
   );
 
-  if (!hydrating) {
-    // createRoot is about to own the container; remove any previous fallback or
-    // stale markup only after compilation and state validation succeeded.
-    while (element.firstChild) element.removeChild(element.firstChild);
-  }
+  if (!hydrating) while (element.firstChild) element.removeChild(element.firstChild);
 
   let root: Root | null = null;
   const installedStyles: HTMLStyleElement[] = [];
   try {
+    const styleParent = element.ownerDocument.head ?? element.ownerDocument.documentElement;
     for (const [index, resource] of styleResources.resources.entries()) {
       const style = element.ownerDocument.createElement('style');
       style.setAttribute('data-reactive-md-resource', resource.id);
-      // Resources may be mounted before the host's public stylesheet, so the
-      // first one carries the layer order that the cascade depends on.
       style.textContent = index === 0 ? `${LOCAL_STYLE_LAYER_ORDER}\n${resource.css}` : resource.css;
-      (element.ownerDocument.head ?? element.ownerDocument.documentElement).appendChild(style);
+      styleParent.appendChild(style);
       installedStyles.push(style);
     }
     root = hydrating ? hydrateRoot(element, view) : createRoot(element);
     if (!hydrating) root.render(view);
   } catch (error) {
-    installedStyles.forEach(style => style.remove());
-    try {
-      root?.unmount();
-    } catch {
-      /* best effort */
-    }
-    try {
-      runtime.dispose();
-    } catch {
-      /* best effort */
-    }
+    installedStyles.forEach((style) => style.remove());
+    tryRun(() => root?.unmount());
+    tryRun(() => runtime.dispose());
     throw new ReactiveMDMountError(
       'Cannot mount a Reactive MD document: React could not render the document.',
       diagnosticsFromError(error, 'standalone.render'),
@@ -356,17 +287,13 @@ export function createStandaloneMountWithView(
   element.setAttribute('data-reactive-md-compile', prepared.precompiled ? 'precompiled' : 'source');
 
   const emitState = (): void => {
-    if (disposed) return;
+    if (disposed || !hooks.onStateChange) return;
     let file: LocalStateFile;
-    try {
-      file = capture();
-    } catch {
-      return;
-    }
-    safeInvoke(hooks.onStateChange ? () => hooks.onStateChange!(file) : undefined);
+    try { file = capture(); } catch { return; }
+    tryRun(() => hooks.onStateChange!(file));
   };
   const unsubscribe = hooks.onStateChange ? runtime.subscribe(emitState) : () => {};
-  safeInvoke(hooks.onStateChange ? () => hooks.onStateChange!(initialState) : undefined);
+  tryRun(hooks.onStateChange ? () => hooks.onStateChange!(initialState!) : undefined);
   if (prepared.diagnostics.length > 0) handleDiagnostics(prepared.diagnostics);
   if (serviceDiagnostics.length > 0) handleDiagnostics([...serviceDiagnostics]);
 
@@ -377,17 +304,9 @@ export function createStandaloneMountWithView(
     disposed = true;
     unsubscribe();
     cleanupStaticFirst();
-    installedStyles.forEach(style => style.remove());
-    try {
-      root?.unmount();
-    } catch {
-      /* React may already have unmounted the container. */
-    }
-    try {
-      runtime.dispose();
-    } catch {
-      /* Disposal is best effort during unmount. */
-    }
+    installedStyles.forEach((style) => style.remove());
+    tryRun(() => root?.unmount());
+    tryRun(() => runtime.dispose());
     mountedElements.delete(element);
     if (element.getAttribute(REACTIVE_MD_MOUNTED_ATTRIBUTE) === '') {
       element.removeAttribute(REACTIVE_MD_MOUNTED_ATTRIBUTE);
@@ -411,35 +330,18 @@ export function createStandaloneMountWithView(
 
 function reportAutoDiagnostics(doc: Document, target: EventTarget, diagnostics: Diagnostic[]): void {
   if (typeof console !== 'undefined' && typeof console.error === 'function') {
-    try {
-      console.error(`Reactive MD: ${diagnostics.map((item) => `[${item.code}] ${item.message}`).join(' ')}`);
-    } catch {
-      /* logging is best effort */
-    }
+    tryRun(() => console.error(`Reactive MD: ${diagnostics.map((item) => `[${item.code}] ${item.message}`).join(' ')}`));
   }
-  const CustomEventCtor = doc.defaultView?.CustomEvent;
-  if (typeof CustomEventCtor !== 'function') return;
-  try {
-    target.dispatchEvent(new CustomEventCtor(REACTIVE_MD_DIAGNOSTICS_EVENT, {
-      detail: diagnostics,
-      bubbles: true,
-      composed: true,
-    }));
-  } catch {
-    /* event dispatch is best effort */
-  }
+  dispatchStandaloneEvent(doc, target, REACTIVE_MD_DIAGNOSTICS_EVENT, diagnostics);
 }
 
 function isHtmlElement(target: Element, doc: Document): target is HTMLElement {
   const HtmlElementCtor = doc.defaultView?.HTMLElement;
-  if (HtmlElementCtor) return target instanceof HtmlElementCtor;
-  return target.namespaceURI === 'http://www.w3.org/1999/xhtml';
+  return HtmlElementCtor ? target instanceof HtmlElementCtor : target.namespaceURI === 'http://www.w3.org/1999/xhtml';
 }
 
 /**
  * Scan the document once for `application/reactive-md+json` auto-mount payloads.
- * Targets are resolved by id only, state is validated by `mount`, and failures
- * are isolated per payload. No MutationObserver is installed.
  */
 export function mountAllWithView(
   services: StandaloneServices,
@@ -461,50 +363,27 @@ export function mountAllWithView(
   }
 
   for (const script of scripts) {
+    const report = (target: EventTarget, code: string, message: string) =>
+      reportAutoDiagnostics(doc, target, [standaloneDiagnostic(code, message)]);
     let parsed: ReturnType<typeof parsePayload>;
     try {
       parsed = parsePayload(services, JSON.parse(script.textContent ?? ''));
     } catch (error) {
-      reportAutoDiagnostics(doc, script, [standaloneDiagnostic(
-        'standalone.payload.json',
-        `The reactive-md payload is not valid JSON: ${errorText(error)}`,
-      )]);
+      report(script, 'standalone.payload.json', `The reactive-md payload is not valid JSON: ${errorText(error)}`);
       continue;
     }
-
     if (!parsed.ok) {
       reportAutoDiagnostics(doc, script, parsed.diagnostics);
       continue;
     }
 
-    const payload = parsed.payload;
-    // DocumentFragment (including ShadowRoot) exposes getElementById; fall back
-    // to the document for element roots. Never build a selector from the payload.
+    const { payload } = parsed;
     const fragment = scope as Partial<DocumentFragment>;
-    const target = (typeof fragment.getElementById === 'function'
-      ? fragment.getElementById(payload.target)
-      : null) ?? doc.getElementById(payload.target);
-    if (!target) {
-      reportAutoDiagnostics(doc, script, [standaloneDiagnostic(
-        'standalone.target.missing',
-        `The reactive-md payload target "#${payload.target}" was not found.`,
-      )]);
-      continue;
-    }
-    if (scopeNode !== doc && !scopeNode.contains(target)) {
-      reportAutoDiagnostics(doc, script, [standaloneDiagnostic(
-        'standalone.target.scope',
-        'The reactive-md payload target is outside the scanned root.',
-      )]);
-      continue;
-    }
-    if (!isHtmlElement(target, doc)) {
-      reportAutoDiagnostics(doc, script, [standaloneDiagnostic(
-        'standalone.target.type',
-        'The reactive-md payload target must be an HTML element.',
-      )]);
-      continue;
-    }
+    const target = (typeof fragment.getElementById === 'function' ? fragment.getElementById(payload.target) : null)
+      ?? doc.getElementById(payload.target);
+    if (!target) { report(script, 'standalone.target.missing', `The reactive-md payload target "#${payload.target}" was not found.`); continue; }
+    if (scopeNode !== doc && !scopeNode.contains(target)) { report(script, 'standalone.target.scope', 'The reactive-md payload target is outside the scanned root.'); continue; }
+    if (!isHtmlElement(target, doc)) { report(script, 'standalone.target.type', 'The reactive-md payload target must be an HTML element.'); continue; }
     if (isReactiveMDMounted(target)) continue;
 
     try {

@@ -9,17 +9,8 @@ export type AuthorBindingRequest =
   | { operation: 'setMany'; values: Record<string, LocalValue> };
 
 export type AuthorBindingReply = { ok: true; value?: LocalValue } | { ok: false; message: string };
-
-export interface AuthorActionRegistration {
-  target: string;
-  action: AuthorAction;
-  takeover: boolean;
-}
-
-export interface AuthorActionTarget {
-  id: string;
-  epoch: number;
-}
+export interface AuthorActionRegistration { target: string; action: AuthorAction; takeover: boolean; }
+export interface AuthorActionTarget { id: string; epoch: number; }
 
 export type AuthorWorkerInput =
   | { kind: 'start'; blocks: readonly string[]; targets: readonly string[] }

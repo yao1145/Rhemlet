@@ -9,62 +9,35 @@ import { runLint } from './lint.mjs';
 import { runMigrate } from './migrate.mjs';
 import { readPackageInfo } from './package.mjs';
 
-/**
- * Entry point shared by bin/reactive-md.mjs. The caller supplies streams so the
- * CLI stays testable without touching process state.
- *
- * @param {string[]} argv
- * @param {{packageRoot: string, stdin?: NodeJS.ReadableStream, stdout: NodeJS.WritableStream, stderr: NodeJS.WritableStream}} context
- */
-export async function runCli(argv, context) {
-  const [command, ...rest] = argv;
-
-  if (command === '--version' || command === '-v' || command === '-V') {
-    const packageInfo = await readPackageInfo(context.packageRoot);
-    context.stdout.write(`${packageInfo.version}\n`);
-    return EXIT.OK;
-  }
-
-  if (command === '--help' || command === '-h') {
-    const packageInfo = await readPackageInfo(context.packageRoot);
-    context.stdout.write(mainHelp(packageInfo.version));
-    return EXIT.OK;
-  }
-
-  if (command === undefined) {
-    const packageInfo = await readPackageInfo(context.packageRoot);
-    context.stderr.write(mainHelp(packageInfo.version));
-    return EXIT.USAGE;
-  }
-
-  if (command === 'build') {
+const COMMANDS = {
+  build: async (rest, context) => {
     const options = parseBuildArgs(rest);
     if (options.help) {
       context.stdout.write(buildHelp());
       return EXIT.OK;
     }
     return runBuild(options, context);
-  }
+  },
+  capabilities: runCapabilities,
+  migrate: runMigrate,
+  check: runCheck,
+  init: runInit,
+};
 
-  if (command === 'capabilities') {
-    return runCapabilities(rest, context);
+/** Entry point shared by bin/reactive-md.mjs. */
+export async function runCli(argv, context) {
+  const [command, ...rest] = argv;
+  if (command === '--version' || command === '-v' || command === '-V') {
+    context.stdout.write(`${(await readPackageInfo(context.packageRoot)).version}\n`);
+    return EXIT.OK;
   }
-
-  if (command === 'lint') {
-    return runLint(argv, context);
+  if (command === '--help' || command === '-h' || command === undefined) {
+    const stream = command === undefined ? context.stderr : context.stdout;
+    stream.write(mainHelp((await readPackageInfo(context.packageRoot)).version));
+    return command === undefined ? EXIT.USAGE : EXIT.OK;
   }
-
-  if (command === 'migrate') {
-    return runMigrate(rest, context);
-  }
-
-  if (command === 'check') {
-    return runCheck(rest, context);
-  }
-
-  if (command === 'init') {
-    return runInit(rest, context);
-  }
-
-  throw usageError(`Unknown command "${command}". Run "reactive-md --help" for usage.`);
+  if (command === 'lint') return runLint(argv, context);
+  const handler = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : null;
+  if (!handler) throw usageError(`Unknown command "${command}". Run "reactive-md --help" for usage.`);
+  return handler(rest, context);
 }

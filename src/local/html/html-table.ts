@@ -1,13 +1,9 @@
 import { parseFragment } from 'parse5';
 import type { LocalNode, SourceRange } from '../types';
+import { htmlTagEnd } from './html-policy';
+import { HTML_TABLE_CHILDREN, HTML_TABLE_NAMES } from './html-table-names';
 
 export { HTML_TABLE_NAMES, HTML_TABLE_ATTRIBUTES, validHtmlTableValue } from './html-table-names';
-import { HTML_TABLE_NAMES } from './html-table-names';
-
-const CHILDREN: Readonly<Record<string, readonly string[]>> = {
-  table: ['caption', 'colgroup', 'thead', 'tbody', 'tfoot'], colgroup: ['col'],
-  thead: ['tr'], tbody: ['tr'], tfoot: ['tr'], tr: ['th', 'td'], col: [],
-};
 
 export type HtmlTableProblem = 'structure' | 'mixed' | 'attribute' | 'value' | 'unclosed';
 interface Hooks {
@@ -19,25 +15,20 @@ interface Hooks {
   problem(kind: HtmlTableProblem, start: number, end: number, tag?: string, name?: string): void;
 }
 
+const RAW_SKIP_TAGS = new Set(['pre', 'code', 'script', 'style']);
+
 function tagAt(source: string, start: number, limit: number) {
   const match = /^<(\/?)([A-Za-z][A-Za-z0-9_-]*)(?=[\s/>])/.exec(source.slice(start, start + 80));
   if (!match) return null;
-  let quote = '';
-  for (let i = start + match[0].length; i < limit; i++) {
-    const ch = source[i];
-    if (quote) { if (ch === quote) quote = ''; }
-    else if (ch === '"' || ch === "'") quote = ch;
-    else if (ch === '>') return { name: match[2].toLowerCase(), closing: Boolean(match[1]), end: i + 1 };
-  }
-  return null;
+  const end = htmlTagEnd(source, start + match[0].length, limit);
+  return end < 0 ? null : { name: match[2].toLowerCase(), closing: Boolean(match[1]), end };
 }
 
-/** Shield formulas just as prose does, so example tags inside math are inert. */
 function mathEnd(source: string, start: number, limit: number): number | null {
-  let open = '', close = '';
-  if (source.startsWith('\\(', start)) { open = '\\('; close = '\\)'; }
-  else if (source.startsWith('\\[', start)) { open = '\\['; close = '\\]'; }
-  else if (source[start] === '$') { open = source[start + 1] === '$' ? '$$' : '$'; close = open; }
+  const [open, close] = source.startsWith('\\(', start) ? ['\\(', '\\)']
+    : source.startsWith('\\[', start) ? ['\\[', '\\]']
+    : source[start] === '$' ? (source[start + 1] === '$' ? ['$$', '$$'] : ['$', '$'])
+    : ['', ''];
   if (!open) return null;
   for (let i = start + open.length; i < limit; i++) {
     if (source.startsWith(close, i)) {
@@ -50,31 +41,23 @@ function mathEnd(source: string, start: number, limit: number): number | null {
   return open === '$' ? null : limit;
 }
 
-/**
- * Parse only the table skeleton with the HTML parser. Cell/caption bodies are
- * opaque spaces of equal length, then parsed from the original source through
- * the normal ReactiveMD pipeline. This preserves offsets and avoids HTML's
- * foster-parenting of Markdown, custom controls or example tags in code.
- */
+/** Parse only the table skeleton with parse5; cell/caption bodies use the ReactiveMD pipeline. */
 export function readHtmlTable(source: string, start: number, limit: number, hooks: Hooks): { node: LocalNode; end: number } | null {
   const first = tagAt(source, start, limit);
   if (!first || first.closing || first.name !== 'table') return null;
   let depth = 0, count = 0, finish = limit, closed = false, candidate = false;
-  const tags: { start: number; end: number }[] = [];
+  const tags: SourceRange[] = [];
   for (let i = start; i < limit;) {
-    const math = mathEnd(source, i, limit);
-    if (math !== null) { i = math; continue; }
-    const shield = hooks.shield(i, limit);
-    if (shield !== null) { i = shield; continue; }
+    const skip = mathEnd(source, i, limit) ?? hooks.shield(i, limit);
+    if (skip !== null) { i = skip; continue; }
     if (source.startsWith('<!--', i)) {
       const end = source.indexOf('-->', i + 4);
       i = end < 0 ? limit : Math.min(limit, end + 3);
       continue;
     }
-    if (source[i] !== '<') { i++; continue; }
-    const tag = tagAt(source, i, limit);
+    const tag = source[i] === '<' ? tagAt(source, i, limit) : null;
     if (!tag) { i++; continue; }
-    if (!tag.closing && ['pre', 'code', 'script', 'style'].includes(tag.name)) {
+    if (!tag.closing && RAW_SKIP_TAGS.has(tag.name)) {
       const close = new RegExp(`</${tag.name}\\s*>`, 'gi');
       close.lastIndex = tag.end;
       const found = close.exec(source);
@@ -95,49 +78,51 @@ export function readHtmlTable(source: string, start: number, limit: number, hook
   }
   if (!candidate) return null;
   if (!closed) hooks.problem('unclosed', start, finish, 'table');
+
   const masked = source.slice(start, finish).replace(/[^\r\n]/g, ' ').split('');
   for (const tag of tags) for (let i = tag.start; i < tag.end; i++) masked[i - start] = source[i];
-  const tree: any = parseFragment(masked.join(''), { sourceCodeLocationInfo: true });
-  const root = tree.childNodes.find((n: any) => n.tagName === 'table');
+  const root = (parseFragment(masked.join(''), { sourceCodeLocationInfo: true }) as any).childNodes
+    .find((n: any) => n.tagName === 'table');
   if (!root) {
     hooks.problem('structure', start, finish);
     return { node: hooks.node('htmlTable', start, finish, { children: [] }), end: finish };
   }
-  const bounds = (element: any): SourceRange => {
-    const location = element.sourceCodeLocation;
-    if (location) return { start: start + location.startOffset, end: start + location.endOffset };
-    const children = (element.childNodes ?? []).filter((n: any) => n.tagName);
-    return children.length ? { start: bounds(children[0]).start, end: bounds(children.at(-1)).end } : { start, end: start };
+
+  const elementChildren = (el: any): any[] => (el.childNodes ?? []).filter((n: any) => n.tagName);
+  const bounds = (el: any): SourceRange => {
+    if (el.sourceCodeLocation) return { start: start + el.sourceCodeLocation.startOffset, end: start + el.sourceCodeLocation.endOffset };
+    const kids = elementChildren(el);
+    return kids.length ? { start: bounds(kids[0]).start, end: bounds(kids.at(-1)).end } : { start, end: start };
   };
   const blank = (from: number, to: number) => !source.slice(from, to).replace(/<!--[\s\S]*?-->/g, '').trim();
-  const convert = (element: any, level: number): LocalNode => {
-    const name = element.tagName as string;
-    const location = element.sourceCodeLocation;
-    const range = bounds(element);
+
+  const convert = (el: any, level: number): LocalNode => {
+    const name = el.tagName as string;
+    const loc = el.sourceCodeLocation;
+    const range = bounds(el);
     if (level > 120) {
       hooks.problem('structure', range.start, range.end, name);
       return hooks.node('htmlTableElement', range.start, range.end, { name, children: [] });
     }
-    const attrs = location?.startTag ? hooks.attributes(name, start + location.startTag.startOffset, start + location.startTag.endOffset) : {};
+    const attrs = loc?.startTag ? hooks.attributes(name, start + loc.startTag.startOffset, start + loc.startTag.endOffset) : {};
+    const bodyStart = loc?.startTag ? start + loc.startTag.endOffset : range.start;
+    const bodyEnd = loc?.endTag ? start + loc.endTag.startOffset : range.end;
+    const kids = elementChildren(el);
+    if ((name === 'table' && ['caption', 'thead', 'tfoot'].some((t) => kids.filter((n) => n.tagName === t).length > 1))
+      || (name === 'colgroup' && attrs.span !== undefined && kids.length > 0)) {
+      hooks.problem('structure', range.start, range.end, name);
+    }
     let children: LocalNode[];
-    const bodyStart = location?.startTag ? start + location.startTag.endOffset : range.start;
-    const bodyEnd = location?.endTag ? start + location.endTag.startOffset : range.end;
-    const structuralChildren = (element.childNodes ?? []).filter((n: any) => n.tagName);
-    if (name === 'table' && ['caption', 'thead', 'tfoot'].some(tag => structuralChildren.filter((n: any) => n.tagName === tag).length > 1)) {
-      hooks.problem('structure', range.start, range.end, name);
-    }
-    if (name === 'colgroup' && attrs.span !== undefined && structuralChildren.length > 0) {
-      hooks.problem('structure', range.start, range.end, name);
-    }
     if (name === 'td' || name === 'th' || name === 'caption') {
       children = hooks.content(bodyStart, bodyEnd);
     } else {
       children = [];
       let cursor = bodyStart;
-      for (const child of structuralChildren) {
+      const allowed = HTML_TABLE_CHILDREN[name] ?? [];
+      for (const child of kids) {
         const childRange = bounds(child);
         if (!blank(cursor, childRange.start)) hooks.problem('mixed', cursor, childRange.start, name);
-        if (!(CHILDREN[name] ?? []).includes(child.tagName)) hooks.problem('structure', childRange.start, childRange.end, name);
+        if (!allowed.includes(child.tagName)) hooks.problem('structure', childRange.start, childRange.end, name);
         else children.push(convert(child, level + 1));
         cursor = childRange.end;
       }

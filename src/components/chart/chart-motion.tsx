@@ -5,14 +5,14 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 /* Short geometry transitions only. Opacity and selection styling stay with the
    view so that a data update never replays an entrance. */
 const GEOMETRY_TRANSITION = { duration: 0.2, ease: 'easeOut' } as const;
-
 const TAU = Math.PI * 2;
 const FULL_CIRCLE_EPSILON = 1e-4;
 const EMPTY_SECTOR_EPSILON = 1e-7;
+const PATH_TOKEN = /[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g;
+const PATH_COMMAND = /^[a-zA-Z]$/;
 
 function useAnimatedNumber(target: number | null, reduced: boolean | null) {
   const value = useMotionValue(target ?? 0);
-
   useEffect(() => {
     if (target === null) return;
     if (reduced || value.get() === target) {
@@ -22,12 +22,18 @@ function useAnimatedNumber(target: number | null, reduced: boolean | null) {
     const controls = animate(value, target, GEOMETRY_TRANSITION);
     return () => controls.stop();
   }, [target, reduced, value]);
-
   return value;
 }
 
-/* Keep the caller's ref working while the component owns one for DOM events. */
-function useElementRef<E extends Element>(external: React.Ref<E> | undefined) {
+function useAnimatedProp<T extends string | number | undefined>(prop: T, reduced: boolean | null) {
+  const animated = useAnimatedNumber(typeof prop === 'number' ? prop : null, reduced);
+  return typeof prop === 'number' ? animated : prop;
+}
+
+function useMotionElement<E extends Element>(
+  external: React.Ref<E> | undefined,
+  handler: React.AnimationEventHandler<E> | undefined,
+) {
   const local = useRef<E | null>(null);
   const setRef = useCallback(
     (node: E | null) => {
@@ -37,40 +43,25 @@ function useElementRef<E extends Element>(external: React.Ref<E> | undefined) {
     },
     [external],
   );
-  return [local, setRef] as const;
-}
-
-/* React types onAnimationStart as a DOM animation event, while motion reserves
-   the same prop name for its animation callbacks. Attach the DOM event directly
-   so callers keep the standard SVG signature. */
-function useNativeAnimationStart<E extends Element>(
-  element: React.RefObject<E | null>,
-  handler: React.AnimationEventHandler<E> | undefined,
-) {
+  // Motion reserves onAnimationStart; attach the DOM event directly.
   useEffect(() => {
-    const node = element.current;
+    const node = local.current;
     if (!node || !handler) return;
     const listener = (event: Event) => handler(event as unknown as React.AnimationEvent<E>);
     node.addEventListener('animationstart', listener);
     return () => node.removeEventListener('animationstart', listener);
-  }, [element, handler]);
+  }, [handler]);
+  return setRef;
 }
 
-const PATH_TOKEN = /[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g;
-const PATH_COMMAND = /^[a-zA-Z]$/;
-
-/* A path can only be interpolated while its command sequence and the number of
-   coordinates per command stay the same. A missing value turns into a new
-   subpath, so the signature changes and the next frame snaps instead of drawing
-   a line across the gap. */
+/* Signature changes when commands or coordinate counts change, forcing a snap
+   instead of interpolating across a gap. */
 function pathTopology(d: string): string {
-  const tokens = d.match(PATH_TOKEN) ?? [];
   let topology = '';
   let count = -1;
-  for (const token of tokens) {
+  for (const token of d.match(PATH_TOKEN) ?? []) {
     if (PATH_COMMAND.test(token)) {
-      if (count >= 0) topology += `:${count}`;
-      topology += `|${token}`;
+      topology += `${count >= 0 ? `:${count}` : ''}|${token}`;
       count = 0;
     } else if (count >= 0) {
       count += 1;
@@ -79,13 +70,8 @@ function pathTopology(d: string): string {
   return count >= 0 ? `${topology}:${count}` : topology;
 }
 
-function round(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
+const round = (value: number) => Math.round(value * 1000) / 1000;
 
-/* Derive the arc from numeric angles and radii. Arc flags are integers by
-   construction, and a full ring is drawn as two half arcs so the start and end
-   points never collapse into a zero-length arc. */
 function arcPath(
   cx: number,
   cy: number,
@@ -95,38 +81,25 @@ function arcPath(
   endAngle: number,
 ): string {
   const outer = Math.max(0, outerRadius);
-  if (!(outer > 0)) return '';
-  const inner = Math.min(Math.max(0, innerRadius), outer);
   const sweep = endAngle - startAngle;
-  if (!Number.isFinite(sweep) || sweep <= EMPTY_SECTOR_EPSILON) return '';
-
+  if (!(outer > 0) || !Number.isFinite(sweep) || sweep <= EMPTY_SECTOR_EPSILON) return '';
+  const inner = Math.min(Math.max(0, innerRadius), outer);
   const delta = Math.min(sweep, TAU);
-  const full = delta >= TAU - FULL_CIRCLE_EPSILON;
-  const largeArc = delta > Math.PI ? 1 : 0;
-  const point = (radius: number, angle: number) =>
-    `${round(cx + radius * Math.cos(angle))} ${round(cy + radius * Math.sin(angle))}`;
-  const outerText = round(outer);
-  const outerStart = point(outer, startAngle);
-
-  if (full) {
-    const middle = startAngle + Math.PI;
-    const outerMiddle = point(outer, middle);
-    const ring = `M ${outerStart} A ${outerText} ${outerText} 0 0 1 ${outerMiddle} A ${outerText} ${outerText} 0 0 1 ${outerStart}`;
+  const large = delta > Math.PI ? 1 : 0;
+  const pt = (r: number, a: number) => `${round(cx + r * Math.cos(a))} ${round(cy + r * Math.sin(a))}`;
+  const o = round(outer);
+  const i = round(inner);
+  const oStart = pt(outer, startAngle);
+  if (delta >= TAU - FULL_CIRCLE_EPSILON) {
+    const mid = startAngle + Math.PI;
+    const ring = `M ${oStart} A ${o} ${o} 0 0 1 ${pt(outer, mid)} A ${o} ${o} 0 0 1 ${oStart}`;
     if (inner <= 0) return `${ring} Z`;
-    const innerText = round(inner);
-    const innerStart = point(inner, startAngle);
-    const innerMiddle = point(inner, middle);
-    return `${ring} L ${innerStart} A ${innerText} ${innerText} 0 0 0 ${innerMiddle} A ${innerText} ${innerText} 0 0 0 ${innerStart} Z`;
+    const iStart = pt(inner, startAngle);
+    return `${ring} L ${iStart} A ${i} ${i} 0 0 0 ${pt(inner, mid)} A ${i} ${i} 0 0 0 ${iStart} Z`;
   }
-
-  const outerEnd = point(outer, startAngle + delta);
-  if (inner <= 0) {
-    return `M ${round(cx)} ${round(cy)} L ${outerStart} A ${outerText} ${outerText} 0 ${largeArc} 1 ${outerEnd} Z`;
-  }
-  const innerText = round(inner);
-  const innerStart = point(inner, startAngle);
-  const innerEnd = point(inner, startAngle + delta);
-  return `M ${outerStart} A ${outerText} ${outerText} 0 ${largeArc} 1 ${outerEnd} L ${innerEnd} A ${innerText} ${innerText} 0 ${largeArc} 0 ${innerStart} Z`;
+  const oEnd = pt(outer, startAngle + delta);
+  if (inner <= 0) return `M ${round(cx)} ${round(cy)} L ${oStart} A ${o} ${o} 0 ${large} 1 ${oEnd} Z`;
+  return `M ${oStart} A ${o} ${o} 0 ${large} 1 ${oEnd} L ${pt(inner, startAngle + delta)} A ${i} ${i} 0 ${large} 0 ${pt(inner, startAngle)} Z`;
 }
 
 export function ChartMotionPath(props: React.SVGProps<SVGPathElement>) {
@@ -134,7 +107,7 @@ export function ChartMotionPath(props: React.SVGProps<SVGPathElement>) {
   const reduced = useReducedMotion();
   const value = useMotionValue(d ?? '');
   const topology = useRef(d ? pathTopology(d) : '');
-  const [element, setRef] = useElementRef(ref);
+  const setRef = useMotionElement(ref, onAnimationStart);
 
   useEffect(() => {
     if (d === undefined) return;
@@ -155,37 +128,21 @@ export function ChartMotionPath(props: React.SVGProps<SVGPathElement>) {
     return () => controls.stop();
   }, [d, reduced, value]);
 
-  useNativeAnimationStart(element, onAnimationStart);
-
-  return (
-    <motion.path
-      {...(rest as unknown as React.ComponentProps<typeof motion.path>)}
-      ref={setRef}
-      d={value}
-      initial={false}
-    />
-  );
+  return <motion.path {...(rest as unknown as React.ComponentProps<typeof motion.path>)} ref={setRef} d={value} initial={false} />;
 }
 
 export function ChartMotionRect(props: React.SVGProps<SVGRectElement>) {
   const { x, y, width, height, ref, onAnimationStart, ...rest } = props;
   const reduced = useReducedMotion();
-  const xValue = useAnimatedNumber(typeof x === 'number' ? x : null, reduced);
-  const yValue = useAnimatedNumber(typeof y === 'number' ? y : null, reduced);
-  const widthValue = useAnimatedNumber(typeof width === 'number' ? width : null, reduced);
-  const heightValue = useAnimatedNumber(typeof height === 'number' ? height : null, reduced);
-  const [element, setRef] = useElementRef(ref);
-
-  useNativeAnimationStart(element, onAnimationStart);
-
+  const setRef = useMotionElement(ref, onAnimationStart);
   return (
     <motion.rect
       {...(rest as unknown as React.ComponentProps<typeof motion.rect>)}
       ref={setRef}
-      x={typeof x === 'number' ? xValue : x}
-      y={typeof y === 'number' ? yValue : y}
-      width={typeof width === 'number' ? widthValue : width}
-      height={typeof height === 'number' ? heightValue : height}
+      x={useAnimatedProp(x, reduced)}
+      y={useAnimatedProp(y, reduced)}
+      width={useAnimatedProp(width, reduced)}
+      height={useAnimatedProp(height, reduced)}
       initial={false}
     />
   );
@@ -194,20 +151,14 @@ export function ChartMotionRect(props: React.SVGProps<SVGRectElement>) {
 export function ChartMotionCircle(props: React.SVGProps<SVGCircleElement>) {
   const { cx, cy, r, ref, onAnimationStart, ...rest } = props;
   const reduced = useReducedMotion();
-  const cxValue = useAnimatedNumber(typeof cx === 'number' ? cx : null, reduced);
-  const cyValue = useAnimatedNumber(typeof cy === 'number' ? cy : null, reduced);
-  const rValue = useAnimatedNumber(typeof r === 'number' ? r : null, reduced);
-  const [element, setRef] = useElementRef(ref);
-
-  useNativeAnimationStart(element, onAnimationStart);
-
+  const setRef = useMotionElement(ref, onAnimationStart);
   return (
     <motion.circle
       {...(rest as unknown as React.ComponentProps<typeof motion.circle>)}
       ref={setRef}
-      cx={typeof cx === 'number' ? cxValue : cx}
-      cy={typeof cy === 'number' ? cyValue : cy}
-      r={typeof r === 'number' ? rValue : r}
+      cx={useAnimatedProp(cx, reduced)}
+      cy={useAnimatedProp(cy, reduced)}
+      r={useAnimatedProp(r, reduced)}
       initial={false}
     />
   );
@@ -223,62 +174,18 @@ export function ChartMotionArc(
     endAngle: number;
   },
 ) {
-  const { cx, cy, outerRadius, innerRadius, startAngle, endAngle, ref, onAnimationStart, ...rest } =
-    props;
+  const { cx, cy, outerRadius, innerRadius, startAngle, endAngle, ref, onAnimationStart, ...rest } = props;
   const reduced = useReducedMotion();
-  const cxValue = useMotionValue(cx);
-  const cyValue = useMotionValue(cy);
-  const outerValue = useMotionValue(outerRadius);
-  const innerValue = useMotionValue(innerRadius);
-  const startValue = useMotionValue(startAngle);
-  const endValue = useMotionValue(endAngle);
+  const cxValue = useAnimatedNumber(cx, reduced);
+  const cyValue = useAnimatedNumber(cy, reduced);
+  const outerValue = useAnimatedNumber(outerRadius, reduced);
+  const innerValue = useAnimatedNumber(innerRadius, reduced);
+  const startValue = useAnimatedNumber(startAngle, reduced);
+  const endValue = useAnimatedNumber(endAngle, reduced);
   const d = useTransform(
     [cxValue, cyValue, outerValue, innerValue, startValue, endValue],
-    ([centerX, centerY, outer, inner, start, end]: number[]) =>
-      arcPath(centerX, centerY, outer, inner, start, end),
+    (vals: number[]) => arcPath(vals[0], vals[1], vals[2], vals[3], vals[4], vals[5]),
   );
-  const [element, setRef] = useElementRef(ref);
-
-  useEffect(() => {
-    const targets = [
-      [cxValue, cx],
-      [cyValue, cy],
-      [outerValue, outerRadius],
-      [innerValue, innerRadius],
-      [startValue, startAngle],
-      [endValue, endAngle],
-    ] as const;
-    if (reduced) {
-      for (const [value, target] of targets) value.set(target);
-      return;
-    }
-    const controls = targets.flatMap(([value, target]) =>
-      value.get() === target ? [] : [animate(value, target, GEOMETRY_TRANSITION)]);
-    return () => controls.forEach((control) => control.stop());
-  }, [
-    cx,
-    cy,
-    outerRadius,
-    innerRadius,
-    startAngle,
-    endAngle,
-    reduced,
-    cxValue,
-    cyValue,
-    outerValue,
-    innerValue,
-    startValue,
-    endValue,
-  ]);
-
-  useNativeAnimationStart(element, onAnimationStart);
-
-  return (
-    <motion.path
-      {...(rest as unknown as React.ComponentProps<typeof motion.path>)}
-      ref={setRef}
-      d={d}
-      initial={false}
-    />
-  );
+  const setRef = useMotionElement(ref, onAnimationStart);
+  return <motion.path {...(rest as unknown as React.ComponentProps<typeof motion.path>)} ref={setRef} d={d} initial={false} />;
 }

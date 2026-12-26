@@ -2,10 +2,10 @@ import { useId, useState } from 'react';
 import { CalendarDays, ChevronDown } from 'lucide-react';
 import type { LocalComponentContext } from '../../react/component-api';
 import {
-  currentValue,
-  dateConstraint,
   FieldError,
   PrintValue,
+  currentValue,
+  dateConstraint,
   rawAttr,
   readBooleanAttr,
   staticText,
@@ -20,6 +20,7 @@ import {
 } from '../../react/component-utils';
 import { DatePicker } from '../uiarc/date-picker/date-picker';
 import dateStyles from '../uiarc/date-picker/date-picker.module.css';
+import { disabledError } from './options';
 
 const DATE_VALUE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -32,14 +33,11 @@ function parseDateValue(text: string): Date | undefined {
   date.setFullYear(year, month - 1, day);
   date.setHours(0, 0, 0, 0);
   // Date normalizes impossible days, so reject values that moved.
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
-    ? date
-    : undefined;
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
 }
 
-function dateValueKey(date: Date): string {
-  return `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
+const dateValueKey = (date: Date): string =>
+  `${String(date.getFullYear()).padStart(4, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 export function DateView(context: LocalComponentContext) {
   const authorRoot = useAuthorComponentRoot(context);
@@ -61,42 +59,27 @@ export function DateView(context: LocalComponentContext) {
   const constraintError = minRead.error || maxRead.error || !requiredRead.ok;
   const stored = currentValue(context);
   const value = typeof stored === 'string' ? stored : '';
+  const intlLocale = locale === 'zh' ? 'zh-CN' : 'en-US';
   const [touched, setTouched] = useState(false);
   useResetToken(context, () => setTouched(false));
-  const rangeProblem = value !== '' && ((min !== '' && value < min) || (max !== '' && value > max))
-    ? t(`Date must be between ${min || '…'} and ${max || '…'}`, `日期必须在 ${min || '…'} 与 ${max || '…'} 之间`)
-    : null;
-  const missingProblem = required && value === '' && (touched || requiredDynamic)
+
+  const problem = required && value === '' && (touched || requiredDynamic)
     ? t('Select a date', '请选择日期')
-    : null;
-  const problem = missingProblem ?? rangeProblem;
+    : value !== '' && ((min !== '' && value < min) || (max !== '' && value > max))
+      ? t(`Date must be between ${min || '…'} and ${max || '…'}`, `日期必须在 ${min || '…'} 与 ${max || '…'} 之间`)
+      : null;
 
   if (mode === 'static') {
     const parsed = parseDateValue(value);
-    const formatted = parsed
-      ? new Intl.DateTimeFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        }).format(parsed)
-      : null;
-    const shown = formatted ?? staticText(value);
+    const shown = parsed
+      ? new Intl.DateTimeFormat(intlLocale, { month: 'short', day: 'numeric', year: 'numeric' }).format(parsed)
+      : staticText(value);
     return (
-      <div
-        {...authorRoot()}
-        className="md-control local-date local-date-picker local-static-control"
-        data-rmd-part="control"
-        data-date-value={value || undefined}
-        data-disabled={disabled || undefined}
-      >
+      <div {...authorRoot()} className="md-control local-date local-date-picker local-static-control" data-rmd-part="control" data-date-value={value || undefined} data-disabled={disabled || undefined}>
         <div className={dateStyles.field} data-rmd-component="date-picker" data-rmd-part="field">
           <span className={dateStyles.label} data-rmd-part="label">{label}</span>
           <div className={dateStyles.anchor} data-rmd-part="anchor">
-            <div
-              className={dateStyles.trigger}
-              data-rmd-part="trigger"
-              data-disabled={disabled || undefined}
-            >
+            <div className={dateStyles.trigger} data-rmd-part="trigger" data-disabled={disabled || undefined}>
               <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />
               <span className={dateStyles.valueText} data-rmd-part="value">
                 <span className={parsed ? dateStyles.value : dateStyles.placeholder}>{shown}</span>
@@ -110,38 +93,27 @@ export function DateView(context: LocalComponentContext) {
     );
   }
 
-  const message = disabledInvalid || constraintError
-    ? t('Cannot compute', '无法计算')
-    : (problem ?? error);
+  const message = disabledError(t, disabledInvalid || constraintError, problem ?? error);
   const errorId = message ? `${domId}-date-error` : undefined;
   return (
-    <div {...authorRoot()}
-      className="md-control local-date local-date-picker"
-      data-rmd-part="control"
-      {...sourceAttrs}
-    >
+    <div {...authorRoot()} className="md-control local-date local-date-picker" data-rmd-part="control" {...sourceAttrs}>
       <DatePicker
         key={view.resetToken}
         id={`${domId}-date`}
         label={label}
         value={parseDateValue(value)}
-        onChange={(date) => {
-          setTouched(true);
-          write(date ? dateValueKey(date) : '');
-        }}
+        onChange={(date) => { setTouched(true); write(date ? dateValueKey(date) : ''); }}
         onBlur={() => setTouched(true)}
         minDate={parseDateValue(min)}
         maxDate={parseDateValue(max)}
-        locale={locale === 'zh' ? 'zh-CN' : 'en-US'}
+        locale={intlLocale}
         placeholder={t('Select a date', '请选择日期')}
         todayLabel={t('Today', '今天')}
         previousMonthLabel={t('Previous month', '上个月')}
         nextMonthLabel={t('Next month', '下个月')}
         clearLabel={t('Clear', '清除')}
         calendarLabel={t(`${label} calendar`, `${label} 日历`)}
-        statusLabel={(formatted) => (formatted
-          ? t(`Selected ${formatted}`, `已选择 ${formatted}`)
-          : t('Choose a day', '请选择日期'))}
+        statusLabel={(formatted) => (formatted ? t(`Selected ${formatted}`, `已选择 ${formatted}`) : t('Choose a day', '请选择日期'))}
         showToday
         disabled={disabled}
         aria-required={required || undefined}

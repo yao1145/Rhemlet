@@ -1,135 +1,110 @@
-import { MAX_LOCAL_DIAGNOSTICS, MAX_LOCAL_DIAGNOSTIC_LENGTH } from '../../contracts/limits';
+import { MAX_LOCAL_DIAGNOSTICS } from '../../contracts/limits';
 import { restoreLocalRuntimeValues } from './runtime-core';
-import type { LocalRuntimeOptions } from '../types';
-
-type CreateRuntime = (document: LocalDocument, options?: LocalRuntimeOptions) => LocalRuntime;
-import { LOCAL_SYNTAX_VERSION } from '../types';
+import {
+  LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalDocument,
+  type LocalRuntime, type LocalRuntimeOptions, type LocalValue,
+} from '../types';
 import { localCodeUnitPrefix } from '../source/source-context';
 import { localSourceDigest } from '../../runtime-services/identity';
 import { sha256Utf16 } from '../../contracts/sha256-utf16';
 import { MACRO_SYMBOL_PREFIX } from '../evaluation/expression/internal-names';
-import type {
-  Diagnostic,
-  LocalDocument,
-  LocalRuntime,
-  LocalValue,
-} from '../types';
+import { boundLocalDiagnosticMessage } from '../evaluation/validation';
+import { freezeArray } from './runtime-values';
 
+type CreateRuntime = (document: LocalDocument, options?: LocalRuntimeOptions) => LocalRuntime;
 export { localSourceDigest };
 
-/** Version tag for the portable, shareable parameter state format. */
 export const LOCAL_STATE_FORMAT = 'reactive-md-state/v1' as const;
 export const LOCAL_MACRO_STATE_FORMAT = 'reactive-md-macro-state/v1' as const;
 
-/** Default payload budget: one mebibyte of JSON text. */
 const DEFAULT_MAX_STATE_LENGTH = 1024 * 1024;
-
-/** FNV-1a is an integrity check, not a security signature. */
 const DIGEST_PATTERN = /^fnv1a32:[0-9a-f]{8}$/;
 const MACRO_DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/;
-
 const TOP_LEVEL_KEYS = new Set(['format', 'syntax', 'sourceDigest', 'parameters', 'generator']);
 const GENERATOR_KEYS = new Set(['name', 'version']);
-
 const textEncoder = new TextEncoder();
 
-export interface LocalStateGenerator {
-  name: string;
-  version: string;
-}
-
+export interface LocalStateGenerator { name: string; version: string; }
 export interface LocalStateFile {
   format: typeof LOCAL_STATE_FORMAT;
-  /** Syntax revision the state was produced for (currently `local-draft-4`). */
   syntax: string;
-  /** Deterministic digest of the document source. */
   sourceDigest: string;
-  /** Public binding name -> serializable value. */
   parameters: Record<string, LocalValue>;
   generator?: LocalStateGenerator;
 }
-
 export interface LocalMacroStateFile {
   readonly format: typeof LOCAL_MACRO_STATE_FORMAT;
   readonly sourceDigest: string;
   readonly configKey: string;
   readonly state: Readonly<Record<string, LocalValue>>;
 }
-
-export type LocalMacroStateParseResult =
-  | { ok: true; file: LocalMacroStateFile }
-  | { ok: false; diagnostics: Diagnostic[] };
-
-export type LocalStateParseResult =
-  | { ok: true; file: LocalStateFile }
-  | { ok: false; diagnostics: Diagnostic[] };
-
+export type LocalMacroStateParseResult = { ok: true; file: LocalMacroStateFile } | { ok: false; diagnostics: Diagnostic[] };
+export type LocalStateParseResult = { ok: true; file: LocalStateFile } | { ok: false; diagnostics: Diagnostic[] };
 export type LocalStateResolution =
   | { ok: true; file: LocalStateFile; state: Readonly<Record<string, LocalValue>> }
   | { ok: false; diagnostics: Diagnostic[] };
-
-/* ------------------------------------------------------------------ */
-/* Small helpers                                                       */
-/* ------------------------------------------------------------------ */
-
-function diagnostic(code: string, message: string): Diagnostic {
-  const text = message.length > MAX_LOCAL_DIAGNOSTIC_LENGTH
-    ? `${localCodeUnitPrefix(message, MAX_LOCAL_DIAGNOSTIC_LENGTH - 1)}…`
-    : message;
-  return {
-    code,
-    message: text,
-    severity: 'error',
-    range: { start: 0, end: 0 },
-    ...(code.startsWith('local.state.macro.') ? { messageKey: code } : {}),
-    line: 1,
-    column: 1,
-  };
+export interface LocalStateResolutionOptions {
+  maxLength?: number;
+  externalValues?: Readonly<Record<string, LocalValue>>;
+  macroState?: unknown;
 }
 
-function pushDiagnostic(list: Diagnostic[], code: string, message: string): void {
+const diagnostic = (code: string, message: string): Diagnostic => ({
+  code, message: boundLocalDiagnosticMessage(message), severity: 'error',
+  range: { start: 0, end: 0 }, line: 1, column: 1,
+  ...(code.startsWith('local.state.macro.') ? { messageKey: code } : {}),
+});
+const pushDiagnostic = (list: Diagnostic[], code: string, message: string) => {
   if (list.length < MAX_LOCAL_DIAGNOSTICS) list.push(diagnostic(code, message));
+};
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const failResult = (code: string, message: string) => ({ ok: false as const, diagnostics: [diagnostic(code, message)] });
+const isWellFormedText = (value: string) => !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value);
+const isObjectRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+  if (!isObjectRecord(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+const isLocalDocument = (doc: LocalDocument | null | undefined): doc is LocalDocument => Boolean(doc && doc.syntax === 'local' && typeof doc.source === 'string');
+const publicBindingKeys = (doc: LocalDocument) => Object.keys(doc.bindings).filter(k => !k.startsWith('@'));
+const macroBindingKeys = (doc: LocalDocument) => Object.keys(doc.bindings).filter(k => k.startsWith(MACRO_SYMBOL_PREFIX));
+const freezeFile = (file: LocalStateFile): LocalStateFile => {
+  Object.freeze(file.parameters);
+  if (file.generator) Object.freeze(file.generator);
+  return Object.freeze(file);
+};
+const describeValue = (value: unknown) => typeof value === 'string'
+  ? `"${value.length > 48 ? `${localCodeUnitPrefix(value, 48)}…` : value}"`
+  : value === null ? 'null' : Array.isArray(value) ? 'an array' : typeof value;
+const payloadLength = (text: string, maxLength: number) => (text.length > maxLength ? text.length : textEncoder.encode(text).byteLength);
+
+function measureSerialized(value: unknown, maxLength: number): number | null {
+  try {
+    const serialized = JSON.stringify(value);
+    return typeof serialized === 'string' ? payloadLength(serialized, maxLength) : null;
+  } catch { return null; }
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+function readMaxLength(options?: { maxLength?: number }): number {
+  if (options === undefined) return DEFAULT_MAX_STATE_LENGTH;
+  if (options === null || typeof options !== 'object') throw new TypeError('parseLocalState options must be an object.');
+  const { maxLength } = options;
+  if (maxLength === undefined) return DEFAULT_MAX_STATE_LENGTH;
+  if (typeof maxLength !== 'number' || !Number.isSafeInteger(maxLength) || maxLength <= 0) {
+    throw new RangeError('maxLength must be a finite positive integer.');
+  }
+  return maxLength;
 }
 
-/** Reject unpaired UTF-16 surrogates; JSON cannot represent them portably. */
-function isWellFormedText(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = value.charCodeAt(index + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        index += 1;
-        continue;
-      }
-      return false;
-    }
-    if (code >= 0xdc00 && code <= 0xdfff) return false;
-  }
-  return true;
-}
-
-type NormalizedValue = { ok: true; value: LocalValue } | { ok: false; message: string };
-
-/** Accept JSON-safe primitives and homogeneous string/finite-number arrays. */
-function normalizeStateValue(value: unknown): NormalizedValue {
-  if (typeof value === 'string') {
-    if (!isWellFormedText(value)) return { ok: false, message: 'contains malformed Unicode.' };
-    return { ok: true, value };
-  }
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return { ok: false, message: 'must be a finite number.' };
-    return { ok: true, value };
-  }
+function normalizeStateValue(value: unknown): { ok: true; value: LocalValue } | { ok: false; message: string } {
+  if (typeof value === 'string') return isWellFormedText(value) ? { ok: true, value } : { ok: false, message: 'contains malformed Unicode.' };
+  if (typeof value === 'number') return Number.isFinite(value) ? { ok: true, value } : { ok: false, message: 'must be a finite number.' };
   if (typeof value === 'boolean' || value === null) return { ok: true, value };
   if (Array.isArray(value)) {
-    const clone: (string | number)[] = [];
     const kind = value.length === 0 ? 'string' : typeof value[0];
-    for (let index = 0; index < value.length; index += 1) {
-      const entry: unknown = value[index];
+    const clone: (string | number)[] = [];
+    for (const entry of value) {
       if (kind === 'string' && typeof entry === 'string') {
         if (!isWellFormedText(entry)) return { ok: false, message: 'contains malformed Unicode.' };
         clone.push(entry);
@@ -141,23 +116,8 @@ function normalizeStateValue(value: unknown): NormalizedValue {
   return { ok: false, message: 'must be a string, finite number, boolean, null or homogeneous primitive array.' };
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-function freezeFile(file: LocalStateFile): LocalStateFile {
-  Object.freeze(file.parameters);
-  if (file.generator) Object.freeze(file.generator);
-  return Object.freeze(file);
-}
-
 function normalizeGenerator(generator: LocalStateGenerator): LocalStateGenerator {
-  if (!generator || typeof generator !== 'object' || Array.isArray(generator)) {
-    throw new TypeError('generator must be an object with string name and version.');
-  }
-  if (typeof generator.name !== 'string' || typeof generator.version !== 'string') {
+  if (!isObjectRecord(generator) || typeof generator.name !== 'string' || typeof generator.version !== 'string') {
     throw new TypeError('generator must have string name and version.');
   }
   if (!isWellFormedText(generator.name) || !isWellFormedText(generator.version)) {
@@ -166,56 +126,9 @@ function normalizeGenerator(generator: LocalStateGenerator): LocalStateGenerator
   return Object.freeze({ name: generator.name, version: generator.version });
 }
 
-function describeValue(value: unknown): string {
-  if (typeof value === 'string') {
-    const sample = value.length > 48 ? `${localCodeUnitPrefix(value, 48)}…` : value;
-    return `"${sample}"`;
-  }
-  if (value === null) return 'null';
-  if (Array.isArray(value)) return 'an array';
-  return typeof value;
-}
-
-/** Size in UTF-8 bytes, short-circuiting once the budget is exceeded. */
-function payloadLength(text: string, maxLength: number): number {
-  if (text.length > maxLength) return text.length;
-  return textEncoder.encode(text).byteLength;
-}
-
-/** Measure an already parsed payload by serializing it as JSON. */
-function measureSerialized(value: unknown, maxLength: number): number | null {
-  let text: string;
-  try {
-    const serialized = JSON.stringify(value);
-    if (typeof serialized !== 'string') return null;
-    text = serialized;
-  } catch {
-    return null;
-  }
-  return payloadLength(text, maxLength);
-}
-
-function readMaxLength(options?: { maxLength?: number }): number {
-  if (options === undefined) return DEFAULT_MAX_STATE_LENGTH;
-  if (options === null || typeof options !== 'object') {
-    throw new TypeError('parseLocalState options must be an object.');
-  }
-  const { maxLength } = options;
-  if (maxLength === undefined) return DEFAULT_MAX_STATE_LENGTH;
-  if (typeof maxLength !== 'number' || !Number.isSafeInteger(maxLength) || maxLength <= 0) {
-    throw new RangeError('maxLength must be a finite positive integer.');
-  }
-  return maxLength;
-}
-
 /** Parse bounded plain data before comparing the sidecar to a compiled document. */
-export function parseLocalMacroState(
-  input: unknown,
-  options?: { maxLength?: number },
-): LocalMacroStateParseResult {
-  const invalid = (message: string): LocalMacroStateParseResult => ({
-    ok: false, diagnostics: [diagnostic('local.state.macro.invalid', message)],
-  });
+export function parseLocalMacroState(input: unknown, options?: { maxLength?: number }): LocalMacroStateParseResult {
+  const invalid = (message: string): LocalMacroStateParseResult => failResult('local.state.macro.invalid', message);
   try {
     const maxLength = readMaxLength(options);
     const length = typeof input === 'string' ? payloadLength(input, maxLength) : measureSerialized(input, maxLength);
@@ -230,493 +143,213 @@ export function parseLocalMacroState(
     for (const key of Object.keys(value.state).sort()) {
       if (!key.startsWith(MACRO_SYMBOL_PREFIX)) return invalid('Macro state accepts only private macro bindings.');
       const normalized = normalizeStateValue(value.state[key]);
-      if (!normalized.ok) return invalid('Invalid macro binding "' + key + '" ' + normalized.message);
+      if (!normalized.ok) return invalid(`Invalid macro binding "${key}" ${normalized.message}`);
       state[key] = normalized.value;
     }
-    return { ok: true, file: Object.freeze({
-      format: LOCAL_MACRO_STATE_FORMAT, sourceDigest: value.sourceDigest, configKey: value.configKey, state: Object.freeze(state),
-    }) };
-  } catch {
-    return invalid('Cannot read the macro state file.');
-  }
+    return { ok: true, file: Object.freeze({ format: LOCAL_MACRO_STATE_FORMAT, sourceDigest: value.sourceDigest, configKey: value.configKey, state: Object.freeze(state) }) };
+  } catch { return invalid('Cannot read the macro state file.'); }
 }
 
-function macroBindingKeys(document: LocalDocument): string[] {
-  return Object.keys(document.bindings).filter(key => key.startsWith(MACRO_SYMBOL_PREFIX));
-}
-
-export function createLocalMacroStateFile(
-  document: LocalDocument,
-  snapshot: Readonly<Record<string, LocalValue>>,
-): LocalMacroStateFile {
+export function createLocalMacroStateFile(document: LocalDocument, snapshot: Readonly<Record<string, LocalValue>>): LocalMacroStateFile {
   if (!document.macroConfigKey) throw new TypeError('Macro state requires a compiled macro document.');
   const state: Record<string, LocalValue> = {};
   for (const key of macroBindingKeys(document)) {
-    if (!Object.hasOwn(snapshot, key)) throw new TypeError('Missing macro binding "' + key + '".');
+    if (!Object.hasOwn(snapshot, key)) throw new TypeError(`Missing macro binding "${key}".`);
     state[key] = snapshot[key];
   }
   const captured = parseLocalMacroState({
-    format: LOCAL_MACRO_STATE_FORMAT,
-    sourceDigest: sha256Utf16(document.source),
-    configKey: document.macroConfigKey,
-    state,
+    format: LOCAL_MACRO_STATE_FORMAT, sourceDigest: sha256Utf16(document.source), configKey: document.macroConfigKey, state,
   });
   if (!captured.ok) throw new TypeError(captured.diagnostics[0].message);
   return captured.file;
 }
 
-export function captureLocalMacroState(runtime: LocalRuntime): LocalMacroStateFile {
-  return createLocalMacroStateFile(runtime.document, runtime.snapshot().state);
-}
+export const captureLocalMacroState = (runtime: LocalRuntime): LocalMacroStateFile =>
+  createLocalMacroStateFile(runtime.document, runtime.snapshot().state);
 
-/* ------------------------------------------------------------------ */
-/* Creation                                                            */
-/* ------------------------------------------------------------------ */
-
-/**
- * Capture every public binding from a runtime state. Internal `@...` binding
- * keys and declared read-only values are ignored so a full snapshot can be passed in;
- * unknown keys, missing public keys and non-serializable values are rejected.
- */
+/** Capture every public binding from a runtime state. */
 export function createLocalStateFile(
-  document: LocalDocument,
-  state: Readonly<Record<string, LocalValue>>,
-  generator?: LocalStateGenerator,
+  document: LocalDocument, state: Readonly<Record<string, LocalValue>>, generator?: LocalStateGenerator,
 ): LocalStateFile {
-  if (!document || document.syntax !== 'local' || typeof document.source !== 'string') {
-    throw new TypeError('createLocalStateFile requires a compiled local document.');
-  }
-  if (!state || typeof state !== 'object' || Array.isArray(state)) {
-    throw new TypeError('createLocalStateFile requires a state object.');
-  }
-
-  const publicKeys = Object.keys(document.bindings)
-    .filter((key) => !key.startsWith('@'))
-    .sort();
+  if (!isLocalDocument(document)) throw new TypeError('createLocalStateFile requires a compiled local document.');
+  if (!isObjectRecord(state)) throw new TypeError('createLocalStateFile requires a state object.');
+  const publicKeys = publicBindingKeys(document).sort();
   const publicSet = new Set(publicKeys);
   const captured = new Map<string, LocalValue>();
-
   for (const key of Object.keys(state)) {
     if (Object.hasOwn(document.computations ?? {}, key)) continue;
     if (key.startsWith('@')) {
-      if (!Object.hasOwn(document.bindings, key)) {
-        throw new Error(`Cannot persist parameter "${key}": it is not a binding of this document.`);
-      }
+      if (!Object.hasOwn(document.bindings, key)) throw new Error(`Cannot persist parameter "${key}": it is not a binding of this document.`);
       continue;
     }
-    if (!publicSet.has(key)) {
-      throw new Error(`Cannot persist parameter "${key}": it is not a public binding of this document.`);
-    }
+    if (!publicSet.has(key)) throw new Error(`Cannot persist parameter "${key}": it is not a public binding of this document.`);
     const result = normalizeStateValue(state[key]);
-    if (!result.ok) {
-      throw new TypeError(`Cannot persist parameter "${key}": the value ${result.message}`);
-    }
+    if (!result.ok) throw new TypeError(`Cannot persist parameter "${key}": the value ${result.message}`);
     captured.set(key, result.value);
   }
-
   const parameters: Record<string, LocalValue> = {};
   for (const key of publicKeys) {
-    if (!captured.has(key)) {
-      throw new Error(`Cannot persist the document: parameter "${key}" is missing from the supplied state.`);
-    }
+    if (!captured.has(key)) throw new Error(`Cannot persist the document: parameter "${key}" is missing from the supplied state.`);
     parameters[key] = captured.get(key) as LocalValue;
   }
-
-  const file: LocalStateFile = {
-    format: LOCAL_STATE_FORMAT,
-    syntax: LOCAL_SYNTAX_VERSION,
-    sourceDigest: localSourceDigest(document.source),
-    parameters,
-  };
-  if (generator !== undefined) file.generator = normalizeGenerator(generator);
-  return freezeFile(file);
+  return freezeFile({
+    format: LOCAL_STATE_FORMAT, syntax: LOCAL_SYNTAX_VERSION, sourceDigest: localSourceDigest(document.source), parameters,
+    ...(generator !== undefined ? { generator: normalizeGenerator(generator) } : {}),
+  });
 }
-
-/* ------------------------------------------------------------------ */
-/* Parsing                                                             */
-/* ------------------------------------------------------------------ */
 
 function parseLocalStateUnsafe(input: unknown, maxLength: number): LocalStateParseResult {
   const diagnostics: Diagnostic[] = [];
-  const fail = (code: string, message: string): void => pushDiagnostic(diagnostics, code, message);
-
+  const fail = (code: string, message: string) => pushDiagnostic(diagnostics, code, message);
+  const sizeMsg = `The state payload exceeds the ${maxLength}-byte limit.`;
   let payload: unknown = input;
   if (typeof input === 'string') {
-    if (payloadLength(input, maxLength) > maxLength) {
-      return {
-        ok: false,
-        diagnostics: [diagnostic(
-          'local.state.size',
-          `The state payload exceeds the ${maxLength}-byte limit.`,
-        )],
-      };
-    }
-    if (!isWellFormedText(input)) {
-      return { ok: false, diagnostics: [diagnostic('local.state.utf', 'The state payload contains malformed Unicode.')] };
-    }
-    try {
-      payload = JSON.parse(input);
-    } catch (error) {
-      return {
-        ok: false,
-        diagnostics: [diagnostic('local.state.json', `The state payload is not valid JSON: ${errorText(error)}`)],
-      };
-    }
+    if (payloadLength(input, maxLength) > maxLength) return failResult('local.state.size', sizeMsg);
+    if (!isWellFormedText(input)) return failResult('local.state.utf', 'The state payload contains malformed Unicode.');
+    try { payload = JSON.parse(input); }
+    catch (error) { return failResult('local.state.json', `The state payload is not valid JSON: ${errorText(error)}`); }
   } else {
     const length = measureSerialized(input, maxLength);
-    if (length === null) {
-      return { ok: false, diagnostics: [diagnostic('local.state.shape', 'The state payload must be a JSON object.')] };
-    }
-    if (length > maxLength) {
-      return {
-        ok: false,
-        diagnostics: [diagnostic(
-          'local.state.size',
-          `The state payload exceeds the ${maxLength}-byte limit.`,
-        )],
-      };
-    }
+    if (length === null) return failResult('local.state.shape', 'The state payload must be a JSON object.');
+    if (length > maxLength) return failResult('local.state.size', sizeMsg);
   }
-
-  if (!isPlainRecord(payload)) {
-    return { ok: false, diagnostics: [diagnostic('local.state.shape', 'The state payload must be a JSON object.')] };
-  }
-  if (Object.getOwnPropertySymbols(payload).length > 0) {
-    fail('local.state.shape', 'The state payload cannot use symbol keys.');
-  }
-
-  for (const key of Object.keys(payload)) {
-    if (!TOP_LEVEL_KEYS.has(key)) {
-      fail('local.state.key', `Unknown top-level state key "${key}".`);
-    }
-  }
-
-  const format = payload.format;
-  if (format !== LOCAL_STATE_FORMAT) {
-    fail('local.state.format', `Unsupported state format ${describeValue(format)}; expected "${LOCAL_STATE_FORMAT}".`);
-  }
-
-  const syntax = payload.syntax;
-  if (syntax !== LOCAL_SYNTAX_VERSION) {
-    fail('local.state.syntax', `Unsupported state syntax ${describeValue(syntax)}; expected "${LOCAL_SYNTAX_VERSION}".`);
-  }
-
+  if (!isPlainRecord(payload)) return failResult('local.state.shape', 'The state payload must be a JSON object.');
+  if (Object.getOwnPropertySymbols(payload).length) fail('local.state.shape', 'The state payload cannot use symbol keys.');
+  for (const key of Object.keys(payload)) if (!TOP_LEVEL_KEYS.has(key)) fail('local.state.key', `Unknown top-level state key "${key}".`);
+  if (payload.format !== LOCAL_STATE_FORMAT) fail('local.state.format', `Unsupported state format ${describeValue(payload.format)}; expected "${LOCAL_STATE_FORMAT}".`);
+  if (payload.syntax !== LOCAL_SYNTAX_VERSION) fail('local.state.syntax', `Unsupported state syntax ${describeValue(payload.syntax)}; expected "${LOCAL_SYNTAX_VERSION}".`);
   const sourceDigest = payload.sourceDigest;
   if (typeof sourceDigest !== 'string' || !DIGEST_PATTERN.test(sourceDigest)) {
     fail('local.state.digest', 'sourceDigest must match "fnv1a32:" followed by 8 lowercase hexadecimal digits.');
   }
 
   const parameters: Record<string, LocalValue> = {};
-  const rawParameters = payload.parameters;
-  if (!isPlainRecord(rawParameters)) {
-    fail('local.state.parameters', 'parameters must be a JSON object of public binding values.');
-  } else {
-    for (const key of Object.keys(rawParameters).sort()) {
-      if (key === '__proto__') {
-        fail('local.state.parameter.prototype', 'Parameter names cannot be "__proto__".');
-        continue;
-      }
-      if (key.startsWith('@')) {
-        fail('local.state.parameter.internal', `Internal parameter "${key}" cannot be persisted.`);
-        continue;
-      }
-      const result = normalizeStateValue(rawParameters[key]);
-      if (!result.ok) {
-        fail('local.state.parameter.value', `Parameter "${key}" ${result.message}`);
-        continue;
-      }
-      parameters[key] = result.value;
+  if (!isPlainRecord(payload.parameters)) fail('local.state.parameters', 'parameters must be a JSON object of public binding values.');
+  else for (const key of Object.keys(payload.parameters).sort()) {
+    if (key === '__proto__') fail('local.state.parameter.prototype', 'Parameter names cannot be "__proto__".');
+    else if (key.startsWith('@')) fail('local.state.parameter.internal', `Internal parameter "${key}" cannot be persisted.`);
+    else {
+      const result = normalizeStateValue(payload.parameters[key]);
+      if (!result.ok) fail('local.state.parameter.value', `Parameter "${key}" ${result.message}`);
+      else parameters[key] = result.value;
     }
   }
 
   let generator: LocalStateGenerator | undefined;
   if (Object.hasOwn(payload, 'generator')) {
-    const rawGenerator = payload.generator;
-    if (!isPlainRecord(rawGenerator)) {
-      fail('local.state.generator', 'generator must be an object with string name and version.');
-    } else {
-      for (const key of Object.keys(rawGenerator)) {
-        if (!GENERATOR_KEYS.has(key)) {
-          fail('local.state.generator', `generator has unknown key "${key}".`);
-        }
-      }
-      if (typeof rawGenerator.name !== 'string' || typeof rawGenerator.version !== 'string') {
-        fail('local.state.generator', 'generator must have string name and version.');
-      } else if (!isWellFormedText(rawGenerator.name) || !isWellFormedText(rawGenerator.version)) {
-        fail('local.state.utf', 'generator contains malformed Unicode.');
-      } else {
-        generator = Object.freeze({ name: rawGenerator.name, version: rawGenerator.version });
-      }
+    const raw = payload.generator;
+    if (!isPlainRecord(raw)) fail('local.state.generator', 'generator must be an object with string name and version.');
+    else {
+      for (const key of Object.keys(raw)) if (!GENERATOR_KEYS.has(key)) fail('local.state.generator', `generator has unknown key "${key}".`);
+      if (typeof raw.name !== 'string' || typeof raw.version !== 'string') fail('local.state.generator', 'generator must have string name and version.');
+      else if (!isWellFormedText(raw.name) || !isWellFormedText(raw.version)) fail('local.state.utf', 'generator contains malformed Unicode.');
+      else generator = Object.freeze({ name: raw.name, version: raw.version });
     }
   }
 
-  if (diagnostics.length) return { ok: false, diagnostics };
-
-  const file: LocalStateFile = {
-    format: LOCAL_STATE_FORMAT,
-    syntax: LOCAL_SYNTAX_VERSION,
-    sourceDigest: sourceDigest as string,
-    parameters,
-  };
-  if (generator) file.generator = generator;
-  return { ok: true, file: freezeFile(file) };
+  return diagnostics.length
+    ? { ok: false, diagnostics }
+    : { ok: true, file: freezeFile({ format: LOCAL_STATE_FORMAT, syntax: LOCAL_SYNTAX_VERSION, sourceDigest: sourceDigest as string, parameters, ...(generator ? { generator } : {}) }) };
 }
 
-/**
- * Parse a serialized state file (or an already parsed value). Malformed input
- * never throws; it produces diagnostics under `local.state.*` at 1:1.
- */
-export function parseLocalState(
-  input: string | unknown,
-  options?: { maxLength?: number },
-): LocalStateParseResult {
+/** Parse a serialized state file (or an already parsed value). */
+export function parseLocalState(input: string | unknown, options?: { maxLength?: number }): LocalStateParseResult {
   const maxLength = readMaxLength(options);
-  try {
-    return parseLocalStateUnsafe(input, maxLength);
-  } catch (error) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.state.invalid', `Cannot read the local state: ${errorText(error)}`)],
-    };
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Resolution                                                          */
-/* ------------------------------------------------------------------ */
-
-function publicStateSnapshot(
-  runtime: LocalRuntime,
-  expectedKeys: string[],
-): Readonly<Record<string, LocalValue>> {
-  const snapshot = runtime.snapshot();
-  const state: Record<string, LocalValue> = {};
-  for (const key of expectedKeys) {
-    const value = snapshot.state[key];
-    state[key] = Array.isArray(value)
-      ? (Object.freeze([...value]) as unknown as LocalValue)
-      : value;
-  }
-  return Object.freeze(state);
-}
-
-export interface LocalStateResolutionOptions {
-  maxLength?: number;
-  externalValues?: Readonly<Record<string, LocalValue>>;
-  macroState?: unknown;
+  try { return parseLocalStateUnsafe(input, maxLength); }
+  catch (error) { return failResult('local.state.invalid', `Cannot read the local state: ${errorText(error)}`); }
 }
 
 function readStateValues(
-  document: LocalDocument,
-  input: unknown,
-  options?: Pick<LocalStateResolutionOptions, 'maxLength' | 'macroState'>,
+  document: LocalDocument, input: unknown, options?: Pick<LocalStateResolutionOptions, 'maxLength' | 'macroState'>,
 ): LocalStateResolution {
   const parsed = parseLocalState(input, options);
   if (!parsed.ok) return parsed;
-
-  if (
-    !document
-    || document.syntax !== 'local'
-    || typeof document.source !== 'string'
-    || !Array.isArray(document.nodes)
-    || !document.bindings
-  ) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.state.document', 'resolveLocalState requires a compiled local document.')],
-    };
+  if (!isLocalDocument(document) || !Array.isArray(document.nodes) || !document.bindings) {
+    return failResult('local.state.document', 'resolveLocalState requires a compiled local document.');
   }
-
   if (parsed.file.sourceDigest !== localSourceDigest(document.source)) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic(
-        'local.state.source',
-        'This state file was created for a different document (source digest mismatch).',
-      )],
-    };
+    return failResult('local.state.source', 'This state file was created for a different document (source digest mismatch).');
   }
-
-  const expected = new Set(Object.keys(document.bindings).filter(key => !key.startsWith('@')));
+  const expected = new Set(publicBindingKeys(document));
   const diagnostics: Diagnostic[] = [];
-
   for (const key of Object.keys(parsed.file.parameters)) {
-    if (!expected.has(key)) {
-      pushDiagnostic(
-        diagnostics,
-        'local.state.parameter.unknown',
-        `The state contains unknown parameter "${key}" for this document.`,
-      );
-    }
+    if (!expected.has(key)) pushDiagnostic(diagnostics, 'local.state.parameter.unknown', `The state contains unknown parameter "${key}" for this document.`);
   }
   for (const key of expected) {
-    if (!Object.hasOwn(parsed.file.parameters, key)) {
-      pushDiagnostic(
-        diagnostics,
-        'local.state.parameter.missing',
-        `The state is missing parameter "${key}".`,
-      );
-    }
+    if (!Object.hasOwn(parsed.file.parameters, key)) pushDiagnostic(diagnostics, 'local.state.parameter.missing', `The state is missing parameter "${key}".`);
   }
   if (diagnostics.length) return { ok: false, diagnostics };
-
   if (options?.macroState !== undefined) {
     const parsedMacro = parseLocalMacroState(options.macroState, options);
     if (!parsedMacro.ok) return parsedMacro;
     const macro = parsedMacro.file;
-    if (macro.sourceDigest !== sha256Utf16(document.source)) {
-      return { ok: false, diagnostics: [diagnostic('local.state.macro.source', 'The macro state belongs to a different source.')] };
-    }
-    if (macro.configKey !== document.macroConfigKey) {
-      return { ok: false, diagnostics: [diagnostic('local.state.macro.config', 'The macro state belongs to a different compilation configuration.')] };
-    }
+    if (macro.sourceDigest !== sha256Utf16(document.source)) return failResult('local.state.macro.source', 'The macro state belongs to a different source.');
+    if (macro.configKey !== document.macroConfigKey) return failResult('local.state.macro.config', 'The macro state belongs to a different compilation configuration.');
     const keys = macroBindingKeys(document);
-    if (keys.length !== Object.keys(macro.state).length || keys.some(key => !Object.hasOwn(macro.state, key))) {
-      return { ok: false, diagnostics: [diagnostic('local.state.macro.bindings', 'The macro state does not match the private bindings of this document.')] };
+    if (keys.length !== Object.keys(macro.state).length || keys.some(k => !Object.hasOwn(macro.state, k))) {
+      return failResult('local.state.macro.bindings', 'The macro state does not match the private bindings of this document.');
     }
     return { ok: true, file: parsed.file, state: { ...parsed.file.parameters, ...macro.state } };
   }
-
   return { ok: true, file: parsed.file, state: parsed.file.parameters };
 }
 
-function resolveInternal(
-  createLocalRuntime: CreateRuntime,
-  document: LocalDocument,
-  input: unknown,
-  options?: LocalStateResolutionOptions,
-): LocalStateResolution {
-  const requested = readStateValues(document, input, options);
-  if (!requested.ok) return requested;
-
-  let temporary: LocalRuntime;
-  try {
-    temporary = createLocalRuntime(document, { externalValues: options?.externalValues });
-  } catch (error) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.state.document', `Cannot validate this document: ${errorText(error)}`)],
-    };
-  }
-
-  try {
-    const errors = restoreLocalRuntimeValues(temporary, requested.state);
-    if (errors.length) return { ok: false, diagnostics: errors };
-    return {
-      ok: true,
-      file: requested.file,
-      state: publicStateSnapshot(temporary, Object.keys(requested.state).sort()),
-    };
-  } finally {
-    temporary.dispose();
-  }
-}
-
-/**
- * Verify a state file against a compiled document and normalize its values
- * through a throwaway runtime. No live runtime is created or mutated.
- */
+/** Verify a state file against a compiled document through a throwaway runtime. */
 export function resolveStateWithRuntime(
-  createLocalRuntime: CreateRuntime,
-  document: LocalDocument,
-  input: string | unknown,
-  options?: LocalStateResolutionOptions,
+  createLocalRuntime: CreateRuntime, document: LocalDocument, input: string | unknown, options?: LocalStateResolutionOptions,
 ): LocalStateResolution {
   try {
-    return resolveInternal(createLocalRuntime, document, input, options);
-  } catch (error) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.state.invalid', `Cannot resolve the local state: ${errorText(error)}`)],
-    };
-  }
+    const requested = readStateValues(document, input, options);
+    if (!requested.ok) return requested;
+    let temporary: LocalRuntime;
+    try { temporary = createLocalRuntime(document, { externalValues: options?.externalValues }); }
+    catch (error) { return failResult('local.state.document', `Cannot validate this document: ${errorText(error)}`); }
+    try {
+      const errors = restoreLocalRuntimeValues(temporary, requested.state);
+      if (errors.length) return { ok: false, diagnostics: errors };
+      const snap = temporary.snapshot().state;
+      const state: Record<string, LocalValue> = {};
+      for (const key of Object.keys(requested.state).sort()) state[key] = freezeArray(snap[key]);
+      return { ok: true, file: requested.file, state: Object.freeze(state) };
+    } finally { temporary.dispose(); }
+  } catch (error) { return failResult('local.state.invalid', `Cannot resolve the local state: ${errorText(error)}`); }
 }
-
-/* ------------------------------------------------------------------ */
-/* Application                                                         */
-/* ------------------------------------------------------------------ */
 
 /** Validate and apply public parameters and optional macro values as one runtime transaction. */
 export function applyLocalState(
-  runtime: LocalRuntime,
-  file: LocalStateFile,
-  options?: Pick<LocalStateResolutionOptions, 'maxLength' | 'macroState'>,
+  runtime: LocalRuntime, file: LocalStateFile, options?: Pick<LocalStateResolutionOptions, 'maxLength' | 'macroState'>,
 ): Diagnostic[] {
   try {
     const requested = readStateValues(runtime.document, file, options);
     return requested.ok ? restoreLocalRuntimeValues(runtime, requested.state) : requested.diagnostics;
-  } catch (error) {
-    return [diagnostic('local.state.invalid', `Cannot apply the local state: ${errorText(error)}`)];
-  }
+  } catch (error) { return [diagnostic('local.state.invalid', `Cannot apply the local state: ${errorText(error)}`)]; }
 }
 
-/* ------------------------------------------------------------------ */
-/* Runtime integration                                                 */
-/* ------------------------------------------------------------------ */
+export const exportLocalState = (runtime: LocalRuntime, generator?: LocalStateGenerator): LocalStateFile =>
+  createLocalStateFile(runtime.document, runtime.getParameters(), generator);
 
-/**
- * Capture the live runtime's public parameters in the portable state format.
- * The runtime snapshot may contain internal bindings; the state file never does.
- */
-export function exportLocalState(
-  runtime: LocalRuntime,
-  generator?: LocalStateGenerator,
-): LocalStateFile {
-  return createLocalStateFile(runtime.document, runtime.getParameters(), generator);
-}
-
-/**
- * Parse a serialized or already-parsed state payload and apply it to a live
- * runtime. Returns diagnostics and never throws for malformed input; a failed
- * import leaves the runtime state untouched.
- */
 export function importLocalState(
-  runtime: LocalRuntime,
-  input: string | unknown,
-  options?: Pick<LocalStateResolutionOptions, 'maxLength' | 'macroState'>,
+  runtime: LocalRuntime, input: string | unknown, options?: Pick<LocalStateResolutionOptions, 'maxLength' | 'macroState'>,
 ): Diagnostic[] {
   const parsed = parseLocalState(input, options);
-  if (!parsed.ok) return parsed.diagnostics;
-  return applyLocalState(runtime, parsed.file, options);
+  return parsed.ok ? applyLocalState(runtime, parsed.file, options) : parsed.diagnostics;
 }
 
-/* ------------------------------------------------------------------ */
-/* Serialization                                                       */
-/* ------------------------------------------------------------------ */
-
-/**
- * Produce stable JSON in a canonical key order. The CLI is responsible for
- * wrapping the result in an HTML/script context; no HTML escaping happens here.
- */
+/** Produce stable JSON in a canonical key order. */
 export function serializeLocalState(file: LocalStateFile): string {
-  if (!file || typeof file !== 'object' || Array.isArray(file)) {
-    throw new TypeError('serializeLocalState requires a state file.');
-  }
-  if (!file.parameters || typeof file.parameters !== 'object' || Array.isArray(file.parameters)) {
-    throw new TypeError('serializeLocalState requires an object of parameters.');
-  }
-
+  if (!isObjectRecord(file)) throw new TypeError('serializeLocalState requires a state file.');
+  if (!isObjectRecord(file.parameters)) throw new TypeError('serializeLocalState requires an object of parameters.');
   const parameters: Record<string, LocalValue> = Object.create(null);
   for (const key of Object.keys(file.parameters).sort()) {
-    if (key === '__proto__' || key.startsWith('@')) {
-      throw new TypeError(`Cannot serialize parameter "${key}".`);
-    }
+    if (key === '__proto__' || key.startsWith('@')) throw new TypeError(`Cannot serialize parameter "${key}".`);
     const result = normalizeStateValue(file.parameters[key]);
-    if (!result.ok) {
-      throw new TypeError(`Cannot serialize parameter "${key}": the value ${result.message}`);
-    }
+    if (!result.ok) throw new TypeError(`Cannot serialize parameter "${key}": the value ${result.message}`);
     parameters[key] = result.value;
   }
-
-  const output: Record<string, unknown> = {
-    format: file.format,
-    syntax: file.syntax,
-    sourceDigest: file.sourceDigest,
-    parameters,
-  };
+  const output: Record<string, unknown> = { format: file.format, syntax: file.syntax, sourceDigest: file.sourceDigest, parameters };
   if (file.generator !== undefined) {
-    const generator = normalizeGenerator(file.generator);
-    output.generator = { name: generator.name, version: generator.version };
+    const { name, version } = normalizeGenerator(file.generator);
+    output.generator = { name, version };
   }
   return JSON.stringify(output);
 }

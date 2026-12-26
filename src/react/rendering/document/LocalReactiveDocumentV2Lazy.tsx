@@ -17,33 +17,24 @@ import { LocalReactiveDocumentCore } from './LocalReactiveDocumentCore';
 import type { LocalReactiveDocumentV2Props } from './LocalReactiveDocumentV2';
 
 type DefaultLocalConfig = NonNullable<LocalReactiveDocumentV2Props['config']>;
-
 const baseConfigs = new WeakMap<DefaultLocalConfig, LocalReactConfig>();
 const CODE_BLOCK_HINT = /```|~~~|^(?: {4}|\t)\S/m;
 const baseViews: RMDViewServices = Object.freeze({ math: standardServices.math, html: standardServices.html });
+const eagerViews = new Map([['slider', SliderView], ['number', NumberView], ['panel', PanelView]]);
 let highlightedViews: RMDViewServices | undefined;
 let highlightPending: Promise<RMDViewServices> | undefined;
 
-function loadHighlightViews(): Promise<RMDViewServices> {
-  if (highlightedViews) return Promise.resolve(highlightedViews);
-  highlightPending ??= import('../code/highlight').then(({ highlightCode }) => {
-    const plugin = Object.freeze({ engine: 'highlight' as const, code: highlightCode });
-    highlightedViews = Object.freeze({ ...baseViews, highlight: plugin });
-    return highlightedViews;
-  }).catch((error: unknown) => {
-    highlightPending = undefined;
-    throw error;
-  });
-  return highlightPending;
-}
+const loadHighlightViews = (): Promise<RMDViewServices> => highlightedViews
+  ? Promise.resolve(highlightedViews)
+  : highlightPending ??= import('../code/highlight').then(({ highlightCode }) => (
+    highlightedViews = Object.freeze({ ...baseViews, highlight: Object.freeze({ engine: 'highlight' as const, code: highlightCode }) })
+  )).catch((error: unknown) => { highlightPending = undefined; throw error; });
 
 function usesStockView(definition: LocalComponentDefinition): boolean {
   const stock = getLocalComponentDefinition(definition.name);
   return stock !== undefined && stock.id === definition.id && stock.version === definition.version
     && localComponentDigest(stock) === localComponentDigest(definition);
 }
-
-const eagerViews = new Map([['slider', SliderView], ['number', NumberView], ['panel', PanelView]]);
 
 function getBaseConfig(config: DefaultLocalConfig = getDefaultLocalConfig()): LocalReactConfig {
   let base = baseConfigs.get(config);
@@ -54,9 +45,9 @@ function getBaseConfig(config: DefaultLocalConfig = getDefaultLocalConfig()): Lo
         const render = usesStockView(definition) ? await loadDefaultComponentView(name) : undefined;
         return render ? defineReactComponent(definition, { render }) : null;
       },
-    }, config.registry.flatMap(definition => {
-      const render = eagerViews.get(definition.name);
-      return render && usesStockView(definition) ? [defineReactComponent(definition, { render })] : [];
+    }, config.registry.flatMap(d => {
+      const render = eagerViews.get(d.name);
+      return render && usesStockView(d) ? [defineReactComponent(d, { render })] : [];
     }));
     baseConfigs.set(config, base);
   }
@@ -70,22 +61,13 @@ export function LocalReactiveDocumentV2Lazy({ config, ...props }: LocalReactiveD
   useEffect(() => {
     if (!needsHighlight) return;
     let active = true;
-    void loadHighlightViews().then(next => {
-      if (active) setViews(next);
-    }, () => {
-      // Keep plain code blocks when the optional highlighter fails to load.
-    });
+    void loadHighlightViews().then(next => { if (active) setViews(next); }, () => {});
     return () => { active = false; };
   }, [needsHighlight]);
-  const reactConfig = props.reactConfig ?? (config ? getBaseConfig(config) : undefined);
   return (
     <LocalReactiveDocumentCore
-      {...props}
-      views={views}
-      assembly={standardAssembly}
-      createSession={createLocalCompileSession}
-      reactConfig={reactConfig}
-      getBaseConfig={getBaseConfig}
+      {...props} views={views} assembly={standardAssembly} createSession={createLocalCompileSession}
+      reactConfig={props.reactConfig ?? (config ? getBaseConfig(config) : undefined)} getBaseConfig={getBaseConfig}
     />
   );
 }

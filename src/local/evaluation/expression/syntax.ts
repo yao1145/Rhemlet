@@ -1,55 +1,71 @@
-import {
-  BUILTIN_SET,
-  CONSTANTS,
-  FORBIDDEN_NAMES,
-  isDatasetFunction,
-  LocalExpressionError,
-  MAX_AST_DEPTH,
-  MAX_AST_NODES,
-  MAX_PARSE_DEPTH,
-  MAX_STRING_LENGTH,
-  MAX_TRANSFORM_DEPTH,
-  RESERVED_NAMES,
-  type BuiltinName,
-  type DatasetFunctionName,
-} from './values';
 import type { LocalValue } from '../../types';
 import type { InstalledExpressionFunction } from './extensions';
 import { datasetSymbol, MACRO_SYMBOL_PATTERN } from './internal-names';
+import {
+  BUILTIN_SET, CONSTANTS, FORBIDDEN_NAMES, isDatasetFunction, LocalExpressionError,
+  MAX_AST_DEPTH, MAX_AST_NODES, MAX_PARSE_DEPTH, MAX_STRING_LENGTH, MAX_TRANSFORM_DEPTH,
+  RESERVED_NAMES, type BuiltinName, type DatasetFunctionName,
+} from './values';
 
 type TokenKind = 'number' | 'string' | 'ident' | 'punct' | 'eof';
+interface Token { kind: TokenKind; value: string; start: number; number?: number }
+type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '&&' | '||' | '??';
+type TransformName = 'filter' | 'map' | 'sortBy' | 'summarize';
 
-interface Token {
-  kind: TokenKind;
-  value: string;
-  start: number;
-  number?: number;
-}
+export type Ast =
+  | { kind: 'literal'; value: LocalValue; start: number }
+  | { kind: 'reference'; name: string; start: number }
+  | { kind: 'unary'; operator: '-' | '+' | '!'; operand: Ast; start: number }
+  | { kind: 'binary'; operator: BinaryOperator; left: Ast; right: Ast; start: number }
+  | { kind: 'conditional'; test: Ast; consequent: Ast; alternate: Ast; start: number }
+  | { kind: 'array'; elements: Ast[]; start: number }
+  | { kind: 'index'; target: Ast; index: Ast; start: number }
+  | { kind: 'extension'; fn: InstalledExpressionFunction; args: Ast[]; start: number }
+  | { kind: 'call'; name: BuiltinName; args: Ast[]; start: number };
 
 const NUMBER_PATTERN = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/;
-
 const IDENT_START = /[A-Za-z_]/;
-
 const IDENT_PART = /[A-Za-z0-9_]/;
+const TWO_CHAR_OPS = new Set(['==', '!=', '<=', '>=', '&&', '||', '??']);
+const STRING_ESCAPES: Record<string, string> = {
+  '\\': '\\', "'": "'", '"': '"', n: '\n', t: '\t', b: '\b', f: '\f', r: '\r',
+};
+const BINARY_PRECEDENCE: readonly (readonly BinaryOperator[])[] = [
+  ['??'], ['||'], ['&&'], ['==', '!='], ['<', '<=', '>', '>='], ['+', '-'], ['*', '/', '%'],
+];
+const TRANSFORM_NAMES: ReadonlySet<string> = new Set<TransformName>(['filter', 'map', 'sortBy', 'summarize']);
+
+/** Iteration-scope names bound by a transform's callback argument. */
+export const ITERATION_NAMES: ReadonlySet<string> = new Set(['item', 'index']);
+
+export const ARITY: Readonly<Record<BuiltinName, readonly [number, number]>> = {
+  abs: [1, 1], sqrt: [1, 1], floor: [1, 1], ceil: [1, 1], round: [1, 2],
+  min: [1, Number.MAX_SAFE_INTEGER], max: [1, Number.MAX_SAFE_INTEGER],
+  pow: [2, 2], sin: [1, 1], cos: [1, 1], tan: [1, 1],
+  asin: [1, 1], acos: [1, 1], atan: [1, 1], exp: [1, 1], log: [1, 1],
+  len: [1, 1], contains: [2, 2], clamp: [3, 3], number: [1, 1], string: [1, 1],
+  sum: [1, 1], average: [1, 1], minOf: [1, 1], maxOf: [1, 1],
+  range: [2, 3], join: [1, 2], split: [2, 2],
+  formatNumber: [1, 4], formatPercent: [1, 3], formatScientific: [1, 3], formatCurrency: [1, 4],
+  trim: [1, 1], lower: [1, 1], upper: [1, 1], startsWith: [2, 2],
+  endsWith: [2, 2], replace: [3, 3], slice: [2, 3], ifBlank: [2, 2],
+  dateCompare: [2, 2], dateDiff: [2, 3], dateAdd: [2, 3], formatDate: [1, 2],
+  filter: [2, 2], map: [2, 2], sortBy: [2, 3], summarize: [3, 3], lookup: [2, 3], row: [2, 2], column: [2, 2],
+};
 
 function lex(source: string): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   while (i < source.length) {
     const char = source[i];
-    if (/\s/.test(char)) {
-      i += 1;
-      continue;
-    }
+    if (/\s/.test(char)) { i += 1; continue; }
 
     if ((char >= '0' && char <= '9') || (char === '.' && /[0-9]/.test(source[i + 1] ?? ''))) {
       const match = NUMBER_PATTERN.exec(source.slice(i));
       if (!match) throw new LocalExpressionError('expression-syntax', 'Invalid number.', i);
       const raw = match[0];
       const value = Number(raw);
-      if (!Number.isFinite(value)) {
-        throw new LocalExpressionError('expression-number', `Number must be finite: ${raw}.`, i);
-      }
+      if (!Number.isFinite(value)) throw new LocalExpressionError('expression-number', `Number must be finite: ${raw}.`, i);
       tokens.push({ kind: 'number', value: raw, start: i, number: value });
       i += raw.length;
       continue;
@@ -57,53 +73,38 @@ function lex(source: string): Token[] {
 
     if (char === '"' || char === "'") {
       const start = i;
-      const quote = char;
       let text = '';
       let j = i + 1;
       let closed = false;
       while (j < source.length) {
         const current = source[j];
-        if (current === quote) {
-          closed = true;
-          j += 1;
-          break;
-        }
+        if (current === char) { closed = true; j += 1; break; }
         if (current === '\n' || current === '\r') {
           throw new LocalExpressionError('expression-string', 'String literals cannot span lines.', start);
         }
         if (current === '\\') {
           const next = source[j + 1];
           if (next === undefined) break;
-          switch (next) {
-            case '\\': text += '\\'; break;
-            case "'": text += "'"; break;
-            case '"': text += '"'; break;
-            case 'n': text += '\n'; break;
-            case 't': text += '\t'; break;
-            case 'b': text += '\b'; break;
-            case 'f': text += '\f'; break;
-            case 'r': text += '\r'; break;
-            case 'u': {
-              const hex = source.slice(j + 2, j + 6);
-              if (!/^[0-9a-f]{4}$/i.test(hex)) {
-                throw new LocalExpressionError('expression-string', 'Use four hexadecimal digits after a Unicode escape.', j);
-              }
-              text += String.fromCharCode(parseInt(hex, 16));
-              j += 4;
-              break;
+          if (next === 'u') {
+            const hex = source.slice(j + 2, j + 6);
+            if (!/^[0-9a-f]{4}$/i.test(hex)) {
+              throw new LocalExpressionError('expression-string', 'Use four hexadecimal digits after a Unicode escape.', j);
             }
-            default:
-              throw new LocalExpressionError('expression-string', `Unsupported escape \\${next}.`, j);
+            text += String.fromCharCode(parseInt(hex, 16));
+            j += 6;
+            continue;
           }
+          if (!Object.hasOwn(STRING_ESCAPES, next)) {
+            throw new LocalExpressionError('expression-string', `Unsupported escape \\${next}.`, j);
+          }
+          text += STRING_ESCAPES[next];
           j += 2;
           continue;
         }
         text += current;
         j += 1;
       }
-      if (!closed) {
-        throw new LocalExpressionError('expression-string', 'Unterminated string literal.', start);
-      }
+      if (!closed) throw new LocalExpressionError('expression-string', 'Unterminated string literal.', start);
       if (text.length > MAX_STRING_LENGTH) {
         throw new LocalExpressionError('expression-budget', 'String literal exceeds the length limit.', start);
       }
@@ -128,11 +129,11 @@ function lex(source: string): Token[] {
       continue;
     }
 
-    const two = source.slice(i, i + 2);
     if (source.startsWith('!==', i) || source.startsWith('===', i)) {
       throw new LocalExpressionError('expression-syntax', `Unsupported operator ${source.slice(i, i + 3)}.`, i);
     }
-    if (two === '==' || two === '!=' || two === '<=' || two === '>=' || two === '&&' || two === '||' || two === '??') {
+    const two = source.slice(i, i + 2);
+    if (TWO_CHAR_OPS.has(two)) {
       tokens.push({ kind: 'punct', value: two, start: i });
       i += 2;
       continue;
@@ -142,12 +143,8 @@ function lex(source: string): Token[] {
       i += 1;
       continue;
     }
-    if (char === '=') {
-      throw new LocalExpressionError('expression-assignment', 'Assignments are not supported.', i);
-    }
-    if (char === '.') {
-      throw new LocalExpressionError('expression-property', 'Property access is not supported.', i);
-    }
+    if (char === '=') throw new LocalExpressionError('expression-assignment', 'Assignments are not supported.', i);
+    if (char === '.') throw new LocalExpressionError('expression-property', 'Property access is not supported.', i);
     if (char === '&' || char === '|') {
       throw new LocalExpressionError('expression-syntax', `Use ${char}${char} for logical operations.`, i);
     }
@@ -170,76 +167,20 @@ export function rewriteExpressionReferences(
   return result + source.slice(start);
 }
 
-type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '&&' | '||' | '??';
-
-export type Ast =
-  | { kind: 'literal'; value: LocalValue; start: number }
-  | { kind: 'reference'; name: string; start: number }
-  | { kind: 'unary'; operator: '-' | '+' | '!'; operand: Ast; start: number }
-  | { kind: 'binary'; operator: BinaryOperator; left: Ast; right: Ast; start: number }
-  | { kind: 'conditional'; test: Ast; consequent: Ast; alternate: Ast; start: number }
-  | { kind: 'array'; elements: Ast[]; start: number }
-  | { kind: 'index'; target: Ast; index: Ast; start: number }
-  | { kind: 'extension'; fn: InstalledExpressionFunction; args: Ast[]; start: number }
-  | { kind: 'call'; name: BuiltinName; args: Ast[]; start: number };
-
-export const ARITY: Readonly<Record<BuiltinName, readonly [number, number]>> = {
-  abs: [1, 1], sqrt: [1, 1], floor: [1, 1], ceil: [1, 1], round: [1, 2],
-  min: [1, Number.MAX_SAFE_INTEGER], max: [1, Number.MAX_SAFE_INTEGER],
-  pow: [2, 2], sin: [1, 1], cos: [1, 1], tan: [1, 1],
-  asin: [1, 1], acos: [1, 1], atan: [1, 1], exp: [1, 1], log: [1, 1],
-  len: [1, 1], contains: [2, 2], clamp: [3, 3], number: [1, 1], string: [1, 1],
-  sum: [1, 1], average: [1, 1], minOf: [1, 1], maxOf: [1, 1],
-  range: [2, 3], join: [1, 2], split: [2, 2],
-  formatNumber: [1, 4], formatPercent: [1, 3], formatScientific: [1, 3],
-  formatCurrency: [1, 4],
-  trim: [1, 1], lower: [1, 1], upper: [1, 1], startsWith: [2, 2],
-  endsWith: [2, 2], replace: [3, 3], slice: [2, 3], ifBlank: [2, 2],
-  dateCompare: [2, 2], dateDiff: [2, 3], dateAdd: [2, 3], formatDate: [1, 2],
-  filter: [2, 2], map: [2, 2], sortBy: [2, 3], summarize: [3, 3], lookup: [2, 3], row: [2, 2], column: [2, 2],
-};
-
-type TransformName = 'filter' | 'map' | 'sortBy' | 'summarize';
-
-const TRANSFORM_NAMES: ReadonlySet<string> = new Set<TransformName>(['filter', 'map', 'sortBy', 'summarize']);
-
-/** Iteration-scope names bound by a transform's callback argument. */
-export const ITERATION_NAMES: ReadonlySet<string> = new Set(['item', 'index']);
-
 function astDepth(ast: Ast): number {
   let maximum = 0;
   const stack: { node: Ast; depth: number }[] = [{ node: ast, depth: 1 }];
   while (stack.length > 0) {
     const { node, depth } = stack.pop()!;
     if (depth > maximum) maximum = depth;
-    switch (node.kind) {
-      case 'unary':
-        stack.push({ node: node.operand, depth: depth + 1 });
-        break;
-      case 'binary':
-        stack.push({ node: node.left, depth: depth + 1 });
-        stack.push({ node: node.right, depth: depth + 1 });
-        break;
-      case 'conditional':
-        stack.push({ node: node.test, depth: depth + 1 });
-        stack.push({ node: node.consequent, depth: depth + 1 });
-        stack.push({ node: node.alternate, depth: depth + 1 });
-        break;
-      case 'extension':
-      case 'call':
-        for (const arg of node.args) stack.push({ node: arg, depth: depth + 1 });
-        break;
-      case 'array':
-        for (const element of node.elements) stack.push({ node: element, depth: depth + 1 });
-        break;
-      case 'index':
-        stack.push({ node: node.target, depth: depth + 1 });
-        stack.push({ node: node.index, depth: depth + 1 });
-        break;
-      case 'literal':
-      case 'reference':
-        break;
-    }
+    const next = depth + 1;
+    if (node.kind === 'unary') stack.push({ node: node.operand, depth: next });
+    else if (node.kind === 'binary') stack.push({ node: node.left, depth: next }, { node: node.right, depth: next });
+    else if (node.kind === 'conditional') {
+      stack.push({ node: node.test, depth: next }, { node: node.consequent, depth: next }, { node: node.alternate, depth: next });
+    } else if (node.kind === 'index') stack.push({ node: node.target, depth: next }, { node: node.index, depth: next });
+    else if (node.kind === 'array') for (const el of node.elements) stack.push({ node: el, depth: next });
+    else if (node.kind === 'extension' || node.kind === 'call') for (const arg of node.args) stack.push({ node: arg, depth: next });
   }
   return maximum;
 }
@@ -262,19 +203,11 @@ export class Parser {
     this.tokens = lex(source);
   }
 
-  get dependencies(): string[] {
-    return this.dependencyNames;
-  }
-
-  /** Source offset of the first reference token for each dependency. */
-  get dependencyOffsets(): ReadonlyMap<string, number> {
-    return this.dependencyStarts;
-  }
+  get dependencies(): string[] { return this.dependencyNames; }
+  get dependencyOffsets(): ReadonlyMap<string, number> { return this.dependencyStarts; }
 
   parse(): Ast {
-    if (this.peek().kind === 'eof') {
-      throw new LocalExpressionError('expression-empty', 'Expression is empty.', 0);
-    }
+    if (this.peek().kind === 'eof') throw new LocalExpressionError('expression-empty', 'Expression is empty.', 0);
     const ast = this.parseConditional(0);
     const token = this.peek();
     if (token.kind !== 'eof') {
@@ -286,21 +219,12 @@ export class Parser {
     return ast;
   }
 
-  private peek(): Token {
-    return this.tokens[this.position];
-  }
-
-  private next(): Token {
-    const token = this.tokens[this.position];
-    this.position += 1;
-    return token;
-  }
-
+  private peek(): Token { return this.tokens[this.position]; }
+  private next(): Token { return this.tokens[this.position++]; }
   private isPunct(value: string): boolean {
     const token = this.peek();
     return token.kind === 'punct' && token.value === value;
   }
-
   private expect(value: string): Token {
     const token = this.peek();
     if (token.kind !== 'punct' || token.value !== value) {
@@ -308,10 +232,8 @@ export class Parser {
     }
     return this.next();
   }
-
   private node(ast: Ast, depth: number, start: number): Ast {
-    this.nodeCount += 1;
-    if (this.nodeCount > MAX_AST_NODES) {
+    if ((this.nodeCount += 1) > MAX_AST_NODES) {
       throw new LocalExpressionError('expression-budget', 'Expression is too complex.', start);
     }
     if (depth > MAX_PARSE_DEPTH) {
@@ -321,89 +243,23 @@ export class Parser {
   }
 
   private parseConditional(depth: number): Ast {
-    const test = this.parseNullish(depth);
+    const test = this.parseBinary(0, depth);
     if (!this.isPunct('?')) return test;
-    const start = test.start;
     this.next();
     const consequent = this.parseConditional(depth + 1);
     this.expect(':');
     const alternate = this.parseConditional(depth + 1);
-    return this.node({ kind: 'conditional', test, consequent, alternate, start }, depth, start);
+    return this.node({ kind: 'conditional', test, consequent, alternate, start: test.start }, depth, test.start);
   }
 
-  private parseNullish(depth: number): Ast {
-    let left = this.parseOr(depth);
-    while (this.isPunct('??')) {
-      const start = left.start;
-      this.next();
-      const right = this.parseOr(depth);
-      left = this.node({ kind: 'binary', operator: '??', left, right, start }, depth, start);
-    }
-    return left;
-  }
-
-  private parseOr(depth: number): Ast {
-    let left = this.parseAnd(depth);
-    while (this.isPunct('||')) {
-      const start = left.start;
-      this.next();
-      const right = this.parseAnd(depth);
-      left = this.node({ kind: 'binary', operator: '||', left, right, start }, depth, start);
-    }
-    return left;
-  }
-
-  private parseAnd(depth: number): Ast {
-    let left = this.parseEquality(depth);
-    while (this.isPunct('&&')) {
-      const start = left.start;
-      this.next();
-      const right = this.parseEquality(depth);
-      left = this.node({ kind: 'binary', operator: '&&', left, right, start }, depth, start);
-    }
-    return left;
-  }
-
-  private parseEquality(depth: number): Ast {
-    let left = this.parseRelational(depth);
-    while (this.isPunct('==') || this.isPunct('!=')) {
-      const start = left.start;
+  private parseBinary(level: number, depth: number): Ast {
+    if (level >= BINARY_PRECEDENCE.length) return this.parseUnary(depth);
+    const ops = BINARY_PRECEDENCE[level];
+    let left = this.parseBinary(level + 1, depth);
+    while (this.peek().kind === 'punct' && ops.includes(this.peek().value as BinaryOperator)) {
       const operator = this.next().value as BinaryOperator;
-      const right = this.parseRelational(depth);
-      left = this.node({ kind: 'binary', operator, left, right, start }, depth, start);
-    }
-    return left;
-  }
-
-  private parseRelational(depth: number): Ast {
-    let left = this.parseAdditive(depth);
-    while (this.isPunct('<') || this.isPunct('<=') || this.isPunct('>') || this.isPunct('>=')) {
-      const start = left.start;
-      const operator = this.next().value as BinaryOperator;
-      const right = this.parseAdditive(depth);
-      left = this.node({ kind: 'binary', operator, left, right, start }, depth, start);
-    }
-    return left;
-  }
-
-  private parseAdditive(depth: number): Ast {
-    let left = this.parseMultiplicative(depth);
-    while (this.isPunct('+') || this.isPunct('-')) {
-      const start = left.start;
-      const operator = this.next().value as BinaryOperator;
-      const right = this.parseMultiplicative(depth);
-      left = this.node({ kind: 'binary', operator, left, right, start }, depth, start);
-    }
-    return left;
-  }
-
-  private parseMultiplicative(depth: number): Ast {
-    let left = this.parseUnary(depth);
-    while (this.isPunct('*') || this.isPunct('/') || this.isPunct('%')) {
-      const start = left.start;
-      const operator = this.next().value as BinaryOperator;
-      const right = this.parseUnary(depth);
-      left = this.node({ kind: 'binary', operator, left, right, start }, depth, start);
+      const right = this.parseBinary(level + 1, depth);
+      left = this.node({ kind: 'binary', operator, left, right, start: left.start }, depth, left.start);
     }
     return left;
   }
@@ -413,11 +269,7 @@ export class Parser {
     if (token.kind === 'punct' && (token.value === '-' || token.value === '+' || token.value === '!')) {
       this.next();
       const operand = this.parseUnary(depth + 1);
-      return this.node(
-        { kind: 'unary', operator: token.value as '-' | '+' | '!', operand, start: token.start },
-        depth,
-        token.start,
-      );
+      return this.node({ kind: 'unary', operator: token.value as '-' | '+' | '!', operand, start: token.start }, depth, token.start);
     }
     return this.parsePrimary(depth);
   }
@@ -425,25 +277,24 @@ export class Parser {
   private parsePrimary(depth: number): Ast {
     let base = this.parseAtom(depth);
     while (this.isPunct('[')) {
-      const start = base.start;
       this.next();
       const index = this.parseConditional(depth + 1);
       this.expect(']');
-      base = this.node({ kind: 'index', target: base, index, start }, depth, start);
+      base = this.node({ kind: 'index', target: base, index, start: base.start }, depth, base.start);
     }
     return base;
   }
 
-  private parseArguments(depth: number): Ast[] {
-    const args: Ast[] = [];
-    if (!this.isPunct(')')) {
-      args.push(this.parseConditional(depth + 1));
+  private parseCommaList(depth: number, terminator: string): Ast[] {
+    const items: Ast[] = [];
+    if (!this.isPunct(terminator)) {
+      items.push(this.parseConditional(depth + 1));
       while (this.isPunct(',')) {
         this.next();
-        args.push(this.parseConditional(depth + 1));
+        items.push(this.parseConditional(depth + 1));
       }
     }
-    return args;
+    return items;
   }
 
   private parseDatasetArguments(call: DatasetFunctionName, depth: number): Ast[] {
@@ -466,8 +317,8 @@ export class Parser {
     const start = this.peek().start;
     const sign = this.isPunct('-') || this.isPunct('+') ? this.next().value : undefined;
     const token = this.next();
-    if ((token.kind !== 'number' && (token.kind !== 'string' || sign !== undefined)) ||
-        (!this.isPunct(',') && !this.isPunct(')'))) {
+    if ((token.kind !== 'number' && (token.kind !== 'string' || sign !== undefined))
+      || (!this.isPunct(',') && !this.isPunct(')'))) {
       throw new LocalExpressionError('expression-syntax', 'Function lookup requires a numeric or string literal selector.', start);
     }
     const value = token.kind === 'number' ? (sign === '-' ? -1 : 1) * token.number! : token.value;
@@ -483,47 +334,26 @@ export class Parser {
     }
   }
 
-  /**
-   * Arguments of `filter`, `map` and `sortBy`. The source argument runs at the
-   * current iteration scope; the condition, projection or key runs in a scope
-   * that binds `item` and `index`, so those names are local there.
-   * Every argument still counts toward the static transform-nesting depth.
-   */
   private parseTransformArguments(name: TransformName, start: number, depth: number): Ast[] {
-    this.transformNesting += 1;
+    if ((this.transformNesting += 1) > MAX_TRANSFORM_DEPTH) {
+      this.transformNesting -= 1;
+      throw new LocalExpressionError('local.transform.depth', `Array transforms nest at most ${MAX_TRANSFORM_DEPTH} deep.`, start);
+    }
     try {
-      if (this.transformNesting > MAX_TRANSFORM_DEPTH) {
-        throw new LocalExpressionError(
-          'local.transform.depth',
-          `Array transforms nest at most ${MAX_TRANSFORM_DEPTH} deep.`,
-          start,
-        );
-      }
-      if (name === 'summarize') return this.parseArguments(depth);
+      if (name === 'summarize') return this.parseCommaList(depth, ')');
       const args: Ast[] = [];
       if (this.isPunct(')')) return args;
       args.push(this.parseConditional(depth + 1));
       if (this.isPunct(',')) {
         this.next();
         this.transformScopeDepth += 1;
-        try {
-          args.push(this.parseConditional(depth + 1));
-        } finally {
-          this.transformScopeDepth -= 1;
-        }
-        while (this.isPunct(',')) {
-          this.next();
-          args.push(this.parseConditional(depth + 1));
-        }
+        try { args.push(this.parseConditional(depth + 1)); } finally { this.transformScopeDepth -= 1; }
+        while (this.isPunct(',')) { this.next(); args.push(this.parseConditional(depth + 1)); }
       }
       if (name === 'sortBy' && args.length > 2) {
         const order = args[2];
         if (order.kind !== 'literal' || (order.value !== 'asc' && order.value !== 'desc')) {
-          throw new LocalExpressionError(
-            'local.transform.order',
-            "Function sortBy requires the literal order 'asc' or 'desc'.",
-            order.start,
-          );
+          throw new LocalExpressionError('local.transform.order', "Function sortBy requires the literal order 'asc' or 'desc'.", order.start);
         }
       }
       return args;
@@ -550,7 +380,7 @@ export class Parser {
           const fn = this.functions?.get(name);
           if (!fn) throw new LocalExpressionError('expression-unknown-function', `Unknown function "${name}".`, token.start);
           this.next();
-          const args = this.parseArguments(depth);
+          const args = this.parseCommaList(depth, ')');
           this.expect(')');
           const count = fn.signature.parameters.length;
           if (args.length !== count) {
@@ -562,15 +392,12 @@ export class Parser {
         this.next();
         const args = isDatasetFunction(name) ? this.parseDatasetArguments(name, depth)
           : TRANSFORM_NAMES.has(name) ? this.parseTransformArguments(name as TransformName, token.start, depth)
-            : this.parseArguments(depth);
+            : this.parseCommaList(depth, ')');
         this.expect(')');
-        const [minimum, maximum] = ARITY[name as BuiltinName];
-        if (args.length < minimum || args.length > maximum) {
-          const expected = minimum === maximum
-            ? `${minimum} ${minimum === 1 ? 'argument' : 'arguments'}`
-            : minimum === 1
-              ? 'at least one argument'
-              : `${minimum}–${maximum} arguments`;
+        const [min, max] = ARITY[name as BuiltinName];
+        if (args.length < min || args.length > max) {
+          const expected = min === max ? `${min} ${min === 1 ? 'argument' : 'arguments'}`
+            : min === 1 ? 'at least one argument' : `${min}–${max} arguments`;
           throw new LocalExpressionError('expression-arity', `Function ${name} expects ${expected}.`, token.start);
         }
         return this.node({ kind: 'call', name: name as BuiltinName, args, start: token.start }, depth, token.start);
@@ -578,25 +405,16 @@ export class Parser {
       if (name === 'true' || name === 'false') {
         return this.node({ kind: 'literal', value: name === 'true', start: token.start }, depth, token.start);
       }
-      if (name === 'null') {
-        return this.node({ kind: 'literal', value: null, start: token.start }, depth, token.start);
-      }
+      if (name === 'null') return this.node({ kind: 'literal', value: null, start: token.start }, depth, token.start);
       const constant = CONSTANTS.get(name);
-      if (constant !== undefined) {
-        return this.node({ kind: 'literal', value: constant, start: token.start }, depth, token.start);
-      }
+      if (constant !== undefined) return this.node({ kind: 'literal', value: constant, start: token.start }, depth, token.start);
       if (FORBIDDEN_NAMES.has(name)) {
         throw new LocalExpressionError('expression-forbidden-name', `Name "${name}" is not allowed.`, token.start);
       }
-      // Built-in function names that are not reserved read as ordinary
-      // variables; only the older names stay call-only.
       if (BUILTIN_SET.has(name) && RESERVED_NAMES.has(name)) {
         throw new LocalExpressionError('expression-syntax', `Function ${name} must be called with parentheses.`, token.start);
       }
-      // A transform callback binds `item` and `index`; reads there are never
-      // document dependencies. A bare `item` outside any callback still is.
-      const iterationName = this.transformScopeDepth > 0 && ITERATION_NAMES.has(name);
-      if (!iterationName) this.trackReference(name, token.start);
+      if (!(this.transformScopeDepth > 0 && ITERATION_NAMES.has(name))) this.trackReference(name, token.start);
       return this.node({ kind: 'reference', name, start: token.start }, depth, token.start);
     }
     if (token.kind === 'punct' && token.value === '(') {
@@ -607,14 +425,7 @@ export class Parser {
     }
     if (token.kind === 'punct' && token.value === '[') {
       this.next();
-      const elements: Ast[] = [];
-      if (!this.isPunct(']')) {
-        elements.push(this.parseConditional(depth + 1));
-        while (this.isPunct(',')) {
-          this.next();
-          elements.push(this.parseConditional(depth + 1));
-        }
-      }
+      const elements = this.parseCommaList(depth, ']');
       this.expect(']');
       return this.node({ kind: 'array', elements, start: token.start }, depth, token.start);
     }

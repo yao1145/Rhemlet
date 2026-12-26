@@ -52,38 +52,25 @@ Exit codes: 0 success, 2 usage error, 3 project load/config error, 4 I/O error.
 `,
 };
 
-function readFlagValue(args, index, flag, inlineValue, locale) {
-  if (inlineValue !== undefined) {
-    if (inlineValue === '') {
-      throw new CliError(
-        locale === 'zh' ? `选项 ${flag} 需要非空值。` : `Option ${flag} requires a non-empty value.`,
-        EXIT.USAGE,
-      );
-    }
-    return { value: inlineValue, nextIndex: index };
-  }
-  const value = args[index + 1];
-  if (value === undefined || value === '' || value.startsWith('-')) {
-    throw new CliError(
-      locale === 'zh' ? `选项 ${flag} 需要非空值。` : `Option ${flag} requires a non-empty value.`,
-      EXIT.USAGE,
-    );
-  }
-  return { value, nextIndex: index + 1 };
-}
+const VALUE_FLAGS = {
+  '--preset': 'preset',
+  '--project-root': 'projectRoot',
+  '--theme-dir': 'themeDir',
+  '--plugin-dir': 'pluginDir',
+  '--extensions': 'extensions',
+  '--document-expressions': 'contractPath',
+  '--locale': 'locale',
+  '--theme': 'theme',
+  '-o': 'output',
+  '--output': 'output',
+};
 
 function peekLocale(args) {
   let locale = 'en';
   for (let i = 0; i < args.length; i += 1) {
     const raw = args[i];
-    if (raw === '--locale') {
-      const value = args[i + 1];
-      if (value === 'en' || value === 'zh') locale = value;
-      i += 1;
-      continue;
-    }
-    if (raw.startsWith('--locale=')) {
-      const value = raw.slice('--locale='.length);
+    if (raw === '--locale' || raw.startsWith('--locale=')) {
+      const value = raw === '--locale' ? args[++i] : raw.slice('--locale='.length);
       if (value === 'en' || value === 'zh') locale = value;
     }
   }
@@ -91,110 +78,40 @@ function peekLocale(args) {
 }
 
 function parseCapabilitiesArgs(args) {
-  const options = {
-    locale: peekLocale(args),
-    includeExamples: true,
-    includeDiagnostics: true,
-    help: false,
-  };
+  const options = { locale: peekLocale(args), includeExamples: true, includeDiagnostics: true, help: false };
   for (let i = 0; i < args.length; i += 1) {
     const raw = args[i];
-    if (raw === '--help' || raw === '-h') {
-      options.help = true;
-      continue;
-    }
-    if (raw === '--no-examples') {
-      options.includeExamples = false;
-      continue;
-    }
-    if (raw === '--no-diagnostics') {
-      options.includeDiagnostics = false;
-      continue;
-    }
+    if (raw === '--help' || raw === '-h') { options.help = true; continue; }
+    if (raw === '--no-examples') { options.includeExamples = false; continue; }
+    if (raw === '--no-diagnostics') { options.includeDiagnostics = false; continue; }
     const eq = raw.indexOf('=');
     const hasInline = eq >= 0 && (raw.startsWith('--') || raw.startsWith('-o='));
     const flag = hasInline ? raw.slice(0, eq) : raw;
-    const inlineValue = hasInline ? raw.slice(eq + 1) : undefined;
-
-    if (flag === '--preset') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      options.preset = next.value;
-      i = next.nextIndex;
-      continue;
+    const key = Object.hasOwn(VALUE_FLAGS, flag) ? VALUE_FLAGS[flag] : null;
+    if (!key) {
+      throw new CliError(options.locale === 'zh' ? `未知选项：${raw}` : `Unknown option: ${raw}`, EXIT.USAGE);
     }
-    if (flag === '--project-root') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      options.projectRoot = next.value;
-      i = next.nextIndex;
-      continue;
+    const value = hasInline ? raw.slice(eq + 1) : args[++i];
+    if (value === undefined || value === '' || (!hasInline && value.startsWith('-'))) {
+      throw new CliError(
+        options.locale === 'zh' ? `选项 ${flag} 需要非空值。` : `Option ${flag} requires a non-empty value.`,
+        EXIT.USAGE,
+      );
     }
-    if (flag === '--theme-dir') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      options.themeDir = next.value;
-      i = next.nextIndex;
-      continue;
+    if (key === 'locale' && value !== 'en' && value !== 'zh') {
+      throw new CliError(`Invalid --locale value: "${value}". Use en or zh.`, EXIT.USAGE);
     }
-    if (flag === '--plugin-dir') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      options.pluginDir = next.value;
-      i = next.nextIndex;
-      continue;
-    }
-    if (flag === '--extensions') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      options.extensions = next.value;
-      i = next.nextIndex;
-      continue;
-    }
-    if (flag === '--document-expressions') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      options.contractPath = next.value;
-      i = next.nextIndex;
-      continue;
-    }
-    if (flag === '--locale') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      if (next.value !== 'en' && next.value !== 'zh') {
-        throw new CliError(`Invalid --locale value: "${next.value}". Use en or zh.`, EXIT.USAGE);
-      }
-      options.locale = next.value;
-      i = next.nextIndex;
-      continue;
-    }
-    if (flag === '--theme') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      options.theme = next.value;
-      i = next.nextIndex;
-      continue;
-    }
-    if (flag === '-o' || flag === '--output') {
-      const next = readFlagValue(args, i, flag, inlineValue, options.locale);
-      options.output = next.value;
-      i = next.nextIndex;
-      continue;
-    }
-    throw new CliError(
-      options.locale === 'zh' ? `未知选项：${raw}` : `Unknown option: ${raw}`,
-      EXIT.USAGE,
-    );
+    options[key] = value;
   }
   const projectError = validateProjectOptions(options);
   if (projectError) throw new CliError(projectError, EXIT.USAGE);
   return options;
 }
 
-/**
- * `reactive-md capabilities`
- * @param {string[]} args
- * @param {{packageRoot: string, stdout: NodeJS.WritableStream, stderr: NodeJS.WritableStream}} context
- */
-export async function runCapabilities(args, context) {
-  const { packageRoot, stdout, stderr } = context;
+/** `reactive-md capabilities` */
+export async function runCapabilities(args, { packageRoot, stdout, stderr }) {
   const options = parseCapabilitiesArgs(args);
-  if (options.help) {
-    stdout.write(HELP[options.locale]);
-    return EXIT.OK;
-  }
+  if (options.help) { stdout.write(HELP[options.locale]); return EXIT.OK; }
 
   let resolved;
   try {
@@ -208,10 +125,9 @@ export async function runCapabilities(args, context) {
     const configThemes = resolved.compileOptions?.config?.themes ?? [];
     const registered = [...new Set(['default', ...configThemes.map((entry) => entry.name)])];
     if (!registered.includes(options.theme)) {
-      const msg = options.locale === 'zh'
+      stderr.write(`${options.locale === 'zh'
         ? `未知主题 "${options.theme}"。已注册主题：${registered.join(', ')}。`
-        : `Unknown theme "${options.theme}". Registered themes: ${registered.join(', ')}.`;
-      stderr.write(`${msg}\n`);
+        : `Unknown theme "${options.theme}". Registered themes: ${registered.join(', ')}.`}\n`);
       return EXIT.USAGE;
     }
   }
@@ -233,10 +149,7 @@ export async function runCapabilities(args, context) {
   }
 
   const json = `${JSON.stringify(manifest, null, 2)}\n`;
-  if (options.output) {
-    await atomicWriteFile(path.resolve(options.output), json);
-  } else {
-    stdout.write(json);
-  }
+  if (options.output) await atomicWriteFile(path.resolve(options.output), json);
+  else stdout.write(json);
   return EXIT.OK;
 }

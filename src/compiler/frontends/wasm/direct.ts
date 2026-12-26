@@ -1,5 +1,4 @@
-import { MAX_LOCAL_DATA_DOCUMENT_CELLS, MAX_LOCAL_DATA_DOCUMENT_ROWS, MAX_LOCAL_PLOT_POINTS,
-  MAX_LOCAL_VALIDATIONS } from '../../../contracts/limits';
+import { MAX_LOCAL_DATA_DOCUMENT_CELLS, MAX_LOCAL_DATA_DOCUMENT_ROWS, MAX_LOCAL_PLOT_POINTS, MAX_LOCAL_VALIDATIONS } from '../../../contracts/limits';
 import { LOCAL_SYNTAX_VERSION, type LocalBinding, type LocalCompileResult, type LocalDocument, type LocalDocumentKernel, type LocalNode } from '../../../local/types';
 import type { ParsedLocal } from '../../core/syntax/document-parser';
 import type { ColdSyntaxFacts } from './lower';
@@ -16,6 +15,7 @@ export type DirectProfile = {
   valueRules: LocalDocumentKernel['valueRules'];
   dependencyRules: NonNullable<LocalDocumentKernel['dependencyRules']>;
 };
+
 const empty: readonly string[] = Object.freeze([]);
 const integer = /^(?:0|[1-9]\d{0,5})$/;
 const identifier = /^[A-Za-z][A-Za-z0-9_]{0,47}$/;
@@ -26,31 +26,28 @@ const rowList = /^\{\{ *\[ *((?:0|[1-9]\d{0,5})(?: *, *(?:0|[1-9]\d{0,5}))*) *\]
 const itemRead = /^\{\{ *item *\}\}$/;
 const comparison = /^\{\{ *(([A-Za-z][A-Za-z0-9_]{0,47}) *(?:[<>]=?|==|!=) *(?:0|[1-9]\d{0,5})) *\}\}$/;
 
-// This is a closed grammar, not a second error-reporting implementation.
-// Each production below must prove its attribute, scope, ownership and
-// budget constraints. On uncertainty drop the private product; the normal
-// semantic pass still sees the original nodes and produces all diagnostics.
+const BIND_ATTRS = ['bind', 'initial', 'label'];
+const NUM_ATTRS = [...BIND_ATTRS, 'min', 'max'];
 const attributes: Record<string, string[]> = {
   panel: ['title'], alert: ['title', 'tone'], badge: ['tone'],
-  slider: ['bind', 'initial', 'label', 'min', 'max'], number: ['bind', 'initial', 'label', 'min', 'max'],
-  counter: ['bind', 'initial', 'label', 'min', 'max'], input: ['bind', 'initial', 'label'],
-  textarea: ['bind', 'initial', 'label'], choices: ['bind', 'initial', 'label'],
-  'radio-group': ['bind', 'initial', 'label'],
-  toggle: ['bind', 'initial', 'label'], checkbox: ['bind', 'initial', 'label'],
-  select: ['bind', 'initial', 'label'], option: ['value'], tabs: ['label'], tab: ['label'],
+  slider: NUM_ATTRS, number: NUM_ATTRS, counter: NUM_ATTRS,
+  input: BIND_ATTRS, textarea: BIND_ATTRS, choices: BIND_ATTRS, 'radio-group': BIND_ATTRS,
+  toggle: BIND_ATTRS, checkbox: BIND_ATTRS, select: BIND_ATTRS,
+  option: ['value'], tabs: ['label'], tab: ['label'],
   diagram: ['label'], node: ['id', 'label'], edge: ['from', 'to'],
   validation: ['fields', 'message', 'when'], plot: ['min', 'max', 'label'],
   chart: ['title'], table: ['label'], 'data-table': ['rows', 'key', 'max-rows', 'label'],
   column: ['label', 'value'],
 };
 const parent: Record<string, string> = { tab: 'tabs', node: 'diagram', edge: 'diagram', column: 'data-table' };
-const prose = new Set(['heading', 'paragraph', 'text', 'emphasis', 'strong', 'delete', 'inlineCode', 'break',
-  'link', 'linkReference', 'definition', 'thematicBreak', 'table', 'tableRow', 'tableCell']);
+const prose = new Set([
+  'heading', 'paragraph', 'text', 'emphasis', 'strong', 'delete', 'inlineCode', 'break',
+  'link', 'linkReference', 'definition', 'thematicBreak', 'table', 'tableRow', 'tableCell',
+]);
 const onlyText = (nodes: LocalNode[]) => nodes.length === 1 && nodes[0].type === 'text' && !!nodes[0].value?.trim();
 const decline = Symbol('requires-general-semantics');
-function check(condition: unknown): asserts condition {
-  if (!condition) throw decline;
-}
+function check(condition: unknown): asserts condition { if (!condition) throw decline; }
+
 function tableShape(nodes: LocalNode[], chart: boolean) {
   check(nodes.length === 1 && nodes[0].type === 'table');
   const rows = nodes[0].children!;
@@ -66,9 +63,9 @@ function tableShape(nodes: LocalNode[], chart: boolean) {
     check(row.children?.length === 2);
     return Object.freeze(row.children.map((cell, i) => {
       const content = cell.children!;
-      check(content.length === 1);
-      if (chart) check(content[0].type === 'text' && (i ? integer : label).test(content[0].value!));
-      else check(content[0].type === 'text' || content[0].type === 'interpolation');
+      check(content.length === 1 && (chart
+        ? content[0].type === 'text' && (i ? integer : label).test(content[0].value!)
+        : content[0].type === 'text' || content[0].type === 'interpolation'));
       return cell.id;
     }));
   });
@@ -82,16 +79,12 @@ export interface DirectCompiler {
 }
 
 export function directCompiler(options: SinglePassDefaults, profile: DirectProfile): DirectCompiler {
-  const key = options.componentConfigKey;
-  const reserved = new Set(profile.reserved);
+  const key = options.componentConfigKey, reserved = new Set(profile.reserved);
+
   function compile(source: string, parsed: ParsedLocal, cold: ColdSyntaxFacts): LocalCompileResult | undefined {
-    // Verify against the build-time default registry key. Fail closed when
-    // unset (e.g. watch builds) or mismatched so changed component contracts
-    // fall back to the general semantic compiler.
     if (typeof __RMD_DEFAULT_COMPONENT_KEY__ !== 'string' || key !== __RMD_DEFAULT_COMPONENT_KEY__
-        || parsed.versionDeclaration || parsed.theme ||
-        parsed.hasAuthorOrDeclarations !== false ||
-        parsed.diagnostics.length || parsed.checkpointFacts?.hasLegacyFence || parsed.checkpointFacts?.hasElse) return;
+      || parsed.versionDeclaration || parsed.theme || parsed.hasAuthorOrDeclarations !== false
+      || parsed.diagnostics.length || parsed.checkpointFacts?.hasLegacyFence || parsed.checkpointFacts?.hasElse) return;
     const used = new Set<string>();
     const bindings: LocalDocument['bindings'] = {};
     const initialState: LocalDocument['initialState'] = {};
@@ -103,14 +96,12 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
     const dependencyRules: Record<string, DirectProfile['dependencyRules'][string]> = {};
     let rows = 0, cells = 0, points = 0;
 
-    function bind(node: LocalNode, family: LocalBinding['family'], initial: string | number | boolean,
-      extra?: Partial<LocalBinding>) {
+    function bind(node: LocalNode, family: LocalBinding['family'], initial: string | number | boolean, extra?: Partial<LocalBinding>) {
       const raw = node.attrs!.bind;
       if (raw !== undefined) check(identifier.test(raw) && !reserved.has(raw));
       const name = raw ?? '@' + node.id;
       check(!(name in bindings));
-      const type = typeof initial === 'boolean' ? 'boolean' : typeof initial === 'number' ? 'number' : 'string';
-      bindings[name] = { family, name, nodeIds: [node.id], type, initial, owner: node.id, ...extra };
+      bindings[name] = { family, name, nodeIds: [node.id], type: typeof initial as 'boolean' | 'number' | 'string', initial, owner: node.id, ...extra };
       initialState[name] = initial;
       bindingAttributes[name] = { bind: 'bind', initial: 'initial' };
       return name;
@@ -118,9 +109,9 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
 
     function component(node: LocalNode, owner?: string): string[] | undefined {
       const name = node.name!, attrs = node.attrs!, children = node.children!;
-      check(Object.hasOwn(attributes, name) && (!parent[name] || parent[name] === owner));
       const schema = options.schemaByName.get(name);
-      check(schema && attrs && children && (schema.form !== 'leaf' || !children.length));
+      check(Object.hasOwn(attributes, name) && (!parent[name] || parent[name] === owner)
+        && schema && attrs && children && (schema.form !== 'leaf' || !children.length));
       for (const prop in attrs) {
         const raw = attrs[prop];
         check(attributes[name].includes(prop) && Object.hasOwn(schema.props, prop) && raw.length <= 512);
@@ -130,21 +121,17 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
       if (schema.structure.label === 'required') check(!!attrs.label);
       used.add(name);
       const rules = profile.valueRules[name], reads = profile.dependencyRules[name];
-      if (rules?.length) valueRules[node.id] = Object.freeze(rules.map(rule => ({ ...rule })));
-      if (reads) dependencyRules[node.id] = reads.selfBinding
-        ? { selfBinding: { ...reads.selfBinding } } : { inlineMathReads: true };
+      if (rules?.length) valueRules[node.id] = Object.freeze(rules.map(r => ({ ...r })));
+      if (reads) dependencyRules[node.id] = reads.selfBinding ? { selfBinding: { ...reads.selfBinding } } : { inlineMathReads: true };
       switch (name) {
         case 'panel': return ['@' + node.id];
-        case 'alert': case 'tab': return;
+        case 'alert': case 'tab': case 'edge': return;
         case 'slider': case 'counter': case 'number': {
-          const min = attrs.min ?? schema.props.min.default;
-          const max = attrs.max ?? schema.props.max.default;
-          check((min === undefined || integer.test(String(min))) && (max === undefined || integer.test(String(max))));
-          const initial = attrs.initial ?? min ?? 0;
-          check(integer.test(String(initial)) && (min === undefined || +min <= +initial)
+          const min = attrs.min ?? schema.props.min.default, max = attrs.max ?? schema.props.max.default, initial = attrs.initial ?? min ?? 0;
+          check((min === undefined || integer.test(String(min))) && (max === undefined || integer.test(String(max)))
+            && integer.test(String(initial)) && (min === undefined || +min <= +initial)
             && (max === undefined || +initial <= +max) && (min === undefined || max === undefined || +min < +max));
-          return [bind(node, 'number', +initial, { ...(min !== undefined && { min: +min }),
-            ...(max !== undefined && { max: +max }), step: 1 })];
+          return [bind(node, 'number', +initial, { ...(min !== undefined && { min: +min }), ...(max !== undefined && { max: +max }), step: 1 })];
         }
         case 'input': case 'textarea':
           check(!/[{}\\]/.test(attrs.initial ?? ''));
@@ -154,8 +141,7 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
           return [bind(node, 'boolean', attrs.initial === 'true')];
         case 'option': case 'node': case 'badge':
           if (name === 'option') check(owner === 'select' || owner === 'radio-group' || owner === 'choices');
-          check(onlyText(children) || (children.length === 1 && children[0].type === 'paragraph'
-            && onlyText(children[0].children!)));
+          check(onlyText(children) || (children.length === 1 && children[0].type === 'paragraph' && onlyText(children[0].children!)));
           return;
         case 'select': case 'choices': case 'radio-group': case 'tabs': {
           const select = name !== 'tabs';
@@ -174,13 +160,10 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
           for (const child of children) {
             check(child.type === 'component');
             const a = child.attrs!;
-            if (child.name === 'node') {
-              check(!!a.id && identifier.test(a.id) && !ids.has(a.id) && !edges.size);
-              ids.add(a.id);
-            } else {
-              check(child.name === 'edge' && ids.has(a.from) && ids.has(a.to) && a.from !== a.to);
+            if (child.name === 'node') { check(!!a.id && identifier.test(a.id) && !ids.has(a.id) && !edges.size); ids.add(a.id); }
+            else {
               const edge = a.from + ':' + a.to;
-              check(!edges.has(edge));
+              check(child.name === 'edge' && ids.has(a.from) && ids.has(a.to) && a.from !== a.to && !edges.has(edge));
               edges.add(edge);
             }
           }
@@ -188,26 +171,21 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
           const values = [...ids];
           return [bind(node, 'diagram', values[0], { options: values })];
         }
-        case 'edge': return;
         case 'table': case 'chart':
           shapes[node.id] = tableShape(children, name === 'chart');
           return;
         case 'plot':
-          check(integer.test(attrs.min) && integer.test(attrs.max) && +attrs.min < +attrs.max &&
-            children.length === 1 && children[0].type === 'math' && formula.test(children[0].value!));
-          points += Number(schema.props.samples.default);
-          check(points <= MAX_LOCAL_PLOT_POINTS);
+          check(integer.test(attrs.min) && integer.test(attrs.max) && +attrs.min < +attrs.max
+            && children.length === 1 && children[0].type === 'math' && formula.test(children[0].value!)
+            && (points += Number(schema.props.samples.default)) <= MAX_LOCAL_PLOT_POINTS);
           return;
         case 'data-table': {
-          check(itemRead.test(attrs.key) && integer.test(attrs['max-rows']) && children.length > 0 && children.length <= 10
-            && children.every(child => child.type === 'component' && child.name === 'column'));
           const list = rowList.exec(attrs.rows);
-          check(list);
+          check(itemRead.test(attrs.key) && integer.test(attrs['max-rows']) && children.length > 0 && children.length <= 10
+            && children.every(c => c.type === 'component' && c.name === 'column') && list);
           const items = list[1].split(',').map(Number), max = +attrs['max-rows'];
-          check(items.length <= max && max <= 100 && new Set(items).size === items.length);
-          rows += max;
-          cells += max * children.length;
-          check(rows <= MAX_LOCAL_DATA_DOCUMENT_ROWS && cells <= MAX_LOCAL_DATA_DOCUMENT_CELLS);
+          check(items.length <= max && max <= 100 && new Set(items).size === items.length
+            && (rows += max) <= MAX_LOCAL_DATA_DOCUMENT_ROWS && (cells += max * children.length) <= MAX_LOCAL_DATA_DOCUMENT_CELLS);
           return ['item', bind(node, 'selection', '')];
         }
         case 'column':
@@ -215,10 +193,8 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
           return ['item'];
         case 'validation': {
           const match = comparison.exec(attrs.when);
-          check(match && attrs.fields === match[2] && bindings[match[2]]?.type === 'number' && attrs.message
-            && validations.length < MAX_LOCAL_VALIDATIONS);
-          validations.push({ nodeId: node.id, expression: match[1], dependencies: [match[2]],
-            message: attrs.message, fields: [attrs.fields], range: { ...node.range } });
+          check(match && attrs.fields === match[2] && bindings[match[2]]?.type === 'number' && attrs.message && validations.length < MAX_LOCAL_VALIDATIONS);
+          validations.push({ nodeId: node.id, expression: match[1], dependencies: [match[2]], message: attrs.message, fields: [attrs.fields], range: { ...node.range } });
           return [match[2]];
         }
         default: throw decline;
@@ -228,25 +204,17 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
     function visit(node: LocalNode, owner?: string): readonly string[] {
       if (node.type === 'text' && !node.attrs && !node.children) return dependencies[node.id] = empty;
       let names: string[] | undefined;
-      if (node.type === 'component') {
-        names = component(node, owner);
-        owner = node.name;
-      } else if (node.type === 'interpolation') {
+      if (node.type === 'component') { names = component(node, owner); owner = node.name; }
+      else if (node.type === 'interpolation') {
         const match = numeric.exec(node.value!);
         check(match && bindings[match[1]]?.type === 'number');
         names = [match[1]];
       } else if (node.type === 'math') check(owner === 'plot');
       else check(prose.has(node.type) && !node.attrs);
-      const children = node.children;
-      if (children?.length === 1 && !names?.length) {
-        // A wrapper with no reads can reuse the immutable dependency list
-        // of its only child. Still visit every child and validate its scope.
-        return dependencies[node.id] = visit(children[0], owner);
-      }
-      if (children) for (let i = 0; i < children.length; i++) {
-        const reads = visit(children[i], owner);
-        for (let j = 0; j < reads.length; j++) {
-          const read = reads[j];
+      const { children } = node;
+      if (children?.length === 1 && !names?.length) return dependencies[node.id] = visit(children[0], owner);
+      for (const child of children ?? []) {
+        for (const read of visit(child, owner)) {
           if (!names) names = [read];
           else if (!names.includes(read)) names.push(read);
         }
@@ -261,8 +229,7 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
       if (error !== decline) throw error;
       return;
     }
-    const names = Object.freeze([...used]);
-    const definitions = names.map(name => options.componentByName.get(name)!);
+    const names = Object.freeze([...used]), definitions = names.map(name => options.componentByName.get(name)!);
     if (!definitions.every(Boolean)) return;
     freezeManifest(definitions);
     for (const map of cold.ownedAttrs) Object.setPrototypeOf(map, Object.prototype);
@@ -270,26 +237,28 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
       syntax: 'local', source, componentConfigKey: key, syntaxVersion: LOCAL_SYNTAX_VERSION, nodes: parsed.nodes,
       usedComponents: names, initialState, bindings, theme: 'default',
       ...(validations.length && { validations }),
-      kernel: { valueRules: Object.freeze(valueRules), slotRelations: Object.freeze([]), retentionExclusions: empty,
+      kernel: {
+        valueRules: Object.freeze(valueRules), slotRelations: Object.freeze([]), retentionExclusions: empty,
         bindingAttributes: Object.freeze(bindingAttributes),
-        ...(Object.keys(dependencyRules).length && { dependencyRules: Object.freeze(dependencyRules) }) },
+        ...(Object.keys(dependencyRules).length && { dependencyRules: Object.freeze(dependencyRules) }),
+      },
       componentDefinitions: definitions, dependencies: publishDependencyIndex(dependencies),
       ...(Object.keys(shapes).length && { tableShapes: Object.freeze(shapes) }), requiresRuntime: true,
     } };
   }
+
   function forms(source: string, dest: Uint8Array, records: Uint32Array) {
     for (let i = 0, n = 0; i < records.length; i += RECORD_WORDS, n++) {
       if (records[i] !== Kind.Tag) continue;
       const arg = records[i + 6];
       if (!arg) return false;
       if (arg & 0x100000) continue;
-      const name = source.slice(records[i + 4], records[i + 5]);
-      if (!Object.hasOwn(attributes, name)) return false;
-      const schema = options.schemaByName.get(name);
-      if (!schema || schema.structure.rule === 'raw-body') return false;
+      const name = source.slice(records[i + 4], records[i + 5]), schema = options.schemaByName.get(name);
+      if (!Object.hasOwn(attributes, name) || !schema || schema.structure.rule === 'raw-body') return false;
       dest[n] = schema.form === 'leaf' ? 1 : schema.form === 'container' ? 2 : schema.form === 'inline' ? 3 : 0;
     }
     return true;
   }
+
   return { options, compile, forms };
 }

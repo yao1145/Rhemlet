@@ -26,21 +26,11 @@ import {
 } from '../../../local/configuration/diagnostics';
 import { MAX_LOCAL_DIAGNOSTIC_LENGTH, MAX_LOCAL_DIAGNOSTICS } from '../../../contracts/limits';
 
-/** Parser entry used by tracked compiles; the session owns the cache. */
 export interface LocalCompilerParserService {
-  parse(
-    source: string,
-    options?: LocalCompileOptions,
-    context?: SourceContext,
-    rowPlans?: InlinePlanLookup,
-  ): ParsedLocal;
+  parse(source: string, options?: LocalCompileOptions, context?: SourceContext, rowPlans?: InlinePlanLookup): ParsedLocal;
 }
 
-/**
- * Successful semantic products from previous revisions. Every method must be
- * a pure lookup or store keyed by source text or validated attributes; errors
- * are still reported against the current source, never replayed.
- */
+/** Successful semantic products from previous revisions; never replays errors. */
 export interface LocalCompilerSemanticService {
   expression(source: string): LocalExpression;
   infer(expression: LocalExpression, environment: Record<string, LocalValueKind>): LocalValueKind;
@@ -51,67 +41,45 @@ export interface LocalCompilerSemanticService {
   latex(source: string): LatexExpression;
 }
 
-/** Optional KaTeX display precheck; compat and standard keep the full check. */
-export type LocalMathDisplayInspector = (
-  source: string,
-  block: boolean,
-) => readonly LocalMathDisplayIssue[];
+export type LocalMathDisplayInspector = (source: string, block: boolean) => readonly LocalMathDisplayIssue[];
 
 export interface SemanticCacheStats {
-  expressionsCompiled:number; expressionsReused:number;
-  typesInferred:number; typesReused:number;
-  attributesValidated:number; attributesReused:number;
-  bindingsResolved:number;bindingsReused:number;
-  formulasCompiled:number; formulasReused:number;
-  displaysInspected:number; displaysReused:number;
-  entries:number;
+  expressionsCompiled: number; expressionsReused: number;
+  typesInferred: number; typesReused: number;
+  attributesValidated: number; attributesReused: number;
+  bindingsResolved: number; bindingsReused: number;
+  formulasCompiled: number; formulasReused: number;
+  displaysInspected: number; displaysReused: number;
+  entries: number;
 }
 
-/** Session cache operations used by the tracked compile entry. */
 export interface LocalTrackedSemanticService extends LocalCompilerSemanticService {
   begin(key: string): void;
   display: LocalMathDisplayInspector;
   readonly stats: SemanticCacheStats;
 }
 
-/** Optional whole-document HTML sanitizer for the native HTML branch. */
 export type LocalHtmlDocumentSanitizer = (
-  source: string,
-  policy: LocalHtmlPolicy,
-  maxSyntaxNodes: number,
+  source: string, policy: LocalHtmlPolicy, maxSyntaxNodes: number,
 ) => { markup: string; diagnostics: Diagnostic[] };
 
 export type LocalHtmlFragmentSanitizer = (
-  source: string,
-  policy: LocalHtmlPolicy,
-  maxSyntaxNodes: number,
+  source: string, policy: LocalHtmlPolicy, maxSyntaxNodes: number,
 ) => { markup?: string; diagnostics: Diagnostic[] };
 
-/** Optional plot-formula compiler; omitted assemblies reject plot formulas. */
 export type LocalCompilerPlotMath = import('../../../local/evaluation/math/plot-service').PlotMath;
 
-/** Optional execution goods for one compile; all fields are independent. */
 export interface LocalCompilerCoreServices {
-  /** Optional per-call lexical index. A missing index uses the JS grammar. */
   sourceIndex?: (source: string) => SourceContext['lexical'];
-  /** Build-time identity of a lazy parser assembly for the macro compatibility key. */
   parserCapabilities?: readonly string[];
   parser?: LocalCompilerParserService;
-  /** The checkpoint parser owns a new, uniquely numbered node graph. */
   ownedCheckpointNodes?: boolean;
-  /** The consumer can publish a completed, deeply immutable dependency index as-is. */
   publishDependencies?: boolean;
   semantic?: LocalCompilerSemanticService;
   graph?: SemanticGraph;
-  /**
-   * Per-row inline plans from the previous revision. Checked before the
-   * session LRU so large sequential row blocks cannot thrash it.
-   */
   rowPlans?: InlinePlanLookup;
   display?: LocalMathDisplayInspector;
-  /** Extended HTML fragment service; absent in the minimal assembly. */
   htmlFragment?: LocalHtmlFragmentSanitizer;
-  /** Plot formula semantics; absent in the minimal assembly. */
   plotMath?: LocalCompilerPlotMath;
 }
 
@@ -120,11 +88,8 @@ export interface CompileState extends StructureState {
   graph?: SemanticGraph;
   macroExpansion?: boolean;
   symbolKinds?: Record<string, LocalValueKind>;
-  /** Optional KaTeX display precheck; absent in the minimal core entry. */
   display?: LocalMathDisplayInspector;
-  /** Extended HTML fragment service; absent in the minimal assembly. */
   htmlFragment?: LocalHtmlFragmentSanitizer;
-  /** Optional plot formula semantics; absent in the minimal core entry. */
   plotMath?: LocalCompilerPlotMath;
   source: string;
   lineStarts: number[];
@@ -167,6 +132,49 @@ export function semanticBodyKey(state: Pick<CompileState, 'source' | 'macroExpan
   return JSON.stringify(node, (key, value) => key === 'range' ? undefined : value);
 }
 
+export function lineIndexAt(lineStarts: readonly number[], offset: number, length: number): number {
+  const target = Math.max(0, Math.min(length, offset));
+  let low = 0;
+  let high = lineStarts.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (lineStarts[middle] <= target) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
+export function buildDiagnostic(
+  code: string,
+  text: string,
+  severity: 'error' | 'warning',
+  safeStart: number,
+  safeEnd: number,
+  lineIndex: number,
+  lineStart: number,
+  resolved: LocalDiagnosticDetails | undefined,
+  phase: Diagnostic['phase'],
+  recoverable: boolean,
+  relatedRanges?: Diagnostic['relatedRanges'],
+): Diagnostic {
+  const bounded = localDiagnosticDetails(resolved?.key ?? code, resolved?.params);
+  return {
+    code,
+    message: text.length > MAX_LOCAL_DIAGNOSTIC_LENGTH
+      ? `${localCodeUnitPrefix(text, MAX_LOCAL_DIAGNOSTIC_LENGTH - 1)}…`
+      : text,
+    severity,
+    range: { start: safeStart, end: safeEnd },
+    ...(relatedRanges?.length ? { relatedRanges } : {}),
+    line: lineIndex + 1,
+    column: safeStart - lineStart + 1,
+    messageKey: bounded.key,
+    phase,
+    recoverable,
+    ...(bounded.params ? { params: bounded.params } : {}),
+  };
+}
+
 /** Host schemas are validated before parsing; an unmatched node only warns. */
 export function reportWarning(
   state: CompileState,
@@ -176,31 +184,14 @@ export function reportWarning(
   end = start + 1,
   details?: LocalDiagnosticDetails,
 ): void {
+  if (state.diagnostics.length >= MAX_LOCAL_DIAGNOSTICS) return;
   const resolved = typeof message === 'string' ? details : message;
   const text = typeof message === 'string' ? message : diagnosticEnglish(message);
-  if (state.diagnostics.length >= MAX_LOCAL_DIAGNOSTICS) return;
   const safeStart = Math.max(0, Math.min(state.source.length, start));
   const safeEnd = Math.max(safeStart, Math.min(state.source.length, Math.max(safeStart, end)));
-  let low = 0;
-  let high = state.lineStarts.length - 1;
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (state.lineStarts[middle] <= safeStart) low = middle;
-    else high = middle - 1;
-  }
-  const bounded = localDiagnosticDetails(resolved?.key ?? code, resolved?.params);
-  state.diagnostics.push({
-    code,
-    message: text.length > MAX_LOCAL_DIAGNOSTIC_LENGTH
-      ? `${localCodeUnitPrefix(text, MAX_LOCAL_DIAGNOSTIC_LENGTH - 1)}…`
-      : text,
-    severity: 'warning',
-    range: { start: safeStart, end: safeEnd },
-    line: low + 1,
-    column: safeStart - state.lineStarts[low] + 1,
-    messageKey: bounded.key,
-    phase: code.includes('budget') ? 'resource' : 'semantic',
-    recoverable: true,
-    ...(bounded.params ? { params: bounded.params } : {}),
-  });
+  const lineIndex = lineIndexAt(state.lineStarts, safeStart, state.source.length);
+  state.diagnostics.push(buildDiagnostic(
+    code, text, 'warning', safeStart, safeEnd, lineIndex, state.lineStarts[lineIndex],
+    resolved, code.includes('budget') ? 'resource' : 'semantic', true,
+  ));
 }

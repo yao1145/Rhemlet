@@ -44,7 +44,6 @@ export interface SubmitAdapter {
 }
 export interface SubscribeAdapterContext {
   readonly signal: AbortSignal;
-  /** Shared by both directions of this named channel until the runtime disposes it. */
   readonly sessionSignal: AbortSignal;
   status(state: StreamStatus): void;
   data(value: unknown): void;
@@ -52,7 +51,7 @@ export interface SubscribeAdapterContext {
 }
 export interface SubscribeAdapter {
   readonly validate: ChannelValidator<Json>;
-  /** Maximum decoded message size measured in encoded JSON bytes. Defaults to 64 KiB. */
+  /** Maximum decoded message size in encoded JSON bytes. Defaults to 64 KiB. */
   readonly maxBytes?: number;
   open(context: SubscribeAdapterContext): (() => void) | Promise<() => void>;
 }
@@ -60,12 +59,11 @@ export type NetworkExternalValuesMapper = (value: Json) => Readonly<Record<strin
 export interface NetworkChannel {
   readonly submit?: SubmitAdapter;
   readonly subscribe?: SubscribeAdapter;
-  /** Opt in to a document subscription that maps validated messages to declared externals. */
+  /** Map validated subscription messages to declared externals. */
   readonly mapExternalValues?: NetworkExternalValuesMapper;
 }
 export interface NetworkConfig {
   readonly channels: Readonly<Record<string, NetworkChannel>>;
-  /** Thrown listener errors are isolated. The host receives a safe summary. */
   readonly onListenerError?: (error: ChannelError) => void;
 }
 export interface NetworkSession {
@@ -80,16 +78,15 @@ const CANCELLED: ChannelError = Object.freeze({ code: 'cancelled', message: 'The
 const INVALID: ChannelError = Object.freeze({ code: 'invalid-data', message: 'The channel data is invalid.' });
 const TRANSPORT: ChannelError = Object.freeze({ code: 'transport', message: 'The channel could not communicate with its endpoint.' });
 const LISTENER_ERROR: ChannelError = Object.freeze({ code: 'rejected', message: 'A channel listener failed.' });
+const textEncoder = new TextEncoder();
 let nextRequestId = 0;
 
-function failure(error: ChannelError): SubmitResult {
-  return { ok: false, error };
-}
+const failure = (error: ChannelError): SubmitResult => ({ ok: false, error });
 
-export const unavailableNetwork: ComponentNetwork = Object.freeze({
+export const unavailableNetwork: ComponentNetwork = Object.freeze<ComponentNetwork>({
   supports: () => false,
   submit: async () => failure(UNAVAILABLE),
-  subscribe(_channel: string, listener: (event: StreamEvent) => void) {
+  subscribe(_channel, listener) {
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
@@ -106,14 +103,20 @@ function budget(maxBytes = DEFAULT_NETWORK_MAX_BYTES): number {
   return maxBytes;
 }
 
-/** Snapshot plain JSON before validation so each listener and adapter sees the same data. */
+function ownValue(target: object, key: string): unknown {
+  const entry = Object.getOwnPropertyDescriptor(target, key);
+  if (!entry || !('value' in entry)) throw new TypeError();
+  return entry.value;
+}
+
+/** Snapshot plain JSON before validation so each listener and adapter sees identical data. */
 function checkedJson(input: unknown, maxBytes: number): Json {
   let remaining = maxBytes;
-  function charge(size: number): void {
+  const charge = (size: number): void => {
     remaining -= size;
     if (remaining < 0) throw new RangeError();
-  }
-  function copy(value: unknown, depth: number): Json {
+  };
+  const copy = (value: unknown, depth: number): Json => {
     charge(1);
     if (depth > 64) throw new RangeError();
     if (value === null || typeof value === 'boolean') return value;
@@ -125,27 +128,21 @@ function checkedJson(input: unknown, maxBytes: number): Json {
     if (Array.isArray(value)) {
       if (value.length > remaining) throw new RangeError();
       const result: Json[] = [];
-      for (let i = 0; i < value.length; i += 1) {
-        const entry = Object.getOwnPropertyDescriptor(value, String(i));
-        if (!entry || !('value' in entry)) throw new TypeError();
-        result.push(copy(entry.value, depth + 1));
-      }
+      for (let i = 0; i < value.length; i += 1) result.push(copy(ownValue(value, String(i)), depth + 1));
       return Object.freeze(result);
     }
     if (typeof value !== 'object' || value === null) throw new TypeError();
-    const prototype = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null) throw new TypeError();
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) throw new TypeError();
     const result: Record<string, Json> = Object.create(null);
     for (const key of Object.keys(value)) {
       charge(key.length);
-      const entry = Object.getOwnPropertyDescriptor(value, key);
-      if (!entry || !('value' in entry)) throw new TypeError();
-      result[key] = copy(entry.value, depth + 1);
+      result[key] = copy(ownValue(value, key), depth + 1);
     }
     return Object.freeze(result);
-  }
+  };
   const result = copy(input, 0);
-  if (new TextEncoder().encode(JSON.stringify(result)).length > maxBytes) throw new RangeError();
+  if (textEncoder.encode(JSON.stringify(result)).length > maxBytes) throw new RangeError();
   return result;
 }
 
@@ -168,19 +165,32 @@ function validate<T>(value: T, validator: ChannelValidator<T>): ChannelError | u
     : INVALID;
 }
 
+function checkPayload<T extends Json>(
+  input: unknown,
+  maxBytes: number,
+  validator: ChannelValidator<T>,
+  requireObject = false,
+): { ok: true; value: T } | { ok: false; error: ChannelError } {
+  try {
+    const value = checkedJson(input, maxBytes);
+    if (requireObject && (value === null || typeof value !== 'object' || Array.isArray(value))) {
+      return { ok: false, error: INVALID };
+    }
+    const problem = validate(value as T, validator);
+    return problem ? { ok: false, error: problem } : { ok: true, value: value as T };
+  } catch {
+    return { ok: false, error: INVALID };
+  }
+}
+
 interface Listener {
   readonly notify: (event: StreamEvent) => void;
   initial: boolean;
 }
-interface StreamNotification {
-  readonly event: StreamEvent;
-  readonly recipients: Listener[];
-  readonly status: StreamStatus;
-}
 interface ChannelStream {
   readonly controller: AbortController;
   readonly listeners: Set<Listener>;
-  readonly events: StreamNotification[];
+  readonly events: Array<{ readonly event: StreamEvent; readonly recipients: Listener[]; readonly status: StreamStatus }>;
   status: StreamStatus;
   release?: () => void;
   dispatching: boolean;
@@ -215,33 +225,29 @@ export function createNetworkSession(config?: NetworkConfig): NetworkSession {
   const streams = new Map<string, ChannelStream>();
   let disposed = false;
 
-  function sessionSignal(channel: string): AbortSignal {
+  const sessionSignal = (channel: string): AbortSignal => {
     let lifetime = lifetimes.get(channel);
     if (!lifetime) lifetimes.set(channel, lifetime = new AbortController());
     return lifetime.signal;
-  }
-
-  function notify(listener: Listener, event: StreamEvent): void {
+  };
+  const notify = (listener: Listener, event: StreamEvent): void => {
     try {
       listener.notify(Object.freeze(event));
     } catch {
-      try { config?.onListenerError?.(LISTENER_ERROR); } catch { /* The host reporter is also isolated. */ }
+      try { config.onListenerError?.(LISTENER_ERROR); } catch { /* Isolate host reporter. */ }
     }
-  }
-
-  function runRelease(release?: () => void): void {
+  };
+  const runRelease = (release?: () => void): void => {
     try { release?.(); } catch { /* Continue releasing other resources. */ }
-  }
-
-  function stopStream(channel: string, stream: ChannelStream): void {
+  };
+  const stopStream = (channel: string, stream: ChannelStream): void => {
     streams.delete(channel);
     stream.listeners.clear();
     stream.events.length = 0;
     stream.controller.abort();
     runRelease(stream.release);
-  }
-
-  function emit(stream: ChannelStream, event: StreamEvent): void {
+  };
+  const emit = (stream: ChannelStream, event: StreamEvent): void => {
     if (disposed || stream.controller.signal.aborted) return;
     stream.events.push({ event, recipients: [...stream.listeners], status: stream.status });
     if (stream.dispatching) return;
@@ -262,7 +268,7 @@ export function createNetworkSession(config?: NetworkConfig): NetworkSession {
       stream.events.length = 0;
       stream.dispatching = false;
     }
-  }
+  };
 
   function openStream(channel: string, stream: ChannelStream, adapter: SubscribeAdapter): void {
     const signal = stream.controller.signal;
@@ -272,22 +278,12 @@ export function createNetworkSession(config?: NetworkConfig): NetworkSession {
       stream.status = state;
       emit(stream, { type: 'status', state });
     };
-    const error = (problem: ChannelError): void => {
-      emit(stream, { type: 'error', error: Object.freeze({ ...problem }) });
-    };
+    const error = (problem: ChannelError): void => emit(stream, { type: 'error', error: Object.freeze({ ...problem }) });
     const data = (input: unknown): void => {
       if (signal.aborted) return;
-      let value: Json;
-      let problem: ChannelError | undefined;
-      try {
-        value = checkedJson(input, adapter.maxBytes ?? DEFAULT_NETWORK_MAX_BYTES);
-        problem = validate(value, adapter.validate);
-      } catch {
-        error(INVALID);
-        return;
-      }
-      if (problem) error(problem);
-      else emit(stream, { type: 'data', value });
+      const checked = checkPayload(input, adapter.maxBytes ?? DEFAULT_NETWORK_MAX_BYTES, adapter.validate);
+      if (!checked.ok) error(checked.error);
+      else emit(stream, { type: 'data', value: checked.value });
     };
     const failed = (): void => {
       if (signal.aborted) return;
@@ -307,26 +303,16 @@ export function createNetworkSession(config?: NetworkConfig): NetworkSession {
     }
   }
 
-  const network: ComponentNetwork = {
-    supports(channel, operation) {
-      return !disposed && (operation === 'submit' || operation === 'subscribe')
-        && channels.get(channel)?.[operation] !== undefined;
-    },
+  const network: ComponentNetwork = Object.freeze<ComponentNetwork>({
+    supports: (channel, op) => !disposed && (op === 'submit' || op === 'subscribe') && channels.get(channel)?.[op] !== undefined,
     async submit(channel, input, options) {
       const adapter = disposed ? undefined : channels.get(channel)?.submit;
       if (!adapter) return failure(UNAVAILABLE);
-      if (options?.signal?.aborted) return failure(CANCELLED);
-      let payload: JsonPayload;
-      try {
-        const data = checkedJson(input, adapter.maxBytes ?? DEFAULT_NETWORK_MAX_BYTES);
-        if (data === null || typeof data !== 'object' || Array.isArray(data)) return failure(INVALID);
-        payload = data as JsonPayload;
-        const problem = validate(payload, adapter.validate);
-        if (problem) return failure(problem);
-      } catch {
-        return failure(INVALID);
-      }
       const caller = options?.signal;
+      if (caller?.aborted) return failure(CANCELLED);
+      const checked = checkPayload(input, adapter.maxBytes ?? DEFAULT_NETWORK_MAX_BYTES, adapter.validate, true);
+      if (!checked.ok) return failure(checked.error);
+      const payload = checked.value;
       if (disposed || caller?.aborted) return failure(CANCELLED);
       const controller = new AbortController();
       return new Promise<SubmitResult>((resolve) => {
@@ -363,18 +349,12 @@ export function createNetworkSession(config?: NetworkConfig): NetworkSession {
       const adapter = channels.get(channel)?.subscribe;
       if (!adapter) {
         let active = true;
-        queueMicrotask(() => {
-          if (active && !disposed) notify(listener, { type: 'error', error: UNAVAILABLE });
-        });
+        queueMicrotask(() => { if (active && !disposed) notify(listener, { type: 'error', error: UNAVAILABLE }); });
         return () => { active = false; };
       }
       const existing = streams.get(channel);
       const stream: ChannelStream = existing ?? {
-        controller: new AbortController(),
-        listeners: new Set(),
-        events: [],
-        status: 'connecting',
-        dispatching: false,
+        controller: new AbortController(), listeners: new Set(), events: [], status: 'connecting', dispatching: false,
       };
       stream.listeners.add(listener);
       if (!existing) streams.set(channel, stream);
@@ -389,13 +369,13 @@ export function createNetworkSession(config?: NetworkConfig): NetworkSession {
         if (stream.listeners.delete(listener) && stream.listeners.size === 0) stopStream(channel, stream);
       };
     },
-  };
+  });
 
   return {
-    network: Object.freeze(network),
+    network,
     bindExternalValues(write) {
       if (disposed || mappings.size === 0) return undefined;
-      const releases = [...mappings].map(([channel, map]) => network.subscribe(channel, event => {
+      const releases = [...mappings].map(([channel, map]) => network.subscribe(channel, (event) => {
         if (event.type !== 'data') return;
         const values = map(event.value);
         if (values !== undefined) write(values);

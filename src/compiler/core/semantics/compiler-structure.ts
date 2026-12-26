@@ -1,43 +1,25 @@
 import type { LocalBinding, LocalDiagnosticRelatedRange, LocalNode, LocalValue } from '../../../local/types';
 import {
-  kernelProjectionForFamily,
-  kernelRule,
-  kernelRules,
-  kernelSlotBindings,
-  kernelSlotRelations,
-  kernelStructure,
-  kernelUsesLegacyDiagnostics,
-  kernelValueBinding,
-  type KernelProjectionKind,
-  type KernelRule,
-  type KernelStructure,
-  type NormalizedComponent,
+  kernelProjectionForFamily, kernelRule, kernelRules, kernelSlotBindings, kernelSlotRelations,
+  kernelStructure, kernelUsesLegacyDiagnostics, kernelValueBinding,
+  type KernelRule, type KernelStructure, type NormalizedComponent,
 } from '../../../contracts/component-kernel';
 import { kernelValueRules, type KernelValueRule } from '../../../local/configuration/kernel-value-rules';
 import {
-  LOCAL_EXTENSIONS_PROTOCOL,
-  type LocalComponentDefinition,
-  type LocalComponentRequirement,
-  type LocalExtensionRequirements,
+  LOCAL_EXTENSIONS_PROTOCOL, type LocalComponentDefinition,
+  type LocalComponentRequirement, type LocalExtensionRequirements,
 } from '../../../sdk/types';
 import type { LocalDiagnosticDetails } from '../../../local/configuration/diagnostics';
 import {
-  hasComponent,
-  MAX_LOCAL_NAME_LENGTH,
-  meaningful,
-  numberValue,
-  parseNumberText,
-  singleFullInterpolation,
-  staticAttributeString,
+  hasComponent, meaningful, numberValue, parseNumberText,
+  singleFullInterpolation, staticAttributeString, suggestName,
 } from './compiler-values';
 import { MAX_LOCAL_ARRAY_LENGTH, MAX_LOCAL_DATA_TABLE_COLUMNS } from '../../../contracts/limits';
-import { closestName } from '../../../contracts/schema-core';
 import { walkLocalNodes } from '../../../local/source/source-context';
 import { conditionalBranchIssue } from '../../../local/parsing/conditional-branches';
 import { usesDynamicOptions, usesGeneratedChart } from '../../../local/evaluation/choice-values';
-import type { CompileState } from './compiler-services';
+import { reportWarning, semanticBodyKey, semanticTask, type CompileState } from './compiler-services';
 import { localComponentRequirement } from '../../../sdk/manifest';
-import { reportWarning, semanticBodyKey, semanticTask } from './compiler-services';
 
 export interface AttrState {
   raw: string;
@@ -47,9 +29,7 @@ export interface AttrState {
   offset: number;
   expressionOffset?: number;
 }
-
 export type AttrMap = Record<string, AttrState>;
-
 export interface Entry {
   node: LocalNode;
   name: string;
@@ -58,28 +38,15 @@ export interface Entry {
   legacy: boolean;
   parent: Entry | null;
 }
-
 export interface ChecklistInfo {
   ids: string[];
   checked: string[];
 }
-
 export type ReportDiagnostic = (
-  code: string,
-  message: string | LocalDiagnosticDetails,
-  start: number,
-  end?: number,
-  details?: LocalDiagnosticDetails,
-  relatedRanges?: readonly LocalDiagnosticRelatedRange[],
-  bindingNodeId?: string,
+  code: string, message: string | LocalDiagnosticDetails, start: number, end?: number,
+  details?: LocalDiagnosticDetails, relatedRanges?: readonly LocalDiagnosticRelatedRange[], bindingNodeId?: string,
 ) => void;
-
-/**
- * Minimal state the structure pass reads and writes. `CompileState` extends
- * this view so the compiler and the pass share one state shape.
- */
 export interface StructureState {
-  /** Unified registry used for every component node in this compile. */
   readonly schemaByName: ReadonlyMap<string, NormalizedComponent>;
   readonly report: ReportDiagnostic;
   readonly attrs: Map<string, AttrMap>;
@@ -92,582 +59,335 @@ export interface StructureState {
   readonly tables: Map<string, LocalNode>;
 }
 
-interface ChildComponent {
-  node: LocalNode;
-  name: string;
-}
+type ChildComponent = LocalNode & { name: string };
+type DependencyRuleMeta = { selfBinding?: { mode: 'always' | 'attribute'; attribute?: string }; inlineMathReads?: boolean };
 
-function componentChildren(entry: Entry, state: StructureState): ChildComponent[] {
-  const children: ChildComponent[] = [];
-  for (const node of entry.node.children ?? []) {
-    if ((node.type === 'component' || node.type === 'hostComponent') && node.name && state.schemaByName.has(node.name)) {
-      children.push({ node, name: node.name });
-    }
+const PROJECTION_KEY = { options: 'options', tabs: 'tabs', steps: 'steps', 'diagram-nodes': 'diagramNodes' } as const;
+const KERNEL_INLINE_TYPES = new Set([
+  'text', 'emphasis', 'strong', 'delete', 'underline', 'mark', 'link', 'image',
+  'inlineCode', 'inlineMath', 'interpolation', 'break', 'comment', 'fallback', 'footnoteReference',
+]);
+
+const isCompNode = (node: LocalNode): boolean => node.type === 'component' || node.type === 'hostComponent';
+const isInlineBody = (node: LocalNode): boolean =>
+  KERNEL_INLINE_TYPES.has(node.type) && (node.children ?? []).every(isInlineBody);
+const structureItems = (s: KernelStructure): readonly string[] => s.children ?? s.items ?? (s.child ? [s.child] : []);
+const structureMin = (s: KernelStructure): number => s.min ?? s.minItems ?? 0;
+const structureMax = (s: KernelStructure): number | undefined => s.max ?? s.maxItems ?? s.maxItemsCount;
+const attrStr = (attrs: AttrMap | undefined, key?: string): string =>
+  key && typeof attrs?.[key]?.value === 'string' ? attrs[key].value : '';
+const capArray = (limit?: number) => Math.min(limit ?? MAX_LOCAL_ARRAY_LENGTH, MAX_LOCAL_ARRAY_LENGTH);
+
+const reportNode = (
+  state: StructureState, node: LocalNode, code: string,
+  message: string | LocalDiagnosticDetails, details?: LocalDiagnosticDetails,
+) => state.report(code, message, node.range.start, node.range.end, details);
+
+const reportKey = (
+  state: StructureState, node: LocalNode, code: string, key: string, params?: Record<string, string | number>,
+) => reportNode(state, node, code, params ? { key, params } : { key });
+
+const componentChildren = (entry: Entry, state: StructureState): ChildComponent[] =>
+  (entry.node.children ?? []).filter(
+    (node): node is ChildComponent => isCompNode(node) && !!node.name && state.schemaByName.has(node.name),
+  );
+
+function checkAllowedChildren(
+  entry: Entry, state: StructureState, children: readonly ChildComponent[], allowed: readonly string[],
+  onlyKey: string, params?: Record<string, string | number>, allowAnyRegistered = false,
+): void {
+  for (const child of children) {
+    if (!allowed.includes(child.name)) reportKey(state, child, 'local.structure.children', onlyKey, params);
   }
-  return children;
+  const hasDisallowed = meaningful(entry.node.children).some((kid) => !(
+    isCompNode(kid) && !!kid.name && (allowAnyRegistered ? state.schemaByName.has(kid.name) : allowed.includes(kid.name))
+  ));
+  if (hasDisallowed) reportKey(state, entry.node, 'local.structure.children', onlyKey, params);
 }
 
 export function projectionMap(
-  state: StructureState,
-  kind: 'options' | 'tabs' | 'steps' | 'diagram-nodes',
+  state: StructureState, kind: 'options' | 'tabs' | 'steps' | 'diagram-nodes',
 ): Map<string, string[]> {
-  switch (kind) {
-    case 'options':
-      return state.options;
-    case 'tabs':
-      return state.tabs;
-    case 'steps':
-      return state.steps;
-    case 'diagram-nodes':
-      return state.diagramNodes;
-  }
+  return state[PROJECTION_KEY[kind]];
 }
 
-function setProjection(
-  state: StructureState,
-  entry: Entry,
-  kind: KernelProjectionKind,
-  values: string[],
-): void {
-  if (kind === 'selection') {
-    state.selections.set(entry.node.id, values);
-    return;
-  }
-  if (kind === 'checklist') return;
-  projectionMap(state, kind).set(entry.node.id, values);
-}
-
-/** Split a structural rule's child-name list into the canonical singular view. */
-function structureItems(structure: KernelStructure): readonly string[] {
-  return structure.children ?? structure.items ?? (structure.child ? [structure.child] : []);
-}
-
-function structureMinimum(structure: KernelStructure): number {
-  return structure.min ?? structure.minItems ?? 0;
-}
-
-/** True when a parent's declared structure/rules explicitly accept this child. */
 function parentDeclaresChild(parent: Entry, childName: string): boolean {
-  const structure = kernelStructure(parent.kernel);
-  if (structureItems(structure).includes(childName)) return true;
-  for (const rule of kernelRules(parent.kernel)) {
-    switch (rule.kind) {
-      case 'options-body':
-      case 'value-sequence':
-        if (rule.child === childName) return true;
-        break;
-      case 'only-children':
-        if (rule.children.includes(childName)) return true;
-        break;
-      case 'data-table':
-        if (rule.child === childName) return true;
-        break;
-      case 'quiz-body':
-        if (rule.child === childName) return true;
-        break;
-      case 'diagram-body':
-        if (rule.node === childName || rule.edge === childName) return true;
-        break;
-      default:
-        break;
-    }
-  }
-  return false;
-}
-
-function structureMaximum(structure: KernelStructure): number | undefined {
-  return structure.max ?? structure.maxItems ?? structure.maxItemsCount;
-}
-
-const KERNEL_INLINE_TYPES = new Set([
-  'text', 'emphasis', 'strong', 'delete', 'underline', 'mark', 'link', 'image',
-  'inlineCode', 'inlineMath', 'interpolation', 'break', 'comment', 'fallback',
-  'footnoteReference',
-]);
-
-function isInlineBody(node: LocalNode): boolean {
-  return KERNEL_INLINE_TYPES.has(node.type) && (node.children ?? []).every(isInlineBody);
+  return structureItems(kernelStructure(parent.kernel)).includes(childName)
+    || kernelRules(parent.kernel).some((rule) =>
+      rule.kind === 'only-children' ? rule.children.includes(childName)
+        : rule.kind === 'diagram-body' ? rule.node === childName || rule.edge === childName
+        : (rule.kind === 'options-body' || rule.kind === 'value-sequence' || rule.kind === 'data-table' || rule.kind === 'quiz-body')
+          && rule.child === childName,
+    );
 }
 
 function reportInlineBody(entry: Entry, kids: LocalNode[], state: StructureState, strict: boolean): void {
   if (strict) {
     const body = kids.length === 1 && kids[0].type === 'paragraph' ? kids[0].children ?? [] : kids;
-    if (!body.every(isInlineBody)) {
-      state.report('local.structure.children', { key: 'local.structure.inline-only', params: { name: entry.name } }, entry.node.range.start, entry.node.range.end);
-    }
+    if (!body.every(isInlineBody)) reportKey(state, entry.node, 'local.structure.children', 'local.structure.inline-only', { name: entry.name });
   }
   for (const child of kids) {
-    if (hasComponent(child)) {
-      state.report('local.structure.children', { key: 'local.structure.no-nested-components', params: { name: entry.name } }, child.range.start, child.range.end);
-    }
+    if (hasComponent(child)) reportKey(state, child, 'local.structure.children', 'local.structure.no-nested-components', { name: entry.name });
   }
 }
 
 function reportNoComponents(entry: Entry, state: StructureState): void {
   const walk = (nodes: LocalNode[]) => {
     for (const node of nodes) {
-      if (node.type === 'component' || node.type === 'hostComponent') {
-        state.report('local.structure.children', { key: 'local.structure.no-components', params: { name: entry.name } }, node.range.start, node.range.end);
-        continue;
-      }
-      if (node.children) walk(node.children);
+      if (isCompNode(node)) reportKey(state, node, 'local.structure.children', 'local.structure.no-components', { name: entry.name });
+      else if (node.children) walk(node.children);
     }
   };
   walk(entry.node.children ?? []);
 }
 
 function validateOptionsBody(
-  entry: Entry,
-  state: StructureState,
-  attrs: AttrMap,
-  child: string,
-  valueAttribute: string,
-  unique: boolean,
-  maxItems: number,
-  forbidSeparator: string | undefined,
+  entry: Entry, state: StructureState, attrs: AttrMap, child: string,
+  valueAttribute: string, unique: boolean, maxItems: number, forbidSeparator: string | undefined,
 ): void {
   const children = componentChildren(entry, state);
-  const options = children.filter((candidate) => candidate.name === child);
+  const options = children.filter((c) => c.name === child);
   const source = attrs.options;
   if (usesDynamicOptions(entry.definition) && source !== undefined && singleFullInterpolation(source.raw)) {
     if (options.length || children.length > options.length
-      || meaningful(entry.node.children).some((kid) => !(
-        (kid.type === 'component' || kid.type === 'hostComponent') && kid.name === child
-      ))) {
+      || meaningful(entry.node.children).some((kid) => !(isCompNode(kid) && kid.name === child))) {
       state.report('local.dynamic-options', { key: 'local.dynamic-options.conflict', params: { name: entry.name } }, source.offset, source.offset + source.raw.length);
     }
     state.options.set(entry.node.id, []);
     return;
   }
-  if (!options.length) {
-    state.report('local.structure.children', { key: 'local.structure.options.needed', params: { name: entry.name } }, entry.node.range.start, entry.node.range.end);
-  }
-  for (const candidate of children) {
-    if (candidate.name !== child) {
-      state.report('local.structure.children', { key: 'local.structure.options.only', params: { name: entry.name } }, candidate.node.range.start, candidate.node.range.end);
-    }
-  }
-  if (meaningful(entry.node.children).some((kid) => !(
-    (kid.type === 'component' || kid.type === 'hostComponent') && kid.name === child
-  ))) {
-    state.report('local.structure.children', { key: 'local.structure.options.only', params: { name: entry.name } }, entry.node.range.start, entry.node.range.end);
-  }
-  if (options.length > maxItems) {
-    state.report('local.budget.array', { key: 'local.budget.array.options', params: { name: entry.name, limit: maxItems } }, entry.node.range.start, entry.node.range.end);
-  }
+  if (!options.length) reportKey(state, entry.node, 'local.structure.children', 'local.structure.options.needed', { name: entry.name });
+  checkAllowedChildren(entry, state, children, [child], 'local.structure.options.only', { name: entry.name });
+  if (options.length > maxItems) reportKey(state, entry.node, 'local.budget.array', 'local.budget.array.options', { name: entry.name, limit: maxItems });
   const values: string[] = [];
   for (const option of options) {
-    const optionAttrs = state.attrs.get(option.node.id) ?? {};
-    const value = typeof optionAttrs[valueAttribute]?.value === 'string' ? optionAttrs[valueAttribute].value : '';
-    if (!value) {
-      state.report('local.option.value', { key: 'local.option.value.required' }, option.node.range.start, option.node.range.end);
-      continue;
-    }
+    const value = attrStr(state.attrs.get(option.id), valueAttribute);
+    if (!value) { reportKey(state, option, 'local.option.value', 'local.option.value.required'); continue; }
     if (forbidSeparator !== undefined && value.includes(forbidSeparator)) {
-      state.report('local.option.value', { key: 'local.option.value.comma', params: { value } }, option.node.range.start, option.node.range.end);
+      reportKey(state, option, 'local.option.value', 'local.option.value.comma', { value });
       continue;
     }
     if (unique && values.includes(value)) {
-      state.report('local.option.value', { key: 'local.option.value.duplicate', params: { name: entry.name, value } }, option.node.range.start, option.node.range.end);
+      reportKey(state, option, 'local.option.value', 'local.option.value.duplicate', { name: entry.name, value });
       continue;
     }
-    if ((option.node.children ?? []).some(hasComponent)) {
-      state.report('local.structure.children', { key: 'local.structure.option.no-components' }, option.node.range.start, option.node.range.end);
-    }
+    if ((option.children ?? []).some(hasComponent)) reportKey(state, option, 'local.structure.children', 'local.structure.option.no-components');
     values.push(value);
   }
-  setProjection(state, entry, 'options', values);
-  void attrs;
+  state.options.set(entry.node.id, values);
 }
 
 function validateValueSequence(
-  entry: Entry,
-  state: StructureState,
-  child: string,
-  valueAttribute: string,
-  generatedPrefix: string,
-  duplicateCode: string,
+  entry: Entry, state: StructureState, child: string,
+  valueAttribute: string, generatedPrefix: string, duplicateCode: string,
 ): void {
   const children = componentChildren(entry, state);
-  const items = children.filter((candidate) => candidate.name === child);
-  if (!items.length) {
-    state.report('local.structure.children', { key: 'local.structure.sequence.minimum', params: { name: entry.name, child } }, entry.node.range.start, entry.node.range.end);
-  }
-  for (const candidate of children) {
-    if (candidate.name !== child) {
-      state.report('local.structure.children', { key: 'local.structure.sequence.only', params: { name: entry.name, child } }, candidate.node.range.start, candidate.node.range.end);
-    }
-  }
-  if (meaningful(entry.node.children).some((kid) => !(
-    (kid.type === 'component' || kid.type === 'hostComponent') && kid.name === child
-  ))) {
-    state.report('local.structure.children', { key: 'local.structure.sequence.only', params: { name: entry.name, child } }, entry.node.range.start, entry.node.range.end);
-  }
+  const items = children.filter((c) => c.name === child);
+  if (!items.length) reportKey(state, entry.node, 'local.structure.children', 'local.structure.sequence.minimum', { name: entry.name, child });
+  checkAllowedChildren(entry, state, children, [child], 'local.structure.sequence.only', { name: entry.name, child });
   const values: string[] = [];
   items.forEach((item, index) => {
-    const itemAttrs = state.attrs.get(item.node.id) ?? {};
-    const rawValue = typeof itemAttrs[valueAttribute]?.value === 'string' ? itemAttrs[valueAttribute].value.trim() : '';
-    const value = rawValue || `${generatedPrefix}${index + 1}`;
+    const value = attrStr(state.attrs.get(item.id), valueAttribute).trim() || `${generatedPrefix}${index + 1}`;
     if (values.includes(value)) {
-      state.report(
-        duplicateCode,
-        `Values in <${entry.name}> must be unique; duplicate value "${value}".`,
-        item.node.range.start,
-        item.node.range.end,
-        { key: `${duplicateCode}.duplicate`, params: { value } },
-      );
+      reportNode(state, item, duplicateCode, `Values in <${entry.name}> must be unique; duplicate value "${value}".`, { key: `${duplicateCode}.duplicate`, params: { value } });
       return;
     }
     values.push(value);
   });
   const family = kernelValueBinding(entry.kernel)?.family;
-  setProjection(state, entry, kernelProjectionForFamily(family ?? '') === 'tabs' ? 'tabs' : 'steps', values);
+  projectionMap(state, kernelProjectionForFamily(family ?? '') === 'tabs' ? 'tabs' : 'steps').set(entry.node.id, values);
 }
 
 function validateOnlyChildren(
-  entry: Entry,
-  state: StructureState,
-  allowed: readonly string[],
-  min: number,
-  max: number | undefined,
-  onlyCode: string | undefined,
-  maxCode: string | undefined,
+  entry: Entry, state: StructureState, allowed: readonly string[],
+  min: number, max: number | undefined, onlyCode: string | undefined, maxCode: string | undefined,
 ): void {
-  const children = componentChildren(entry, state);
-  const matching = children.filter((candidate) => allowed.includes(candidate.name));
   const label = allowed.map((name) => `<${name}>`).join(' or ');
+  const children = componentChildren(entry, state);
+  const matching = children.filter((c) => allowed.includes(c.name));
   const limit = max !== undefined && maxCode === 'local.budget.data-table.columns'
     ? Math.min(max, MAX_LOCAL_DATA_TABLE_COLUMNS)
     : max;
   if (matching.length < min) {
-    state.report('local.structure.children', { key: 'local.structure.children.minimum', params: { name: entry.name, min, children: label } }, entry.node.range.start, entry.node.range.end);
+    reportKey(state, entry.node, 'local.structure.children', 'local.structure.children.minimum', { name: entry.name, min, children: label });
   }
   if (limit !== undefined && matching.length > limit) {
-    state.report(
-      maxCode ?? 'local.budget.array',
-      `<${entry.name}> supports at most ${limit} ${label}, but has ${matching.length}.`,
-      entry.node.range.start,
-      entry.node.range.end,
-    );
+    reportNode(state, entry.node, maxCode ?? 'local.budget.array', `<${entry.name}> supports at most ${limit} ${label}, but has ${matching.length}.`);
   }
-  for (const candidate of children) {
-    if (!allowed.includes(candidate.name)) {
-      state.report('local.structure.children', { key: onlyCode ?? 'local.structure.children.only', params: { name: entry.name, children: label } }, candidate.node.range.start, candidate.node.range.end);
-    }
-  }
-  if (meaningful(entry.node.children).some((kid) => !(
-    (kid.type === 'component' || kid.type === 'hostComponent') && kid.name && state.schemaByName.has(kid.name)
-  ))) {
-    state.report('local.structure.children', { key: onlyCode ?? 'local.structure.children.only', params: { name: entry.name, children: label } }, entry.node.range.start, entry.node.range.end);
-  }
+  checkAllowedChildren(entry, state, children, allowed, onlyCode ?? 'local.structure.children.only', { name: entry.name, children: label }, true);
 }
 
-function validateDiagramBody(
-  entry: Entry,
-  state: StructureState,
-  rule: Extract<KernelRule, { kind: 'diagram-body' }>,
-): void {
+function validateDiagramBody(entry: Entry, state: StructureState, rule: Extract<KernelRule, { kind: 'diagram-body' }>): void {
   const children = componentChildren(entry, state);
   const nodes = children.filter((child) => child.name === rule.node);
   const edges = children.filter((child) => child.name === rule.edge);
-  if (!nodes.length) {
-    state.report('local.diagram.node', { key: 'local.diagram.node.required' }, entry.node.range.start, entry.node.range.end);
-  }
-  for (const child of children) {
-    if (child.name !== rule.node && child.name !== rule.edge) {
-      state.report('local.structure.children', { key: 'local.structure.diagram.only' }, child.node.range.start, child.node.range.end);
-    }
-  }
-  if (meaningful(entry.node.children).some((kid) => !(
-    (kid.type === 'component' || kid.type === 'hostComponent') && kid.name
-    && (kid.name === rule.node || kid.name === rule.edge)
-  ))) {
-    state.report('local.structure.children', { key: 'local.structure.diagram.only' }, entry.node.range.start, entry.node.range.end);
-  }
-
+  if (!nodes.length) reportKey(state, entry.node, 'local.diagram.node', 'local.diagram.node.required');
+  checkAllowedChildren(entry, state, children, [rule.node, rule.edge], 'local.structure.diagram.only');
   const ids: string[] = [];
   for (const node of nodes) {
-    const nodeAttrs = state.attrs.get(node.node.id) ?? {};
-    const rawId = nodeAttrs[rule.id]?.value;
-    const id = typeof rawId === 'string' ? rawId : '';
+    const id = attrStr(state.attrs.get(node.id), rule.id);
     if (!id) continue;
-    if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(id)) {
-      state.report('local.diagram.node', { key: 'local.diagram.node.invalid', params: { id } }, node.node.range.start, node.node.range.end);
-    }
-    if (ids.includes(id)) {
-      state.report('local.diagram.node', { key: 'local.diagram.node.duplicate', params: { id } }, node.node.range.start, node.node.range.end);
-      continue;
-    }
+    if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(id)) reportKey(state, node, 'local.diagram.node', 'local.diagram.node.invalid', { id });
+    if (ids.includes(id)) { reportKey(state, node, 'local.diagram.node', 'local.diagram.node.duplicate', { id }); continue; }
     ids.push(id);
   }
-  setProjection(state, entry, 'diagram-nodes', ids);
+  state.diagramNodes.set(entry.node.id, ids);
 
   const seen = new Set<string>();
   for (const edge of edges) {
-    const edgeAttrs = state.attrs.get(edge.node.id) ?? {};
-    const rawFrom = edgeAttrs[rule.from]?.value;
-    const rawTo = edgeAttrs[rule.to]?.value;
-    const rawLabel = rule.label ? edgeAttrs[rule.label]?.value : undefined;
-    const from = typeof rawFrom === 'string' ? rawFrom : '';
-    const to = typeof rawTo === 'string' ? rawTo : '';
-    const label = typeof rawLabel === 'string' ? rawLabel : '';
-    if (from && !ids.includes(from)) {
-      state.report('local.diagram.edge', { key: 'local.diagram.edge.from', params: { id: from } }, edge.node.range.start, edge.node.range.end);
-    }
-    if (to && !ids.includes(to)) {
-      state.report('local.diagram.edge', { key: 'local.diagram.edge.to', params: { id: to } }, edge.node.range.start, edge.node.range.end);
-    }
+    const edgeAttrs = state.attrs.get(edge.id);
+    const from = attrStr(edgeAttrs, rule.from), to = attrStr(edgeAttrs, rule.to), label = attrStr(edgeAttrs, rule.label);
+    if (from && !ids.includes(from)) reportKey(state, edge, 'local.diagram.edge', 'local.diagram.edge.from', { id: from });
+    if (to && !ids.includes(to)) reportKey(state, edge, 'local.diagram.edge', 'local.diagram.edge.to', { id: to });
     const key = `${from}\u0000${to}\u0000${label}`;
-    if (seen.has(key)) {
-      state.report('local.diagram.edge', { key: 'local.diagram.edge.duplicate', params: { from, to, label: label ? ` (${label})` : '' } }, edge.node.range.start, edge.node.range.end);
-    }
+    if (seen.has(key)) reportKey(state, edge, 'local.diagram.edge', 'local.diagram.edge.duplicate', { from, to, label: label ? ` (${label})` : '' });
     seen.add(key);
   }
 }
 
-function validateQuizBody(
-  entry: Entry,
-  state: StructureState,
-  attrs: AttrMap,
-  rule: Extract<KernelRule, { kind: 'quiz-body' }>,
-): void {
-  const type = typeof attrs[rule.type]?.value === 'string' ? String(attrs[rule.type].value) : 'choice';
+function validateQuizBody(entry: Entry, state: StructureState, attrs: AttrMap, rule: Extract<KernelRule, { kind: 'quiz-body' }>): void {
+  const type = attrStr(attrs, rule.type) || 'choice';
   const answer = staticAttributeString(entry, attrs, rule.answer) ?? '';
-  if (!answer.trim()) {
-    state.report('local.quiz.answer', { key: 'local.quiz.answer.required' }, attrs[rule.answer]?.offset ?? entry.node.range.start, undefined);
-  }
+  const answerOffset = attrs[rule.answer]?.offset ?? entry.node.range.start;
+  if (!answer.trim()) state.report('local.quiz.answer', { key: 'local.quiz.answer.required' }, answerOffset);
   if (type === 'number') {
-    if (meaningful(entry.node.children).length) {
-      state.report('local.structure.children', { key: 'local.structure.quiz.numeric-no-body' }, entry.node.range.start, entry.node.range.end);
-    }
-    if (answer.trim() && parseNumberText(answer) === null) {
-      state.report('local.quiz.answer', { key: 'local.quiz.answer.numeric' }, attrs[rule.answer]?.offset ?? entry.node.range.start, undefined);
-    }
+    if (meaningful(entry.node.children).length) reportKey(state, entry.node, 'local.structure.children', 'local.structure.quiz.numeric-no-body');
+    if (answer.trim() && parseNumberText(answer) === null) state.report('local.quiz.answer', { key: 'local.quiz.answer.numeric' }, answerOffset);
     const tolerance = numberValue(entry, attrs, rule.tolerance);
     if (tolerance !== undefined && (!Number.isFinite(tolerance) || tolerance < 0)) {
-      state.report('local.constraint', { key: 'local.constraint.quiz-tolerance' }, attrs[rule.tolerance]?.offset ?? entry.node.range.start, undefined);
+      state.report('local.constraint', { key: 'local.constraint.quiz-tolerance' }, attrs[rule.tolerance]?.offset ?? entry.node.range.start);
     }
     return;
   }
-  validateOptionsBody(entry, state, attrs, rule.child, rule.valueAttribute, true, Math.min(rule.max ?? MAX_LOCAL_ARRAY_LENGTH, MAX_LOCAL_ARRAY_LENGTH), undefined);
+  validateOptionsBody(entry, state, attrs, rule.child, rule.valueAttribute, true, capArray(rule.max), undefined);
   const options = state.options.get(entry.node.id) ?? [];
   if (answer.trim() && options.length && !options.includes(answer)) {
-    state.report('local.quiz.answer', { key: 'local.quiz.answer.not-option', params: { answer, options: options.join(', ') } }, attrs[rule.answer]?.offset ?? entry.node.range.start, undefined);
+    state.report('local.quiz.answer', { key: 'local.quiz.answer.not-option', params: { answer, options: options.join(', ') } }, answerOffset);
   }
+}
+
+function applyKernelRule(
+  rule: KernelRule, entry: Entry, state: StructureState, attrs: AttrMap,
+  kids: LocalNode[], structure: KernelStructure, generatedChart: boolean,
+): 'body' | 'counted' | undefined {
+  if (rule.kind === 'inline-body') {
+    reportInlineBody(entry, kids, state, rule.strict === true || structure.inlineOnly === true);
+    return 'body';
+  }
+  if (rule.kind === 'no-components') {
+    reportNoComponents(entry, state);
+    return 'body';
+  }
+  if (rule.kind === 'single-table') {
+    if (!generatedChart) {
+      const tables = kids.filter((kid) => kid.type === 'table');
+      if (tables.length !== 1 || kids.length !== 1) {
+        reportNode(state, entry.node, 'local.structure.children', `The body of <${entry.name}> must be exactly one Markdown table.`,
+          { key: 'local.structure.table.single', params: { name: entry.name } });
+      }
+      if (tables.length) state.tables.set(entry.node.id, tables[0]);
+      else if (rule.fallbackSingle === true && kids.length === 1) state.tables.set(entry.node.id, kids[0]);
+    }
+    return 'counted';
+  }
+  if (rule.kind === 'math-body') {
+    if (!kids.some((kid) => kid.type === 'math')) {
+      reportNode(state, entry.node, 'local.structure.children', `<${entry.name}> requires at least one $$...$$ formula block.`, { key: 'local.structure.plot.needs-formula' });
+    }
+    for (const kid of kids) {
+      if (kid.type !== 'math') {
+        reportNode(state, kid, 'local.structure.children', `The body of <${entry.name}> can only contain blank lines and $$...$$ formula blocks.`, { key: 'local.structure.plot.only-formulas' });
+      }
+    }
+    return 'counted';
+  }
+  if (rule.kind === 'options-body') {
+    validateOptionsBody(entry, state, attrs, rule.child, rule.valueAttribute, rule.unique, capArray(rule.max), rule.forbidSeparator);
+  } else if (rule.kind === 'value-sequence') {
+    validateValueSequence(entry, state, rule.child, rule.valueAttribute, rule.generatedPrefix, rule.duplicateCode ?? `local.${rule.child}.value`);
+  } else if (rule.kind === 'only-children') {
+    validateOnlyChildren(entry, state, rule.children, rule.min, rule.max, rule.onlyCode, rule.maxCode);
+  } else if (rule.kind === 'diagram-body') {
+    validateDiagramBody(entry, state, rule);
+  } else if (rule.kind === 'quiz-body') {
+    validateQuizBody(entry, state, attrs, rule);
+  } else if (rule.kind === 'checklist-body') {
+    validateChecklist(entry, state, capArray(rule.itemLimit));
+  } else {
+    return undefined;
+  }
+  return 'counted';
 }
 
 export function validateChildren(entry: Entry, state: StructureState): void {
   const attrs = state.attrs.get(entry.node.id) ?? {};
   const kids = meaningful(entry.node.children);
-  const report = state.report;
   const structure = kernelStructure(entry.kernel);
-  const rules = kernelRules(entry.kernel);
-  // A generated chart uses rows + column children instead of one Markdown table.
   const generatedChart = usesGeneratedChart(entry.definition, attrs.rows);
 
-  if (structure.parents) {
-    const accepted = entry.parent !== null && (
-      structure.parents.includes(entry.parent.name)
-      || parentDeclaresChild(entry.parent, entry.name)
-    );
-    if (!accepted) {
-      report(
-        'local.structure.parent',
-        `<${entry.name}> can only appear directly inside ${structure.parents.map((name) => `<${name}>`).join(' or ')}.`,
-        entry.node.range.start,
-        entry.node.range.end,
-        { key: 'local.structure.parent', params: { name: entry.name, parents: structure.parents.map((name) => `<${name}>`).join(' / ') } },
-      );
-    }
+  if (structure.parents && !(entry.parent && (structure.parents.includes(entry.parent.name) || parentDeclaresChild(entry.parent, entry.name)))) {
+    const tags = structure.parents.map((name) => `<${name}>`);
+    reportNode(state, entry.node, 'local.structure.parent',
+      `<${entry.name}> can only appear directly inside ${tags.join(' or ')}.`,
+      { key: 'local.structure.parent', params: { name: entry.name, parents: tags.join(' / ') } });
   }
 
   let consumedBody = false;
   let countEnforced = false;
   if (structure.rule === 'raw-body') {
-    // The parser delivers exactly one lazy node. Never count its text as
-    // child blocks and never run Markdown-child rules against it; only a
-    // required-and-blank body reports `minimum`.
-    consumedBody = true;
-    countEnforced = true;
-    const raw = kids.find((kid) => kid.type === 'rawBody');
-    // `structure.min` is the required-body signal; `label` names an attribute
-    // requirement and must not turn a blank body into an error.
-    const required = structureMinimum(structure);
-    if (required > 0 && !(raw?.value ?? '').trim()) {
-      report(
-        'local.structure.children',
-        `Component <${entry.name}> requires body content.`,
-        entry.node.range.start,
-        entry.node.range.end,
-        { key: 'local.structure.children.minimum', params: { name: entry.name, min: required, children: 'body block' } },
-      );
+    consumedBody = countEnforced = true;
+    const required = structureMin(structure);
+    if (required > 0 && !(kids.find((kid) => kid.type === 'rawBody')?.value ?? '').trim()) {
+      reportNode(state, entry.node, 'local.structure.children', `Component <${entry.name}> requires body content.`,
+        { key: 'local.structure.children.minimum', params: { name: entry.name, min: required, children: 'body block' } });
     }
-  }
-  for (const rule of rules) {
-    if (structure.rule === 'raw-body') break;
-    switch (rule.kind) {
-      case 'inline-body':
-        consumedBody = true;
-        reportInlineBody(entry, kids, state, rule.strict === true || structure.inlineOnly === true);
-        break;
-      case 'no-components':
-        consumedBody = true;
-        reportNoComponents(entry, state);
-        break;
-      case 'single-table': {
-        consumedBody = true;
-        countEnforced = true;
-        if (generatedChart) break;
-        const tables = kids.filter((kid) => kid.type === 'table');
-        if (tables.length !== 1 || kids.length !== 1) {
-          report(
-            'local.structure.children',
-            `The body of <${entry.name}> must be exactly one Markdown table.`,
-            entry.node.range.start,
-            entry.node.range.end,
-            { key: 'local.structure.table.single', params: { name: entry.name } },
-          );
-        }
-        if (tables.length) state.tables.set(entry.node.id, tables[0]);
-        else if (rule.fallbackSingle === true && kids.length === 1) state.tables.set(entry.node.id, kids[0]);
-        break;
-      }
-      case 'math-body': {
-        consumedBody = true;
-        countEnforced = true;
-        const mathNodes = kids.filter((kid) => kid.type === 'math');
-        if (!mathNodes.length) {
-          report('local.structure.children', `<${entry.name}> requires at least one $$...$$ formula block.`, entry.node.range.start, entry.node.range.end, { key: 'local.structure.plot.needs-formula' });
-        }
-        for (const kid of kids) {
-          if (kid.type !== 'math') {
-            report('local.structure.children', `The body of <${entry.name}> can only contain blank lines and $$...$$ formula blocks.`, kid.range.start, kid.range.end, { key: 'local.structure.plot.only-formulas' });
-          }
-        }
-        break;
-      }
-      case 'options-body':
-        consumedBody = true;
-        countEnforced = true;
-        validateOptionsBody(entry, state, attrs, rule.child, rule.valueAttribute, rule.unique, Math.min(rule.max ?? MAX_LOCAL_ARRAY_LENGTH, MAX_LOCAL_ARRAY_LENGTH), rule.forbidSeparator);
-        break;
-      case 'value-sequence':
-        consumedBody = true;
-        countEnforced = true;
-        validateValueSequence(entry, state, rule.child, rule.valueAttribute, rule.generatedPrefix, rule.duplicateCode ?? `local.${rule.child}.value`);
-        break;
-      case 'only-children':
-        consumedBody = true;
-        countEnforced = true;
-        validateOnlyChildren(entry, state, rule.children, rule.min, rule.max, rule.onlyCode, rule.maxCode);
-        break;
-      case 'diagram-body':
-        consumedBody = true;
-        countEnforced = true;
-        validateDiagramBody(entry, state, rule);
-        break;
-      case 'quiz-body':
-        consumedBody = true;
-        countEnforced = true;
-        validateQuizBody(entry, state, attrs, rule);
-        break;
-      case 'checklist-body':
-        consumedBody = true;
-        countEnforced = true;
-        validateChecklist(entry, state, Math.min(rule.itemLimit, MAX_LOCAL_ARRAY_LENGTH));
-        break;
-      default:
-        break;
+  } else {
+    for (const rule of kernelRules(entry.kernel)) {
+      const handled = applyKernelRule(rule, entry, state, attrs, kids, structure, generatedChart);
+      if (handled) consumedBody = true;
+      if (handled === 'counted') countEnforced = true;
     }
   }
 
   if (!consumedBody) {
-    switch (structure.rule) {
-      case 'none':
-        if (kids.length) {
-          if (entry.legacy) {
-            report('local.host.structure', `Host component <${entry.name}> is a leaf and cannot have body content.`, kids[0].range.start, kids[0].range.end, { key: 'local.host.structure.leaf', params: { component: entry.name } });
-          } else {
-            report('local.structure.children', `<${entry.name}> does not accept body content.`, kids[0].range.start, kids[0].range.end, { key: 'local.structure.no-body', params: { name: entry.name } });
-          }
-        }
-        break;
-      case 'inline':
-        reportInlineBody(entry, kids, state, structure.inlineOnly === true || structure.markdown === 'inline');
-        break;
-      case 'content':
-        if (structure.noComponents === true || structure.allowComponents === false) reportNoComponents(entry, state);
-        break;
-      case 'components': {
-        if (structure.noComponents === true || structure.allowComponents === false) reportNoComponents(entry, state);
-        const allowed = structureItems(structure);
-        if (allowed.length) {
-          countEnforced = true;
-          const rowRule = kernelRule(entry.kernel, 'data-table');
-          validateOnlyChildren(
-            entry,
-            state,
-            allowed,
-            structureMinimum(structure),
-            structureMaximum(structure),
-            undefined,
-            rowRule ? 'local.budget.data-table.columns' : undefined,
-          );
-        }
-        break;
+    const noComponents = structure.noComponents === true || structure.allowComponents === false;
+    const { rule } = structure;
+    if (rule === 'none' && kids.length) {
+      reportNode(state, kids[0], entry.legacy ? 'local.host.structure' : 'local.structure.children',
+        entry.legacy ? `Host component <${entry.name}> is a leaf and cannot have body content.` : `<${entry.name}> does not accept body content.`,
+        { key: entry.legacy ? 'local.host.structure.leaf' : 'local.structure.no-body', params: entry.legacy ? { component: entry.name } : { name: entry.name } });
+    } else if (rule === 'inline') {
+      reportInlineBody(entry, kids, state, structure.inlineOnly === true || structure.markdown === 'inline');
+    } else if (rule === 'content' || rule === 'components') {
+      if (noComponents) reportNoComponents(entry, state);
+      const allowed = rule === 'components' ? structureItems(structure) : [];
+      if (allowed.length) {
+        countEnforced = true;
+        validateOnlyChildren(entry, state, allowed, structureMin(structure), structureMax(structure), undefined,
+          kernelRule(entry.kernel, 'data-table') ? 'local.budget.data-table.columns' : undefined);
       }
-      case 'options':
-        countEnforced = true;
-        validateOptionsBody(entry, state, attrs, structureItems(structure)[0] ?? 'option', structure.valueAttribute ?? 'value', true, Math.min(structure.maxItems ?? MAX_LOCAL_ARRAY_LENGTH, MAX_LOCAL_ARRAY_LENGTH), structure.forbidSeparator);
-        break;
-      case 'tabs':
-      case 'steps':
-        countEnforced = true;
-        validateValueSequence(
-          entry,
-          state,
-          structureItems(structure)[0] ?? (structure.rule === 'tabs' ? 'tab' : 'step'),
-          structure.valueAttribute ?? 'value',
-          structure.generatedPrefix ?? structure.valuePrefix ?? `${structure.rule === 'tabs' ? 'tab' : 'step'}-`,
-          `local.${structure.rule === 'tabs' ? 'tab' : 'step'}.value`,
-        );
-        break;
-      case 'diagram':
-        break;
-      case 'quiz':
-        break;
-      case 'table':
-        break;
-      case 'plot':
-        break;
-      case 'any':
-      default:
-        break;
+    } else if (rule === 'options') {
+      countEnforced = true;
+      validateOptionsBody(entry, state, attrs, structureItems(structure)[0] ?? 'option', structure.valueAttribute ?? 'value', true, capArray(structure.maxItems), structure.forbidSeparator);
+    } else if (rule === 'tabs' || rule === 'steps') {
+      countEnforced = true;
+      const kind = rule === 'tabs' ? 'tab' : 'step';
+      validateValueSequence(entry, state, structureItems(structure)[0] ?? kind,
+        structure.valueAttribute ?? 'value', structure.generatedPrefix ?? structure.valuePrefix ?? `${kind}-`, `local.${kind}.value`);
     }
   }
 
-  const minimum = structureMinimum(structure);
+  const minimum = structureMin(structure);
   if (!countEnforced && minimum > 0 && kids.length < minimum) {
-    const code = entry.legacy ? 'local.host.structure' : 'local.structure.children';
-    report(
-      code,
+    reportNode(state, entry.node, entry.legacy ? 'local.host.structure' : 'local.structure.children',
       `Component <${entry.name}> requires body content.`,
-      entry.node.range.start,
-      entry.node.range.end,
-      { key: entry.legacy ? 'local.host.structure.leaf' : 'local.structure.content-required', params: { component: entry.name } },
-    );
+      { key: entry.legacy ? 'local.host.structure.leaf' : 'local.structure.content-required', params: { component: entry.name } });
   }
-  const maximum = structureMaximum(structure);
+  const maximum = structureMax(structure);
   if (!countEnforced && maximum !== undefined && kids.length > maximum) {
-    report(
-      'local.structure.children',
-      `<${entry.name}> accepts at most ${maximum} body blocks.`,
-      entry.node.range.start,
-      entry.node.range.end,
-      { key: 'local.structure.body-max', params: { name: entry.name, max: maximum } },
-    );
+    reportNode(state, entry.node, 'local.structure.children', `<${entry.name}> accepts at most ${maximum} body blocks.`,
+      { key: 'local.structure.body-max', params: { name: entry.name, max: maximum } });
   }
-  void attrs;
 }
 
 /** Rebind the table reference to the current tree when replaying projections. */
@@ -676,10 +396,10 @@ export function validateComponentStructure(entry: Entry, state: CompileState): v
   if (!state.graph || !node.children?.length) return validateChildren(entry, state);
   const { id } = node;
   const projections = [state.options, state.tabs, state.steps, state.selections, state.diagramNodes];
-  const product = semanticTask(state, 'structure', node, report => {
+  const product = semanticTask(state, 'structure', node, (report) => {
     validateChildren(entry, { ...state, report });
     return {
-      projections: projections.map(index => index.get(id)),
+      projections: projections.map((index) => index.get(id)),
       checklist: state.checklists.get(id),
       table: node.children!.indexOf(state.tables.get(id)!),
     };
@@ -689,103 +409,62 @@ export function validateComponentStructure(entry: Entry, state: CompileState): v
   if (product.table !== -1) state.tables.set(id, node.children[product.table]);
 }
 
-/**
- * `<else>` is a sibling branch, not a child of `<if>`: it must directly follow
- * an `<if>` or a conditional `<else>` in the same container. Pairing is validated on the parsed
- * tree, before embedding transforms can replace either side.
- */
+/** `<else>` must directly follow an `<if>` or conditional `<else>` in the same container. */
 export function validateConditionalBranches(state: CompileState): void {
   if (state.definitionsByName.get('if')?.id !== 'reactive-md/if'
     || state.definitionsByName.get('else')?.id !== 'reactive-md/else') return;
   const visit = (nodes: readonly LocalNode[]): void => {
-    for (let index = 0; index < nodes.length; index += 1) {
-      const node = nodes[index];
+    nodes.forEach((node, index) => {
       if (node.type === 'component' && node.name === 'else') {
         const issue = conditionalBranchIssue(nodes, index);
-        if (issue) state.report('local.else', { key: `local.else.${issue}` }, node.range.start, node.range.end);
+        if (issue) reportKey(state, node, 'local.else', `local.else.${issue}`);
       }
       if (node.children?.length) visit(node.children);
-    }
+    });
   };
   visit(state.nodes);
 }
 
-export function validateChecklist(
-  entry: Entry,
-  state: StructureState,
-  itemLimit: number = MAX_LOCAL_ARRAY_LENGTH,
-): ChecklistInfo {
+export function validateChecklist(entry: Entry, state: StructureState, itemLimit = MAX_LOCAL_ARRAY_LENGTH): ChecklistInfo {
   const cached = state.checklists.get(entry.node.id);
   if (cached) return cached;
   const kids = meaningful(entry.node.children);
   const lists = kids.filter((kid) => kid.type === 'list');
-  if (kids.length !== 1 || lists.length !== 1) {
-    state.report('local.checklist.body', { key: 'local.checklist.body.single' }, entry.node.range.start, entry.node.range.end);
-  }
-  const list = lists[0];
-  const ids: string[] = [];
-  const checked: string[] = [];
-  if (!list) {
-    state.checklists.set(entry.node.id, { ids, checked });
-    return { ids, checked };
-  }
-  const items = list.children ?? [];
-  if (!items.length) {
-    state.report('local.checklist.body', { key: 'local.checklist.body.item-required' }, list.range.start, list.range.end);
-  }
-  if (items.length > itemLimit) {
-    state.report('local.budget.array', { key: 'local.checklist.body.items-limit', params: { limit: itemLimit } }, list.range.start, list.range.end);
-  }
-  items.slice(0, itemLimit).forEach((item, index) => {
-    if (item.type !== 'listItem' || item.checked === null || item.checked === undefined) {
-      state.report('local.checklist.body', { key: 'local.checklist.body.task-only' }, item.range.start, item.range.end);
-      return;
-    }
-    if ((item.children ?? []).some((child) => child.type === 'list')) {
-      state.report('local.checklist.body', { key: 'local.checklist.body.no-nested' }, item.range.start, item.range.end);
-    }
-    if (hasComponent(item)) {
-      state.report('local.checklist.body', { key: 'local.checklist.body.no-components' }, item.range.start, item.range.end);
-    }
-    const id = `item-${index + 1}`;
-    ids.push(id);
-    if (item.checked) checked.push(id);
-  });
-  const info = { ids, checked };
+  if (kids.length !== 1 || lists.length !== 1) reportKey(state, entry.node, 'local.checklist.body', 'local.checklist.body.single');
+  const info: ChecklistInfo = { ids: [], checked: [] };
   state.checklists.set(entry.node.id, info);
+  const list = lists[0];
+  if (!list) return info;
+  const items = list.children ?? [];
+  if (!items.length) reportKey(state, list, 'local.checklist.body', 'local.checklist.body.item-required');
+  if (items.length > itemLimit) reportKey(state, list, 'local.budget.array', 'local.checklist.body.items-limit', { limit: itemLimit });
+  items.slice(0, itemLimit).forEach((item, index) => {
+    if (item.type !== 'listItem' || item.checked == null) return reportKey(state, item, 'local.checklist.body', 'local.checklist.body.task-only');
+    if ((item.children ?? []).some((child) => child.type === 'list')) reportKey(state, item, 'local.checklist.body', 'local.checklist.body.no-nested');
+    if (hasComponent(item)) reportKey(state, item, 'local.checklist.body', 'local.checklist.body.no-components');
+    const id = `item-${index + 1}`;
+    info.ids.push(id);
+    if (item.checked) info.checked.push(id);
+  });
   return info;
-}
-
-function suggestRegistryName(name: string, candidates: Iterable<string>): string | undefined {
-  if (name.length > MAX_LOCAL_NAME_LENGTH) return undefined;
-  return closestName(name, [...candidates]);
 }
 
 export function collectLegacyFences(nodes: LocalNode[]): LocalNode[] {
   const found: LocalNode[] = [];
-    for (const node of walkLocalNodes(nodes)) {
-      if (node.type === 'code' && (node.lang ?? '').trim().toLowerCase() === 'reactive-md') found.push(node);
-    }
+  for (const node of walkLocalNodes(nodes)) {
+    if (node.type === 'code' && (node.lang ?? '').trim().toLowerCase() === 'reactive-md') found.push(node);
+  }
   return found;
-}
-
-interface EntryNodeIndex {
-  /** Authored preorder, matching the independent walk used in expression validation. */
-  interpolations: readonly LocalNode[];
-  /** Includes unmatched and unnamed host nodes for diagnostics and SDK requirements. */
-  hostNodes: readonly LocalNode[];
-  usedComponentNames?: ReadonlySet<string>;
 }
 
 export function collectEntries(
   nodes: LocalNode[], parent: Entry | null, out: Entry[], state: CompileState,
   publication?: { postorder: LocalNode[] },
-): EntryNodeIndex {
+): { interpolations: readonly LocalNode[]; hostNodes: readonly LocalNode[]; usedComponentNames?: ReadonlySet<string> } {
   const interpolations: LocalNode[] = [];
   const hostNodes: LocalNode[] = [];
   const usedComponentNames = publication && new Set<string>();
-  const pending: { nodes: LocalNode[]; parent: Entry | null; index: number; owner?: LocalNode }[] =
-    [{ nodes, parent, index: 0 }];
+  const pending: { nodes: LocalNode[]; parent: Entry | null; index: number; owner?: LocalNode }[] = [{ nodes, parent, index: 0 }];
   while (pending.length) {
     const frame = pending[pending.length - 1];
     if (frame.index === frame.nodes.length) {
@@ -793,38 +472,25 @@ export function collectEntries(
       if (publication && frame.owner) publication.postorder.push(frame.owner);
       continue;
     }
-    const node=frame.nodes[frame.index++],parent=frame.parent;
-    let nextParent=parent;
+    const node = frame.nodes[frame.index++];
+    let nextParent = frame.parent;
     if (node.type === 'interpolation') interpolations.push(node);
     else if (node.type === 'hostComponent') hostNodes.push(node);
-    const isComponent = (node.type === 'component' || node.type === 'hostComponent') && !!node.name;
-    if (isComponent) {
-      if (node.type === 'component' || node.hostForm !== undefined) usedComponentNames?.add(node.name!);
-      const kernel = state.schemaByName.get(node.name!);
+    if (isCompNode(node) && node.name) {
+      if (node.type === 'component' || node.hostForm !== undefined) usedComponentNames?.add(node.name);
+      const kernel = state.schemaByName.get(node.name);
       if (kernel) {
-        const definition = state.definitionsByName.get(node.name!);
-        // Phase-one external manifests (no phase-two rules) keep host wording.
-        const legacy = kernelUsesLegacyDiagnostics(kernel)
-          || (definition !== undefined && !definition.rules?.length && node.type === 'hostComponent');
-        const entry: Entry = {
-          node,
-          name: node.name!,
-          kernel,
-          ...(definition ? { definition } : {}),
-          legacy,
-          parent,
-        };
+        const definition = state.definitionsByName.get(node.name);
+        const legacy = kernelUsesLegacyDiagnostics(kernel) || (definition !== undefined && !definition.rules?.length && node.type === 'hostComponent');
+        const entry: Entry = { node, name: node.name, kernel, ...(definition && { definition }), legacy, parent: frame.parent };
         out.push(entry);
         nextParent = entry;
       } else if (node.type === 'component') {
-        const suggestion = suggestRegistryName(node.name!, state.schemaByName.keys());
-        state.report('local.component.unknown', {
-            key: suggestion ? 'local.component.unknown.suggestion' : 'local.component.unknown',
-            params: suggestion ? { name: node.name!, suggestion } : { name: node.name! },
-          }, node.range.start, node.range.end);
+        const suggestion = suggestName(node.name, [...state.schemaByName.keys()]);
+        reportKey(state, node, 'local.component.unknown',
+          suggestion ? 'local.component.unknown.suggestion' : 'local.component.unknown',
+          suggestion ? { name: node.name, suggestion } : { name: node.name });
       }
-      // An unmatched hostComponent warns in reportUnmatchedHostComponents; it
-      // owns no binding or runtime state.
     }
     if (node.children?.length) pending.push({ nodes: node.children, parent: nextParent, index: 0, owner: node });
     else publication?.postorder.push(node);
@@ -832,62 +498,51 @@ export function collectEntries(
   return { interpolations, hostNodes, usedComponentNames };
 }
 
-/**
- * Requirements for external components actually used by the document. A
- * configured component that never appears in the source contributes nothing,
- * so restoring a document only needs the implementations it really references.
- */
+/** Requirements for external components actually referenced by the document. */
 export function extensionRequirements(
-  nodes: LocalNode[],
-  sdkByName: ReadonlyMap<string, LocalComponentDefinition>,
-  hostNodes?: readonly LocalNode[],
+  nodes: LocalNode[], sdkByName: ReadonlyMap<string, LocalComponentDefinition>, hostNodes?: readonly LocalNode[],
 ): LocalExtensionRequirements | undefined {
-  if (sdkByName.size === 0) return undefined;
+  if (!sdkByName.size) return undefined;
   const used = new Map<string, LocalComponentRequirement>();
   for (const node of hostNodes ?? walkLocalNodes(nodes)) {
-    if (node.type !== 'hostComponent' || !node.name) continue;
-    const definition = sdkByName.get(node.name);
-    if (definition !== undefined) used.set(definition.id, localComponentRequirement(definition));
+    const definition = node.type === 'hostComponent' && node.name ? sdkByName.get(node.name) : undefined;
+    if (definition) used.set(definition.id, localComponentRequirement(definition));
   }
-  if (used.size === 0) return undefined;
-  const components = Object.freeze(
-    [...used.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-  );
+  if (!used.size) return undefined;
+  const components = Object.freeze([...used.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
   return Object.freeze({ protocol: LOCAL_EXTENSIONS_PROTOCOL, components });
 }
 
 /** Lower manifest rules to the serializable metadata the runtime consumes. */
-export function compileKernelMetadata(
-  state: CompileState,
-  bindings: Record<string, LocalBinding>,
-): {
+export function compileKernelMetadata(state: CompileState, bindings: Record<string, LocalBinding>): {
   valueRules: Record<string, readonly KernelValueRule[]>;
   slotRelations: readonly { nodeId: string; lower: string; upper: string }[];
   retentionExclusions: readonly string[];
   bindingAttributes?: Record<string, { bind: string; initial: string }>;
-  dependencyRules?: Record<string, { selfBinding?: { mode: 'always' | 'attribute'; attribute?: string }; inlineMathReads?: boolean }>;
+  dependencyRules?: Record<string, DependencyRuleMeta>;
 } {
   const valueRules: Record<string, readonly KernelValueRule[]> = {};
-  const dependencyRules: Record<string, { selfBinding?: { mode: 'always' | 'attribute'; attribute?: string }; inlineMathReads?: boolean }> = {};
+  const dependencyRules: Record<string, DependencyRuleMeta> = {};
   const bindingAttributes: Record<string, { bind: string; initial: string }> = {};
   const slotRelations: { nodeId: string; lower: string; upper: string }[] = [];
-  const entryById = new Map(state.entries.map((entry) => [entry.node.id, entry]));
+  const entryById = new Map<string, Entry>();
+  for (const entry of state.entries) entryById.set(entry.node.id, entry);
   const slotOwner = new Map<string, { entry: Entry; slot: string }>();
   for (const [nodeId, map] of Object.entries(state.bindingSlots)) {
     const entry = entryById.get(nodeId);
-    if (!entry) continue;
-    for (const [slot, key] of Object.entries(map)) slotOwner.set(key, { entry, slot });
+    if (entry) for (const [slot, key] of Object.entries(map)) slotOwner.set(key, { entry, slot });
   }
+  const retentionExclusions: string[] = [];
   for (const [key, binding] of Object.entries(bindings)) {
     const slot = slotOwner.get(key);
-    if (slot) {
-      const definition = kernelSlotBindings(slot.entry.kernel).find((candidate) => candidate.slot === slot.slot);
-      if (definition) bindingAttributes[key] = { bind: definition.bind, initial: definition.initial };
-      continue;
+    const ownerEntry = entryById.get(binding.owner ?? binding.nodeIds[0] ?? '');
+    const definition = slot
+      ? kernelSlotBindings(slot.entry.kernel).find((c) => c.slot === slot.slot)
+      : ownerEntry && kernelValueBinding(ownerEntry.kernel);
+    if (definition) bindingAttributes[key] = { bind: definition.bind, initial: definition.initial };
+    if (binding.nodeIds.some((id) => { const e = entryById.get(id); return !!e && kernelValueBinding(e.kernel)?.retain === false; })) {
+      retentionExclusions.push(key);
     }
-    const entry = entryById.get(binding.owner ?? binding.nodeIds[0] ?? '');
-    const scalar = entry ? kernelValueBinding(entry.kernel) : undefined;
-    if (scalar) bindingAttributes[key] = { bind: scalar.bind, initial: scalar.initial };
   }
   for (const entry of state.entries) {
     const rules = kernelValueRules(entry.kernel);
@@ -896,45 +551,25 @@ export function compileKernelMetadata(
     const inlineMath = kernelRule(entry.kernel, 'inline-math-reads');
     if (self || inlineMath) {
       dependencyRules[entry.node.id] = {
-        ...(self ? { selfBinding: { mode: self.mode, ...(self.attribute ? { attribute: self.attribute } : {}) } } : {}),
-        ...(inlineMath ? { inlineMathReads: true } : {}),
+        ...(self && { selfBinding: { mode: self.mode, ...(self.attribute && { attribute: self.attribute }) } }),
+        ...(inlineMath && { inlineMathReads: true }),
       };
     }
-    for (const relation of kernelSlotRelations(entry.kernel)) {
-      if (!state.bindingSlots[entry.node.id]?.[relation.lower]) continue;
-      if (!state.bindingSlots[entry.node.id]?.[relation.upper]) continue;
-      slotRelations.push({ nodeId: entry.node.id, lower: relation.lower, upper: relation.upper });
+    const slots = state.bindingSlots[entry.node.id];
+    if (slots) {
+      for (const relation of kernelSlotRelations(entry.kernel)) {
+        if (slots[relation.lower] && slots[relation.upper]) {
+          slotRelations.push(Object.freeze({ nodeId: entry.node.id, lower: relation.lower, upper: relation.upper }));
+        }
+      }
     }
-  }
-  const retentionExclusions: string[] = [];
-  for (const [key, binding] of Object.entries(bindings)) {
-    if (binding.nodeIds.some((id) => {
-      const entry = entryById.get(id);
-      const scalar = entry ? kernelValueBinding(entry.kernel) : undefined;
-      return scalar?.retain === false;
-    })) retentionExclusions.push(key);
-  }
-  if (
-    Object.keys(valueRules).length === 0
-    && Object.keys(dependencyRules).length === 0
-    && Object.keys(bindingAttributes).length === 0
-    && slotRelations.length === 0
-    && retentionExclusions.length === 0
-  ) {
-    // Still publish an empty marker: a compiled document must never fall back
-    // to phase-one tag-name semantics, even when it has no state at all.
-    return { valueRules: Object.freeze({}), slotRelations: Object.freeze([]), retentionExclusions: Object.freeze([]) };
   }
   return {
     valueRules: Object.freeze(valueRules),
-    slotRelations: Object.freeze(slotRelations.map((item) => Object.freeze(item))),
+    slotRelations: Object.freeze(slotRelations),
     retentionExclusions: Object.freeze(retentionExclusions.sort()),
-    ...(Object.keys(bindingAttributes).length
-      ? { bindingAttributes: Object.freeze(bindingAttributes) }
-      : {}),
-    ...(Object.keys(dependencyRules).length
-      ? { dependencyRules: Object.freeze(dependencyRules) }
-      : {}),
+    ...(Object.keys(bindingAttributes).length > 0 && { bindingAttributes: Object.freeze(bindingAttributes) }),
+    ...(Object.keys(dependencyRules).length > 0 && { dependencyRules: Object.freeze(dependencyRules) }),
   };
 }
 
@@ -943,10 +578,9 @@ export function componentDefinitionsFor(state: CompileState): LocalComponentDefi
   const seen = new Set<string>();
   const definitions: LocalComponentDefinition[] = [];
   for (const entry of state.entries) {
-    const definition = entry.definition;
-    if (!definition || seen.has(definition.id)) continue;
-    seen.add(definition.id);
-    definitions.push(definition);
+    if (!entry.definition || seen.has(entry.definition.id)) continue;
+    seen.add(entry.definition.id);
+    definitions.push(entry.definition);
   }
   return definitions;
 }
@@ -956,9 +590,7 @@ export function reportUnmatchedHostComponents(
   nodes: LocalNode[], state: CompileState, hostNodes?: readonly LocalNode[],
 ): void {
   for (const node of hostNodes ?? walkLocalNodes(nodes)) {
-    if (node.type !== 'hostComponent') continue;
-    if (node.name && state.schemaByName.has(node.name)) continue;
-    const name = node.name ?? '';
-    reportWarning(state, 'local.component.unknown', { key: 'local.component.unknown', params: { name } }, node.range.start, node.range.end);
+    if (node.type !== 'hostComponent' || (node.name && state.schemaByName.has(node.name))) continue;
+    reportWarning(state, 'local.component.unknown', { key: 'local.component.unknown', params: { name: node.name ?? '' } }, node.range.start, node.range.end);
   }
 }

@@ -2,12 +2,7 @@ import type { LocalNode } from '../types';
 
 type CreateNode = (type: string, start: number, end: number, extra?: Partial<LocalNode>) => LocalNode;
 
-/**
- * Parse the text-only subset without allocating Markdown tokenizer events.
- * Validate the entire input before constructing nodes: a later definition,
- * delimiter or indented line can change the meaning of earlier paragraphs.
- * Ambiguous inputs return undefined and use the ordinary Markdown pipeline.
- */
+/** Parse the plain-text paragraph subset without allocating Markdown tokenizer events. */
 export function parsePlainParagraphs(
   source: string,
   markdownBreaks: boolean,
@@ -23,10 +18,8 @@ export function parsePlainParagraphs(
   const nodes: LocalNode[] = [];
   let paragraphStart = -1;
   let paragraphEnd = 0;
-  function finishParagraph(): void {
+  const finishParagraph = (): void => {
     if (paragraphStart < 0) return;
-    // Markdown retains the paragraph's trailing spaces in its range, while
-    // the text child's range and value end before them.
     let textEnd = paragraphEnd;
     while (source[textEnd - 1] === ' ') textEnd--;
     const children: LocalNode[] = [];
@@ -46,15 +39,13 @@ export function parsePlainParagraphs(
     }
     nodes.push(node('paragraph', paragraphStart, paragraphEnd, { children }));
     paragraphStart = -1;
-  }
+  };
+
   for (let start = 0; start < source.length;) {
     let end = start;
     while (end < source.length && source[end] !== '\r' && source[end] !== '\n') end++;
     if (end === start) finishParagraph();
-    else {
-      if (paragraphStart < 0) paragraphStart = start;
-      paragraphEnd = end;
-    }
+    else { if (paragraphStart < 0) paragraphStart = start; paragraphEnd = end; }
     start = source[end] === '\r' && source[end + 1] === '\n' ? end + 2 : end + 1;
   }
   finishParagraph();

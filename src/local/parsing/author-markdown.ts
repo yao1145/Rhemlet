@@ -3,7 +3,7 @@ import type { SourceRange } from '../types';
 
 export const EXTENDED_HTML_NAMES: ReadonlySet<string> = new Set(['iframe', 'dl', 'section', 'figure', 'figcaption']);
 
-/** Native fragments use HTML lexical boundaries even when their text resembles Markdown. */
+/** Find the matching close tag for an opaque/raw HTML or author declaration block. */
 export function opaqueHtmlClose(source: string, from: number, name: string, limit: number): SourceRange | null {
   if (name === 'css' || name === 'javascript' || HTML_RAW_TEXT_ELEMENTS.has(name)) {
     const close = new RegExp(`</${name}\\s*>`, 'ig');
@@ -12,15 +12,10 @@ export function opaqueHtmlClose(source: string, from: number, name: string, limi
     return match && close.lastIndex <= limit ? { start: match.index, end: close.lastIndex } : null;
   }
   const tag = /<(\/?)([a-z][a-z0-9_-]*)(?=[\s/>])/iy;
-  let depth = 1;
-  let cursor = from;
-  for (;;) {
+  for (let depth = 1, cursor = from; ;) {
     const start = source.indexOf('<', cursor);
     if (start < 0 || start >= limit) return null;
-    if (source.startsWith('<!--', start)) {
-      cursor = htmlCommentEnd(source, start, limit);
-      continue;
-    }
+    if (source.startsWith('<!--', start)) { cursor = htmlCommentEnd(source, start, limit); continue; }
     tag.lastIndex = start;
     const match = tag.exec(source);
     if (!match) { cursor = start + 1; continue; }
@@ -55,8 +50,7 @@ export function maskLeakingAuthorBody(
   for (const match of source.matchAll(tags)) {
     const original = match[1] ?? match[2];
     const name = original.toLowerCase();
-    if ((name === 'css' || name === 'javascript') && original !== name) continue;
-    if (registered.has(name)) continue;
+    if (((name === 'css' || name === 'javascript') && original !== name) || registered.has(name)) continue;
     const start = match.index + match[0].indexOf('<');
     while (code[codeIndex]?.end <= start) codeIndex++;
     while (definitions[definitionIndex]?.end <= start) definitionIndex++;
@@ -66,11 +60,8 @@ export function maskLeakingAuthorBody(
     if (body < 0 || /\/\s*>$/.test(source.slice(head, body))) continue;
     const close = opaqueHtmlClose(source, body, name, source.length);
     if (!close) continue;
-    for (let index = codeIndex; code[index]?.start < close.start; index++) {
-      const range = code[index];
-      if (range.start < body || range.end <= close.end) continue;
-      // Keep source positions and line endings. The region scanner still
-      // reads and emits the original declaration body.
+    for (let i = codeIndex; code[i]?.start < close.start; i++) {
+      if (code[i].start < body || code[i].end <= close.end) continue;
       return {
         source: source.slice(0, body) + source.slice(body, close.start).replace(/[^\r\n]/g, ' ') + source.slice(close.start),
         end: close.end,

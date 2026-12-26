@@ -26,7 +26,7 @@ interface Definition {
   calls: LocalNode[];
 }
 
-interface Symbol {
+interface SymbolEntry {
   key: string;
   literal?: LocalValue;
   argument?: SourceRange;
@@ -34,7 +34,7 @@ interface Symbol {
 
 interface Instance {
   path: string;
-  symbols: ReadonlyMap<string, Symbol>;
+  symbols: ReadonlyMap<string, SymbolEntry>;
   origin: readonly LocalDiagnosticRelatedRange[];
   callRange: SourceRange;
   mathScope?: Readonly<Record<string, string>>;
@@ -52,34 +52,32 @@ function fail(code: string, at: LocalNode | SourceRange, message: string): never
 
 function attributeRange(source: string, node: LocalNode, name: string): SourceRange {
   const text = openingTag(source, node.range.start, node.range.end);
-  const match = new RegExp('(?:^|\\s)' + name + '\\s*=\\s*(?:"[^"]*"|\\x27[^\\x27]*\\x27)').exec(text);
+  const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"[^"]*"|'[^']*')`).exec(text);
   if (!match) return node.range;
-  const start = node.range.start + match.index + match[0].indexOf(name);
-  return { start, end: node.range.start + match.index + match[0].length };
+  return { start: node.range.start + match.index + match[0].indexOf(name), end: node.range.start + match.index + match[0].length };
 }
 
 function signature(node: LocalNode, field: 'params' | 'outputs'): string[] {
   const raw = node.attrs?.[field];
   if (raw === undefined) return [];
   const names = raw.split(',').map(name => name.trim());
-  if (names.length > MAX_SIGNATURE) fail('local.budget.macro', node, 'A macro may declare at most 20 ' + field + '.');
-  if (new Set(names).size !== names.length || names.some(name => !ARGUMENT_NAME.test(name)
-    || name.length > MAX_LOCAL_NAME_LENGTH - (field === 'outputs' ? 'bind-'.length : 0)
-    || RESERVED_NAMES.has(name) || (field === 'params' && name === 'macro'))) {
-    fail('local.macro.' + field, node, 'Use unique lowercase names in macro ' + field + '.');
+  if (names.length > MAX_SIGNATURE) fail('local.budget.macro', node, `A macro may declare at most 20 ${field}.`);
+  const maxLen = MAX_LOCAL_NAME_LENGTH - (field === 'outputs' ? 'bind-'.length : 0);
+  if (new Set(names).size !== names.length || names.some(name =>
+    !ARGUMENT_NAME.test(name) || name.length > maxLen || RESERVED_NAMES.has(name) || (field === 'params' && name === 'macro'))) {
+    fail(`local.macro.${field}`, node, `Use unique lowercase names in macro ${field}.`);
   }
   return names;
 }
 
-function bindingAttributes(schema: NormalizedComponent | undefined): string[] {
+const bindingAttributes = (schema: NormalizedComponent | undefined): string[] => {
   if (!schema) return [];
   const scalar = kernelValueBinding(schema);
   return [...(scalar ? [scalar.bind] : []), ...kernelSlotBindings(schema).map(slot => slot.bind)];
-}
+};
 
-function validLocalName(name: string): boolean {
-  return name.length <= MAX_LOCAL_NAME_LENGTH && IDENTIFIER.test(name) && !RESERVED_NAMES.has(name);
-}
+const validLocalName = (name: string): boolean =>
+  name.length <= MAX_LOCAL_NAME_LENGTH && IDENTIFIER.test(name) && !RESERVED_NAMES.has(name);
 
 function walk(nodes: readonly LocalNode[], visit: (node: LocalNode, top: boolean) => void, top = true): void {
   for (const node of nodes) {
@@ -88,23 +86,14 @@ function walk(nodes: readonly LocalNode[], visit: (node: LocalNode, top: boolean
   }
 }
 
-function isLiteral(ast: Ast): boolean {
-  return ast.kind === 'literal' || (ast.kind === 'array' && ast.elements.every(isLiteral))
-    || (ast.kind === 'unary' && (ast.operator === '-' || ast.operator === '+')
-      && ast.operand.kind === 'literal' && typeof ast.operand.value === 'number');
-}
+const isLiteral = (ast: Ast): boolean =>
+  ast.kind === 'literal'
+  || (ast.kind === 'array' && ast.elements.every(isLiteral))
+  || (ast.kind === 'unary' && (ast.operator === '-' || ast.operator === '+')
+    && ast.operand.kind === 'literal' && typeof ast.operand.value === 'number');
 
-function usesRowScope(node: LocalNode, name: string): boolean {
-  return (node.name === 'column' && name === 'value')
-    || (node.name === 'data-table' && (name === 'key' || name === 'row-align'));
-}
-
-/** Expand once before semantic passes. Private keys and argument plans are ordinary compiler declarations. */
-export interface LocalMacroExpansion {
-  nodes: LocalNode[];
-  origins: MacroOrigin[];
-  mappings: ReadonlyMap<string, MacroOutputOrigin[]>;
-}
+const usesRowScope = (node: LocalNode, name: string): boolean =>
+  (node.name === 'column' && name === 'value') || (node.name === 'data-table' && (name === 'key' || name === 'row-align'));
 
 interface MacroOrigin {
   range: SourceRange;
@@ -113,6 +102,12 @@ interface MacroOrigin {
 
 interface MacroOutputOrigin extends MacroOrigin {
   path: string;
+}
+
+export interface LocalMacroExpansion {
+  nodes: LocalNode[];
+  origins: MacroOrigin[];
+  mappings: ReadonlyMap<string, MacroOutputOrigin[]>;
 }
 
 export function expandLocalMacros(
@@ -125,26 +120,26 @@ export function expandLocalMacros(
 ): LocalMacroExpansion | null {
   const definitions = new Map<string, Definition>();
   const hoisted: LocalNode[] = [];
-  const origins: LocalMacroExpansion['origins'] = [];
+  const origins: MacroOrigin[] = [];
   const mappings = new Map<string, MacroOutputOrigin[]>();
   const instantiated = new Set<string>();
   let nodeCount = parsedNodes;
   let instanceCount = 0;
   let expandedText = 0;
+  let topUse = 0;
 
-  function chargeText(at: SourceRange, text: number): void {
+  const chargeText = (at: SourceRange, text: number) => {
     if ((expandedText += text) > MAX_LOCAL_DOCUMENT_LENGTH) fail('local.budget.macro', at, 'Expanded macro text exceeds the document budget.');
-  }
-
-  function charge(at: SourceRange, text: number): void {
+  };
+  const charge = (at: SourceRange, text: number) => {
     if (++nodeCount > maxNodes) fail('local.budget.macro', at, 'Expanded macro nodes exceed the document budget.');
     chargeText(at, text);
-  }
+  };
 
   function collectDefinition(node: LocalNode): void {
     const name = node.attrs?.name ?? '';
     if (!MACRO_NAME.test(name) || name.length > MAX_LOCAL_NAME_LENGTH || definitions.has(name)
-      || Object.keys(node.attrs ?? {}).some(key => !['name', 'params', 'outputs'].includes(key))) {
+      || Object.keys(node.attrs ?? {}).some(key => key !== 'name' && key !== 'params' && key !== 'outputs')) {
       fail('local.macro.definition', node, 'A macro requires a unique lowercase kebab-case name and a valid signature.');
     }
     if (definitions.size >= MAX_DEFINITIONS) fail('local.budget.macro', node, 'A document may define at most 50 macros.');
@@ -153,16 +148,16 @@ export function expandLocalMacros(
     const locals = new Set<string>();
     const writable = new Set<string>();
     const calls: LocalNode[] = [];
-    const addLocal = (name: string, at: LocalNode, binding: boolean) => {
-      if (!validLocalName(name) || params.includes(name)) {
-        fail('local.macro.scope', at, 'Invalid local name "' + name + '" in macro "' + node.attrs?.name + '".');
+    const addLocal = (localName: string, at: LocalNode, binding: boolean) => {
+      if (!validLocalName(localName) || params.includes(localName)) {
+        fail('local.macro.scope', at, `Invalid local name "${localName}" in macro "${name}".`);
       }
-      locals.add(name);
-      if (binding) writable.add(name);
+      locals.add(localName);
+      if (binding) writable.add(localName);
     };
     walk(node.children ?? [], (child, top) => {
       if (isMacroDefinition(child, schemas) || ['external', 'theme', 'css', 'javascript'].includes(child.name ?? '')
-        || ['authorCss', 'authorJavaScript'].includes(child.type)) {
+        || child.type === 'authorCss' || child.type === 'authorJavaScript') {
         fail('local.macro.definition', child, 'This declaration belongs at document level.');
       }
       if (child.name === 'const' || child.name === 'computed') {
@@ -174,34 +169,32 @@ export function expandLocalMacros(
         }
         addLocal(child.attrs?.name ?? '', child, false);
       }
+      const childAttrs = child.attrs ?? {};
       if (isMacroCall(child, schemas)) {
         calls.push(child);
-        for (const [attr, target] of Object.entries(child.attrs ?? {})) {
-          if (attr.startsWith('bind-')) addLocal(target, child, true);
-        }
+        for (const [attr, target] of Object.entries(childAttrs)) if (attr.startsWith('bind-')) addLocal(target, child, true);
       } else {
         for (const bind of bindingAttributes(schemas.get(child.name ?? ''))) {
-          if (Object.hasOwn(child.attrs ?? {}, bind)) addLocal(child.attrs![bind], child, true);
+          if (Object.hasOwn(childAttrs, bind)) addLocal(childAttrs[bind], child, true);
         }
       }
     });
-    if (outputs.some(output => !writable.has(output))) {
-      fail('local.macro.outputs', node, 'Each macro output must name a writable binding.');
-    }
+    if (outputs.some(output => !writable.has(output))) fail('local.macro.outputs', node, 'Each macro output must name a writable binding.');
     definitions.set(name, { node, name, params, outputs, locals, calls });
   }
 
   function callDefinition(node: LocalNode): Definition {
     const name = node.attrs?.macro ?? '';
     const definition = definitions.get(name);
-    if (!definition) fail('local.macro.use', attributeRange(source, node, 'macro'), 'Unknown macro "' + name + '".');
+    if (!definition) fail('local.macro.use', attributeRange(source, node, 'macro'), `Unknown macro "${name}".`);
     const attrs = node.attrs ?? {};
     for (const param of definition.params) {
-      if (!Object.hasOwn(attrs, param)) fail('local.macro.use', node, 'Macro "' + name + '" requires parameter "' + param + '".');
+      if (!Object.hasOwn(attrs, param)) fail('local.macro.use', node, `Macro "${name}" requires parameter "${param}".`);
     }
     for (const key of Object.keys(attrs)) {
-      if (key === 'macro' || definition.params.includes(key) || definition.outputs.some(output => key === 'bind-' + output)) continue;
-      fail('local.macro.use', attributeRange(source, node, key), 'Unknown attribute "' + key + '" on macro "' + name + '".');
+      if (key !== 'macro' && !definition.params.includes(key) && !definition.outputs.some(output => key === `bind-${output}`)) {
+        fail('local.macro.use', attributeRange(source, node, key), `Unknown attribute "${key}" on macro "${name}".`);
+      }
     }
     return definition;
   }
@@ -216,11 +209,12 @@ export function expandLocalMacros(
         if (name.startsWith(MACRO_SYMBOL_PREFIX)) fail('local.macro.scope', range, 'Internal macro symbols cannot be written in source.');
         if (!scope || (row && (name === 'item' || name === 'index'))) return name;
         const symbol = scope.symbols.get(name);
-        if (!symbol) fail('local.macro.scope', range, 'Name "' + name + '" is outside this macro instance.');
+        if (!symbol) fail('local.macro.scope', range, `Name "${name}" is outside this macro instance.`);
         const added = Math.max(0, symbol.key.length - name.length);
         if (added) {
-          expandedLength += added;
-          if (expandedLength > MAX_EXPRESSION_LENGTH) fail('local.budget.macro', scope.callRange, 'A macro expression exceeds the expression length limit after expansion.');
+          if ((expandedLength += added) > MAX_EXPRESSION_LENGTH) {
+            fail('local.budget.macro', scope.callRange, 'A macro expression exceeds the expression length limit after expansion.');
+          }
           chargeText(scope.callRange, added);
         }
         return symbol.key;
@@ -241,7 +235,7 @@ export function expandLocalMacros(
     return result + value.slice(cursor);
   }
 
-  function argument(node: LocalNode, param: string, path: string, parent?: Instance): Symbol {
+  function argument(node: LocalNode, param: string, path: string, parent?: Instance): SymbolEntry {
     const raw = node.attrs![param];
     const at = attributeRange(source, node, param);
     let literal: LocalValue | undefined;
@@ -250,17 +244,14 @@ export function expandLocalMacros(
     if (parts.segments.length || parts.unterminated.length) {
       const full = fullInterpolation(raw);
       if (!full || parts.segments.length !== 1 || parts.unterminated.length || !full.expression) {
-        fail('local.macro.use', at, 'Use plain text or one complete interpolation for "' + param + '".');
+        fail('local.macro.use', at, `Use plain text or one complete interpolation for "${param}".`);
       }
       value = expression(full.expression, at, parent);
       try {
         if (value.length > MAX_EXPRESSION_LENGTH) fail('local.budget.macro', at, 'A macro argument exceeds the expression length limit.');
         const ast = new Parser(value).parse();
         if (isLiteral(ast)) literal = compileExpression(value).evaluate({});
-        else if (ast.kind === 'reference') {
-          const inherited = parent?.symbols.get(full.expression);
-          if (inherited?.literal !== undefined) literal = inherited.literal;
-        }
+        else if (ast.kind === 'reference') literal = parent?.symbols.get(full.expression)?.literal;
       } catch (error) {
         if (!(error instanceof LocalExpressionError)) throw error;
         fail('local.macro.use', at, error.message);
@@ -269,12 +260,12 @@ export function expandLocalMacros(
       literal = raw;
       value = JSON.stringify(raw);
     }
-    const key = MACRO_SYMBOL_PREFIX + path + ':arg:' + param;
+    const key = `${MACRO_SYMBOL_PREFIX}${path}:arg:${param}`;
     charge(parent?.callRange ?? node.range, value.length);
-    const kind = literal === undefined ? 'computed' : 'const';
     hoisted.push({
-      type: 'component', name: kind, id: MACRO_NODE_PREFIX + path + ':arg:' + param, range: at,
-      attrs: { name: key, value: '{{ ' + value + ' }}' }, children: [],
+      type: 'component', name: literal === undefined ? 'computed' : 'const',
+      id: `${MACRO_NODE_PREFIX}${path}:arg:${param}`, range: at,
+      attrs: { name: key, value: `{{ ${value} }}` }, children: [],
     });
     return { key, literal, argument: at };
   }
@@ -289,18 +280,18 @@ export function expandLocalMacros(
       if (++instanceCount > MAX_INSTANCES) fail('local.budget.macro', node, 'A document may expand at most 200 macro instances.');
       const targetDefinition = callDefinition(node);
       instantiated.add(targetDefinition.name);
-      const symbols = new Map<string, Symbol>();
-      for (const name of targetDefinition.locals) symbols.set(name, { key: MACRO_SYMBOL_PREFIX + path + ':' + name });
+      const symbols = new Map<string, SymbolEntry>();
+      for (const name of targetDefinition.locals) symbols.set(name, { key: `${MACRO_SYMBOL_PREFIX}${path}:${name}` });
       for (const output of targetDefinition.outputs) {
-        const attr = 'bind-' + output;
+        const attr = `bind-${output}`;
         if (!Object.hasOwn(node.attrs ?? {}, attr)) continue;
         const target = node.attrs![attr];
         const range = attributeRange(source, node, attr);
-        if (!validLocalName(target)) fail('local.macro.output', range, 'Invalid macro output binding "' + target + '".');
+        if (!validLocalName(target)) fail('local.macro.output', range, `Invalid macro output binding "${target}".`);
         const key = parent?.symbols.get(target)?.key ?? target;
-        const origins = mappings.get(key) ?? [];
-        origins.push({ path, range, related: chain });
-        mappings.set(key, origins);
+        const list = mappings.get(key) ?? [];
+        list.push({ path, range, related: chain });
+        mappings.set(key, list);
         symbols.set(output, { key });
       }
       for (const name of targetDefinition.params) {
@@ -315,44 +306,40 @@ export function expandLocalMacros(
     }
   }
 
-  let topUse = 0;
   function expand(input: LocalNode[], scope?: Instance): LocalNode[] {
     const result: LocalNode[] = [];
     for (const node of input) {
       if (isMacroDefinition(node, schemas)) continue;
       if (isMacroCall(node, schemas)) {
-        result.push(...expandCall(node, scope ? scope.path + '.' + ++scope.next : 'm' + ++topUse, scope));
+        result.push(...expandCall(node, scope ? `${scope.path}.${++scope.next}` : `m${++topUse}`, scope));
         continue;
       }
+      let cloned = node;
       if (scope) {
         let length = node.value?.length ?? 0;
         for (const value of Object.values(node.attrs ?? {})) length += value.length;
         charge(scope.callRange, length);
         origins.push({ range: node.range, related: scope.origin });
-      }
-      const cloned = scope ? { ...node, id: MACRO_NODE_PREFIX + scope.path + ':' + node.id } : node;
-      if (scope) {
+        cloned = { ...node, id: `${MACRO_NODE_PREFIX}${scope.path}:${node.id}` };
         if (node.type === 'heading') cloned.macroUseRange = scope.callRange;
         if (node.type === 'math') {
           scope.mathScope ??= Object.fromEntries([...scope.symbols].map(([name, symbol]) => [name, symbol.key]));
-          let length = 0;
-          for (const [name, key] of Object.entries(scope.mathScope)) length += name.length + key.length;
-          chargeText(scope.callRange, length);
+          chargeText(scope.callRange, Object.entries(scope.mathScope).reduce((sum, [n, k]) => sum + n.length + k.length, 0));
           cloned.macroMathScope = scope.mathScope;
         }
         const attrs = node.attrs ? { ...node.attrs } : undefined;
         const literalAttrs: string[] = [];
         const schema = schemas.get(node.name ?? '');
-        const bindAttributes = bindingAttributes(schema);
+        const bindAttrs = bindingAttributes(schema);
         const declaration = node.name === 'computed' || node.name === 'const';
         if (attrs) for (const [name, raw] of Object.entries(attrs)) {
-          if (bindAttributes.includes(name) || (declaration && name === 'name')) {
+          if (bindAttrs.includes(name) || (declaration && name === 'name')) {
             attrs[name] = scope.symbols.get(raw)?.key ?? raw;
           } else if (node.name === 'validation' && name === 'fields') {
             const at = attributeRange(source, node, name);
             attrs[name] = raw.trim().split(/\s+/).map(field => {
               const symbol = scope.symbols.get(field);
-              if (!symbol || symbol.argument) fail('local.macro.scope', at, 'Validation field "' + field + '" must be a local writable binding.');
+              if (!symbol || symbol.argument) fail('local.macro.scope', at, `Validation field "${field}" must be a local writable binding.`);
               return symbol.key;
             }).join(' ');
           } else if (raw.includes('{{') && !node.literalAttributes) {
@@ -360,9 +347,9 @@ export function expandLocalMacros(
             const prop = schema?.props[name];
             if (prop?.static || prop?.dynamic === false) {
               const symbol = scope.symbols.get(fullInterpolation(raw)?.expression ?? '');
-              if (!symbol || symbol.literal === undefined || symbol.literal === null
-                || typeof symbol.literal !== prop.kind && !(prop.kind === 'enum' && typeof symbol.literal === 'string')) {
-                fail('local.macro.static', symbol?.argument ?? at, 'Attribute "' + name + '" requires a static argument of the declared type.');
+              if (!symbol || symbol.literal == null
+                || (typeof symbol.literal !== prop.kind && !(prop.kind === 'enum' && typeof symbol.literal === 'string'))) {
+                fail('local.macro.static', symbol?.argument ?? at, `Attribute "${name}" requires a static argument of the declared type.`);
               }
               const value = String(symbol.literal);
               if (value.includes('{{')) literalAttrs.push(name);
@@ -379,10 +366,7 @@ export function expandLocalMacros(
           const start = source.indexOf(value, node.range.start + 2);
           cloned.value = expression(value, node.range, scope, false, start >= 0 && start + value.length <= node.range.end ? start : undefined);
         }
-        if (declaration) {
-          hoisted.push(cloned);
-          continue;
-        }
+        if (declaration) { hoisted.push(cloned); continue; }
       }
       if (node.children?.length) {
         const children = expand(node.children, scope);
@@ -404,13 +388,13 @@ export function expandLocalMacros(
     });
     const visiting = new Set<string>();
     const checked = new Set<string>();
-    function checkCalls(definition: Definition): void {
+    const checkCalls = (definition: Definition): void => {
       if (checked.has(definition.name)) return;
       visiting.add(definition.name);
       for (const call of definition.calls) {
         try {
           const target = callDefinition(call);
-          if (visiting.has(target.name)) fail('local.macro.recursion', call, 'Recursive macro call to "' + target.name + '".');
+          if (visiting.has(target.name)) fail('local.macro.recursion', call, `Recursive macro call to "${target.name}".`);
           checkCalls(target);
         } catch (error) {
           if (error instanceof MacroFailure && error.related.length < 16) {
@@ -421,15 +405,14 @@ export function expandLocalMacros(
       }
       visiting.delete(definition.name);
       checked.add(definition.name);
-    }
+    };
     for (const definition of definitions.values()) checkCalls(definition);
     const result = expand(nodes);
     for (const definition of definitions.values()) {
       if (instantiated.has(definition.name)) continue;
-      const names = [...definition.params, ...definition.locals];
       const scope: Instance = {
         path: '', next: 0, callRange: definition.node.range,
-        symbols: new Map(names.map(name => [name, { key: name }])),
+        symbols: new Map([...definition.params, ...definition.locals].map(name => [name, { key: name }])),
         origin: [{ role: 'definition', range: definition.node.range }],
       };
       try {

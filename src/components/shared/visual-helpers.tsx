@@ -1,4 +1,11 @@
-import { Children, cloneElement, isValidElement, type ComponentProps, type ReactNode } from 'react';
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  type ComponentProps,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { VisualFrame } from './visual-frame';
 import type { LocalComponentContext, LocalComponentTableCell, LocalComponentTableProjection } from '../../react/component-api';
 import { textAttr, useAuthorComponentRoot, useComponentView, useValidationField } from '../../react/component-utils';
@@ -10,6 +17,40 @@ export const SERIES_COLORS = [
 ];
 
 export type Localize = (en: string, zh: string) => string;
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function seriesColor(position: number): string {
+  return SERIES_COLORS[position % SERIES_COLORS.length];
+}
+
+export function toggleSetIndex(current: Set<number>, index: number): Set<number> {
+  const next = new Set(current);
+  if (next.has(index)) next.delete(index);
+  else next.add(index);
+  return next;
+}
+
+export function activationKey(event: ReactKeyboardEvent<SVGElement>): boolean {
+  return event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar';
+}
+
+export function focusNeighbor(
+  event: ReactKeyboardEvent<SVGElement>,
+  direction: number,
+  selector = '[data-chart-mark]',
+): void {
+  const current = event.currentTarget;
+  const svg = current.ownerSVGElement ?? current.closest('svg');
+  if (!svg) return;
+  const items = Array.from(svg.querySelectorAll<SVGElement>(selector));
+  const index = items.indexOf(current);
+  if (index < 0 || items.length === 0) return;
+  event.preventDefault();
+  items[(index + direction + items.length) % items.length]?.focus();
+}
 
 export function AxisTitleLabel({ text, max }: { text: string; max: number }) {
   const characters = Array.from(text);
@@ -33,29 +74,23 @@ export function chartDomain(values: number[], includeZero: boolean): { min: numb
   }
   if (min === max) {
     const pad = Math.abs(min) > 0 ? Math.abs(min) * 0.15 : 1;
-    min -= pad;
-    max += pad;
-  } else {
-    const pad = (max - min) * 0.06;
-    min -= pad;
-    max += pad;
-    if (includeZero) {
-      min = Math.min(min, 0);
-      max = Math.max(max, 0);
-    }
+    return { min: min - pad, max: max + pad };
   }
-  return { min, max };
+  const pad = (max - min) * 0.06;
+  min -= pad;
+  max += pad;
+  return includeZero ? { min: Math.min(min, 0), max: Math.max(max, 0) } : { min, max };
 }
 
-export function axisLeft(ticks: number[], hasTitle: boolean): number {
-  return Math.max(46, ...ticks.map((tick) => formatAxisNumber(tick).length * 6 + (hasTitle ? 24 : 10)));
+export function axisLeft(ticks: number[], hasTitle: boolean, min = 46): number {
+  return Math.max(min, ...ticks.map((tick) => formatAxisNumber(tick).length * 6 + (hasTitle ? 24 : 10)));
 }
 
 export function formatAxisNumber(value: number): string {
   if (!Number.isFinite(value)) return '—';
   const magnitude = Math.abs(value);
   if (magnitude >= 1e6 || (magnitude > 0 && magnitude < 0.001)) return value.toExponential(2);
-  return Number(value.toFixed(4)).toString();
+  return String(Number(value.toFixed(4)));
 }
 
 export function niceTicks(min: number, max: number, count = 5): number[] {
@@ -64,12 +99,76 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   const magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
   const normalized = rough / magnitude;
   const step = (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * magnitude;
-  const start = Math.ceil(min / step) * step;
   const ticks: number[] = [];
-  for (let value = start; value <= max + step * 1e-9 && ticks.length < 40; value += step) {
+  for (let value = Math.ceil(min / step) * step; value <= max + step * 1e-9 && ticks.length < 40; value += step) {
     ticks.push(Number(value.toFixed(10)));
   }
   return ticks;
+}
+
+export function categoryTickIndexes(length: number, maxTicks: number): number[] {
+  const step = Math.max(1, Math.ceil(length / maxTicks));
+  const indexes: number[] = [];
+  for (let index = 0; index < length; index += step) indexes.push(index);
+  const last = length - 1;
+  if (last >= 0 && indexes[indexes.length - 1] !== last) {
+    if (indexes.length > 1 && last - indexes[indexes.length - 1] < step * 0.6) indexes[indexes.length - 1] = last;
+    else indexes.push(last);
+  }
+  return indexes;
+}
+
+export function computeBarRect(
+  plotLeft: number,
+  bandWidth: number,
+  rowIndex: number,
+  visibleIndex: number,
+  visibleCount: number,
+  value: number,
+  y: number,
+  zeroY: number,
+) {
+  const groupWidth = bandWidth * 0.76;
+  const barWidth = Math.max(1, groupWidth / Math.max(1, visibleCount));
+  const x = plotLeft + bandWidth * rowIndex + (bandWidth - groupWidth) / 2 + visibleIndex * barWidth;
+  const height = Math.max(1, Math.abs(y - zeroY));
+  return {
+    x,
+    y: value >= 0 ? zeroY - height : zeroY,
+    width: Math.max(1.5, barWidth - 1),
+    height,
+    centerX: x + barWidth / 2,
+  };
+}
+
+export function splitSeriesSegments<R>(
+  rows: readonly R[],
+  pointOf: (row: R, index: number) => { row: R; value: number; x: number; y: number } | null,
+) {
+  type Entry = { row: R; value: number; x: number; y: number };
+  const segments: Entry[][] = [];
+  let current: Entry[] = [];
+  rows.forEach((row, index) => {
+    const entry = pointOf(row, index);
+    if (!entry) {
+      if (current.length > 0) segments.push(current);
+      current = [];
+      return;
+    }
+    current.push(entry);
+  });
+  if (current.length > 0) segments.push(current);
+  return segments;
+}
+
+export function sliceAngles(indexes: readonly number[], valueOf: (index: number) => number, total: number) {
+  let angle = -Math.PI / 2;
+  return indexes.map((index) => {
+    const value = valueOf(index);
+    const start = angle;
+    angle += (value / total) * Math.PI * 2;
+    return { index, value, start, end: angle };
+  });
 }
 
 export function cellText(cell: LocalComponentTableCell | undefined, t: Localize): string {
@@ -90,8 +189,7 @@ export function columnIsNumeric(table: LocalComponentTableProjection, column: nu
 
 export function selectionKeyIndex(key: string | undefined, header: string[]): number {
   const name = (key ?? '').trim();
-  if (!name) return -1;
-  return header.findIndex((entry) => entry.trim() === name);
+  return name ? header.findIndex((entry) => entry.trim() === name) : -1;
 }
 
 export function rowSelectionKey(
@@ -99,8 +197,17 @@ export function rowSelectionKey(
   row: { cells: readonly LocalComponentTableCell[] },
   t: Localize,
 ): string {
-  if (keyIndex < 0) return '';
-  return cellText(row.cells[keyIndex], t).trim();
+  return keyIndex < 0 ? '' : cellText(row.cells[keyIndex], t).trim();
+}
+
+export function readRuntimeSelection(context: LocalComponentContext, enabled: boolean): string {
+  if (!enabled) return '';
+  try {
+    const value = context.runtime.get(context.content);
+    return typeof value === 'string' ? value : '';
+  } catch {
+    return '';
+  }
 }
 
 export function VisualMessage({ message, kind = 'status' }: { message: string; kind?: 'status' | 'alert' }) {
@@ -112,10 +219,24 @@ export function Notes({ notes }: { notes: string[] }) {
   if (notes.length === 0) return null;
   return (
     <ul className="local-visual-notes" role="status">
-      {notes.map((note, index) => (
-        <li key={`${note}-${index}`}>{note}</li>
-      ))}
+      {notes.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
     </ul>
+  );
+}
+
+export function visualFrame(
+  context: LocalComponentContext,
+  className: string,
+  label: string,
+  children: ReactNode,
+  component?: ComponentProps<typeof VisualFrame>['component'],
+) {
+  return (
+    <VisualShell context={context}>
+      <VisualFrame className={className} label={label} component={component}>
+        {children}
+      </VisualFrame>
+    </VisualShell>
   );
 }
 

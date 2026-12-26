@@ -1,24 +1,12 @@
 import {
-  constraintDefinition,
-  rangeOrderDiagnostic,
-  slotRelationError,
-  valueDiagnosticFor,
-  type RuntimeCore,
+  constraintDefinition, rangeOrderDiagnostic, slotRelationError, valueDiagnosticFor, type RuntimeCore,
 } from './runtime-document';
 import type { Diagnostic, LocalDocument, LocalValue } from '../types';
 import { MACRO_SYMBOL_PREFIX } from '../evaluation/expression/internal-names';
-import { cloneValue, validateValue } from './runtime-values';
+import { cloneValue, compareNames, validateValue } from './runtime-values';
 import { planRetention, type DefinitionLookup, type LocalStateRetentionDrop } from './retention-core';
 
-/**
- * Migrate control state onto a new document. The retention plan decides what
- * is comparable at all; each surviving value is revalidated against the new
- * bindings and shared controls exactly like a parameter write would be.
- * Values the new constraints reject fall back to the new initial value,
- * except a value that a dependency had already narrowed out of range in the
- * previous document while the binding's constraint definition is unchanged:
- * dynamic constraints never reset such a value, so a migration must not either.
- */
+/** Migrate control state onto a new document while preserving dynamically narrowed unchanged bindings. */
 export function migrateRuntimeState(
   core: RuntimeCore,
   state: Record<string, LocalValue>,
@@ -41,22 +29,21 @@ export function migrateRuntimeState(
       ? state[key] : binding.initial);
   }
 
-  const droppedByName = new Map<string, LocalStateRetentionDrop>();
-  for (const entry of plan.dropped) droppedByName.set(entry.name, Object.freeze({ ...entry }));
+  const droppedByName = new Map(plan.dropped.map(entry => [entry.name, Object.freeze({ ...entry })]));
+  const dropInvalid = (name: string) => droppedByName.set(name, Object.freeze({ name, reason: 'invalid' }));
   const diagnostics: Diagnostic[] = [];
   const accepted: Record<string, LocalValue> = {};
   const acceptedNames: string[] = [];
-
-  // 动态约束收窄后保留的已有值：旧文档中已失效、且约束定义未变时原样保留。
   const narrowed = new Set<string>();
   let previousRead: ReturnType<typeof prospectiveReader> | undefined;
+
   const keepsNarrowedValue = (name: string): boolean => {
     const previous = core.document.bindings[name];
     const controls = core.controls.get(name) ?? [];
-    if (!previous || !controls.some((node) => core.document.dynamicConstraints?.[node.id])) return false;
+    if (!previous || !controls.some(node => core.document.dynamicConstraints?.[node.id])) return false;
     previousRead ??= prospectiveReader({}, core, state);
-    if (validateValue(previous, controls, plan.values[name], previousRead, core.valueRules).ok) return false;
-    return constraintDefinition(core, name) === constraintDefinition(nextCore, name);
+    return !validateValue(previous, controls, plan.values[name], previousRead, core.valueRules).ok
+      && constraintDefinition(core, name) === constraintDefinition(nextCore, name);
   };
 
   for (const name of plan.retained) {
@@ -69,33 +56,15 @@ export function migrateRuntimeState(
       continue;
     }
     const result = validateValue(binding, nextCore.controls.get(name) ?? [], plan.values[name], prospectiveReader(plan.values, nextCore, values), nextCore.valueRules);
-    if (!result.ok) {
-      diagnostics.push(valueDiagnosticFor(nextCore, binding, result.detail));
-      droppedByName.set(name, Object.freeze({ name, reason: 'invalid' }));
-      continue;
-    }
+    if (!result.ok) { diagnostics.push(valueDiagnosticFor(nextCore, binding, result.detail)); dropInvalid(name); continue; }
     accepted[name] = cloneValue(result.value);
     acceptedNames.push(name);
   }
 
-  // Mirror applyLocalStateRetention: try the surviving values atomically
-  // first, then fall back to sorted individual writes when a slot relation
-  // would cross. That keeps both slots readable and the final range ordered.
-  const atomic: Record<string, LocalValue> = { ...values, ...accepted };
-  const affected = new Set<string>();
-  for (const name of acceptedNames) {
-    for (const nodeId of nextCore.publicSlotOwners.get(name) ?? []) affected.add(nodeId);
-  }
-  let crossing = false;
-  for (const nodeId of [...affected].sort()) {
-    if (slotRelationError(nextCore, nodeId, atomic)) {
-      crossing = true;
-      break;
-    }
-  }
-
+  const atomic = { ...values, ...accepted };
+  const affected = new Set(acceptedNames.flatMap(name => [...(nextCore.publicSlotOwners.get(name) ?? [])]));
   let retained: string[];
-  if (!crossing) {
+  if (![...affected].sort().some(nodeId => slotRelationError(nextCore, nodeId, atomic))) {
     Object.assign(values, accepted);
     retained = acceptedNames;
   } else {
@@ -103,67 +72,46 @@ export function migrateRuntimeState(
     for (const name of acceptedNames) {
       const previous = values[name];
       values[name] = accepted[name];
-      let blocked = false;
-      for (const nodeId of [...(nextCore.publicSlotOwners.get(name) ?? [])].sort()) {
-        if (slotRelationError(nextCore, nodeId, values)) {
-          diagnostics.push(rangeOrderDiagnostic(nextCore, nodeId));
-          blocked = true;
-        }
-      }
-      if (blocked) {
-        values[name] = previous;
-        droppedByName.set(name, Object.freeze({ name, reason: 'invalid' }));
-      } else {
-        retained.push(name);
-      }
+      const bad = [...(nextCore.publicSlotOwners.get(name) ?? [])].sort().filter(id => slotRelationError(nextCore, id, values));
+      for (const id of bad) diagnostics.push(rangeOrderDiagnostic(nextCore, id));
+      if (bad.length) { values[name] = previous; dropInvalid(name); }
+      else retained.push(name);
     }
   }
 
-  // Final invariant: a hand-built document may still declare crossing
-  // initials. Reset both slots to their authored defaults, and reject the
-  // document if even those defaults cross.
+  const resetBinding = (key: string): void => {
+    const binding = next.bindings[key];
+    if (!binding) return;
+    values[key] = cloneValue(binding.initial);
+    const index = retained.indexOf(key);
+    if (index >= 0) retained.splice(index, 1);
+    dropInvalid(key);
+  };
+
   for (const [nodeId, relations] of nextCore.slotRelations) {
     if (!slotRelationError(nextCore, nodeId, values)) continue;
-    for (const relation of relations) {
-      for (const key of [relation.lower, relation.upper]) {
-        const binding = next.bindings[key];
-        if (!binding) continue;
-        values[key] = cloneValue(binding.initial);
-        const index = retained.indexOf(key);
-        if (index >= 0) retained.splice(index, 1);
-        droppedByName.set(key, Object.freeze({ name: key, reason: 'invalid' }));
-      }
-    }
+    for (const { lower, upper } of relations) { resetBinding(lower); resetBinding(upper); }
     diagnostics.push(rangeOrderDiagnostic(nextCore, nodeId));
-    if (slotRelationError(nextCore, nodeId, values)) {
-      return { values: {}, retained: [], dropped: [], diagnostics: [] };
-    }
+    if (slotRelationError(nextCore, nodeId, values)) return { values: {}, retained: [], dropped: [], diagnostics: [] };
   }
 
-  // Resetting one retained dependency can invalidate other retained values.
-  // Validate the actual candidate state until no retained value is dropped.
-  let changed = true;
-  while (changed) {
+  for (;;) {
     const read = prospectiveReader({}, nextCore, values);
     const rejected: string[] = [];
     for (const name of retained) {
       if (narrowed.has(name)) continue;
       const binding = next.bindings[name];
       const checked = validateValue(binding, nextCore.controls.get(name) ?? [], values[name], read, nextCore.valueRules);
-      if (!checked.ok) {
-        diagnostics.push(valueDiagnosticFor(nextCore, binding, checked.detail));
-        rejected.push(name);
-      }
+      if (!checked.ok) { diagnostics.push(valueDiagnosticFor(nextCore, binding, checked.detail)); rejected.push(name); }
     }
-    for (const name of rejected) {
-      values[name] = cloneValue(next.bindings[name].initial);
-      retained.splice(retained.indexOf(name), 1);
-      droppedByName.set(name, Object.freeze({ name, reason: 'invalid' }));
-    }
-    changed = rejected.length > 0;
+    if (!rejected.length) break;
+    for (const name of rejected) resetBinding(name);
   }
 
-  const dropped = [...droppedByName.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  retained.sort();
-  return { values, retained, dropped, diagnostics };
+  return {
+    values,
+    retained: retained.sort(),
+    dropped: [...droppedByName.values()].sort((a, b) => compareNames(a.name, b.name)),
+    diagnostics,
+  };
 }

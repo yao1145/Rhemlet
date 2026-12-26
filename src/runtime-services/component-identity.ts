@@ -11,13 +11,12 @@ export function componentContract(document: LocalDocument, name?: string): strin
   if (!name || !extensions || !Array.isArray(extensions.components)) return '';
   let byName = contracts.get(extensions);
   if (!byName) {
-    const map = new Map<string, string>();
-    for (const item of extensions.components) {
-      if (item && typeof item.name === 'string') {
-        map.set(item.name, JSON.stringify([item.id, item.version, item.digest]));
-      }
-    }
-    contracts.set(extensions, byName = map);
+    byName = new Map(
+      extensions.components
+        .filter((item) => item && typeof item.name === 'string')
+        .map((item) => [item.name, JSON.stringify([item.id, item.version, item.digest])]),
+    );
+    contracts.set(extensions, byName);
   }
   return byName.get(name) ?? '';
 }

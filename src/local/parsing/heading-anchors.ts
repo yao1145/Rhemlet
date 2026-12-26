@@ -1,7 +1,7 @@
 import { compileExpression, type LocalExpression } from '../evaluation/expression/compile';
 import { evaluateComputations, orderComputations } from '../evaluation/computations';
 import type { LocalDocument, LocalNode, LocalValue } from '../types';
-import {walkLocalNodes} from '../source/source-context';
+import { walkLocalNodes } from '../source/source-context';
 import type { LocalComponentDefinition } from '../../sdk/types';
 
 function headingText(nodes: LocalNode[] | undefined, initialState: () => Record<string, LocalValue>): string {
@@ -19,8 +19,7 @@ function headingText(nodes: LocalNode[] | undefined, initialState: () => Record<
       case 'interpolation':
         try {
           const value = compileExpression(node.value ?? '').evaluate(initialState());
-          if (Array.isArray(value)) return 'Cannot compute';
-          return value === null ? '' : String(value);
+          return Array.isArray(value) ? 'Cannot compute' : value === null ? '' : String(value);
         } catch {
           return 'Cannot compute';
         }
@@ -30,66 +29,38 @@ function headingText(nodes: LocalNode[] | undefined, initialState: () => Record<
   }).join('');
 }
 
-function headingSlug(text: string): string {
-  return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s+/g, '-') || 'section';
-}
+const headingSlug = (text: string): string =>
+  text.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s+/g, '-') || 'section';
 
-/**
- * Public anchor rules used by both navigation and its memo projection.
- *
- * The caller supplies the component semantics installed for this document
- * (compiled documents carry their own `componentDefinitions`). This module
- * never fills in a default preset: a document compiled without components
- * contributes no explicit anchor rules.
- */
-export function anchorRuleAttributes(document: LocalDocument, installed?: readonly LocalComponentDefinition[]): ReadonlyMap<string, string> {
+/** Map component names to their anchor id attribute from installed definitions. */
+export function anchorRuleAttributes(
+  document: LocalDocument,
+  installed?: readonly LocalComponentDefinition[],
+): ReadonlyMap<string, string> {
   const attributes = new Map<string, string>();
-  const definitions = installed
-    ?? (Array.isArray(document.componentDefinitions) ? document.componentDefinitions : []);
-  for (const definition of definitions.slice(0, 192)) {
-    if (!definition || typeof definition.name !== 'string' || !Array.isArray(definition.rules)) continue;
-    const rule = definition.rules.find((rule: NonNullable<LocalComponentDefinition['rules']>[number]) => rule?.kind === 'anchor');
-    if (rule?.kind === 'anchor') attributes.set(definition.name, rule.id);
+  const definitions = installed ?? (Array.isArray(document.componentDefinitions) ? document.componentDefinitions : []);
+  for (const def of definitions.slice(0, 192)) {
+    if (!def || typeof def.name !== 'string' || !Array.isArray(def.rules)) continue;
+    const rule = def.rules.find((r: NonNullable<LocalComponentDefinition['rules']>[number]) => r?.kind === 'anchor');
+    if (rule?.kind === 'anchor') attributes.set(def.name, rule.id);
   }
   return attributes;
 }
 
 function explicitAnchorId(node: LocalNode, attributes: ReadonlyMap<string, string>): string | undefined {
   if (node.type !== 'component' && node.type !== 'hostComponent') return undefined;
-  const attribute = attributes.get(node.name ?? '');
-  if (attribute === undefined) return undefined;
-  const id = node.attrs?.[attribute];
-  if (typeof id !== 'string' || id.length === 0) return undefined;
-  // The compiler rejects the malformed cases; this defensive shape check keeps
-  // a hand-built tree from emitting an empty pool of colliding ids.
-  return /^[A-Za-z_][A-Za-z0-9_-]*$/.test(id) ? id : undefined;
+  const attr = attributes.get(node.name ?? '');
+  const id = attr === undefined ? undefined : node.attrs?.[attr];
+  return typeof id === 'string' && /^[A-Za-z_][A-Za-z0-9_-]*$/.test(id) ? id : undefined;
 }
 
-/**
- * A source-authored `id` (any P0 HTML node) normalised to a safe DOM id. The
- * identifier stays inside this render instance's namespace, so two documents
- * on one page can never collide or steal each other's fragments.
- */
 function sourceHtmlId(node: LocalNode): string | undefined {
-  if (node.type === 'component' || node.type === 'hostComponent') return undefined;
-  const id = node.attrs?.id;
-  if (typeof id !== 'string') return undefined;
-  const normalized = id
-    .trim()
-    .replace(/[\u0000- \u007f-\u009f]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return normalized === '' ? undefined : normalized;
+  if (node.type === 'component' || node.type === 'hostComponent' || typeof node.attrs?.id !== 'string') return undefined;
+  const normalized = node.attrs.id.trim().replace(/[\u0000- \u007f-\u009f]+/g, '-').replace(/^-+|-+$/g, '');
+  return normalized || undefined;
 }
 
-/**
- * Heading slugs and explicit `<anchor>` ids share one per-render-instance
- * namespace. Author fragments (`#result`) resolve against either kind of
- * target, and `<jump to="result">` asks for the already-namespaced DOM id via
- * `targetId`, so the renderer never has to query the global document.
- *
- * Fragments use source initial values, so editing parameters preserves
- * navigation.
- */
+/** Build per-render-instance heading, explicit anchor, and P0 HTML id mappings. */
 export function createHeadingAnchors(
   document: LocalDocument,
   namespace: string,
@@ -106,78 +77,61 @@ export function createHeadingAnchors(
     const expressions = new Map<string, LocalExpression>();
     for (const [name, meta] of Object.entries(document.computations)) {
       if (meta.kind === 'const' && Object.hasOwn(meta, 'value')) constants[name] = meta.value as LocalValue;
-      try { expressions.set(name, compileExpression(meta.source)); } catch { /* Invalid hand-built metadata stays absent. */ }
+      try { expressions.set(name, compileExpression(meta.source)); } catch { /* ignore invalid hand-built metadata */ }
     }
     const { order } = orderComputations(document.computations);
-    const evaluated = evaluateComputations(document.computations, order, expressions, document.initialState, constants);
-    return environment = evaluated.environment;
+    return (environment = evaluateComputations(document.computations, order, expressions, document.initialState, constants).environment);
   };
+
   const ids = new Map<LocalNode, string>();
   const anchorIds = new Map<LocalNode, string>();
-  /** Scoped DOM ids for P0 HTML nodes that author an explicit `id`. */
   const htmlIds = new Map<LocalNode, string>();
   const targets = new Map<string, string>();
   const nextSuffix = new Map<string, number>();
 
-  function claim(base: string): { slug: string; id: string } {
+  const claim = (base: string): string => {
     let slug = base;
     let suffix = nextSuffix.get(base) ?? 0;
-    while (targets.has(slug)) {
-      suffix += 1;
-      slug = `${base}-${suffix}`;
-    }
+    while (targets.has(slug)) slug = `${base}-${++suffix}`;
     nextSuffix.set(base, suffix);
     const id = `${namespace}-${slug}`;
     targets.set(slug, id);
-    return { slug, id };
+    return id;
+  };
+
+  for (const node of candidates ?? walkLocalNodes(document.nodes)) {
+    if (node.type === 'htmlIsland') {
+      for (const slug of node.islandMeta?.headingSlugs ?? []) {
+        if (!targets.has(slug)) targets.set(slug, `${namespace}-${slug}`);
+      }
+      continue;
+    }
+    if (node.type === 'heading') {
+      ids.set(node, claim(sourceHtmlId(node) ?? headingSlug(headingText(node.children, initialState))));
+      continue;
+    }
+    if (includeExplicitAnchors) {
+      const explicit = explicitAnchorId(node, attributes);
+      if (explicit) anchorIds.set(node, claim(explicit));
+    }
+    const sourceId = sourceHtmlId(node);
+    if (sourceId) htmlIds.set(node, claim(sourceId));
   }
 
-    for (const node of candidates ?? walkLocalNodes(document.nodes)) {
-      if (node.type === 'htmlIsland') {
-        if (node.islandMeta?.headingSlugs?.length) {
-          for (const slug of node.islandMeta.headingSlugs) {
-            if (!targets.has(slug)) targets.set(slug, `${namespace}-${slug}`);
-          }
-        }
-        continue;
-      }
-      if (node.type === 'heading') {
-        const explicit = sourceHtmlId(node);
-        const base = explicit ?? headingSlug(headingText(node.children, initialState));
-        ids.set(node, claim(base).id);
-      } else {
-        if (includeExplicitAnchors) {
-          const explicit = explicitAnchorId(node, attributes);
-          if (explicit) anchorIds.set(node, claim(explicit).id);
-        }
-        const sourceId = sourceHtmlId(node);
-        if (sourceId) htmlIds.set(node, claim(sourceId).id);
-      }
-    }
-
-  function lookup(fragment: string): string | undefined {
-    if (fragment.length === 0) return undefined;
+  const lookup = (fragment: string): string | undefined => {
+    if (!fragment) return undefined;
     const direct = targets.get(fragment);
     if (direct) return direct;
-    try {
-      return targets.get(decodeURIComponent(fragment));
-    } catch {
-      return undefined;
-    }
-  }
+    try { return targets.get(decodeURIComponent(fragment)); } catch { return undefined; }
+  };
 
   return {
     namespace,
     ids,
     anchorIds,
     htmlIds,
-    /** Namespaced DOM id for a static jump/anchor target slug, if it exists. */
-    targetId(to: string): string | undefined {
-      return lookup(to);
-    },
-    referenceId(to: string): string {
-      return lookup(to) ?? `${namespace}-${to}`;
-    },
+    targetId: (to: string): string | undefined => lookup(to),
+    referenceId: (to: string): string => lookup(to) ?? `${namespace}-${to}`,
     resolve(href: string): string {
       if (!href.startsWith('#')) return href;
       const target = lookup(href.slice(1));

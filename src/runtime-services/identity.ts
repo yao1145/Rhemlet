@@ -1,8 +1,6 @@
 /**
  * Stable identities for document- and component-scoped runtime services.
- *
- * Node ids (`local-<serial>`) are only stable inside one compiled document.
- * They are deliberately never used as a persistent identity on their own.
+ * Node ids (`local-<serial>`) are never used as persistent identities alone.
  */
 
 const FNV_OFFSET_BASIS = 0x811c9dc5;
@@ -34,75 +32,54 @@ export interface LocalComponentSeedInput {
   readonly stateKey?: string;
 }
 
+const normalizeMatch = (raw: unknown, pattern: RegExp): string | undefined => {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  return pattern.test(trimmed) ? trimmed : undefined;
+};
+
+const stateScope = (nodeId: string, stateKey?: string): string => {
+  const normalized = normalizeStateKey(stateKey);
+  return normalized === undefined ? `node:${nodeId}` : `state:${normalized}`;
+};
+
+const hex32 = (value: string): string => fnv1a32(value).toString(16).padStart(8, '0');
+
 /** FNV-1a over UTF-8 bytes. Integrity helper only, never a signature. */
 export function fnv1a32(value: string): number {
   const bytes = textEncoder.encode(value);
-  // Keep the accumulator in signed 32-bit form through the hot loop.
-  // Only the public result, not each intermediate product, is unsigned.
   let hash = FNV_OFFSET_BASIS | 0;
-  for (let index = 0; index < bytes.length; index += 1) {
-    hash = Math.imul(hash ^ bytes[index], FNV_PRIME);
-  }
+  for (let i = 0; i < bytes.length; i += 1) hash = Math.imul(hash ^ bytes[i], FNV_PRIME);
   return hash >>> 0;
 }
 
 /** The same digest format used by `reactive-md-state/v1`. */
 export function localSourceDigest(source: string): string {
-  if (typeof source !== 'string') {
-    throw new TypeError('localSourceDigest requires a source string.');
-  }
-  return `fnv1a32:${fnv1a32(source).toString(16).padStart(8, '0')}`;
+  if (typeof source !== 'string') throw new TypeError('localSourceDigest requires a source string.');
+  return `fnv1a32:${hex32(source)}`;
 }
 
-export function normalizeDocumentId(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined;
-  const trimmed = raw.trim();
-  return DOCUMENT_ID_PATTERN.test(trimmed) ? trimmed : undefined;
-}
-
-/**
- * Persistent component key. Explicit `state-key` values are portable across
- * source edits; without one only the current node identity is known.
- */
-export function normalizeStateKey(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined;
-  const trimmed = raw.trim();
-  return STATE_KEY_PATTERN.test(trimmed) ? trimmed : undefined;
-}
-
-export function resolveDocumentId(input: LocalDocumentIdentityInput): string {
-  return normalizeDocumentId(input.documentId) ?? input.sourceDigest;
-}
+export const normalizeDocumentId = (raw: unknown): string | undefined => normalizeMatch(raw, DOCUMENT_ID_PATTERN);
+export const normalizeStateKey = (raw: unknown): string | undefined => normalizeMatch(raw, STATE_KEY_PATTERN);
+export const resolveDocumentId = (input: LocalDocumentIdentityInput): string =>
+  normalizeDocumentId(input.documentId) ?? input.sourceDigest;
 
 export function componentStateKey(input: LocalComponentIdentityInput): string {
   const documentId = resolveDocumentId(input);
-  const stateKey = normalizeStateKey(input.stateKey);
-  const scope = stateKey === undefined
-    ? `node:${input.nodeId}`
-    : `state:${stateKey}`;
   const encoded = encodeURIComponent(documentId);
-  // Keep the generated key inside MAX_STATE_KEY even for long or non-ASCII
-  // document ids. The full id is stored in the record for validation.
-  const documentPart = encoded.length <= 256
-    ? encoded
-    : `h${fnv1a32(documentId).toString(16).padStart(8, '0')}`;
-  return `doc:${documentPart}:${scope}`;
+  // Keep generated keys within MAX_STATE_KEY even for long or non-ASCII ids.
+  const documentPart = encoded.length <= 256 ? encoded : `h${hex32(documentId)}`;
+  return `doc:${documentPart}:${stateScope(input.nodeId, input.stateKey)}`;
 }
 
 /** Derive an independent 32-bit seed. Pure: call order never matters. */
-export function deriveSeed(seed: number, label: string): number {
-  return fnv1a32(`${seed >>> 0}:${label}`);
-}
+export const deriveSeed = (seed: number, label: string): number => fnv1a32(`${seed >>> 0}:${label}`);
 
 export function resolveComponentSeed(input: LocalComponentSeedInput): number {
   if (typeof input.explicitSeed === 'number' && Number.isFinite(input.explicitSeed)) {
     return Math.trunc(input.explicitSeed) >>> 0;
   }
-  const stateKey = normalizeStateKey(input.stateKey);
-  const scope = stateKey === undefined ? `node:${input.nodeId}` : `state:${stateKey}`;
-  return deriveSeed(input.documentSeed, `${input.componentId}|${scope}`);
+  return deriveSeed(input.documentSeed, `${input.componentId}|${stateScope(input.nodeId, input.stateKey)}`);
 }
 
-export function toUint32(value: number): number {
-  return Number.isFinite(value) ? Math.trunc(value) >>> 0 : 0;
-}
+export const toUint32 = (value: number): number => Number.isFinite(value) ? Math.trunc(value) >>> 0 : 0;

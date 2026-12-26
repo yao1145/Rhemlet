@@ -9,233 +9,107 @@ import { plainCompiledData, setPlainDataProperty } from '../core/publication/com
 import { editControlLabel, flatNumericControls } from '../core/incremental/control-label-edit';
 import { inheritRangeIdentity, recordRangeShift } from '../../local/compilation/range-identity';
 import { inheritControlRevision, isControlRevision, markControlRevision } from '../../local/compilation/control-revision';
+import { isPatchEdit } from './worker-patch-guard';
 
-/**
- * Wire protocol for incremental compile results.
- *
- * The first successful compile always exchanges the complete source and
- * result while advertising this protocol. Only after the other side has
- * acknowledged it may a request carry a UTF-16 source edit and a response
- * carry a result patch. Legacy peers keep receiving the classic full shapes.
- */
 export const LOCAL_RESULT_PATCH_PROTOCOL = 'patch-v1';
 export type LocalResultPatchProtocol = typeof LOCAL_RESULT_PATCH_PROTOCOL;
 
-/** A UTF-16 source replacement: keep `[0, from)`, insert, keep `[to, end)`. */
-export interface LocalSourceEdit {
-  readonly from: number;
-  readonly to: number;
-  readonly insert: string;
-}
-
-/** Replacement of one group of document metadata entries. */
-export interface LocalRecordPatch {
-  readonly set?: Record<string, unknown>;
-  readonly remove?: readonly string[];
-}
-
-/** Per-node result diff keyed by the compiler-provided stable node id. */
+export interface LocalSourceEdit { readonly from: number; readonly to: number; readonly insert: string; }
+export interface LocalRecordPatch { readonly set?: Record<string, unknown>; readonly remove?: readonly string[]; }
 export interface LocalNodePatch {
   readonly id: string;
-  /**
-   * Complete replacement subtree. Used for nodes that do not exist in the
-   * baseline and therefore cannot share any object with it.
-   */
   readonly node?: LocalNode;
-  /**
-   * Node fields (including `range`) except `children`. Omitted for nodes that
-   * only shifted or whose children changed.
-   */
   readonly data?: Omit<LocalNode, 'children'>;
-  /**
-   * New ordered child ids. `null` removes a `children` property that the
-   * baseline node had; omitted means the baseline child list is unchanged.
-   */
   readonly children?: readonly string[] | null;
-  /** Uniform UTF-16 range shift relative to the baseline node. */
   readonly shift?: number;
-  /**
-   * The complete baseline subtree is unchanged apart from a uniform range
-   * shift, so no descendant records are needed.
-   */
   readonly subtree?: boolean;
 }
-
-export type LocalDocumentRecordKey =
-  | 'initialState'
-  | 'bindings'
-  | 'bindingSlots'
-  | 'computations'
-  | 'dependencies'
-  | 'tableShapes';
+export type LocalDocumentRecordKey = 'initialState' | 'bindings' | 'bindingSlots' | 'computations' | 'dependencies' | 'tableShapes';
 
 /** @internal Internal wire optimization, not a public construction contract. */
-export type ProsePatch = LocalResultPatch & {
-  readonly document: { readonly prose: { index: number; leaf: string; ids: readonly string[] } };
-};
-
+export type ProsePatch = LocalResultPatch & { readonly document: { readonly prose: { index: number; leaf: string; ids: readonly string[] } } };
 export interface LocalDocumentPatch {
   readonly source?: LocalSourceEdit;
   readonly removed?: readonly string[];
   readonly values?: Record<string, unknown>;
-  /** Root node ids in document order, when the root list changed. */
   readonly roots?: readonly string[];
   readonly nodes?: readonly LocalNodePatch[];
   readonly records?: Partial<Record<LocalDocumentRecordKey, LocalRecordPatch>>;
 }
-
 export interface LocalResultPatch {
   readonly kind: 'result-patch';
   readonly protocol: LocalResultPatchProtocol;
   readonly document: LocalDocumentPatch;
   readonly diagnostics?: Diagnostic[];
-  /**
-   * Result-level recovery records. Omitted when the baseline already carries
-   * an equal list; `null` removes records that the previous revision had, so
-   * closing a repaired construct cannot leave stale recoveries in the applied
-   * baseline. An empty array is distinct from absence and is transmitted as-is.
-   */
   readonly recoveries?: readonly LocalRecovery[] | null;
 }
-
-/**
- * Relative transport cost of an encoded patch and the equivalent complete
- * result. The complete result is only measured when the patch is too large to
- * be provably cheaper, so `fullBytes`/`fullNodes` stay absent otherwise.
- */
 export interface LocalResultPatchCost {
-  /** Estimated JSON UTF-8 bytes of the patch payload, not structured-clone bytes. */
   readonly patchBytes: number;
-  /** Estimated JSON UTF-8 bytes of the complete result payload. */
   readonly fullBytes?: number;
-  /** Node records carried by the patch. */
   readonly patchNodes: number;
-  /** Nodes in the complete result; absent when it was not measured. */
   readonly fullNodes?: number;
-  /** True when the complete result is expected to be no more expensive. */
   readonly preferFull: boolean;
-  /** Which dimension made the complete result preferable. */
   readonly reason?: 'bytes' | 'nodes';
 }
+export interface LocalResultPatchEncoding { readonly patch: LocalResultPatch; readonly cost: LocalResultPatchCost; }
 
-export interface LocalResultPatchEncoding {
-  readonly patch: LocalResultPatch;
-  readonly cost: LocalResultPatchCost;
-}
+const COST_RATIO = 1;
+const COST_MIN_BYTES = 4096;
+const RECORD_KEYS: readonly LocalDocumentRecordKey[] = ['initialState', 'bindings', 'bindingSlots', 'computations', 'dependencies', 'tableShapes'];
+const RECORD_KEY_SET = new Set<string>(RECORD_KEYS);
 
-/**
- * A patch must be strictly smaller than the equivalent complete result to be
- * worth its extra decode/apply work. At parity the complete result wins
- * because it needs no patch validation on the receiving thread.
- */
-const LOCAL_RESULT_PATCH_COST_RATIO = 1;
-
-/**
- * Patches below this size are always sent as patches. A tiny result is cheap
- * either way, and measuring every keystroke against the complete document
- * would cost more than the transport choice can save.
- */
-const LOCAL_RESULT_PATCH_COST_MIN_BYTES = 4096;
-
-const RECORD_KEYS: readonly LocalDocumentRecordKey[] = [
-  'initialState',
-  'bindings',
-  'bindingSlots',
-  'computations',
-  'dependencies',
-  'tableShapes',
-];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isRange(value: unknown): value is SourceRange {
-  return isRecord(value)
-    && typeof value.start === 'number' && Number.isFinite(value.start)
-    && typeof value.end === 'number' && Number.isFinite(value.end);
-}
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isRange = (v: unknown): v is SourceRange =>
+  isRecord(v) && typeof v.start === 'number' && Number.isFinite(v.start) && typeof v.end === 'number' && Number.isFinite(v.end);
+const isNodeLike = (v: unknown): v is LocalNode => isRecord(v) && typeof v.id === 'string' && typeof v.type === 'string' && isRange(v.range);
+const hasDefined = (obj: Record<string, unknown>, key: string): boolean => Object.hasOwn(obj, key) && obj[key] !== undefined;
+const readSourceEdit = (v: unknown): LocalSourceEdit | null => isRecord(v) && isPatchEdit(v) ? { from: v.from, to: v.to, insert: v.insert } : null;
+const shiftRange = (range: SourceRange, delta: number): SourceRange => ({ start: range.start + delta, end: range.end + delta });
+const noFields = (r: LocalNodePatch, ...keys: (keyof LocalNodePatch)[]) => keys.every((k) => r[k] === undefined);
 
 function invalidPatch(): never {
   throw new TypeError('Invalid local compile result patch');
 }
 
-/**
- * Independent deep copy of compiler output. Unlike a structured clone it
- * preserves `undefined` properties and never carries frozen markers into the
- * copy, so a consumer mutating a delivered result cannot reach the scheduler's
- * internal baseline.
- */
+function copyPlain(source: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(source)) setPlainDataProperty(out, key, source[key]);
+  return out;
+}
+
 export function cloneLocalCompileResult<T>(value: T): T {
   return plainCompiledData(value, false);
 }
 
-/** Longest-common-prefix/suffix UTF-16 edit from `before` to `after`. */
 export function diffSourceEdit(before: string, after: string): LocalSourceEdit | null {
-  if (typeof before !== 'string' || typeof after !== 'string') return null;
-  if (before === after) return null;
+  if (typeof before !== 'string' || typeof after !== 'string' || before === after) return null;
   const { from, oldTo, newTo } = sourceChange(before, after);
   return { from, to: oldTo, insert: after.slice(from, newTo) };
 }
 
-function readSourceEdit(value: unknown): LocalSourceEdit | null {
-  if (!isRecord(value)) return null;
-  const { from, to, insert } = value;
-  if (
-    typeof from !== 'number' || !Number.isSafeInteger(from)
-    || typeof to !== 'number' || !Number.isSafeInteger(to)
-    || typeof insert !== 'string'
-    || from < 0 || to < from
-  ) {
-    return null;
-  }
-  return { from, to, insert };
-}
-
-/** Apply a UTF-16 edit, returning null when the edit does not fit the source. */
 export function applySourceEdit(source: string, edit: LocalSourceEdit): string | null {
   const parsed = readSourceEdit(edit);
-  if (parsed === null || typeof source !== 'string') return null;
-  if (parsed.to > source.length) return null;
+  if (!parsed || typeof source !== 'string' || parsed.to > source.length) return null;
   return source.slice(0, parsed.from) + parsed.insert + source.slice(parsed.to);
 }
 
 function nodeFields(node: LocalNode): Record<string, unknown> {
-  const fields: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(node)) {
-    if (key !== 'children') fields[key] = value;
-  }
-  return fields;
+  const { children: _, ...fields } = node;
+  return fields as Record<string, unknown>;
 }
 
 function sameFields(left: LocalNode, right: LocalNode, skipRange = false): boolean {
-  let remaining = 0;
-  for (const key of Object.keys(right)) {
-    if (key !== 'children' && (!skipRange || key !== 'range')) remaining++;
-  }
-  for (const key of Object.keys(left)) {
-    if (key === 'children' || (skipRange && key === 'range')) continue;
-    if (!Object.hasOwn(right, key)) return false;
-    if (!localDataEqual((left as unknown as Record<string, unknown>)[key], (right as unknown as Record<string, unknown>)[key])) {
-      return false;
-    }
-    remaining--;
-  }
-  return remaining === 0;
+  const l = left as unknown as Record<string, unknown>, r = right as unknown as Record<string, unknown>;
+  const keep = (k: string) => k !== 'children' && (!skipRange || k !== 'range');
+  const lk = Object.keys(l).filter(keep), rk = Object.keys(r).filter(keep);
+  return lk.length === rk.length && lk.every((k) => Object.hasOwn(r, k) && localDataEqual(l[k], r[k]));
 }
 
 function sameChildIds(left: LocalNode, right: LocalNode): boolean {
-  const a = left.children;
-  const b = right.children;
-  if (a === undefined || b === undefined) return a === b;
-  if (a.length !== b.length) return false;
-  for (let index = 0; index < a.length; index += 1) {
-    if (a[index].id !== b[index].id) return false;
-  }
-  return true;
+  const a = left.children, b = right.children;
+  return a === undefined || b === undefined ? a === b : a.length === b.length && a.every((c, i) => c.id === b[i].id);
 }
 
-/** Uniform shift of the range only, when every other field is identical. */
 function rangeShift(next: LocalNode, base: LocalNode): number | null {
   if (!isRange(next.range) || !isRange(base.range)) return null;
   const delta = next.range.start - base.range.start;
@@ -244,442 +118,265 @@ function rangeShift(next: LocalNode, base: LocalNode): number | null {
 }
 
 function childrenMatchShift(next: LocalNode, base: LocalNode, delta: number): boolean {
-  const a = next.children;
-  const b = base.children;
+  const a = next.children, b = base.children;
   if (a === undefined || b === undefined) return a === b;
-  if (a.length !== b.length) return false;
-  for (let index = 0; index < a.length; index++) {
-    const child = a[index];
-    const prior = b[index];
-    if (child === prior) {
-      if (delta !== 0) return false;
-    } else if (rangeShift(child, prior) !== delta || !childrenMatchShift(child, prior, delta)) {
-      return false;
-    }
-  }
-  return true;
+  return a.length === b.length && a.every((child, i) =>
+    child === b[i] ? delta === 0 : rangeShift(child, b[i]) === delta && childrenMatchShift(child, b[i], delta));
 }
 
 function indexNodes(nodes: readonly LocalNode[]): Map<string, LocalNode> {
-  const index = new Map<string, LocalNode>();
-  const stack = [...nodes].reverse();
-  while (stack.length > 0) {
+  const index = new Map<string, LocalNode>(), stack = [...nodes].reverse();
+  while (stack.length) {
     const node = stack.pop()!;
     index.set(node.id, node);
-    if (node.children) {
-      for (let i = node.children.length - 1; i >= 0; i -= 1) stack.push(node.children[i]);
-    }
+    if (node.children) for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
   }
   return index;
 }
 
 function collectNodePatches(
-  node: LocalNode,
-  base: LocalNode | undefined,
-  findBase: (id: string) => LocalNode | undefined,
-  out: LocalNodePatch[],
+  node: LocalNode, base: LocalNode | undefined,
+  findBase: (id: string) => LocalNode | undefined, out: LocalNodePatch[],
 ): void {
   if (node === base) return;
-  if (base === undefined) {
-    // A new node cannot share any object with the baseline; send its subtree.
-    out.push({ id: node.id, node });
-    return;
-  }
+  if (base === undefined) { out.push({ id: node.id, node }); return; }
   const delta = rangeShift(node, base);
   if (delta !== null && childrenMatchShift(node, base, delta)) {
     if (delta !== 0) out.push({ id: node.id, shift: delta, subtree: true });
     return;
   }
-  const record: {
-    id: string;
-    data?: Omit<LocalNode, 'children'>;
-    children?: readonly string[] | null;
-    shift?: number;
-  } = { id: node.id };
-  if (delta === null && !sameFields(node, base)) {
-    record.data = nodeFields(node) as unknown as Omit<LocalNode, 'children'>;
-  } else if (delta !== null && delta !== 0) record.shift = delta;
-  if (!sameChildIds(node, base)) {
-    record.children = node.children === undefined ? null : node.children.map((child) => child.id);
-  }
-  const insertionPoint = out.length;
-  if (node.children) {
-    for (let index = 0; index < node.children.length; index++) {
-      const child = node.children[index];
-      const prior = base.children?.[index];
-      collectNodePatches(child, prior?.id === child.id ? prior : findBase(child.id), findBase, out);
-    }
-  }
-  if (Object.keys(record).length > 1) {
-    out.splice(insertionPoint, 0, record);
-  } else if (out.length > insertionPoint) {
-    // The node itself did not change, but a descendant did. Re-resolve its
-    // children so the applied tree cannot keep the stale baseline child.
-    out.splice(insertionPoint, 0, { id: node.id });
-  }
+  const record: { id: string; data?: Omit<LocalNode, 'children'>; children?: readonly string[] | null; shift?: number } = { id: node.id };
+  if (delta === null && !sameFields(node, base)) record.data = nodeFields(node) as unknown as Omit<LocalNode, 'children'>;
+  else if (delta) record.shift = delta;
+  if (!sameChildIds(node, base)) record.children = node.children === undefined ? null : node.children.map((c) => c.id);
+  const at = out.length;
+  node.children?.forEach((child, i) => {
+    const prior = base.children?.[i];
+    collectNodePatches(child, prior?.id === child.id ? prior : findBase(child.id), findBase, out);
+  });
+  if (Object.keys(record).length > 1) out.splice(at, 0, record);
+  else if (out.length > at) out.splice(at, 0, { id: node.id });
 }
 
 function diffRecord(base: unknown, next: Record<string, unknown>): LocalRecordPatch | null {
   if (!isRecord(base)) return { set: next };
   const set: Record<string, unknown> = {};
-  const remove: string[] = [];
-  for (const key of Object.keys(next)) {
-    const value = next[key];
-    if (!Object.hasOwn(base, key) || !localDataEqual(base[key], value)) setPlainDataProperty(set, key, value);
-  }
-  for (const key of Object.keys(base)) {
-    if (!Object.hasOwn(next, key)) remove.push(key);
-  }
-  if (Object.keys(set).length === 0 && remove.length === 0) return null;
-  return {
-    ...(Object.keys(set).length === 0 ? {} : { set }),
-    ...(remove.length === 0 ? {} : { remove }),
-  };
+  for (const k of Object.keys(next)) if (!Object.hasOwn(base, k) || !localDataEqual(base[k], next[k])) setPlainDataProperty(set, k, next[k]);
+  const remove = Object.keys(base).filter((k) => !Object.hasOwn(next, k));
+  const hasSet = Object.keys(set).length > 0;
+  return hasSet || remove.length ? { ...(hasSet && { set }), ...(remove.length > 0 && { remove }) } : null;
 }
 
-interface LocalSerializedEstimate {
-  bytes: number;
-  nodes: number;
-}
+interface SerializedEstimate { bytes: number; nodes: number }
+const serializedEstimates = new WeakMap<object, SerializedEstimate>();
 
-/**
- * Per-object size cache. Compiler output is treated as read-only and the
- * incremental session shares unchanged nodes between revisions, so a subtree
- * measured once is never walked again. Estimates are only used to choose a
- * transport; a stale entry can never corrupt a result.
- */
-const serializedEstimates = new WeakMap<object, LocalSerializedEstimate>();
-
-/** Count JSON escaping and UTF-8 without allocating a serialized string. */
 function jsonStringBytes(value: string): number {
-  let bytes=2;
-  for(let index=0;index<value.length;index++){
-    const code=value.charCodeAt(index);
-    if(code===34||code===92){bytes+=2;continue;}
-    if(code<32){bytes+=code===8||code===9||code===10||code===12||code===13?2:6;continue;}
-    if(code<128){bytes++;continue;}
-    if(code<2048){bytes+=2;continue;}
-    if(code>=0xd800&&code<=0xdbff){
-      const next=value.charCodeAt(index+1);
-      if(next>=0xdc00&&next<=0xdfff){bytes+=4;index++;}else bytes+=6;
-    }else bytes+=code>=0xdc00&&code<=0xdfff?6:3;
+  let bytes = 2;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code === 34 || code === 92) bytes += 2;
+    else if (code < 32) bytes += code === 8 || code === 9 || code === 10 || code === 12 || code === 13 ? 2 : 6;
+    else if (code < 128) bytes++;
+    else if (code < 2048) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) { bytes += 4; i++; } else bytes += 6;
+    } else bytes += code >= 0xdc00 && code <= 0xdfff ? 6 : 3;
   }
   return bytes;
 }
 
-/**
- * Approximate `JSON.stringify` length of a plain compiler value without
- * building the string. Counts node-shaped objects so the same walk can report
- * how much of the document a patch would resend.
- */
-function estimateSerialized(value: unknown, active: Set<object>): LocalSerializedEstimate {
+function estimateSerialized(value: unknown, active = new Set<object>()): SerializedEstimate {
   if (value === null) return { bytes: 4, nodes: 0 };
-  const type = typeof value;
-  if (type === 'string') return { bytes: jsonStringBytes(value as string), nodes: 0 };
-  if (type === 'number') return { bytes: Number.isFinite(value) ? String(value).length : 4, nodes: 0 };
-  if (type === 'boolean') return { bytes: value === true ? 4 : 5, nodes: 0 };
-  if (type !== 'object') return { bytes: 0, nodes: 0 };
-  const object = value as object;
-  const cached = serializedEstimates.get(object);
-  if (cached !== undefined) return cached;
-  // Compiler data is acyclic; this guard only keeps a malformed value from
-  // turning a cost estimate into a stack overflow.
-  if (active.has(object)) return { bytes: 0, nodes: 0 };
-  active.add(object);
-  let bytes: number;
-  let nodes = isNodeLike(value) ? 1 : 0;
+  const t = typeof value;
+  if (t === 'string') return { bytes: jsonStringBytes(value as string), nodes: 0 };
+  if (t === 'number') return { bytes: Number.isFinite(value) ? String(value).length : 4, nodes: 0 };
+  if (t === 'boolean') return { bytes: value === true ? 4 : 5, nodes: 0 };
+  if (t !== 'object') return { bytes: 0, nodes: 0 };
+  const obj = value as object;
+  const cached = serializedEstimates.get(obj);
+  if (cached) return cached;
+  if (active.has(obj)) return { bytes: 0, nodes: 0 };
+  active.add(obj);
+  let bytes = 2, nodes = isNodeLike(value) ? 1 : 0;
   if (Array.isArray(value)) {
-    bytes = 2;
-    for (let index = 0; index < value.length; index += 1) {
-      if (index > 0) bytes += 1;
-      const item = estimateSerialized(value[index], active);
-      bytes += item.bytes || 4;
+    for (let i = 0; i < value.length; i++) {
+      const item = estimateSerialized(value[i], active);
+      bytes += (i > 0 ? 1 : 0) + (item.bytes || 4);
       nodes += item.nodes;
     }
   } else {
-    bytes = 2;
     let count = 0;
-    for (const key in object as Record<string, unknown>) {
-      if (!Object.hasOwn(object, key)) continue;
-      const child = (object as Record<string, unknown>)[key];
-      if (child === undefined) continue; // JSON omits undefined properties.
-      if (count > 0) bytes += 1;
-      count += 1;
-      bytes += jsonStringBytes(key) + 1;
+    for (const key in obj as Record<string, unknown>) {
+      if (!Object.hasOwn(obj, key)) continue;
+      const child = (obj as Record<string, unknown>)[key];
+      if (child === undefined) continue;
       const item = estimateSerialized(child, active);
-      bytes += item.bytes;
+      bytes += (count++ > 0 ? 1 : 0) + jsonStringBytes(key) + 1 + item.bytes;
       nodes += item.nodes;
     }
   }
-  active.delete(object);
-  const estimate: LocalSerializedEstimate = { bytes, nodes };
-  serializedEstimates.set(object, estimate);
-  return estimate;
+  active.delete(obj);
+  const est = { bytes, nodes };
+  serializedEstimates.set(obj, est);
+  return est;
 }
 
-// Count just enough real nodes to prove both transport predicates. Even
-// escaped text uses at least one UTF-8 byte per UTF-16 code unit. The only
-// bytes counted per node are {"id":"","type":""} and its two strings.
-// A bounded walk that cannot prove a strict win falls back to the full cost.
 function smallerThanDocument(next: LocalCompileResult, bytes: number, payloadNodes: number): boolean {
-  const budget = 4096;
-  const enumerable = Object.prototype.propertyIsEnumerable;
+  const budget = 4096, enumerable = Object.prototype.propertyIsEnumerable;
   if (!next.ok || payloadNodes >= budget || !enumerable.call(next, 'document')
     || typeof next.document.source !== 'string' || !enumerable.call(next.document, 'source')
     || !Array.isArray(next.document.nodes) || !enumerable.call(next.document, 'nodes')) return false;
   let lowerBound = next.document.source.length;
-  const pending: LocalNode[] = [];
-  const seen = new Set<LocalNode>();
-  for (let i = 0; i < next.document.nodes.length; i++) {
-    pending.push(next.document.nodes[i]);
+  const pending: LocalNode[] = [], seen = new Set<LocalNode>();
+  for (const root of next.document.nodes) {
+    pending.push(root);
     while (pending.length) {
       const node = pending.pop()!;
-      if (seen.size >= budget || seen.has(node) || !isNodeLike(node)
-        || !enumerable.call(node, 'id') || !enumerable.call(node, 'type')) return false;
+      if (seen.size >= budget || seen.has(node) || !isNodeLike(node) || !enumerable.call(node, 'id') || !enumerable.call(node, 'type')) return false;
       seen.add(node);
       lowerBound += 19 + node.id.length + node.type.length;
       if (seen.size > payloadNodes && lowerBound > bytes) return true;
       if (node.children && enumerable.call(node, 'children')) {
         if (!Array.isArray(node.children) || pending.length + node.children.length > budget) return false;
-        for (let j = 0; j < node.children.length; j++) pending.push(node.children[j]);
+        pending.push(...node.children);
       }
     }
   }
   return false;
 }
 
-/**
- * Decide whether `patch` is worth sending. The complete result always carries
- * the source string, so a patch no larger than it is provably cheaper; tiny
- * patches are skipped as well. Only a large patch is measured against the
- * complete result, and that comparison never serializes either document — the
- * structural estimate above allocates no JSON string.
- */
 function measureResultPatchCost(patch: LocalResultPatch, next: LocalCompileResult): LocalResultPatchCost {
   const records = patch.document.nodes ?? [];
   try {
-    const patchEstimate = estimateSerialized(patch, new Set<object>());
-    const sourceLength = next.ok && typeof next.document.source === 'string' ? next.document.source.length : 0;
-    // The complete result always carries the source string, so such a patch is
-    // provably cheaper. Tiny patches are also always worth sending: the
-    // comparison would cost more than it can save.
-    if (patchEstimate.bytes <= Math.max(sourceLength, LOCAL_RESULT_PATCH_COST_MIN_BYTES)) {
-      return { patchBytes: patchEstimate.bytes, patchNodes: records.length, preferFull: false };
+    const patchEst = estimateSerialized(patch);
+    const sourceLen = next.ok && typeof next.document.source === 'string' ? next.document.source.length : 0;
+    if (patchEst.bytes <= Math.max(sourceLen, COST_MIN_BYTES)) {
+      return { patchBytes: patchEst.bytes, patchNodes: records.length, preferFull: false };
     }
-    let payloadNodes = 0;
-    for (const record of records) {
-      if (record.node !== undefined) payloadNodes += estimateSerialized(record.node, new Set<object>()).nodes;
-      else if (record.data !== undefined) payloadNodes += 1;
+    const payloadNodes = records.reduce((n, r) => n + (r.node !== undefined ? estimateSerialized(r.node).nodes : r.data !== undefined ? 1 : 0), 0);
+    if (smallerThanDocument(next, patchEst.bytes * COST_RATIO, payloadNodes * COST_RATIO)) {
+      return { patchBytes: patchEst.bytes, patchNodes: records.length, preferFull: false };
     }
-    if (smallerThanDocument(next, patchEstimate.bytes * LOCAL_RESULT_PATCH_COST_RATIO,
-      payloadNodes * LOCAL_RESULT_PATCH_COST_RATIO)) {
-      return { patchBytes: patchEstimate.bytes, patchNodes: records.length, preferFull: false };
-    }
-    const fullEstimate = estimateSerialized(next, new Set<object>());
-    const bytesUnfavorable = patchEstimate.bytes * LOCAL_RESULT_PATCH_COST_RATIO >= fullEstimate.bytes;
-    const nodesUnfavorable = fullEstimate.nodes > 0
-      && payloadNodes * LOCAL_RESULT_PATCH_COST_RATIO >= fullEstimate.nodes;
+    const fullEst = estimateSerialized(next);
+    const bytesUnfavorable = patchEst.bytes * COST_RATIO >= fullEst.bytes;
+    const nodesUnfavorable = fullEst.nodes > 0 && payloadNodes * COST_RATIO >= fullEst.nodes;
     return {
-      patchBytes: patchEstimate.bytes,
-      fullBytes: fullEstimate.bytes,
-      patchNodes: records.length,
-      fullNodes: fullEstimate.nodes,
+      patchBytes: patchEst.bytes, fullBytes: fullEst.bytes, patchNodes: records.length, fullNodes: fullEst.nodes,
       preferFull: bytesUnfavorable || nodesUnfavorable,
       ...(bytesUnfavorable ? { reason: 'bytes' as const } : nodesUnfavorable ? { reason: 'nodes' as const } : {}),
     };
   } catch {
-    // Measurement must never change the protocol; an unmeasurable patch is
-    // still a valid patch.
     return { patchBytes: 0, patchNodes: records.length, preferFull: false };
   }
 }
 
-/**
- * Encode `next` relative to `base`. Returns null when a patch is impossible
- * (for example a failed result), in which case the caller must send the full
- * result. Only changed roots/nodes and changed metadata entries are present;
- * unchanged objects are addressed by their stable ids.
- */
+export function encodeLocalResultPatchWithCost(base: LocalCompileResult, next: LocalCompileResult): LocalResultPatchEncoding | null {
+  const patch = encodeLocalResultPatch(base, next);
+  return patch ? { patch, cost: measureResultPatchCost(patch, next) } : null;
+}
+
 export function encodeLocalResultPatch(base: LocalCompileResult, next: LocalCompileResult): LocalResultPatch | null {
-  return encodeResultPatch(base,next);
-}
-
-/**
- * `encodeLocalResultPatch` plus a transport cost estimate. The patch contract
- * is unchanged; the estimate only tells the caller whether the complete
- * result would be cheaper for this same revision.
- */
-export function encodeLocalResultPatchWithCost(
-  base: LocalCompileResult,
-  next: LocalCompileResult,
-): LocalResultPatchEncoding | null {
-  const patch=encodeResultPatch(base,next);
-  return patch?{patch,cost:measureResultPatchCost(patch,next)}:null;
-}
-
-/**
- * Recovery records travel as one result-level list. An equal list is omitted;
- * a missing next list removes the baseline's records; an empty list stays an
- * explicit empty array so absence is never invented for strict results.
- */
-function recoveriesPatch(
-  base: LocalCompileResult,
-  next: LocalCompileResult,
-): { recoveries?: readonly LocalRecovery[] | null } {
-  const before = base.recoveries;
-  const after = next.recoveries;
-  if (before === undefined) return after === undefined ? {} : { recoveries: after };
-  if (after !== undefined && localDataEqual(before, after)) return {};
-  return { recoveries: after === undefined ? null : after };
-}
-
-function encodeResultPatch(base: LocalCompileResult,next: LocalCompileResult):LocalResultPatch|null {
   try {
-    if (!base.ok || !next.ok) return null;
-    const baseDocument = base.document;
-    const nextDocument = next.document;
-    if (!isRecord(baseDocument) || !isRecord(nextDocument)) return null;
+    if (!base.ok || !next.ok || !isRecord(base.document) || !isRecord(next.document)) return null;
+    const baseDoc = base.document, nextDoc = next.document;
     const document: {
-      source?: LocalSourceEdit;
-      removed?: string[];
-      values?: Record<string, unknown>;
-      roots?: readonly string[];
-      nodes?: readonly LocalNodePatch[];
+      source?: LocalSourceEdit; removed?: string[]; values?: Record<string, unknown>;
+      roots?: readonly string[]; nodes?: readonly LocalNodePatch[];
       records?: Partial<Record<LocalDocumentRecordKey, LocalRecordPatch>>;
     } = {};
-    if (typeof baseDocument.source === 'string' && typeof nextDocument.source === 'string') {
-      const edit = diffSourceEdit(baseDocument.source, nextDocument.source);
+    if (typeof baseDoc.source === 'string' && typeof nextDoc.source === 'string') {
+      const edit = diffSourceEdit(baseDoc.source, nextDoc.source);
       if (edit !== null) document.source = edit;
-    } else if (baseDocument.source !== nextDocument.source) {
-      return null;
-    }
+    } else if (baseDoc.source !== nextDoc.source) return null;
 
     const removed: string[] = [];
     const values: Record<string, unknown> = {};
     const records: Partial<Record<LocalDocumentRecordKey, LocalRecordPatch>> = {};
-    const recordKeys = new Set<string>(RECORD_KEYS);
-    const keys = new Set([...Object.keys(baseDocument), ...Object.keys(nextDocument)]);
-    for (const key of keys) {
-      if (key === 'source' || key === 'nodes' || recordKeys.has(key)) continue;
-      const hasNext = Object.hasOwn(nextDocument, key) && nextDocument[key] !== undefined;
-      const hasBase = Object.hasOwn(baseDocument, key) && baseDocument[key] !== undefined;
-      if (!hasNext) {
-        if (hasBase) removed.push(key);
-        continue;
-      }
-      if (!hasBase || !localDataEqual(baseDocument[key], nextDocument[key])) {
-        values[key] = nextDocument[key];
-      }
+    for (const key of new Set([...Object.keys(baseDoc), ...Object.keys(nextDoc)])) {
+      if (key === 'source' || key === 'nodes' || RECORD_KEY_SET.has(key)) continue;
+      const hasNext = hasDefined(nextDoc, key), hasBase = hasDefined(baseDoc, key);
+      if (!hasNext) { if (hasBase) removed.push(key); }
+      else if (!hasBase || !localDataEqual(baseDoc[key], nextDoc[key])) values[key] = nextDoc[key];
     }
     for (const key of RECORD_KEYS) {
-      const hasNext = Object.hasOwn(nextDocument, key) && nextDocument[key] !== undefined;
-      const hasBase = Object.hasOwn(baseDocument, key) && baseDocument[key] !== undefined;
-      const baseValue = hasBase ? baseDocument[key] : undefined;
-      const nextValue = hasNext ? nextDocument[key] : undefined;
+      const hasNext = hasDefined(nextDoc, key), hasBase = hasDefined(baseDoc, key);
+      const baseValue = hasBase ? baseDoc[key] : undefined, nextValue = hasNext ? nextDoc[key] : undefined;
       if (baseValue === nextValue) continue;
-      if (!hasNext) {
-        if (hasBase) removed.push(key);
-        continue;
-      }
-      if (!isRecord(nextValue)) {
-        if (!hasBase || !localDataEqual(baseValue, nextValue)) values[key] = nextValue;
-        continue;
-      }
-      if (!hasBase) {
-        records[key] = { set: nextValue };
-        continue;
-      }
-      if (!isRecord(baseValue)) {
-        values[key] = nextValue;
-        continue;
-      }
-      const record = diffRecord(baseValue, nextValue);
-      if (record !== null) records[key] = record;
+      if (!hasNext) { if (hasBase) removed.push(key); continue; }
+      if (!isRecord(nextValue)) { if (!hasBase || !localDataEqual(baseValue, nextValue)) values[key] = nextValue; }
+      else if (!hasBase) records[key] = { set: nextValue };
+      else if (!isRecord(baseValue)) values[key] = nextValue;
+      else { const diff = diffRecord(baseValue, nextValue); if (diff) records[key] = diff; }
     }
 
-    const baseNodes = Array.isArray(baseDocument.nodes) ? baseDocument.nodes : [];
-    const nextNodes = Array.isArray(nextDocument.nodes) ? nextDocument.nodes : [];
+    const baseNodes = Array.isArray(baseDoc.nodes) ? baseDoc.nodes : [];
+    const nextNodes = Array.isArray(nextDoc.nodes) ? nextDoc.nodes : [];
     let rootsChanged = baseNodes.length !== nextNodes.length;
     const nodePatches: LocalNodePatch[] = [];
     let baseIndex: Map<string, LocalNode> | undefined;
     const findBase = (id: string) => (baseIndex ??= indexNodes(baseNodes)).get(id);
-    for (let index = 0; index < nextNodes.length; index++) {
-      const node = nextNodes[index];
-      const prior = baseNodes[index];
+    nextNodes.forEach((node, i) => {
+      const prior = baseNodes[i];
       if (prior?.id === node.id) collectNodePatches(node, prior, findBase, nodePatches);
-      else {
-        rootsChanged = true;
-        collectNodePatches(node, findBase(node.id), findBase, nodePatches);
-      }
-    }
-    if (rootsChanged) document.roots = nextNodes.map((node) => node.id);
-    if (nodePatches.length > 0) document.nodes = nodePatches;
-    if (removed.length > 0) document.removed = removed;
-    if (Object.keys(values).length > 0) document.values = values;
-    if (Object.keys(records).length > 0) document.records = records;
+      else { rootsChanged = true; collectNodePatches(node, findBase(node.id), findBase, nodePatches); }
+    });
+    if (rootsChanged) document.roots = nextNodes.map((n) => n.id);
+    if (nodePatches.length) document.nodes = nodePatches;
+    if (removed.length) document.removed = removed;
+    if (Object.keys(values).length) document.values = values;
+    if (Object.keys(records).length) document.records = records;
 
-    const patch: LocalResultPatch = {
-      kind: 'result-patch',
-      protocol: LOCAL_RESULT_PATCH_PROTOCOL,
-      document,
-      ...(localDataEqual(base.diagnostics, next.diagnostics) ? {} : { diagnostics: next.diagnostics }),
-      ...recoveriesPatch(base, next),
+    const recoveries = base.recoveries === undefined
+      ? (next.recoveries === undefined ? undefined : { recoveries: next.recoveries })
+      : (next.recoveries !== undefined && localDataEqual(base.recoveries, next.recoveries) ? undefined : { recoveries: next.recoveries ?? null });
+
+    return {
+      kind: 'result-patch', protocol: LOCAL_RESULT_PATCH_PROTOCOL, document,
+      ...(!localDataEqual(base.diagnostics, next.diagnostics) && { diagnostics: next.diagnostics }),
+      ...recoveries,
     };
-    return patch;
   } catch {
     return null;
   }
 }
 
-interface SuffixTranslation {
-  readonly from: number;
-  readonly limit: number;
-  valid: boolean;
-}
+interface SuffixTranslation { readonly from: number; readonly limit: number; valid: boolean }
 
 function shiftSubtree(node: LocalNode, delta: number, suffix?: SuffixTranslation): LocalNode {
-  const range = node.range;
+  const { range } = node;
   if (!isRange(range)) invalidPatch();
-  const fields = { ...node, range: { start: range.start + delta, end: range.end + delta } };
-  if (node.children) fields.children = node.children.map((child) => shiftSubtree(child, delta, suffix));
+  const fields: LocalNode = { ...node, range: shiftRange(range, delta) };
+  if (node.children) fields.children = node.children.map((c) => shiftSubtree(c, delta, suffix));
   else if (Object.hasOwn(fields, 'children')) delete fields.children;
-  // A wire shift alone is not a proof. All descendants must be bounded
-  // inside the source suffix that the validated edit copied verbatim.
   if (suffix?.valid) {
     if (!Number.isSafeInteger(range.start) || !Number.isSafeInteger(range.end)
-      || range.start < suffix.from || range.start > range.end || range.end > suffix.limit) {
-      suffix.valid = false;
-    } else {
-      inheritRangeIdentity(node, fields);
-    }
+      || range.start < suffix.from || range.start > range.end || range.end > suffix.limit) suffix.valid = false;
+    else inheritRangeIdentity(node, fields);
   }
   return fields;
 }
 
-// The Worker has already compared every shifted subtree. Reconstruct only
-// the affected roots, without indexing the document or resolving child IDs.
-function applyProsePatch(base: Extract<LocalCompileResult, { ok: true }>, patch: LocalDocumentPatch & { prose?: unknown }): LocalCompileResult | null {
-  const { source: edit, prose } = patch;
-  const before = base.document;
+function applyProsePatch(
+  base: Extract<LocalCompileResult, { ok: true }>,
+  patch: LocalDocumentPatch & { prose?: unknown },
+): LocalCompileResult | null {
+  const { source: edit, prose } = patch, before = base.document;
   if (!edit || !isRecord(prose) || typeof prose.index !== 'number' || typeof prose.leaf !== 'string'
     || !Array.isArray(prose.ids) || Object.keys(patch).length !== 2
-    || before.macroConfigKey || before.html || before.capabilities || before.documentExpressions || before.documentExpressionsV2) return null;
+    || before.macroConfigKey || before.html || before.capabilities
+    || before.documentExpressions || before.documentExpressionsV2) return null;
   const { index, ids, leaf } = prose;
-  if (!Number.isSafeInteger(index) || index < 0 || index >= before.nodes.length
-    || ids.length !== before.nodes.length - index) return null;
-  const root = before.nodes[index];
-  const text = plainParagraph(root, before.source);
-  const source = applySourceEdit(before.source, edit);
-  if (!text || source === null || text.id !== leaf || root.id !== ids[0]
-    || edit.from < root.range.start || edit.to > root.range.end) return null;
+  if (!Number.isSafeInteger(index) || index < 0 || index >= before.nodes.length || ids.length !== before.nodes.length - index) return null;
+  const root = before.nodes[index], text = plainParagraph(root, before.source), source = applySourceEdit(before.source, edit);
+  if (!text || source === null || text.id !== leaf || root.id !== ids[0] || edit.from < root.range.start || edit.to > root.range.end) return null;
   const delta = source.length - before.source.length;
   const range = { start: root.range.start, end: root.range.end + delta };
-  const value = source.slice(range.start, range.end);
-  const replacement = { ...root, range, children: [{ ...text, range: { ...range }, value }] };
+  const replacement = { ...root, range, children: [{ ...text, range: { ...range }, value: source.slice(range.start, range.end) }] };
   if (!delta || !plainParagraph(replacement, source)) return null;
   const nodes = before.nodes.slice();
   nodes[index] = replacement;
-  const proof = { from: edit.to, limit: before.source.length, valid: true };
+  const proof: SuffixTranslation = { from: edit.to, limit: before.source.length, valid: true };
   for (let i = index + 1; i < nodes.length; i++) {
     if (nodes[i].id !== ids[i - index]) return null;
     nodes[i] = shiftSubtree(nodes[i], delta, proof);
@@ -692,159 +389,94 @@ function applyProsePatch(base: Extract<LocalCompileResult, { ok: true }>, patch:
   return { ...base, document };
 }
 
-/** Apply the standard wire patch while retaining the control presentation proof. */
+function tryControlLabelPatch(base: Extract<LocalCompileResult, { ok: true }>, patch: LocalResultPatch): LocalCompileResult | null {
+  if (base.diagnostics.length || base.recoveries !== undefined
+    || patch.kind !== 'result-patch' || patch.protocol !== LOCAL_RESULT_PATCH_PROTOCOL
+    || patch.diagnostics !== undefined || patch.recoveries !== undefined) return null;
+  const { source, nodes, roots, values, records, removed } = patch.document;
+  if (!source || !Array.isArray(nodes) || !nodes.length
+    || roots !== undefined || values !== undefined || records !== undefined || removed !== undefined
+    || !(isControlRevision(base.document) || flatNumericControls(base))) return null;
+  const edited = applySourceEdit(base.document.source, source);
+  if (edited === null) return null;
+  const { from, to, insert } = source, delta = insert.length - (to - from);
+  const change = editControlLabel(base, edited, { from, oldTo: to, newTo: from + insert.length, delta });
+  if (!change) return null;
+  const changed = change.result.document.nodes[change.index];
+  const expectedShifts = delta ? base.document.nodes.length - change.index - 1 : 0;
+  const [first, ...rest] = nodes;
+  if (nodes.length !== expectedShifts + 1 || !first || first.id !== changed.id
+    || !noFields(first, 'node', 'children', 'shift', 'subtree') || !localDataEqual(first.data, nodeFields(changed))
+    || !rest.every((e, i) => e?.id === base.document.nodes[change.index + 1 + i].id
+      && e.shift === delta && e.subtree === true && noFields(e, 'node', 'data', 'children'))) return null;
+  if (!isControlRevision(base.document)) markControlRevision(base.document);
+  inheritControlRevision(base.document, change.result.document);
+  return change.result;
+}
+
 export function applySharedLocalResultPatch(base: LocalCompileResult, patch: LocalResultPatch): LocalCompileResult | null {
   try {
-    if (base.ok && base.diagnostics.length === 0 && base.recoveries === undefined
-      && patch.kind === 'result-patch' && patch.protocol === LOCAL_RESULT_PATCH_PROTOCOL
-      && patch.diagnostics === undefined && patch.recoveries === undefined) {
-      if ('prose' in patch.document) return applyResultPatch(base, patch, true);
-      const { source, nodes, roots, values, records, removed } = patch.document;
-      if (source && Array.isArray(nodes) && nodes.length
-        && roots === undefined && values === undefined && records === undefined && removed === undefined
-        && (isControlRevision(base.document) || flatNumericControls(base))) {
-        const edited = applySourceEdit(base.document.source, source);
-        if (edited !== null) {
-          const { from, to, insert } = source;
-          const delta = insert.length - (to - from);
-          const change = editControlLabel(base, edited, { from, oldTo: to, newTo: from + insert.length, delta });
-          if (change) {
-            const changed = change.result.document.nodes[change.index];
-            const expectedShifts = delta ? base.document.nodes.length - change.index - 1 : 0;
-            const first = nodes[0];
-            if (nodes.length === expectedShifts + 1 && first?.id === changed.id
-              && first.node === undefined && first.children === undefined && first.shift === undefined
-              && first.subtree === undefined && localDataEqual(first.data, nodeFields(changed))) {
-              let valid = true;
-              for (let index = 1; index < nodes.length; index++) {
-                const entry = nodes[index];
-                if (entry?.id === base.document.nodes[change.index + index].id && entry.shift === delta
-                  && entry.subtree === true && entry.node === undefined && entry.data === undefined
-                  && entry.children === undefined) continue;
-                valid = false;
-                break;
-              }
-              if (valid) {
-                if (!isControlRevision(base.document)) markControlRevision(base.document);
-                inheritControlRevision(base.document, change.result.document);
-                return change.result;
-              }
-            }
-          }
-        }
-      }
+    if (base.ok && isRecord(patch) && isRecord(patch.document) && !('prose' in patch.document)) {
+      const fast = tryControlLabelPatch(base, patch);
+      if (fast) return fast;
     }
-  } catch { /* Malformed input takes the regular patch validation path. */ }
+  } catch { /* Fall through to regular patch validation. */ }
   return applyResultPatch(base, patch, true);
 }
 
-function isNodeLike(value: unknown): value is LocalNode {
-  return isRecord(value)
-    && typeof value.id === 'string'
-    && typeof value.type === 'string'
-    && isRange(value.range);
-}
-
 function applyRecordPatch(base: unknown, patch: unknown): Record<string, unknown> {
-  if (!isRecord(patch)) invalidPatch();
-  if (patch.set !== undefined && !isRecord(patch.set)) invalidPatch();
-  if (patch.remove !== undefined && !Array.isArray(patch.remove)) invalidPatch();
-  const output: Record<string, unknown> = {};
-  if (isRecord(base)) {
-    for (const key of Object.keys(base)) setPlainDataProperty(output, key, base[key]);
-  } else if (base !== undefined) {
-    invalidPatch();
-  }
-  if (patch.set) {
-    for (const [key, value] of Object.entries(patch.set)) {
-      Object.defineProperty(output, key, {
-        value: cloneLocalCompileResult(value),
-        enumerable: true,
-        configurable: true,
-        writable: true,
-      });
-    }
-  }
+  if (!isRecord(patch) || (patch.set !== undefined && !isRecord(patch.set))
+    || (patch.remove !== undefined && !Array.isArray(patch.remove))) invalidPatch();
+  const output = isRecord(base) ? copyPlain(base) : base === undefined ? {} : invalidPatch();
+  if (patch.set) for (const [k, v] of Object.entries(patch.set)) setPlainDataProperty(output, k, cloneLocalCompileResult(v));
   if (patch.remove) {
-    for (const key of patch.remove as unknown[]) {
-      if (typeof key !== 'string') invalidPatch();
-      delete output[key];
+    for (const k of patch.remove as unknown[]) {
+      if (typeof k !== 'string') invalidPatch();
+      delete output[k];
     }
   }
   return output;
 }
 
-/**
- * Apply a result patch to a baseline without mutating it. Unchanged nodes are
- * reused by reference; changed, added and shifted nodes become new objects.
- * Malformed or stale patches return null so the caller can request a full
- * result instead of trusting partial data.
- */
 export function applyLocalResultPatch(base: LocalCompileResult, patch: LocalResultPatch): LocalCompileResult | null {
   return applyResultPatch(base, patch, false);
 }
 
 function applyResultPatch(base: LocalCompileResult, patch: LocalResultPatch, shared: boolean): LocalCompileResult | null {
   try {
-    if (!base.ok || !isRecord(patch)) return null;
-    if (patch.kind !== 'result-patch' || patch.protocol !== LOCAL_RESULT_PATCH_PROTOCOL) return null;
-    const documentPatch = patch.document;
-    if (!isRecord(documentPatch)) return null;
-    // Accept the internal shape on both receivers. Never fall through to
-    // ordinary patch application if a compact envelope fails validation.
-    if ('prose' in documentPatch) {
-      if (base.diagnostics.length || base.recoveries !== undefined
-        || patch.diagnostics !== undefined || patch.recoveries !== undefined) return null;
-      return applyProsePatch(base, documentPatch);
+    if (!base.ok || !isRecord(patch) || patch.kind !== 'result-patch' || patch.protocol !== LOCAL_RESULT_PATCH_PROTOCOL) return null;
+    const dp = patch.document;
+    if (!isRecord(dp)) return null;
+    if ('prose' in dp) {
+      return base.diagnostics.length || base.recoveries !== undefined || patch.diagnostics !== undefined || patch.recoveries !== undefined
+        ? null : applyProsePatch(base, dp);
     }
-    const baseDocument = base.document;
-    if (!isRecord(baseDocument)) return null;
+    const baseDoc = base.document;
+    if (!isRecord(baseDoc) || typeof baseDoc.source !== 'string') return null;
 
-    const document: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(baseDocument)) {
-      Object.defineProperty(document, key, { value, enumerable: true, configurable: true, writable: true });
+    const document = copyPlain(baseDoc);
+    if (dp.removed !== undefined) {
+      if (!Array.isArray(dp.removed)) return null;
+      for (const k of dp.removed) { if (typeof k !== 'string' || k === 'nodes' || k === 'source') return null; delete document[k]; }
     }
-
-    if (documentPatch.removed !== undefined) {
-      if (!Array.isArray(documentPatch.removed)) return null;
-      for (const key of documentPatch.removed) {
-        if (typeof key !== 'string' || key === 'nodes' || key === 'source') return null;
-        delete document[key];
-      }
+    if (dp.values !== undefined) {
+      if (!isRecord(dp.values)) return null;
+      for (const [k, v] of Object.entries(dp.values)) { if (k === 'nodes' || k === 'source') return null; setPlainDataProperty(document, k, cloneLocalCompileResult(v)); }
     }
-    if (documentPatch.values !== undefined) {
-      if (!isRecord(documentPatch.values)) return null;
-      for (const [key, value] of Object.entries(documentPatch.values)) {
-        if (key === 'nodes' || key === 'source') return null;
-        Object.defineProperty(document, key, {
-          value: cloneLocalCompileResult(value),
-          enumerable: true,
-          configurable: true,
-          writable: true,
-        });
-      }
-    }
-    if (documentPatch.records !== undefined) {
-      if (!isRecord(documentPatch.records)) return null;
-      for (const key of Object.keys(documentPatch.records)) {
-        if (!(RECORD_KEYS as readonly string[]).includes(key)) return null;
-        const recordPatch = documentPatch.records[key as LocalDocumentRecordKey];
-        if (recordPatch === undefined) continue;
-        document[key] = applyRecordPatch(baseDocument[key], recordPatch);
+    if (dp.records !== undefined) {
+      if (!isRecord(dp.records)) return null;
+      for (const k of Object.keys(dp.records)) {
+        if (!RECORD_KEY_SET.has(k)) return null;
+        const rp = dp.records[k as LocalDocumentRecordKey];
+        if (rp !== undefined) document[k] = applyRecordPatch(baseDoc[k], rp);
       }
     }
 
-    let source = typeof baseDocument.source === 'string' ? baseDocument.source : null;
-    if (source === null) return null;
-    let suffix: SuffixTranslation | undefined;
-    let hasShift = false;
-    if (documentPatch.source !== undefined) {
-      const edit = readSourceEdit(documentPatch.source);
-      if (edit === null) return null;
-      const edited = applySourceEdit(source, edit);
-      if (edited === null) return null;
-      if (shared && source.length !== edited.length && base.diagnostics.length === 0
-        && !base.recoveries && !patch.diagnostics && !patch.recoveries) {
+    let source = baseDoc.source, suffix: SuffixTranslation | undefined, hasShift = false;
+    if (dp.source !== undefined) {
+      const edit = readSourceEdit(dp.source), edited = edit && applySourceEdit(source, edit);
+      if (!edit || edited === null) return null;
+      if (shared && source.length !== edited.length && !base.diagnostics.length && !base.recoveries && !patch.diagnostics && !patch.recoveries) {
         suffix = { from: edit.to, limit: source.length, valid: true };
       }
       source = edited;
@@ -852,37 +484,25 @@ function applyResultPatch(base: LocalCompileResult, patch: LocalResultPatch, sha
     document.source = source;
     const sourceDelta = source.length - base.document.source.length;
 
-    const baseNodes = Array.isArray(baseDocument.nodes) ? baseDocument.nodes as LocalNode[] : [];
+    const baseNodes = Array.isArray(baseDoc.nodes) ? baseDoc.nodes as LocalNode[] : [];
     const baseIndex = indexNodes(baseNodes);
     const patchById = new Map<string, LocalNodePatch>();
-    if (documentPatch.nodes !== undefined) {
-      if (!Array.isArray(documentPatch.nodes)) return null;
-      for (const entry of documentPatch.nodes) {
+    if (dp.nodes !== undefined) {
+      if (!Array.isArray(dp.nodes)) return null;
+      for (const entry of dp.nodes) {
         if (!isRecord(entry) || typeof entry.id !== 'string' || patchById.has(entry.id)) return null;
         patchById.set(entry.id, entry as unknown as LocalNodePatch);
       }
     }
+    if (dp.roots !== undefined && (!Array.isArray(dp.roots) || dp.roots.some((id) => typeof id !== 'string'))) return null;
+    const roots = dp.roots ?? baseNodes.map((n) => n.id);
 
-    let roots: string[];
-    if (documentPatch.roots !== undefined) {
-      if (!Array.isArray(documentPatch.roots)) return null;
-      roots = [];
-      for (const id of documentPatch.roots) {
-        if (typeof id !== 'string') return null;
-        roots.push(id);
-      }
-    } else {
-      roots = baseNodes.map((node) => node.id);
-    }
-
-    const cache = new Map<string, LocalNode>();
-    const applying = new Set<string>();
+    const cache = new Map<string, LocalNode>(), applying = new Set<string>();
     const resolve = (id: string): LocalNode => {
       const cached = cache.get(id);
       if (cached !== undefined) return cached;
       if (applying.has(id)) invalidPatch();
-      const record = patchById.get(id);
-      const baseNode = baseIndex.get(id);
+      const record = patchById.get(id), baseNode = baseIndex.get(id);
       if (record === undefined) {
         if (baseNode === undefined) invalidPatch();
         cache.set(id, baseNode);
@@ -890,34 +510,23 @@ function applyResultPatch(base: LocalCompileResult, patch: LocalResultPatch, sha
       }
       if (!isRecord(record)) invalidPatch();
       if (record.node !== undefined) {
-        if (record.data !== undefined || record.children !== undefined || record.shift !== undefined || record.subtree) {
-          invalidPatch();
-        }
-        if (!isNodeLike(record.node) || record.node.id !== id) invalidPatch();
+        if (!noFields(record, 'data', 'children', 'shift') || record.subtree || !isNodeLike(record.node) || record.node.id !== id) invalidPatch();
         const replacement = cloneLocalCompileResult(record.node);
         cache.set(id, replacement);
         return replacement;
       }
-      if (baseNode === undefined && record.data === undefined) invalidPatch();
-      if (record.subtree !== undefined && record.subtree !== true) invalidPatch();
-      if (record.shift !== undefined && (!Number.isSafeInteger(record.shift))) invalidPatch();
-      if (record.data !== undefined && record.shift !== undefined) invalidPatch();
-      if (record.children !== undefined && record.children !== null) {
-        if (!Array.isArray(record.children) || record.children.some((child) => typeof child !== 'string')) {
-          invalidPatch();
-        }
-      }
+      if ((baseNode === undefined && record.data === undefined)
+        || (record.subtree !== undefined && record.subtree !== true)
+        || (record.shift !== undefined && !Number.isSafeInteger(record.shift))
+        || (record.data !== undefined && record.shift !== undefined)
+        || (record.children !== undefined && record.children !== null
+          && (!Array.isArray(record.children) || record.children.some((c) => typeof c !== 'string')))) invalidPatch();
       applying.add(id);
       let output: LocalNode;
       if (record.subtree === true) {
-        if (baseNode === undefined || record.shift === undefined || record.data !== undefined || record.children !== undefined) {
-          invalidPatch();
-        }
+        if (baseNode === undefined || record.shift === undefined || !noFields(record, 'data', 'children')) invalidPatch();
         const proof = suffix && sourceDelta === record.shift ? suffix : undefined;
-        if (proof) {
-          proof.valid = true;
-          hasShift = true;
-        }
+        if (proof) { proof.valid = true; hasShift = true; }
         output = shiftSubtree(baseNode, record.shift, proof);
       } else {
         let fields: Record<string, unknown>;
@@ -931,19 +540,10 @@ function applyResultPatch(base: LocalCompileResult, patch: LocalResultPatch, sha
           fields = nodeFields(baseNode);
           if (record.shift !== undefined) {
             if (!isRange(fields.range)) invalidPatch();
-            fields.range = {
-              start: (fields.range as SourceRange).start + record.shift,
-              end: (fields.range as SourceRange).end + record.shift,
-            };
+            fields.range = shiftRange(fields.range, record.shift);
           }
         }
-        let nextChildIds: string[] | null | undefined;
-        if (record.children !== undefined) {
-          nextChildIds = record.children === null ? null : [...record.children];
-        } else {
-          const baseChildren = baseNode?.children;
-          nextChildIds = baseChildren === undefined ? undefined : baseChildren.map((child) => child.id);
-        }
+        const nextChildIds = record.children !== undefined ? record.children : baseNode?.children?.map((c) => c.id);
         if (nextChildIds === null) delete fields.children;
         else if (nextChildIds !== undefined) fields.children = nextChildIds.map(resolve);
         output = fields as unknown as LocalNode;
@@ -955,31 +555,16 @@ function applyResultPatch(base: LocalCompileResult, patch: LocalResultPatch, sha
 
     const nodes = roots.map(resolve);
     if (shared) recordRangeShift(base.document, document as unknown as LocalDocument, hasShift);
-    document.nodes = documentPatch.roots === undefined && documentPatch.nodes === undefined
-      ? baseDocument.nodes
-      : nodes;
+    document.nodes = dp.roots === undefined && dp.nodes === undefined ? baseDoc.nodes : nodes;
     const diagnostics = patch.diagnostics === undefined
-      ? base.diagnostics
-      : (Array.isArray(patch.diagnostics) ? cloneLocalCompileResult(patch.diagnostics) : invalidPatch());
-    if (patch.recoveries !== undefined && patch.recoveries !== null && !Array.isArray(patch.recoveries)) {
-      return null;
-    }
-    // `null` removes records the baseline carried; omission keeps an equal
-    // baseline list. A result that never had recoveries stays without the key.
-    // A phase-aware baseline keeps its resolved status on patched results.
-    const status = base.status === undefined ? {} : { status: base.status };
-    if (patch.recoveries === null) {
-      return { ok: true, document: document as unknown as LocalDocument, diagnostics, ...status };
-    }
+      ? base.diagnostics : Array.isArray(patch.diagnostics) ? cloneLocalCompileResult(patch.diagnostics) : invalidPatch();
+    if (patch.recoveries !== undefined && patch.recoveries !== null && !Array.isArray(patch.recoveries)) return null;
     const recoveries = patch.recoveries === undefined
-      ? base.recoveries
-      : cloneLocalCompileResult([...patch.recoveries]);
+      ? base.recoveries : patch.recoveries === null ? undefined : cloneLocalCompileResult([...patch.recoveries]);
     return {
-      ok: true,
-      document: document as unknown as LocalDocument,
-      diagnostics,
-      ...status,
-      ...(recoveries === undefined ? {} : { recoveries }),
+      ok: true, document: document as unknown as LocalDocument, diagnostics,
+      ...(base.status !== undefined && { status: base.status }),
+      ...(recoveries !== undefined && { recoveries }),
     };
   } catch {
     return null;

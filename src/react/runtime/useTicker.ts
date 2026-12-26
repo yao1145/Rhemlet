@@ -1,88 +1,72 @@
 import { useEffect, useRef } from 'react';
 import type { LocalComponentContext } from '../component-api';
-import type { LocalSchedulerBackground } from '../../runtime-services/scheduler';
-import { reportError } from './common';
+import type { LocalScheduler, LocalSchedulerBackground } from '../../runtime-services/scheduler';
 
 export interface UseTickerOptions {
   /** `pause` stops while hidden; `wall-clock` settles on resume. */
   readonly background?: LocalSchedulerBackground;
-  /** Further restrict the default `interactive && visible && !disabled` gate. */
   readonly enabled?: boolean;
-  /** Restart the subscription after `runtime.reset`. */
   readonly restartOnReset?: boolean;
 }
 
-/**
- * Run a callback on a managed interval. The hook owns subscription cleanup
- * and pauses automatically in static mode, when hidden, or when disabled.
- */
-export function useTicker(
+function reportSchedulerError(context: LocalComponentContext, error: unknown): void {
+  try {
+    context.report([{
+      code: 'local.runtime.scheduler',
+      message: error instanceof Error ? error.message : String(error),
+      severity: 'error',
+      range: { ...context.content.range },
+      line: 1, column: 1,
+    }]);
+  } catch { /* Error reporting must not break other document content. */ }
+}
+
+function useScheduled<T extends (...args: never[]) => void>(
   context: LocalComponentContext,
-  intervalMs: number,
-  run: () => void,
-  options?: UseTickerOptions,
+  run: T,
+  subscribe: (scheduler: LocalScheduler, invoke: T) => () => void,
+  options: Pick<UseTickerOptions, 'enabled' | 'restartOnReset'> | undefined,
+  extraDeps: readonly unknown[],
 ): void {
   const runRef = useRef(run);
   runRef.current = run;
   const contextRef = useRef(context);
   contextRef.current = context;
   const scheduler = context.services.scheduler;
-  const background = options?.background ?? 'pause';
-  const interactive = context.mode !== 'static' && context.visible && !context.disabled;
-  const enabled = interactive && (options?.enabled ?? true);
+  const enabled = context.mode !== 'static' && context.visible && !context.disabled && (options?.enabled ?? true);
   const resetToken = options?.restartOnReset === true ? context.resetToken : 0;
 
   useEffect(() => {
     if (!enabled) return;
-    let cancel: (() => void) | null = null;
+    let cancel: (() => void) | undefined;
     try {
-      cancel = scheduler.every(intervalMs, () => {
-        try {
-          runRef.current();
-        } catch (error) {
-          reportError(contextRef.current, 'local.runtime.scheduler', error);
-        }
-      }, { background });
+      const invoke = ((...args: Parameters<T>) => {
+        try { runRef.current(...args); } catch (error) { reportSchedulerError(contextRef.current, error); }
+      }) as T;
+      cancel = subscribe(scheduler, invoke);
     } catch (error) {
-      reportError(contextRef.current, 'local.runtime.scheduler', error);
+      reportSchedulerError(contextRef.current, error);
     }
-    return () => {
-      cancel?.();
-    };
-  }, [scheduler, intervalMs, background, enabled, resetToken]);
+    return () => { cancel?.(); };
+  }, [scheduler, enabled, resetToken, ...extraDeps]);
+}
+
+/** Run a callback on a managed interval, pausing in static mode, when hidden, or when disabled. */
+export function useTicker(
+  context: LocalComponentContext, intervalMs: number, run: () => void, options?: UseTickerOptions,
+): void {
+  const background = options?.background ?? 'pause';
+  useScheduled(
+    context, run,
+    (scheduler, invoke) => scheduler.every(intervalMs, invoke, { background }),
+    options, [intervalMs, background],
+  );
 }
 
 /** Run a callback on every animation frame with a measured delta. */
 export function useFrame(
-  context: LocalComponentContext,
-  run: (deltaMs: number) => void,
+  context: LocalComponentContext, run: (deltaMs: number) => void,
   options?: Pick<UseTickerOptions, 'enabled' | 'restartOnReset'>,
 ): void {
-  const runRef = useRef(run);
-  runRef.current = run;
-  const contextRef = useRef(context);
-  contextRef.current = context;
-  const scheduler = context.services.scheduler;
-  const interactive = context.mode !== 'static' && context.visible && !context.disabled;
-  const enabled = interactive && (options?.enabled ?? true);
-  const resetToken = options?.restartOnReset === true ? context.resetToken : 0;
-
-  useEffect(() => {
-    if (!enabled) return;
-    let cancel: (() => void) | null = null;
-    try {
-      cancel = scheduler.frame((delta) => {
-        try {
-          runRef.current(delta);
-        } catch (error) {
-          reportError(contextRef.current, 'local.runtime.scheduler', error);
-        }
-      });
-    } catch (error) {
-      reportError(contextRef.current, 'local.runtime.scheduler', error);
-    }
-    return () => {
-      cancel?.();
-    };
-  }, [scheduler, enabled, resetToken]);
+  useScheduled(context, run, (scheduler, invoke) => scheduler.frame(invoke), options, []);
 }

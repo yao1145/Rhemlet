@@ -1,8 +1,8 @@
 import { scanInterpolationEnd } from '../../../local/parsing/lexical';
+import { decodeBasicEntities } from './document-internals';
 
 const TAG = /^<(\/?)([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?=[ \t/>])/;
 const ATTRIBUTE = /[a-z][a-z0-9]*(?:-[a-z0-9]+)*/y;
-const ENTITY: Readonly<Record<string, string>> = { quot: '"', apos: "'", amp: '&', lt: '<', gt: '>' };
 
 export interface ComponentTag {
   readonly name: string;
@@ -11,6 +11,11 @@ export interface ComponentTag {
   readonly selfClosing: boolean;
   readonly attrs: Readonly<Record<string, string>>;
 }
+
+const skipSpace = (text: string, at: number) => {
+  while (text[at] === ' ' || text[at] === '\t') at++;
+  return at;
+};
 
 /** Read a single physical-line component tag with interpolation-aware quoting. */
 export function componentTag(text: string, allowTail = false): ComponentTag | undefined {
@@ -33,14 +38,9 @@ export function componentTag(text: string, allowTail = false): ComponentTag | un
     ATTRIBUTE.lastIndex = offset;
     const attribute = ATTRIBUTE.exec(text)?.[0];
     if (!attribute || attribute.length > 128 || Object.hasOwn(attrs, attribute)) return;
-    offset += attribute.length;
-    const equals = skipSpace(text, offset);
-    if (text[equals] !== '=') {
-      attrs[attribute] = 'true';
-      continue;
-    }
-    const start = skipSpace(text, equals + 1);
-    const quote = text[start];
+    const equals = skipSpace(text, offset + attribute.length);
+    if (text[equals] !== '=') { attrs[attribute] = 'true'; offset = offset + attribute.length; continue; }
+    const start = skipSpace(text, equals + 1), quote = text[start];
     if (quote !== '"' && quote !== "'") return;
     offset = start + 1;
     while (offset < text.length && text[offset] !== quote) {
@@ -50,13 +50,6 @@ export function componentTag(text: string, allowTail = false): ComponentTag | un
       } else offset++;
     }
     if (text[offset] !== quote) return;
-    const value = text.slice(start + 1, offset);
-    attrs[attribute] = value.includes('&') ? value.replace(/&(quot|apos|amp|lt|gt);/g, (_, key: string) => ENTITY[key]) : value;
-    offset++;
+    attrs[attribute] = decodeBasicEntities(text.slice(start + 1, offset++));
   }
-}
-
-function skipSpace(text: string, at: number): number {
-  while (text[at] === ' ' || text[at] === '\t') at++;
-  return at;
 }

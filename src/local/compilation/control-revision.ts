@@ -1,28 +1,16 @@
 import type { LocalDocument } from '../types';
 
-// Keep this proof off public documents and transport payloads. Only the
-// compiler can establish that a revision changed presentation and ranges.
+// Proof kept off public documents and transport payloads.
 const revisions = new WeakMap<LocalDocument, object>();
 
-export function markControlRevision(document: LocalDocument): void {
-  revisions.set(document, {});
-}
-
-export function inheritControlRevision(before: LocalDocument, after: LocalDocument): void {
+export const markControlRevision = (document: LocalDocument): void => { revisions.set(document, {}); };
+export const inheritControlRevision = (before: LocalDocument, after: LocalDocument): void => {
   const revision = revisions.get(before);
   if (revision) revisions.set(after, revision);
-}
-
-export function isControlRevision(document: LocalDocument): boolean {
-  return revisions.has(document);
-}
-
-export function controlRevisionIdentity(document: LocalDocument): object {
-  return revisions.get(document) ?? document;
-}
-
-export function sameControlRevision(before: LocalDocument, after: LocalDocument): boolean {
+};
+export const isControlRevision = (document: LocalDocument): boolean => revisions.has(document);
+export const controlRevisionIdentity = (document: LocalDocument): object => revisions.get(document) ?? document;
+export const sameControlRevision = (before: LocalDocument, after: LocalDocument): boolean => {
   const revision = revisions.get(before);
   return revision !== undefined && revision === revisions.get(after);
-}
-
+};

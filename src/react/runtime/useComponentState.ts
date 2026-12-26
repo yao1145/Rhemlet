@@ -12,26 +12,18 @@ export type LocalComponentStateEvent =
   | { kind: 'released'; reason: 'effect-cleanup'; version: number };
 
 export interface UseComponentStateOptions<T> {
-  /** Used when no valid saved state exists. Must be pure, including under StrictMode. */
   initial: () => T;
-  /** Reject states that do not match the current shape. */
   validate?: (value: unknown) => value is T;
-  /** Monotonic state version owned by the component. Defaults to 0. */
   version?: number;
-  /** Pure upgrade of an older record. Return undefined to decline. No implicit write. */
   migrate?: (data: unknown, fromVersion: number) => T | undefined;
-  /** Observe committed mounts, source moves, resets and effect cleanup (including StrictMode). */
   onLifecycle?: (event: LocalComponentStateEvent) => void;
-  /** Save on every setValue. Defaults to false: saving stays explicit. */
   autoSave?: boolean;
 }
 
 export interface UseComponentStateResult<T> {
   value: T;
   setValue(next: T): void;
-  /** Persist the current or supplied value. */
   save(next?: T): LocalComponentStateSaveResult;
-  /** Delete the saved progress without changing the current in-memory value. */
   clear(): void;
   loaded: boolean;
   error: string | null;
@@ -59,17 +51,17 @@ function restore<T>(handle: LocalComponentStateHandle, options: UseComponentStat
   let data: unknown = record.data;
   const fromVersion = record.stateVersion;
   if (fromVersion !== version) {
-    const unsupported = 'Saved state version ' + fromVersion + ' is not supported (expected ' + version + ').';
+    const unsupported = `Saved state version ${fromVersion} is not supported (expected ${version}).`;
     if (fromVersion > version || !options.migrate) return fresh('unsupported-version', unsupported);
-    try {
-      data = options.migrate(record.data, fromVersion);
-    } catch {
+    try { data = options.migrate(record.data, fromVersion); } catch {
       return fresh('migration-failed', 'The component could not migrate the saved state.');
     }
     if (data === undefined) return fresh('unsupported-version', unsupported);
   }
   try {
-    if (options.validate && !options.validate(data)) return fresh('invalid-shape', 'Saved state does not match the current component shape.');
+    if (options.validate && !options.validate(data)) {
+      return fresh('invalid-shape', 'Saved state does not match the current component shape.');
+    }
   } catch {
     return fresh('invalid-shape', 'The component could not validate the saved state.');
   }
@@ -78,19 +70,16 @@ function restore<T>(handle: LocalComponentStateHandle, options: UseComponentStat
     : { kind: 'migrated', reason: 'older-schema', version, fromVersion });
 }
 
-function expired(): LocalComponentStateSaveResult {
-  return { ok: false, diagnostics: [{
+const expired = (): LocalComponentStateSaveResult => ({
+  ok: false,
+  diagnostics: [{
     code: 'local.runtime.state.stale-handle', severity: 'warning',
     message: 'This component state hook is no longer mounted.',
     range: { start: 0, end: 0 }, line: 1, column: 1,
-  }] };
-}
+  }],
+});
 
-/**
- * Restore a component's state without mutating storage during rendering or
- * hydration. Reconcile identity before exposing a new key or schema to callers.
- * A hook owns only its own callbacks; the host owns the underlying services.
- */
+/** Restore a component's state without mutating storage during rendering or hydration. */
 export function useComponentState<T>(
   context: LocalComponentContext,
   options: UseComponentStateOptions<T>,
@@ -106,12 +95,14 @@ export function useComponentState<T>(
   if (lease.key !== handle.key || lease.component !== handle.component
     || lease.componentVersion !== handle.componentVersion || lease.duplicate !== handle.duplicate
     || !Object.is(lease.version, version)) {
-    // React discards this render and immediately retries with the new owner.
     setState(restore(handle, options));
   }
 
   const emit = useCallback((event: LocalComponentStateEvent) => {
     try { callbacks.current.trace?.(Object.freeze(event)); } catch { /* Debugging cannot block rendering. */ }
+  }, []);
+  const reportSafe = useCallback((diagnostics: LocalComponentStateSaveResult['diagnostics']) => {
+    try { callbacks.current.report(diagnostics); } catch { /* Reporting cannot block rendering. */ }
   }, []);
 
   useEffect(() => {
@@ -119,18 +110,16 @@ export function useComponentState<T>(
     emit(lease.event);
     if (error && !lease.reported) {
       lease.reported = true;
-      try {
-        callbacks.current.report([{
-          code: 'local.runtime.state.restore', message: error, severity: 'error',
-          range: { ...context.content.range }, line: 1, column: 1,
-        }]);
-      } catch { /* Reporting cannot block rendering. */ }
+      reportSafe([{
+        code: 'local.runtime.state.restore', message: error, severity: 'error',
+        range: { ...context.content.range }, line: 1, column: 1,
+      }]);
     }
     return () => {
       lease.active = false;
       emit({ kind: 'released', reason: 'effect-cleanup', version: lease.version });
     };
-  }, [lease, emit]);
+  }, [lease, emit, reportSafe]);
 
   const { id, range: { start, end } } = context.instance;
   const position = useRef({ lease, id, start, end });
@@ -148,11 +137,9 @@ export function useComponentState<T>(
     if (!lease.active) return result;
     const message = result.ok ? null : result.diagnostics.map(item => item.message).join('; ');
     setState(current => current.lease !== lease || current.error === message ? current : { ...current, error: message });
-    if (!result.ok) {
-      try { callbacks.current.report(result.diagnostics); } catch { /* Preserve the save result. */ }
-    }
+    if (!result.ok) reportSafe(result.diagnostics);
     return result;
-  }, [handle, lease, version]);
+  }, [handle, lease, version, reportSafe]);
 
   const save = useCallback((next?: T) => write(next === undefined ? value : next), [write, value]);
   const clear = useCallback(() => {

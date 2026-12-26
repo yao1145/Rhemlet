@@ -5,18 +5,7 @@ import type { LocalConfig } from '../sdk/types';
 import { createLocalComponentCatalogUnchecked, localCatalogParentContext } from './catalog';
 import { insertCatalogEntryFromOptions } from './insert';
 
-/**
- * Insertion-template conformance for external components.
- *
- * Authoring templates are not compiled at registration time: a host may
- * declare a template before the component set (or its config) is final. This
- * helper performs the deferred check against the *same* configuration that
- * editing uses, so a catalog never offers a snippet that fails immediately.
- *
- * Static compiler imports are shared with catalog validation. The compiler
- * does not import authoring, so this dependency has no initialization cycle.
- */
-
+/** Deferred insertion-template conformance check for external components. */
 export interface LocalInsertTemplateIssue {
   readonly id: string;
   readonly name: string;
@@ -31,28 +20,20 @@ export function validateLocalComponentInsertTemplates(
 ): readonly LocalInsertTemplateIssue[] {
   const validated = readLocalConfig(config);
   const external = new Set(validated.components.map((component) => component.name));
-  const issues: LocalInsertTemplateIssue[] = [];
   const options = { config: validated };
   const entries = createLocalComponentCatalogUnchecked(validated, locale);
+  const issues: LocalInsertTemplateIssue[] = [];
   for (const entry of entries) {
     if (!external.has(entry.name)) continue;
-    // Validate the exact insertion output: binding tokens and selection/caret
-    // markers are resolved by the same pipeline the editor uses. Parent-only
-    // children are checked inside the same legal parent context the catalog
-    // uses, so a correctly registered child is not reported as broken.
     const text = insertCatalogEntryFromOptions(entry, options, '', { start: 0, end: 0 }).value;
     const context = localCatalogParentContext(entry, entries);
-    const source = context === undefined ? text : `${context.before}${text}${context.after}`;
-    const result = compileLocal(source, options);
+    const result = compileLocal(context ? `${context.before}${text}${context.after}` : text, options);
     if (result.ok) continue;
     issues.push(Object.freeze({
       id: entry.id,
       name: entry.name,
       message: `Insert template for <${entry.name}> does not compile with this configuration.`,
-      diagnostics: Object.freeze(result.diagnostics.map((diagnostic) => Object.freeze({
-        code: diagnostic.code,
-        message: diagnostic.message,
-      }))),
+      diagnostics: Object.freeze(result.diagnostics.map((d) => Object.freeze({ code: d.code, message: d.message }))),
     }));
   }
   return Object.freeze(issues);

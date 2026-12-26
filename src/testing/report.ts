@@ -1,6 +1,6 @@
 import { readLocalConfig } from '../assemblies/default-config';
-import { localComponentDigest } from '../sdk/manifest';
 import { getLocalComponentRegistry } from '../assemblies/default-registry';
+import { localComponentDigest } from '../sdk/manifest';
 import type { LocalComponentDefinition } from '../sdk/types';
 import { failed, localCase } from './cases';
 import {
@@ -8,7 +8,6 @@ import {
   type LocalCapabilityEvidence,
   type LocalComplianceCapability,
   type LocalComplianceCaseResult,
-  type LocalComplianceComponentRef,
   type LocalComplianceDiagnostic,
   type LocalComplianceParityMismatch,
   type LocalComplianceParityResult,
@@ -18,41 +17,21 @@ import {
   type LocalComplianceSuiteResult,
   type LocalComplianceSummary,
 } from './types';
-import { readErrorMessage, sameComplianceRecord } from './values';
+import { componentRefOf, readEnumList, readErrorMessage, sameComplianceRecord } from './values';
 
 const CAPABILITY_ORDER: readonly LocalComplianceCapability[] = ['interactive', 'static', 'ssr', 'offline'];
 const CAPABILITY_SET = new Set<string>(CAPABILITY_ORDER);
 const STATUS_SET = new Set<string>(['passed', 'failed', 'skipped', 'unsupported']);
 const SUITE_SET = new Set<string>(['manifest', 'behavior', 'react', 'browser']);
+const FALLBACK_STATUS_ORDER: readonly LocalComplianceStatus[] = ['failed', 'unsupported', 'skipped'];
 
-function componentRef(definition: LocalComponentDefinition): LocalComplianceComponentRef {
-  return Object.freeze({ id: definition.id, name: definition.name, version: definition.version });
-}
-
-function declaredCapabilities(definition: LocalComponentDefinition): readonly LocalComplianceCapability[] {
-  return Object.freeze(CAPABILITY_ORDER.filter((capability) => definition.capabilities[capability] === true));
-}
-
-function readCapabilityList(value: unknown, path: string): readonly LocalComplianceCapability[] {
-  if (!Array.isArray(value)) throw new TypeError(`${path} must be an array.`);
-  const seen = new Set<string>();
-  const out: LocalComplianceCapability[] = [];
-  for (const entry of value) {
-    if (typeof entry !== 'string' || !CAPABILITY_SET.has(entry)) {
-      throw new TypeError(`${path} contains an unknown capability.`);
-    }
-    if (seen.has(entry)) throw new TypeError(`${path} repeats "${entry}".`);
-    seen.add(entry);
-    out.push(entry as LocalComplianceCapability);
-  }
-  return Object.freeze(out);
-}
+const declaredCapabilities = (definition: LocalComponentDefinition): readonly LocalComplianceCapability[] =>
+  Object.freeze(CAPABILITY_ORDER.filter((capability) => definition.capabilities[capability] === true));
 
 function readSuites(value: unknown): readonly LocalComplianceSuiteResult[] {
   if (!Array.isArray(value)) throw new TypeError('report.suites must be an array.');
   if (value.length > 16) throw new TypeError('report.suites accepts at most 16 suites.');
-  for (let index = 0; index < value.length; index += 1) {
-    const suite = value[index] as Partial<LocalComplianceSuiteResult> | null;
+  value.forEach((suite: Partial<LocalComplianceSuiteResult> | null, index) => {
     if (!suite || typeof suite !== 'object' || Array.isArray(suite)) {
       throw new TypeError(`report.suites[${index}] must be a suite result.`);
     }
@@ -70,13 +49,11 @@ function readSuites(value: unknown): readonly LocalComplianceSuiteResult[] {
         throw new TypeError(`report.suites[${index}] contains an invalid case.`);
       }
     }
-  }
+  });
   return value as readonly LocalComplianceSuiteResult[];
 }
 
-function mergeCases(
-  suites: readonly LocalComplianceSuiteResult[],
-): LocalComplianceCaseResult[] {
+function mergeCases(suites: readonly LocalComplianceSuiteResult[]): LocalComplianceCaseResult[] {
   const merged: LocalComplianceCaseResult[] = [];
   const seen = new Set<string>();
   for (const suite of suites) {
@@ -84,10 +61,10 @@ function mergeCases(
       if (seen.has(item.id)) {
         merged.push(failed('report.duplicate-case', 'manifest',
           `Case id "${item.id}" appears more than once; evidence is ambiguous.`));
-        continue;
+      } else {
+        seen.add(item.id);
+        merged.push(item);
       }
-      seen.add(item.id);
-      merged.push(item);
     }
   }
   return merged;
@@ -100,67 +77,42 @@ function capabilityEvidence(
   const related = cases.filter((item) => item.capabilities?.includes(capability));
   const passedCases = related.filter((item) => item.status === 'passed');
   if (passedCases.length > 0) {
-    return Object.freeze({
-      capability,
-      status: 'passed' as const,
-      cases: Object.freeze(passedCases.map((item) => item.id)),
-    });
+    return Object.freeze({ capability, status: 'passed' as const, cases: Object.freeze(passedCases.map((item) => item.id)) });
   }
-  let status: LocalComplianceStatus = 'unsupported';
-  if (related.some((item) => item.status === 'failed')) status = 'failed';
-  else if (related.some((item) => item.status === 'unsupported')) status = 'unsupported';
-  else if (related.some((item) => item.status === 'skipped')) status = 'skipped';
+  const status = FALLBACK_STATUS_ORDER.find((candidate) => related.some((item) => item.status === candidate)) ?? 'unsupported';
   const reason = related.length === 0
     ? `No compliance suite executed a case for "${capability}".`
     : `Declared capability "${capability}" has no passed evidence (${status}).`;
-  return Object.freeze({
-    capability,
-    status,
-    cases: Object.freeze(related.map((item) => item.id)),
-    reason,
-  });
+  return Object.freeze({ capability, status, cases: Object.freeze(related.map((item) => item.id)), reason });
 }
 
 function summarize(cases: readonly LocalComplianceCaseResult[]): LocalComplianceSummary {
-  let passedCount = 0;
-  let failedCount = 0;
-  let skippedCount = 0;
-  let unsupportedCount = 0;
+  const counts = { passed: 0, failed: 0, skipped: 0, unsupported: 0 };
   for (const item of cases) {
-    if (item.status === 'passed') passedCount += 1;
-    else if (item.status === 'failed') failedCount += 1;
-    else if (item.status === 'skipped') skippedCount += 1;
-    else unsupportedCount += 1;
+    counts[item.status === 'passed' || item.status === 'failed' || item.status === 'skipped' ? item.status : 'unsupported'] += 1;
   }
-  return Object.freeze({
-    passed: passedCount,
-    failed: failedCount,
-    skipped: skippedCount,
-    unsupported: unsupportedCount,
-  });
+  return Object.freeze(counts);
 }
 
 function collectDiagnostics(
   cases: readonly LocalComplianceCaseResult[],
-  capabilityEvidenceList: readonly LocalCapabilityEvidence[],
+  missingEvidence: readonly LocalCapabilityEvidence[],
 ): readonly LocalComplianceDiagnostic[] {
   const out: LocalComplianceDiagnostic[] = [];
   const seen = new Set<string>();
   const add = (diagnostic: LocalComplianceDiagnostic): void => {
     const key = `${diagnostic.code}\u0000${diagnostic.message}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(diagnostic);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(diagnostic);
+    }
   };
   for (const item of cases) {
     if (item.status !== 'failed') continue;
-    if (item.diagnostics.length === 0) {
-      add({ code: 'testing.case-failed', message: item.message ?? item.id });
-      continue;
-    }
-    for (const diagnostic of item.diagnostics) add(diagnostic);
+    if (item.diagnostics.length === 0) add({ code: 'testing.case-failed', message: item.message ?? item.id });
+    else item.diagnostics.forEach(add);
   }
-  for (const evidence of capabilityEvidenceList) {
+  for (const evidence of missingEvidence) {
     if (evidence.status === 'passed') continue;
     add({
       code: 'testing.capability-evidence',
@@ -174,9 +126,6 @@ function collectDiagnostics(
  * Aggregate suite results into one report.
  *
  * A declared capability is satisfied only by a passed case that names it.
- * Missing suites therefore produce an explicit unsupported/skipped evidence
- * entry and, by default, make the report fail. Callers can pass an explicit
- * capability subset for an intentionally partial run.
  */
 export function createLocalComplianceReport(input: LocalComplianceReportInput): LocalComplianceReport {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -184,16 +133,11 @@ export function createLocalComplianceReport(input: LocalComplianceReportInput): 
   }
   const config = readLocalConfig(input.config);
   const registry = getLocalComponentRegistry(config);
-  let definition: LocalComponentDefinition | undefined;
-  let requested: string;
-  if (typeof input.component === 'string') {
-    requested = input.component;
-    definition = registry.find((item) => item.name === input.component);
-  } else {
-    const component = input.component;
-    requested = component.id;
-    definition = registry.find((item) => item.id === component.id || item.name === component.name);
-  }
+  const isName = typeof input.component === 'string';
+  const requested = isName ? input.component : input.component.id;
+  const definition = isName
+    ? registry.find((item) => item.name === input.component)
+    : registry.find((item) => item.id === (input.component as { id: string }).id || item.name === (input.component as { name: string }).name);
   if (!definition) {
     return Object.freeze({
       protocol: LOCAL_COMPLIANCE_PROTOCOL,
@@ -211,22 +155,23 @@ export function createLocalComplianceReport(input: LocalComplianceReportInput): 
     });
   }
 
-  const suites = readSuites(input.suites);
   const validSuites: LocalComplianceSuiteResult[] = [];
   const mismatches: LocalComplianceCaseResult[] = [];
-  for (const [index, suite] of suites.entries()) {
-    const component = suite.component;
-    const expectedKey = suite.suite === 'manifest' ? localComponentDigest(definition) : config.key;
+  const manifestDigest = localComponentDigest(definition);
+  for (const [index, suite] of readSuites(input.suites).entries()) {
+    const { component } = suite;
+    const expectedKey = suite.suite === 'manifest' ? manifestDigest : config.key;
     if (!component || component.id !== definition.id || component.name !== definition.name
       || component.version !== definition.version || suite.configKey !== expectedKey) {
-      mismatches.push(failed(`report.suite-contract.${index}`, 'manifest', 'Suite evidence belongs to another component, version or configuration.',
+      mismatches.push(failed(`report.suite-contract.${index}`, 'manifest',
+        'Suite evidence belongs to another component, version or configuration.',
         [{ code: 'testing.suite-contract', message: 'Run the suite with the same installed component and configuration.' }]));
     } else validSuites.push(suite);
   }
   const cases = [...mergeCases(validSuites), ...mismatches];
   const required = input.capabilities === undefined
     ? declaredCapabilities(definition)
-    : readCapabilityList(input.capabilities, 'report.capabilities');
+    : readEnumList<LocalComplianceCapability>(input.capabilities, 'report.capabilities', CAPABILITY_SET, 'capability');
   const requiredSet = new Set(required);
   const evidence = CAPABILITY_ORDER
     .filter((capability) => requiredSet.has(capability))
@@ -234,72 +179,44 @@ export function createLocalComplianceReport(input: LocalComplianceReportInput): 
   const requireCapabilities = input.requireCapabilities !== false;
   const missing = requireCapabilities ? evidence.filter((item) => item.status !== 'passed') : [];
   const hasFailedCase = cases.some((item) => item.status === 'failed');
-  const diagnostics = collectDiagnostics(cases, missing);
 
   return Object.freeze({
     protocol: LOCAL_COMPLIANCE_PROTOCOL,
     ok: !hasFailedCase && missing.length === 0,
-    complete: !hasFailedCase && requireCapabilities && declaredCapabilities(definition).every(capability =>
-      requiredSet.has(capability) && evidence.some(item => item.capability === capability && item.status === 'passed')),
+    complete: !hasFailedCase && requireCapabilities && declaredCapabilities(definition).every((capability) =>
+      requiredSet.has(capability) && evidence.some((item) => item.capability === capability && item.status === 'passed')),
     configKey: config.key,
-    component: componentRef(definition),
+    component: componentRefOf(definition),
     capabilities: Object.freeze(evidence),
     cases: Object.freeze(cases),
     summary: summarize(cases),
-    diagnostics,
+    diagnostics: collectDiagnostics(cases, missing),
   });
 }
 
-/**
- * Compare two suite results case by case. Case ids and observed values are
- * stable, so a built-in component and an external alias of the same contract
- * must produce the same statuses and observed parameter values.
- */
+/** Compare two suite results case by case. */
 export function compareLocalComplianceParity(
   left: LocalComplianceSuiteResult,
   right: LocalComplianceSuiteResult,
 ): LocalComplianceParityResult {
   const leftCases = new Map(left.cases.map((item) => [item.id, item]));
   const rightCases = new Map(right.cases.map((item) => [item.id, item]));
-  const ids = [...new Set([...leftCases.keys(), ...rightCases.keys()])].sort();
   const mismatches: LocalComplianceParityMismatch[] = [];
-  for (const id of ids) {
+  for (const id of [...new Set([...leftCases.keys(), ...rightCases.keys()])].sort()) {
     const a = leftCases.get(id);
     const b = rightCases.get(id);
-    if (!a || !b) {
-      mismatches.push(Object.freeze({
-        case: id,
-        message: `Case "${id}" exists only in the ${a ? 'left' : 'right'} result.`,
-      }));
-      continue;
+    let message: string | undefined;
+    if (!a || !b) message = `Case "${id}" exists only in the ${a ? 'left' : 'right'} result.`;
+    else if (a.status !== b.status) message = `Status differs: ${a.status} vs ${b.status}.`;
+    else {
+      const leftCaps = [...(a.capabilities ?? [])].sort().join(',');
+      const rightCaps = [...(b.capabilities ?? [])].sort().join(',');
+      if (leftCaps !== rightCaps) message = `Capability evidence differs: [${leftCaps}] vs [${rightCaps}].`;
+      else if (!sameComplianceRecord(a.observed ?? {}, b.observed ?? {})) message = 'Observed values differ.';
     }
-    if (a.status !== b.status) {
-      mismatches.push(Object.freeze({
-        case: id,
-        message: `Status differs: ${a.status} vs ${b.status}.`,
-      }));
-      continue;
-    }
-    const leftCapabilities = [...(a.capabilities ?? [])].sort().join(',');
-    const rightCapabilities = [...(b.capabilities ?? [])].sort().join(',');
-    if (leftCapabilities !== rightCapabilities) {
-      mismatches.push(Object.freeze({
-        case: id,
-        message: `Capability evidence differs: [${leftCapabilities}] vs [${rightCapabilities}].`,
-      }));
-      continue;
-    }
-    if (!sameComplianceRecord(a.observed ?? {}, b.observed ?? {})) {
-      mismatches.push(Object.freeze({
-        case: id,
-        message: 'Observed values differ.',
-      }));
-    }
+    if (message !== undefined) mismatches.push(Object.freeze({ case: id, message }));
   }
-  return Object.freeze({
-    ok: mismatches.length === 0,
-    mismatches: Object.freeze(mismatches),
-  });
+  return Object.freeze({ ok: mismatches.length === 0, mismatches: Object.freeze(mismatches) });
 }
 
 /** Exposed for hosts that want one-line diagnostics without reading cases. */
@@ -315,11 +232,5 @@ export function localErrorCase(
   error: unknown,
 ): LocalComplianceCaseResult {
   const message = readErrorMessage(error);
-  return localCase({
-    id,
-    suite,
-    status: 'failed',
-    message,
-    diagnostics: [{ code: 'testing.suite-error', message }],
-  });
+  return localCase({ id, suite, status: 'failed', message, diagnostics: [{ code: 'testing.suite-error', message }] });
 }

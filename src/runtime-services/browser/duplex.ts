@@ -1,26 +1,9 @@
 /**
  * Bidirectional (submit + subscribe) network adapters over WebSocket and
- * WebRTC data channels.
- *
- * The default wire protocol is JSON:
- *
+ * WebRTC data channels. Wire protocol (default JSON):
  *   client -> server  {"type":"submit","requestId":"1","payload":{...},"idempotencyKey":"..."}
- *   server -> client  {"type":"ack","requestId":"1"}
- *                     {"type":"reject","requestId":"1","message":"..."}
- *                     {"type":"data","value":...}
- *
- * `data` messages are pushes and carry no request id. Hosts with a different
- * protocol pass a `codec`; the core still performs inbound validation and byte
- * budgeting before any component sees a value.
- *
- * Every runtime session (identified by the adapter's `sessionSignal`) owns one
- * connection. Subscriptions and pending submissions in that session share it;
- * a session that still waits for an ack keeps the connection open after its
- * last subscription leaves. Submits are never replayed, whether after a
- * timeout, a disconnect or a reconnect.
- *
- * The module only touches `WebSocket` (or host-injected factories) when a
- * connection is actually opened, so importing it on the server is safe.
+ *   server -> client  {"type":"ack"|"reject","requestId":"1",...} | {"type":"data","value":...}
+ * Submits are never replayed; browser globals are read lazily on connect.
  */
 
 import type {
@@ -33,6 +16,19 @@ import type {
   SubmitResult,
   SubscribeAdapterContext,
 } from '../network';
+import {
+  CONTROL_CHAR,
+  MAX_ENDPOINT_LENGTH,
+  TOKEN_PATTERN,
+  bindListeners,
+  exceedsBytes,
+  isObject,
+  requireFn,
+  requireInt,
+  requireMethods,
+  requireOptions,
+  safeCall,
+} from './transport';
 
 /** A decoded inbound message. Unknown types are ignored by the adapter. */
 export interface DuplexAck {
@@ -57,12 +53,7 @@ export interface DuplexSubmit {
   readonly idempotencyKey?: string;
 }
 
-/**
- * Wire mapping for a duplex channel. `encodeSubmit` returns whatever the
- * transport accepts (`string` or binary). `decode` receives the raw message
- * from the transport and returns a normalized message, or `undefined` to
- * ignore it. Throwing from `decode` is reported as invalid data.
- */
+/** Wire mapping for a duplex channel. */
 export interface DuplexCodec {
   encodeSubmit(message: DuplexSubmit): unknown;
   decode(raw: unknown): DuplexInbound | undefined;
@@ -89,33 +80,20 @@ interface ReconnectPlan {
 }
 
 export interface DuplexChannelOptions {
-  /** Enables submission and authorizes outbound payloads. */
   readonly validateSubmit?: ChannelValidator<JsonPayload>;
-  /** Enables subscription and authorizes inbound values. */
   readonly validateSubscribe?: ChannelValidator<Json>;
-  /** Encoded JSON byte budget handed to the core. Omitted uses the core default. */
+  /** Encoded JSON byte budget handed to the core. */
   readonly maxBytes?: number;
-  /**
-   * Raw inbound message budget in UTF-8 bytes for text and bytes for binary
-   * messages. Defaults to 64 KiB and applies before decoding.
-   */
+  /** Raw inbound message budget in bytes before decoding. Defaults to 64 KiB. */
   readonly maxMessageBytes?: number;
   /** Defaults to `jsonDuplexCodec`. */
   readonly codec?: DuplexCodec;
   /** How long a sent submit waits for an ack. Defaults to 15000 ms. */
   readonly ackTimeoutMs?: number;
-  /**
-   * How long one connection attempt may take before it counts as a transport
-   * failure. Defaults to 15000 ms.
-   */
+  /** How long one connection attempt may take. Defaults to 15000 ms. */
   readonly connectTimeoutMs?: number;
-  /**
-   * Reconnect a session's subscription transport after an unexpected close.
-   * Disabled by default; a session only reconnects while a subscription is
-   * still attached. Submits are never replayed either way.
-   */
+  /** Reconnect after unexpected close while subscribed; disabled by default. */
   readonly reconnect?: boolean | DuplexReconnectOptions;
-  /** Timer injection for tests. Defaults to the global timers. */
   readonly timers?: DuplexTimers;
 }
 
@@ -135,18 +113,9 @@ export interface WebSocketEndpoint {
 }
 
 export interface WebSocketChannelOptions extends DuplexChannelOptions {
-  /** Absolute `ws:` or `wss:` URL. */
   readonly endpoint: string;
-  /** Subprotocols sent during the upgrade; often used for authentication. */
   readonly protocols?: string | readonly string[];
-  /**
-   * Resolve the URL and subprotocols for each connection attempt, for example
-   * to attach a short-lived token. Runs only on connect, never at import time.
-   */
-  readonly prepare?: (
-    context: { readonly signal: AbortSignal },
-  ) => WebSocketEndpoint | Promise<WebSocketEndpoint>;
-  /** Injected socket factory for tests or non-browser hosts. */
+  readonly prepare?: (context: { readonly signal: AbortSignal }) => WebSocketEndpoint | Promise<WebSocketEndpoint>;
   readonly webSocket?: DuplexSocketFactory;
 }
 
@@ -158,88 +127,38 @@ export interface DuplexDataChannelLike {
   removeEventListener(type: string, listener: (event: unknown) => void): void;
 }
 
-/**
- * A data channel borrowed from the host. The adapter never closes it; on
- * teardown it removes its listeners and calls `release`, if provided.
- */
+/** A data channel borrowed from the host; the adapter never closes it. */
 export interface WebRtcPeer {
   readonly channel: DuplexDataChannelLike;
   readonly release?: () => void;
 }
 
-export type WebRtcConnect = (
-  endpoint: string,
-  signal: AbortSignal,
-) => WebRtcPeer | Promise<WebRtcPeer>;
+export type WebRtcConnect = (endpoint: string, signal: AbortSignal) => WebRtcPeer | Promise<WebRtcPeer>;
 
 export interface WebRtcChannelOptions extends DuplexChannelOptions {
-  /** Signaling path or peer identifier handed to `connect`. */
   readonly endpoint: string;
-  /**
-   * Select a trusted peer and return its data channel. `signal` aborts when
-   * the session no longer needs the connection. The host owns signaling,
-   * authentication and peer selection.
-   */
   readonly connect: WebRtcConnect;
 }
 
 export const DEFAULT_DUPLEX_ACK_TIMEOUT_MS = 15_000;
 export const DEFAULT_DUPLEX_MESSAGE_BYTES = 64 * 1024;
 
-const CANCELLED: ChannelError = Object.freeze({
-  code: 'cancelled',
-  message: 'The operation was cancelled.',
-});
-const TRANSPORT: ChannelError = Object.freeze({
-  code: 'transport',
-  message: 'The channel could not communicate with its endpoint.',
-});
-const UNCONFIRMED: ChannelError = Object.freeze({
-  code: 'unconfirmed',
-  message: 'The submission was sent but was not confirmed.',
-});
-const INVALID: ChannelError = Object.freeze({
-  code: 'invalid-data',
-  message: 'The channel received invalid data.',
-});
+const CANCELLED: ChannelError = Object.freeze({ code: 'cancelled', message: 'The operation was cancelled.' });
+const TRANSPORT: ChannelError = Object.freeze({ code: 'transport', message: 'The channel could not communicate with its endpoint.' });
+const UNCONFIRMED: ChannelError = Object.freeze({ code: 'unconfirmed', message: 'The submission was sent but was not confirmed.' });
+const INVALID: ChannelError = Object.freeze({ code: 'invalid-data', message: 'The channel received invalid data.' });
 
 const EMPTY_PROTOCOLS: readonly string[] = Object.freeze([]);
-const MAX_ENDPOINT_LENGTH = 2048;
 const MAX_PROTOCOLS = 16;
 const MAX_REASON_LENGTH = 200;
-const PROTOCOL_TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
-// Keep the test pattern stateless; a global `test` would advance `lastIndex`.
-const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]+/g;
 
 const DEFAULT_TIMERS: DuplexTimers = {
-  setTimeout(callback, delayMs) {
-    return globalThis.setTimeout(callback, delayMs);
-  },
-  clearTimeout(handle) {
-    globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>);
-  },
+  setTimeout: (callback, delayMs) => globalThis.setTimeout(callback, delayMs),
+  clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-function failure(error: ChannelError): SubmitResult {
-  return { ok: false, error };
-}
-
-function positiveInteger(value: unknown, name: string, fallback: number): number {
-  if (value === undefined) return fallback;
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
-    throw new TypeError(`${name} must be a positive integer.`);
-  }
-  return value;
-}
-
-function nonNegativeInteger(value: unknown, name: string, fallback: number): number {
-  if (value === undefined) return fallback;
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-    throw new TypeError(`${name} must be a non-negative integer.`);
-  }
-  return value;
-}
+const failure = (error: ChannelError): SubmitResult => ({ ok: false, error });
 
 function normalizeProtocols(input: unknown): readonly string[] {
   if (input === undefined) return EMPTY_PROTOCOLS;
@@ -249,7 +168,7 @@ function normalizeProtocols(input: unknown): readonly string[] {
   }
   const result: string[] = [];
   for (const item of list) {
-    if (typeof item !== 'string' || !PROTOCOL_TOKEN.test(item)) {
+    if (typeof item !== 'string' || !TOKEN_PATTERN.test(item)) {
       throw new TypeError('Each WebSocket subprotocol must be a non-empty HTTP token.');
     }
     if (result.includes(item)) throw new TypeError('WebSocket subprotocols must be unique.');
@@ -264,9 +183,7 @@ function normalizeWebSocketEndpoint(endpoint: unknown): string {
     throw new TypeError('endpoint must be a non-empty, trimmed ws: or wss: URL.');
   }
   let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
+  try { url = new URL(endpoint); } catch {
     throw new TypeError('endpoint must be an absolute ws: or wss: URL.');
   }
   if (url.protocol !== 'ws:' && url.protocol !== 'wss:') {
@@ -276,46 +193,32 @@ function normalizeWebSocketEndpoint(endpoint: unknown): string {
 }
 
 function normalizeSignalPath(endpoint: unknown): string {
-  if (typeof endpoint !== 'string') {
-    throw new TypeError('endpoint must be a non-empty signaling path.');
-  }
+  if (typeof endpoint !== 'string') throw new TypeError('endpoint must be a non-empty signaling path.');
   const text = endpoint.trim();
-  if (text.length === 0 || text.length > MAX_ENDPOINT_LENGTH || CONTROL_CHARACTER.test(text)) {
+  if (text.length === 0 || text.length > MAX_ENDPOINT_LENGTH || CONTROL_CHAR.test(text)) {
     throw new TypeError('endpoint must be a non-empty signaling path without control characters.');
   }
   return text;
 }
 
-function normalizeReconnect(
-  input: boolean | DuplexReconnectOptions | undefined,
-): ReconnectPlan | undefined {
+function normalizeReconnect(input: boolean | DuplexReconnectOptions | undefined): ReconnectPlan | undefined {
   if (input === undefined || input === false) return undefined;
-  if (input === true) {
-    return { delayMs: 1000, maxDelayMs: 30_000, attempts: Number.POSITIVE_INFINITY };
-  }
+  if (input === true) return { delayMs: 1000, maxDelayMs: 30_000, attempts: Number.POSITIVE_INFINITY };
   if (typeof input !== 'object' || input === null) {
     throw new TypeError('reconnect must be a boolean or an options object.');
   }
-  const delayMs = nonNegativeInteger(input.delayMs, 'reconnect.delayMs', 1000);
-  const maxDelayMs = nonNegativeInteger(input.maxDelayMs, 'reconnect.maxDelayMs', 30_000);
+  const delayMs = requireInt(input.delayMs, 'reconnect.delayMs', 0, 1000);
+  const maxDelayMs = requireInt(input.maxDelayMs, 'reconnect.maxDelayMs', 0, 30_000);
   if (maxDelayMs < delayMs) {
     throw new TypeError('reconnect.maxDelayMs must not be smaller than reconnect.delayMs.');
   }
-  const attempts = nonNegativeInteger(input.attempts, 'reconnect.attempts', Number.POSITIVE_INFINITY);
+  const attempts = requireInt(input.attempts, 'reconnect.attempts', 0, Number.POSITIVE_INFINITY);
   if (attempts < 1) throw new TypeError('reconnect.attempts must be at least 1.');
   return { delayMs, maxDelayMs, attempts };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function requireOptions(value: unknown, name: string): void {
-  if (!isRecord(value)) throw new TypeError(`${name} requires an options object.`);
-}
-
 function normalizeInbound(value: unknown): DuplexInbound | undefined {
-  if (!isRecord(value)) return undefined;
+  if (!isObject(value)) return undefined;
   if (value.type === 'ack' && typeof value.requestId === 'string') {
     return { type: 'ack', requestId: value.requestId };
   }
@@ -326,10 +229,7 @@ function normalizeInbound(value: unknown): DuplexInbound | undefined {
       ...(typeof value.message === 'string' ? { message: value.message } : {}),
     };
   }
-  if (value.type === 'data' && 'value' in value) {
-    return { type: 'data', value: value.value };
-  }
-  return undefined;
+  return value.type === 'data' && 'value' in value ? { type: 'data', value: value.value } : undefined;
 }
 
 function decodeJsonPayload(raw: unknown): unknown {
@@ -342,352 +242,220 @@ function decodeJsonPayload(raw: unknown): unknown {
 
 /** Default JSON wire protocol; see the module comment for the message shapes. */
 export const jsonDuplexCodec: DuplexCodec = Object.freeze({
-  encodeSubmit(message: DuplexSubmit): string {
-    return JSON.stringify(message);
-  },
-  decode(raw: unknown): DuplexInbound | undefined {
-    return normalizeInbound(decodeJsonPayload(raw));
-  },
+  encodeSubmit: (message: DuplexSubmit): string => JSON.stringify(message),
+  decode: (raw: unknown): DuplexInbound | undefined => normalizeInbound(decodeJsonPayload(raw)),
 });
 
 function safeReason(message: unknown): string {
-  if (typeof message !== 'string') return 'The channel rejected the submission.';
-  const text = message.replace(CONTROL_CHARACTERS, ' ').trim().slice(0, MAX_REASON_LENGTH);
+  const text = typeof message === 'string'
+    ? message.replace(CONTROL_CHARACTERS, ' ').trim().slice(0, MAX_REASON_LENGTH)
+    : '';
   return text.length > 0 ? text : 'The channel rejected the submission.';
 }
 
-function eventData(event: unknown): unknown {
-  if (typeof event === 'object' && event !== null && 'data' in event) {
-    return (event as { readonly data: unknown }).data;
-  }
-  return undefined;
-}
-
-const textEncoder = new TextEncoder();
-
-function exceedsMessageBudget(raw: unknown, maxBytes: number): boolean {
-  if (typeof raw === 'string') {
-    return raw.length > maxBytes || textEncoder.encode(raw).byteLength > maxBytes;
-  }
-  return (raw instanceof ArrayBuffer || ArrayBuffer.isView(raw)) && raw.byteLength > maxBytes;
-}
+const eventData = (event: unknown): unknown =>
+  typeof event === 'object' && event !== null && 'data' in event
+    ? (event as { readonly data: unknown }).data
+    : undefined;
 
 function releasePeer(value: unknown): void {
   if (typeof value !== 'object' || value === null) return;
   const release = (value as { readonly release?: unknown }).release;
-  if (typeof release !== 'function') return;
-  try {
-    (release as () => void).call(value);
-  } catch {
-    // The host release is best effort.
-  }
+  if (typeof release === 'function') safeCall(() => (release as () => void).call(value));
 }
 
 interface ConnectionHandle {
   send(data: unknown): void;
   dispose(): void;
 }
-
 interface ConnectionEvents {
   message(raw: unknown): void;
   close(): void;
 }
-
-type ConnectionFactory = (
-  events: ConnectionEvents,
-  signal: AbortSignal,
-) => ConnectionHandle | Promise<ConnectionHandle>;
+type ConnectionFactory = (events: ConnectionEvents, signal: AbortSignal) => ConnectionHandle | Promise<ConnectionHandle>;
 
 interface Waiter {
   ready(): void;
   fail(error: ChannelError): void;
 }
-
-interface PendingEntry {
-  finish(result: SubmitResult): void;
-}
-
 interface SessionState {
   readonly signal: AbortSignal;
   abortListener: () => void;
   readonly subscribers: Set<SubscribeAdapterContext>;
-  readonly pending: Map<string, PendingEntry>;
+  readonly pending: Map<string, { finish(result: SubmitResult): void }>;
   waiters: Waiter[];
-  handle: ConnectionHandle | undefined;
-  connecting: AbortController | undefined;
-  connectTimer: unknown;
-  reconnectTimer: unknown;
+  handle?: ConnectionHandle;
+  connecting?: AbortController;
+  connectTimer?: unknown;
+  reconnectTimer?: unknown;
   reconnectAttempts: number;
 }
 
-function safeDispose(connection: ConnectionHandle): void {
-  try {
-    connection.dispose();
-  } catch {
-    // Disposal is best effort; the session is already gone.
-  }
-}
-
-function createDuplexChannel(
-  options: DuplexChannelOptions,
-  factory: ConnectionFactory,
-): NetworkChannel {
+function createDuplexChannel(options: DuplexChannelOptions, factory: ConnectionFactory): NetworkChannel {
   const { validateSubmit, validateSubscribe } = options;
   if (validateSubmit === undefined && validateSubscribe === undefined) {
     throw new TypeError('A duplex channel needs validateSubmit, validateSubscribe, or both.');
   }
-  if (validateSubmit !== undefined && typeof validateSubmit !== 'function') {
-    throw new TypeError('validateSubmit must be a function.');
-  }
-  if (validateSubscribe !== undefined && typeof validateSubscribe !== 'function') {
-    throw new TypeError('validateSubscribe must be a function.');
-  }
+  requireFn(validateSubmit, 'validateSubmit');
+  requireFn(validateSubscribe, 'validateSubscribe');
 
   const codec = options.codec ?? jsonDuplexCodec;
-  if (typeof codec !== 'object' || codec === null
-    || typeof codec.encodeSubmit !== 'function' || typeof codec.decode !== 'function') {
-    throw new TypeError('codec must provide encodeSubmit and decode functions.');
-  }
+  requireMethods(codec, ['encodeSubmit', 'decode'], 'codec must provide encodeSubmit and decode functions.');
   const timers = options.timers ?? DEFAULT_TIMERS;
-  if (typeof timers !== 'object' || timers === null
-    || typeof timers.setTimeout !== 'function' || typeof timers.clearTimeout !== 'function') {
-    throw new TypeError('timers must provide setTimeout and clearTimeout functions.');
-  }
+  requireMethods(timers, ['setTimeout', 'clearTimeout'], 'timers must provide setTimeout and clearTimeout functions.');
 
-  const ackTimeoutMs = positiveInteger(options.ackTimeoutMs, 'ackTimeoutMs', DEFAULT_DUPLEX_ACK_TIMEOUT_MS);
-  const connectTimeoutMs = positiveInteger(
-    options.connectTimeoutMs,
-    'connectTimeoutMs',
-    DEFAULT_DUPLEX_ACK_TIMEOUT_MS,
-  );
-  const maxMessageBytes = positiveInteger(
-    options.maxMessageBytes,
-    'maxMessageBytes',
-    DEFAULT_DUPLEX_MESSAGE_BYTES,
-  );
-  const maxBytes = options.maxBytes === undefined
-    ? undefined
-    : positiveInteger(options.maxBytes, 'maxBytes', 1);
+  const ackTimeoutMs = requireInt(options.ackTimeoutMs, 'ackTimeoutMs', 1, DEFAULT_DUPLEX_ACK_TIMEOUT_MS);
+  const connectTimeoutMs = requireInt(options.connectTimeoutMs, 'connectTimeoutMs', 1, DEFAULT_DUPLEX_ACK_TIMEOUT_MS);
+  const maxMessageBytes = requireInt(options.maxMessageBytes, 'maxMessageBytes', 1, DEFAULT_DUPLEX_MESSAGE_BYTES);
+  const maxBytes = options.maxBytes === undefined ? undefined : requireInt(options.maxBytes, 'maxBytes', 1, 1);
   const reconnect = normalizeReconnect(options.reconnect);
-
   const sessions = new Map<AbortSignal, SessionState>();
 
-  function clearReconnect(state: SessionState): void {
-    if (state.reconnectTimer === undefined) return;
-    timers.clearTimeout(state.reconnectTimer);
-    state.reconnectTimer = undefined;
-  }
+  const clearTimer = (state: SessionState, key: 'connectTimer' | 'reconnectTimer'): void => {
+    const timer = state[key];
+    if (timer === undefined) return;
+    timers.clearTimeout(timer);
+    state[key] = undefined;
+  };
 
-  function stopConnection(state: SessionState): void {
-    clearReconnect(state);
-    if (state.connectTimer !== undefined) {
-      timers.clearTimeout(state.connectTimer);
-      state.connectTimer = undefined;
+  const notifySubscribers = (state: SessionState, fn: (subscriber: SubscribeAdapterContext) => void): void => {
+    for (const subscriber of [...state.subscribers]) fn(subscriber);
+  };
+
+  const drainWaiters = (state: SessionState, error?: ChannelError): void => {
+    const ready = state.waiters;
+    state.waiters = [];
+    for (const waiter of ready) {
+      if (error) waiter.fail(error);
+      else waiter.ready();
     }
+  };
+
+  const drainPending = (state: SessionState, error: ChannelError): void => {
+    for (const entry of [...state.pending.values()]) entry.finish(failure(error));
+  };
+  const stopConnection = (state: SessionState): void => {
+    clearTimer(state, 'reconnectTimer');
+    clearTimer(state, 'connectTimer');
     const controller = state.connecting;
     state.connecting = undefined;
-    if (controller !== undefined) controller.abort();
+    controller?.abort();
     const current = state.handle;
     state.handle = undefined;
-    if (current !== undefined) safeDispose(current);
-  }
-
-  function maybeClose(state: SessionState): void {
+    if (current) safeCall(() => current.dispose());
+  };
+  const maybeClose = (state: SessionState): void => {
     if (state.subscribers.size > 0 || state.pending.size > 0 || state.waiters.length > 0) return;
-    if (state.reconnectTimer !== undefined) clearReconnect(state);
-    if (state.handle !== undefined || state.connecting !== undefined) stopConnection(state);
-  }
-
-  function teardown(state: SessionState): void {
+    if (state.handle || state.connecting) stopConnection(state);
+    else clearTimer(state, 'reconnectTimer');
+  };
+  const teardown = (state: SessionState): void => {
     state.signal.removeEventListener('abort', state.abortListener);
     sessions.delete(state.signal);
     state.subscribers.clear();
-    for (const entry of [...state.pending.values()]) entry.finish(failure(CANCELLED));
+    drainPending(state, CANCELLED);
     state.pending.clear();
-    const ready = state.waiters;
-    state.waiters = [];
-    for (const waiter of ready) waiter.fail(CANCELLED);
+    drainWaiters(state, CANCELLED);
     stopConnection(state);
-  }
-
-  function sessionFor(signal: AbortSignal): SessionState | undefined {
+  };
+  const sessionFor = (signal: AbortSignal): SessionState | undefined => {
     const existing = sessions.get(signal);
     if (existing !== undefined) return existing;
     if (signal.aborted) return undefined;
     const state: SessionState = {
       signal,
-      abortListener: () => {},
+      abortListener: () => teardown(state),
       subscribers: new Set(),
       pending: new Map(),
       waiters: [],
-      handle: undefined,
-      connecting: undefined,
-      connectTimer: undefined,
-      reconnectTimer: undefined,
       reconnectAttempts: 0,
     };
-    const abortListener = (): void => {
-      teardown(state);
-    };
-    state.abortListener = abortListener;
-    signal.addEventListener('abort', abortListener, { once: true });
+    signal.addEventListener('abort', state.abortListener, { once: true });
     sessions.set(signal, state);
     return state;
-  }
-
-  function scheduleReconnect(state: SessionState): boolean {
+  };
+  const scheduleReconnect = (state: SessionState): boolean => {
     if (reconnect === undefined || state.subscribers.size === 0) return false;
     state.reconnectAttempts += 1;
     if (state.reconnectAttempts > reconnect.attempts) {
       state.reconnectAttempts = 0;
       return false;
     }
-    const delayMs = Math.min(
-      reconnect.delayMs * 2 ** (state.reconnectAttempts - 1),
-      reconnect.maxDelayMs,
-    );
-    for (const subscriber of [...state.subscribers]) subscriber.status('connecting');
+    const delayMs = Math.min(reconnect.delayMs * 2 ** (state.reconnectAttempts - 1), reconnect.maxDelayMs);
+    notifySubscribers(state, (s) => s.status('connecting'));
     state.reconnectTimer = timers.setTimeout(() => {
       state.reconnectTimer = undefined;
-      if (state.subscribers.size > 0 && state.handle === undefined && state.connecting === undefined) {
-        startConnect(state);
-      }
+      if (state.subscribers.size > 0 && !state.handle && !state.connecting) startConnect(state);
     }, delayMs);
     return true;
-  }
-
-  function clearConnectTimer(state: SessionState): void {
-    if (state.connectTimer === undefined) return;
-    timers.clearTimeout(state.connectTimer);
-    state.connectTimer = undefined;
-  }
-
-  function adopt(state: SessionState, controller: AbortController, connection: ConnectionHandle): void {
+  };
+  const notifyFailure = (state: SessionState): void => {
+    drainWaiters(state, TRANSPORT);
+    if (state.subscribers.size === 0) return maybeClose(state);
+    if (scheduleReconnect(state)) return;
+    notifySubscribers(state, (s) => { s.error(TRANSPORT); s.status('closed'); });
+  };
+  const finishConnect = (state: SessionState, controller: AbortController, connection?: ConnectionHandle): void => {
     if (state.connecting !== controller) {
-      safeDispose(connection);
+      if (connection) safeCall(() => connection.dispose());
       return;
     }
     state.connecting = undefined;
-    clearConnectTimer(state);
+    clearTimer(state, 'connectTimer');
+    if (!connection) return notifyFailure(state);
     state.handle = connection;
     state.reconnectAttempts = 0;
-    for (const subscriber of [...state.subscribers]) subscriber.status('open');
-    const ready = state.waiters;
-    state.waiters = [];
-    for (const waiter of ready) waiter.ready();
-  }
-
-  function connectFailed(state: SessionState, controller: AbortController): void {
-    if (state.connecting !== controller) return;
-    state.connecting = undefined;
-    clearConnectTimer(state);
-    const ready = state.waiters;
-    state.waiters = [];
-    for (const waiter of ready) waiter.fail(TRANSPORT);
-    if (state.subscribers.size === 0) {
-      maybeClose(state);
-      return;
+    notifySubscribers(state, (s) => s.status('open'));
+    drainWaiters(state);
+  };
+  const receive = (state: SessionState, raw: unknown): void => {
+    let message: DuplexInbound | undefined;
+    try {
+      if (exceedsBytes(raw, maxMessageBytes)) throw new RangeError();
+      message = codec.decode(raw);
+    } catch {
+      return notifySubscribers(state, (s) => s.error(INVALID));
     }
-    if (scheduleReconnect(state)) return;
-    for (const subscriber of [...state.subscribers]) {
-      subscriber.error(TRANSPORT);
-      subscriber.status('closed');
-    }
-  }
-
-  function startConnect(state: SessionState): void {
-    if (state.handle !== undefined || state.connecting !== undefined) return;
-    clearReconnect(state);
+    if (message === undefined) return;
+    if (message.type === 'data') return notifySubscribers(state, (s) => s.data(message.value));
+    const entry = state.pending.get(message.requestId);
+    if (!entry) return;
+    entry.finish(
+      message.type === 'ack'
+        ? { ok: true }
+        : { ok: false, error: Object.freeze({ code: 'rejected', message: safeReason(message.message) }) },
+    );
+  };
+  const transportClosed = (state: SessionState): void => {
+    if (!state.handle) return;
+    state.handle = undefined;
+    drainPending(state, UNCONFIRMED);
+    notifyFailure(state);
+  };
+  const startConnect = (state: SessionState): void => {
+    if (state.handle || state.connecting) return;
+    clearTimer(state, 'reconnectTimer');
     const controller = new AbortController();
     state.connecting = controller;
-    const events: ConnectionEvents = {
-      message(raw) {
-        receive(state, raw);
-      },
-      close() {
-        transportClosed(state);
-      },
-    };
     state.connectTimer = timers.setTimeout(() => {
       state.connectTimer = undefined;
       if (state.connecting !== controller) return;
       controller.abort();
-      connectFailed(state, controller);
+      finishConnect(state, controller);
     }, connectTimeoutMs);
     let result: ConnectionHandle | Promise<ConnectionHandle>;
     try {
-      result = factory(events, controller.signal);
+      result = factory({ message: (raw) => receive(state, raw), close: () => transportClosed(state) }, controller.signal);
     } catch {
-      connectFailed(state, controller);
-      return;
+      return finishConnect(state, controller);
     }
     Promise.resolve(result).then(
-      (connection) => {
-        adopt(state, controller, connection);
-      },
-      () => {
-        connectFailed(state, controller);
-      },
+      (connection) => finishConnect(state, controller, connection),
+      () => finishConnect(state, controller),
     );
-  }
+  };
 
-  function ensureConnect(state: SessionState): void {
-    clearReconnect(state);
-    startConnect(state);
-  }
-
-  function reportInvalid(state: SessionState): void {
-    for (const subscriber of [...state.subscribers]) subscriber.error(INVALID);
-  }
-
-  function receive(state: SessionState, raw: unknown): void {
-    if (exceedsMessageBudget(raw, maxMessageBytes)) {
-      reportInvalid(state);
-      return;
-    }
-    let message: DuplexInbound | undefined;
-    try {
-      message = codec.decode(raw);
-    } catch {
-      reportInvalid(state);
-      return;
-    }
-    if (message === undefined) return;
-    if (message.type === 'data') {
-      for (const subscriber of [...state.subscribers]) subscriber.data(message.value);
-      return;
-    }
-    const entry = state.pending.get(message.requestId);
-    if (entry === undefined) return;
-    if (message.type === 'ack') {
-      entry.finish({ ok: true });
-    } else {
-      entry.finish({
-        ok: false,
-        error: Object.freeze({ code: 'rejected', message: safeReason(message.message) }),
-      });
-    }
-  }
-
-  function transportClosed(state: SessionState): void {
-    if (state.handle === undefined) return;
-    state.handle = undefined;
-    for (const entry of [...state.pending.values()]) entry.finish(failure(UNCONFIRMED));
-    const ready = state.waiters;
-    state.waiters = [];
-    for (const waiter of ready) waiter.fail(TRANSPORT);
-    if (state.subscribers.size === 0) {
-      maybeClose(state);
-      return;
-    }
-    if (scheduleReconnect(state)) return;
-    for (const subscriber of [...state.subscribers]) {
-      subscriber.error(TRANSPORT);
-      subscriber.status('closed');
-    }
-  }
-
-  function openSubscription(context: SubscribeAdapterContext): () => void {
+  const openSubscription = (context: SubscribeAdapterContext): () => void => {
     const state = sessionFor(context.sessionSignal);
     if (state === undefined || context.signal.aborted) {
       context.status('closed');
@@ -701,19 +469,17 @@ function createDuplexChannel(
       state.subscribers.delete(context);
       maybeClose(state);
     };
-    if (state.handle !== undefined) {
-      state.subscribers.add(context);
-      context.status('open');
-    } else {
-      state.subscribers.add(context);
+    state.subscribers.add(context);
+    if (state.handle) context.status('open');
+    else {
       context.status('connecting');
-      ensureConnect(state);
+      startConnect(state);
     }
     context.signal.addEventListener('abort', release, { once: true });
     return release;
-  }
+  };
 
-  function send(payload: JsonPayload, context: SubmitAdapterContext): Promise<SubmitResult> {
+  const send = (payload: JsonPayload, context: SubmitAdapterContext): Promise<SubmitResult> => {
     const requestId = context.requestId;
     const state = sessionFor(context.sessionSignal);
     if (state === undefined) return Promise.resolve(failure(CANCELLED));
@@ -735,19 +501,13 @@ function createDuplexChannel(
           if (index >= 0) state.waiters.splice(index, 1);
           waiter = undefined;
         }
-        const entry = state.pending.get(requestId);
-        if (entry !== undefined && entry.finish === finish) state.pending.delete(requestId);
+        if (state.pending.get(requestId)?.finish === finish) state.pending.delete(requestId);
         maybeClose(state);
         resolve(result);
       };
-      const cancel = (): void => {
-        finish(failure(CANCELLED));
-      };
+      const cancel = (): void => finish(failure(CANCELLED));
 
-      if (context.signal.aborted) {
-        finish(failure(CANCELLED));
-        return;
-      }
+      if (context.signal.aborted) return finish(failure(CANCELLED));
       context.signal.addEventListener('abort', cancel, { once: true });
 
       const start = (connection: ConnectionHandle): void => {
@@ -761,183 +521,149 @@ function createDuplexChannel(
             ...(context.idempotencyKey === undefined ? {} : { idempotencyKey: context.idempotencyKey }),
           });
         } catch {
-          finish(failure(TRANSPORT));
-          return;
+          return finish(failure(TRANSPORT));
         }
         state.pending.set(requestId, { finish });
         timer = timers.setTimeout(() => {
           timer = undefined;
-          const entry = state.pending.get(requestId);
-          if (entry !== undefined && entry.finish === finish) finish(failure(UNCONFIRMED));
+          if (state.pending.get(requestId)?.finish === finish) finish(failure(UNCONFIRMED));
         }, ackTimeoutMs);
-        try {
-          connection.send(encoded);
-        } catch {
-          finish(failure(TRANSPORT));
-        }
+        try { connection.send(encoded); } catch { finish(failure(TRANSPORT)); }
       };
-
-      if (state.handle !== undefined) {
-        start(state.handle);
-        return;
-      }
+      if (state.handle) return start(state.handle);
       waiter = {
         ready() {
           waiter = undefined;
-          if (state.handle === undefined) finish(failure(TRANSPORT));
+          if (!state.handle) finish(failure(TRANSPORT));
           else start(state.handle);
         },
-        fail(error) {
-          finish(failure(error));
-        },
+        fail: (error) => finish(failure(error)),
       };
       state.waiters.push(waiter);
-      ensureConnect(state);
+      startConnect(state);
     });
-  }
+  };
 
+  const budget = maxBytes === undefined ? {} : { maxBytes };
   return Object.freeze({
-    ...(validateSubmit === undefined ? {} : {
-      submit: Object.freeze({
-        validate: validateSubmit,
-        ...(maxBytes === undefined ? {} : { maxBytes }),
-        send,
-      }),
-    }),
-    ...(validateSubscribe === undefined ? {} : {
-      subscribe: Object.freeze({
-        validate: validateSubscribe,
-        ...(maxBytes === undefined ? {} : { maxBytes }),
-        open: openSubscription,
-      }),
-    }),
+    ...(validateSubmit && { submit: Object.freeze({ validate: validateSubmit, ...budget, send }) }),
+    ...(validateSubscribe && { subscribe: Object.freeze({ validate: validateSubscribe, ...budget, open: openSubscription }) }),
   });
 }
 
-interface WebSocketConnectionConfig {
-  readonly endpoint: string;
-  readonly protocols: readonly string[];
-  readonly prepare?: (
-    context: { readonly signal: AbortSignal },
-  ) => WebSocketEndpoint | Promise<WebSocketEndpoint>;
-  readonly createSocket: DuplexSocketFactory;
-}
-
-function createWebSocketConnection(config: WebSocketConnectionConfig): ConnectionFactory {
-  return (events, signal) => new Promise<ConnectionHandle>((resolve, reject) => {
+function managedConnection(
+  events: ConnectionEvents,
+  signal: AbortSignal,
+  defaultError: string,
+  onRelease: () => void,
+  setup: (conn: {
+    readonly isSettled: () => boolean;
+    readonly isDisposed: () => boolean;
+    readonly fail: (message?: string) => void;
+    readonly attach: (target: DuplexDataChannelLike, readyState?: string) => void;
+    readonly run: <T>(work: () => T | Promise<T>, onValue: (value: T) => void) => void;
+  }) => void,
+): Promise<ConnectionHandle> {
+  return new Promise<ConnectionHandle>((resolve, reject) => {
     let settled = false;
     let live = false;
-    let socket: DuplexSocketLike | undefined;
-    const listeners: [string, (event: unknown) => void][] = [];
+    let disposed = false;
+    let detach: () => void = () => {};
 
-    const detach = (): void => {
-      if (socket === undefined) return;
-      for (const [type, listener] of listeners) socket.removeEventListener(type, listener);
-      listeners.length = 0;
+    const release = (): void => {
+      detach();
+      detach = () => {};
+      onRelease();
     };
-    const closeSocket = (): void => {
+    const fail = (message = defaultError): void => {
+      if (settled || disposed) return;
+      settled = true;
+      disposed = true;
+      signal.removeEventListener('abort', onAbort);
+      release();
+      reject(new Error(message));
+    };
+    const onAbort = (): void => fail();
+    signal.addEventListener('abort', onAbort, { once: true });
+
+    const close = (): void => {
+      if (disposed) return;
+      if (!live) return fail();
+      disposed = true;
+      release();
+      events.close();
+    };
+    const attach = (target: DuplexDataChannelLike, readyState?: string): void => {
+      const open = (): void => {
+        if (settled || disposed) return;
+        settled = true;
+        live = true;
+        signal.removeEventListener('abort', onAbort);
+        resolve({
+          send: (data) => target.send(data),
+          dispose(): void {
+            if (disposed) return;
+            disposed = true;
+            release();
+          },
+        });
+      };
+      detach = bindListeners(target, [
+        ['open', open],
+        ['message', (event) => { if (live && !disposed) events.message(eventData(event)); }],
+        ['close', close],
+        ['error', () => { if (!live) fail(); }],
+      ]);
+      if (readyState === 'open') open();
+      else if (readyState === 'closed') close();
+    };
+
+    setup({
+      isSettled: () => settled || disposed,
+      isDisposed: () => disposed,
+      fail,
+      attach,
+      run(work, onValue): void {
+        try { Promise.resolve(work()).then(onValue, () => fail()); } catch { fail(); }
+      },
+    });
+  });
+}
+
+function createWebSocketConnection(config: {
+  readonly endpoint: string;
+  readonly protocols: readonly string[];
+  readonly prepare?: WebSocketChannelOptions['prepare'];
+  readonly createSocket: DuplexSocketFactory;
+}): ConnectionFactory {
+  return (events, signal) => {
+    let socket: DuplexSocketLike | undefined;
+    return managedConnection(events, signal, 'The WebSocket connection failed.', () => {
       const current = socket;
       socket = undefined;
-      if (current === undefined) return;
-      try {
-        current.close();
-      } catch {
-        // The socket is already closed.
-      }
-    };
-    const fail = (): void => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', abort);
-      detach();
-      closeSocket();
-      reject(new Error('The WebSocket connection failed.'));
-    };
-    const abort = (): void => {
-      fail();
-    };
-    signal.addEventListener('abort', abort, { once: true });
-
-    const on = (type: string, listener: (event: unknown) => void): void => {
-      socket!.addEventListener(type, listener);
-      listeners.push([type, listener]);
-    };
-    const opened = (): void => {
-      if (settled) return;
-      settled = true;
-      live = true;
-      signal.removeEventListener('abort', abort);
-      resolve({
-        send(data: unknown): void {
-          socket!.send(data);
-        },
-        dispose(): void {
-          detach();
-          closeSocket();
-        },
-      });
-    };
-    const begin = (endpoint: WebSocketEndpoint | undefined): void => {
-      if (settled) return;
-      let url: string;
-      let protocols: readonly string[];
-      try {
-        url = normalizeWebSocketEndpoint(endpoint?.url ?? config.endpoint);
-        protocols = normalizeProtocols(endpoint?.protocols ?? config.protocols);
-      } catch {
-        settled = true;
-        signal.removeEventListener('abort', abort);
-        reject(new Error('The WebSocket endpoint is invalid.'));
-        return;
-      }
-      try {
-        socket = config.createSocket(url, protocols);
-      } catch {
-        fail();
-        return;
-      }
-      try {
-        on('open', opened);
-        on('message', (event) => {
-          if (live) events.message(eventData(event));
-        });
-        on('close', () => {
-          if (!live) {
-            fail();
-            return;
-          }
-          detach();
-          socket = undefined;
-          events.close();
-        });
-        on('error', () => {
-          if (!live) fail();
-        });
-      } catch {
-        fail();
-      }
-    };
-
-    if (config.prepare === undefined) {
-      begin(undefined);
-      return;
-    }
-    let prepared: WebSocketEndpoint | Promise<WebSocketEndpoint>;
-    try {
-      prepared = config.prepare({ signal });
-    } catch {
-      fail();
-      return;
-    }
-    Promise.resolve(prepared).then(
-      (endpoint) => {
-        begin(endpoint);
-      },
-      () => {
-        fail();
-      },
-    );
-  });
+      if (current) safeCall(() => current.close());
+    }, (conn) => {
+      const begin = (endpoint: WebSocketEndpoint | undefined): void => {
+        if (conn.isSettled()) return;
+        let url: string;
+        let protocols: readonly string[];
+        try {
+          url = normalizeWebSocketEndpoint(endpoint?.url ?? config.endpoint);
+          protocols = normalizeProtocols(endpoint?.protocols ?? config.protocols);
+        } catch {
+          return conn.fail('The WebSocket endpoint is invalid.');
+        }
+        try {
+          socket = config.createSocket(url, protocols);
+          conn.attach(socket);
+        } catch {
+          conn.fail();
+        }
+      };
+      if (config.prepare === undefined) begin(undefined);
+      else conn.run(() => config.prepare!({ signal }), begin);
+    });
+  };
 }
 
 function browserSocket(url: string, protocols: readonly string[]): DuplexSocketLike {
@@ -955,9 +681,7 @@ export function webSocketChannel(options: WebSocketChannelOptions): NetworkChann
   requireOptions(options, 'webSocketChannel');
   const endpoint = normalizeWebSocketEndpoint(options.endpoint);
   const protocols = normalizeProtocols(options.protocols);
-  if (options.prepare !== undefined && typeof options.prepare !== 'function') {
-    throw new TypeError('prepare must be a function.');
-  }
+  requireFn(options.prepare, 'prepare');
   const createSocket = options.webSocket ?? browserSocket;
   if (typeof createSocket !== 'function') throw new TypeError('webSocket must be a function.');
   return createDuplexChannel(options, createWebSocketConnection({
@@ -970,144 +694,41 @@ export function webSocketChannel(options: WebSocketChannelOptions): NetworkChann
 
 function isPeer(value: unknown): value is WebRtcPeer {
   if (typeof value !== 'object' || value === null) return false;
-  const channel = (value as { readonly channel?: unknown }).channel;
-  if (typeof channel !== 'object' || channel === null) return false;
-  const candidate = channel as Partial<DuplexDataChannelLike>;
-  return typeof candidate.send === 'function'
+  const candidate = (value as { readonly channel?: unknown }).channel as Partial<DuplexDataChannelLike> | null;
+  return typeof candidate === 'object' && candidate !== null
+    && typeof candidate.send === 'function'
     && typeof candidate.addEventListener === 'function'
     && typeof candidate.removeEventListener === 'function';
 }
 
-interface WebRtcConnectionConfig {
-  readonly endpoint: string;
-  readonly connect: WebRtcConnect;
-}
-
-function createWebRtcConnection(config: WebRtcConnectionConfig): ConnectionFactory {
-  return (events, signal) => new Promise<ConnectionHandle>((resolve, reject) => {
-    let opened = false;
-    let disposed = false;
-    let channel: DuplexDataChannelLike | undefined;
+function createWebRtcConnection(endpoint: string, connect: WebRtcConnect): ConnectionFactory {
+  return (events, signal) => {
     let hostRelease: (() => void) | undefined;
-    const listeners: [string, (event: unknown) => void][] = [];
-
-    const detach = (): void => {
-      if (channel === undefined) return;
-      for (const [type, listener] of listeners) channel.removeEventListener(type, listener);
-      listeners.length = 0;
-    };
-    const release = (): void => {
-      detach();
+    return managedConnection(events, signal, 'The WebRTC data channel failed.', () => {
       const callback = hostRelease;
       hostRelease = undefined;
-      if (callback === undefined) return;
-      try {
-        callback();
-      } catch {
-        // The host release is best effort.
-      }
-    };
-    const fail = (): void => {
-      if (opened || disposed) return;
-      disposed = true;
-      signal.removeEventListener('abort', abort);
-      release();
-      reject(new Error('The WebRTC data channel failed.'));
-    };
-    const abort = (): void => {
-      fail();
-    };
-    signal.addEventListener('abort', abort, { once: true });
-
-    const on = (type: string, listener: (event: unknown) => void): void => {
-      channel!.addEventListener(type, listener);
-      listeners.push([type, listener]);
-    };
-    const onOpen = (): void => {
-      if (opened || disposed) return;
-      opened = true;
-      signal.removeEventListener('abort', abort);
-      resolve({
-        send(data: unknown): void {
-          channel!.send(data);
-        },
-        dispose(): void {
-          if (disposed) return;
-          disposed = true;
-          release();
-        },
+      safeCall(callback);
+    }, (conn) => {
+      conn.run(() => connect(endpoint, signal), (peer: unknown) => {
+        if (conn.isDisposed() || !isPeer(peer)) {
+          releasePeer(peer);
+          if (!conn.isDisposed()) conn.fail();
+          return;
+        }
+        hostRelease = typeof peer.release === 'function' ? peer.release.bind(peer) : undefined;
+        if (signal.aborted) return conn.fail();
+        try { conn.attach(peer.channel, peer.channel.readyState); } catch { conn.fail(); }
       });
-    };
-    const onMessage = (event: unknown): void => {
-      if (!opened || disposed) return;
-      events.message(eventData(event));
-    };
-    const onError = (): void => {
-      if (!opened) fail();
-    };
-    const onClose = (): void => {
-      if (disposed) return;
-      if (!opened) {
-        fail();
-        return;
-      }
-      disposed = true;
-      release();
-      events.close();
-    };
-    const start = (peer: unknown): void => {
-      if (disposed) {
-        releasePeer(peer);
-        return;
-      }
-      if (!isPeer(peer)) {
-        releasePeer(peer);
-        fail();
-        return;
-      }
-      channel = peer.channel;
-      hostRelease = typeof peer.release === 'function' ? peer.release.bind(peer) : undefined;
-      if (signal.aborted) {
-        fail();
-        return;
-      }
-      try {
-        on('message', onMessage);
-        on('close', onClose);
-        on('error', onError);
-        on('open', onOpen);
-        const state = channel.readyState;
-        if (state === 'open') onOpen();
-        else if (state === 'closed') onClose();
-      } catch {
-        fail();
-        return;
-      }
-    };
-
-    let result: WebRtcPeer | Promise<WebRtcPeer>;
-    try {
-      result = config.connect(config.endpoint, signal);
-    } catch {
-      fail();
-      return;
-    }
-    Promise.resolve(result).then(start, () => {
-      fail();
     });
-  });
+  };
 }
 
-/**
- * WebRTC data-channel factory. The host selects the trusted peer in `connect`
- * and owns everything it hands over; the adapter only detaches listeners and
- * calls `release` on teardown.
- */
+/** WebRTC data-channel factory; the host owns peer selection and release. */
 export function webRtcChannel(options: WebRtcChannelOptions): NetworkChannel {
   requireOptions(options, 'webRtcChannel');
   const endpoint = normalizeSignalPath(options.endpoint);
   if (typeof options.connect !== 'function') {
     throw new TypeError('connect must be a function that selects a peer.');
   }
-  return createDuplexChannel(options, createWebRtcConnection({ endpoint, connect: options.connect }));
+  return createDuplexChannel(options, createWebRtcConnection(endpoint, options.connect));
 }

@@ -9,49 +9,41 @@ import type { LocalCompilerCoreServices, LocalTrackedSemanticService, SemanticCa
 import type { InlinePlanLookup } from '../../../local/parsing/fast-markdown';
 import type { SourceContext } from '../../../local/source/source-context';
 
-/** Compiler-owned capture for editor sessions. Callers must copy before publishing. */
 export interface LocalCompilerServices {
-  parser?: {parse(source:string,options?:LocalCompileOptions,context?:SourceContext,rowPlans?:InlinePlanLookup,literalRanges?:readonly SourceRange[]):ParsedLocal};
+  parser?: { parse(source: string, options?: LocalCompileOptions, context?: SourceContext, rowPlans?: InlinePlanLookup, literalRanges?: readonly SourceRange[]): ParsedLocal };
   semantic?: LocalTrackedSemanticService;
-  /**
-   * Per-row inline plans from the previous revision. Checked before the
-   * session LRU so large sequential row blocks cannot thrash it.
-   */
   rowPlans?: InlinePlanLookup;
 }
+
+const nowMs = () => globalThis.performance?.now?.() ?? Date.now();
+
 export function compileTracked(
   assembly: SessionAssembly,
   source: string,
   options?: LocalCompileOptions,
-  services?:LocalCompilerServices,
+  services?: LocalCompilerServices,
   literalRanges?: readonly SourceRange[],
   collectPerformance = false,
-): {
-  result: LocalCompileResult; parsed?: ParsedLocal;
-  semantic?:SemanticCacheStats; timings:Record<string,number>;
-} {
+): { result: LocalCompileResult; parsed?: ParsedLocal; semantic?: SemanticCacheStats; timings: Record<string, number>; } {
   let parsed: ParsedLocal | undefined;
-  const now=()=>globalThis.performance?.now?.()??Date.now();
-  const started=now(),timings:Record<string,number>={};let previous=started;
+  const started = nowMs();
+  const timings: Record<string, number> = {};
+  let previous = started;
   let parsedAt: number | undefined;
   const mark = (name: string) => {
-    if (name === 'parse-start') {
-      if (collectPerformance) previous = now();
-      return;
-    }
-    const time = now();
+    if (name === 'parse-start') { if (collectPerformance) previous = nowMs(); return; }
+    const time = nowMs();
     timings[name] = time - previous;
     previous = time;
     if (collectPerformance && name === 'parseMs') parsedAt = time;
     if (parsedAt !== undefined && name === 'mathDisplayMs') timings.semanticMs = time - parsedAt;
   };
   services?.semantic?.begin(assembly.compileKey(options));
-  const result = compileLocalInternal(assembly, source, options, tree => { parsed = tree; },services,mark,literalRanges);
-  timings.totalMs=now()-started;
-  return { result, parsed, ...(services?.semantic?{semantic:services.semantic.stats}:{}),timings };
+  const result = compileLocalInternal(assembly, source, options, tree => { parsed = tree; }, services, mark, literalRanges);
+  timings.totalMs = nowMs() - started;
+  return { result, parsed, ...(services?.semantic ? { semantic: services.semantic.stats } : {}), timings };
 }
 
-/** Bind the host's compiler capabilities and reuse session display checks. */
 function coreServices(assembly: SessionAssembly, services?: LocalCompilerServices): LocalCompilerCoreServices {
   return {
     ...(services?.parser ? { parser: services.parser } : {}),
@@ -70,13 +62,14 @@ export function compileLocalInternal(
   source: string,
   options?: LocalCompileOptions,
   capture?: (tree: ParsedLocal) => void,
-  services?:LocalCompilerServices,
-  mark?:(name:string)=>void,
+  services?: LocalCompilerServices,
+  mark?: (name: string) => void,
   literalRanges?: readonly SourceRange[],
 ): LocalCompileResult {
   const optionCheck = assembly.readOptions(options);
-  if (!optionCheck.ok) return invalidOptionsResult(optionCheck);
-  return compileLocalCore(source, options, optionCheck, coreServices(assembly, services), capture, mark, literalRanges);
+  return optionCheck.ok
+    ? compileLocalCore(source, options, optionCheck, coreServices(assembly, services), capture, mark, literalRanges)
+    : invalidOptionsResult(optionCheck);
 }
 
 /** Shared observed-compilation envelope without owning a parser or a cache. */
@@ -86,14 +79,14 @@ export function compileObserved(
 ): LocalCompileResult {
   const observer = options?.observer;
   const traceId = observer?.onTrace ? createLocalTraceId() : undefined;
-  const started = traceId ? (globalThis.performance?.now() ?? Date.now()) : 0;
+  const started = traceId ? nowMs() : 0;
   let parseStartedAt: number | undefined;
   let parsedAt: number | undefined;
   let semanticEndedAt: number | undefined;
   const mark = traceId ? (stage: string) => {
-    if (stage === 'parse-start') parseStartedAt = globalThis.performance?.now() ?? Date.now();
-    if (stage === 'parseMs') parsedAt = globalThis.performance?.now() ?? Date.now();
-    if (stage === 'mathDisplayMs') semanticEndedAt = globalThis.performance?.now() ?? Date.now();
+    if (stage === 'parse-start') parseStartedAt = nowMs();
+    else if (stage === 'parseMs') parsedAt = nowMs();
+    else if (stage === 'mathDisplayMs') semanticEndedAt = nowMs();
   } : undefined;
   if (traceId) emitLocalTrace(observer, { type: 'compile-start', traceId, timestamp: Date.now() });
   const result = compile(mark);
@@ -102,10 +95,12 @@ export function compileObserved(
     for (const diagnostic of result.transientDiagnostics ?? []) emitLocalDiagnostic(observer, diagnostic);
   }
   if (traceId) {
-    const durationMs = Math.max(0, Math.round((globalThis.performance?.now() ?? Date.now()) - started));
-    emitLocalTrace(observer, { type: 'compile-end', traceId, timestamp: Date.now(), status: compileTraceStatus(result), durationMs,
+    emitLocalTrace(observer, {
+      type: 'compile-end', traceId, timestamp: Date.now(), status: compileTraceStatus(result),
+      durationMs: Math.max(0, Math.round(nowMs() - started)),
       ...(parseStartedAt === undefined || parsedAt === undefined ? {} : { parseMs: Math.max(0, Math.round(parsedAt - parseStartedAt)) }),
-      ...(parsedAt === undefined || semanticEndedAt === undefined ? {} : { semanticMs: Math.max(0, Math.round(semanticEndedAt - parsedAt)) }) });
+      ...(parsedAt === undefined || semanticEndedAt === undefined ? {} : { semanticMs: Math.max(0, Math.round(semanticEndedAt - parsedAt)) }),
+    });
   }
   return result;
 }

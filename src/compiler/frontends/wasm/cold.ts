@@ -35,25 +35,21 @@ export function coldCompiler(componentConfigKey: string, parserCapabilities: rea
       parser = new WasmParser(module);
       const scannedRecords = parser.parse(source);
       if (typeof scannedRecords !== 'string') {
-        const scanned = performance.now();
-        const hasTags = usesComponents(source, scannedRecords);
-        const direct = hasTags ? preset() : undefined;
-        const loaded = performance.now();
+        const scanned = performance.now(), direct = usesComponents(source, scannedRecords) ? preset() : undefined, loaded = performance.now();
         const candidate = projectOneShot(parser, source, scannedRecords, direct);
         if (candidate) {
-          const { revision, cold, records, options: projection, staticOnly } = candidate;
-          const parsed = performance.now();
+          const { revision, cold, records, options: projection, staticOnly } = candidate, parsed = performance.now();
+          const scanMs = scanned - start, projectionMs = parsed - loaded, parseMs = scanMs + projectionMs, assemblyMs = loaded - scanned;
           const product = publishOneShot(source, candidate, direct, componentConfigKey);
           if (product?.strategy === 'static') {
-            const result = withFinalStatus(product.result, phase);
-            return { result, route: 'static', semanticRoute: 'static', stages: { parseMs: parsed - start, staticProjectionMs: performance.now() - parsed } };
+            return { result: withFinalStatus(product.result, phase), route: 'static', semanticRoute: 'static',
+              stages: { parseMs: parsed - start, staticProjectionMs: performance.now() - parsed } };
           }
           if (product) {
             const evaluated = performance.now();
             return { result: withFinalStatus(product.result, phase), route: 'accepted', semanticRoute: 'direct', stages: {
-              scanMs: scanned - start, projectionMs: parsed - loaded,
-              parseMs: scanned - start + (parsed - loaded), assemblyMs: loaded - scanned,
-              planned: cold.plan ? 1 : 0, semanticMs: evaluated - parsed, directMs: evaluated - parsed, publicationMs: performance.now() - evaluated,
+              scanMs, projectionMs, parseMs, assemblyMs, planned: cold.plan ? 1 : 0,
+              semanticMs: evaluated - parsed, directMs: evaluated - parsed, publicationMs: performance.now() - evaluated,
             } };
           }
           const assembly = await loadAssembly();
@@ -61,14 +57,12 @@ export function coldCompiler(componentConfigKey: string, parserCapabilities: rea
           if (complete === 'retry') {
             const fresh: ColdSyntaxFacts = { ownedAttrs: [], displayFormulas: [], hasAuthorOrDeclarations: false };
             const restored = projectRevision(source, projection, records, staticOnly, fresh);
-            complete = restored && 'nodes' in restored
-              ? await assembly.evaluate(source, restored, parserCapabilities, fresh) : undefined;
+            complete = restored && 'nodes' in restored ? await assembly.evaluate(source, restored, parserCapabilities, fresh) : undefined;
           }
           if (complete && complete !== 'retry') {
             const { result, ready, evaluated, timings } = complete;
             return { result: withFinalStatus(result, phase), route: 'accepted', semanticRoute: 'shared', stages: {
-              ...timings, scanMs: scanned - start, projectionMs: parsed - loaded,
-              parseMs: scanned - start + (parsed - loaded), assemblyMs: loaded - scanned + (ready - parsed),
+              ...timings, scanMs, projectionMs, parseMs, assemblyMs: assemblyMs + (ready - parsed),
               semanticMs: evaluated - ready, publicationMs: performance.now() - evaluated,
             } };
           }
@@ -76,8 +70,6 @@ export function coldCompiler(componentConfigKey: string, parserCapabilities: rea
       }
     }
     const { CompilerV3Session } = await import('./index');
-    // The one-shot policy can decline a valid arena (including hybrids).
-    // Keep that scanner/input rather than transferring and scanning again.
     const session = new CompilerV3Session(module, undefined, parser);
     try {
       const result = session.compileShared(source, options, phase, true);
@@ -85,8 +77,6 @@ export function coldCompiler(componentConfigKey: string, parserCapabilities: rea
       const route = accepted ? 'accepted' : indexed ? 'indexed' : fallbackCodeUnits ? 'js'
         : Object.keys(fallbacks).find(key => fallbacks[key as keyof typeof fallbacks]) ?? 'bypass';
       return { result, route, semanticRoute: 'session', stages: session.stats.stages ?? {} };
-    } finally {
-      session.dispose();
-    }
+    } finally { session.dispose(); }
   };
 }

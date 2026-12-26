@@ -2,26 +2,11 @@ import { MAX_LOCAL_DIAGNOSTIC_LENGTH } from '../../contracts/limits';
 import { localCodeUnitPrefix } from '../source/source-context';
 import type { Diagnostic, LocalValidation, SourceRange } from '../types';
 
-/**
- * Shared pieces for advisory cross-field rules (`<validation>`).
- *
- * The compiler publishes `LocalDocument.validations` in source order; the
- * runtime evaluates each rule independently against the current revision and
- * reports two stable diagnostic codes. Diagnostics carry the compiled rule's
- * node ID because macro instances can share the same authored range.
- */
-
-/** A rule whose `when` expression evaluated to `false`. */
 export const LOCAL_VALIDATION_FAILED_CODE = 'local.validation.failed';
-/** A rule whose `when` expression could not be evaluated or was not boolean. */
 export const LOCAL_VALIDATION_EXPRESSION_CODE = 'local.validation.expression';
-
-/** Visible substitute when the rule message itself cannot be interpolated. */
 export const LOCAL_VALIDATION_FALLBACK_MESSAGE = 'Validation failed.';
 
-export function validationRangeKey(range: SourceRange): string {
-  return `${range.start}:${range.end}`;
-}
+export const validationRangeKey = (range: SourceRange): string => `${range.start}:${range.end}`;
 
 /** Null marks a range shared by several rules and unusable for legacy diagnostics. */
 export function validationRuleIndicesByRange(rules: readonly LocalValidation[]): ReadonlyMap<string, number | null> {
@@ -33,54 +18,38 @@ export function validationRuleIndicesByRange(rules: readonly LocalValidation[]):
   return indices;
 }
 
-export function validationDiagnosticNodeId(diagnostic: Pick<Diagnostic, 'details'>): string | undefined {
-  const nodeId = diagnostic.details?.validationNodeId;
-  return typeof nodeId === 'string' ? nodeId : undefined;
-}
+export const validationDiagnosticNodeId = (diagnostic: Pick<Diagnostic, 'details'>): string | undefined =>
+  typeof diagnostic.details?.validationNodeId === 'string' ? diagnostic.details.validationNodeId : undefined;
 
-/** Apply the shared diagnostic message budget with the existing ellipsis style. */
-export function boundLocalDiagnosticMessage(message: string): string {
-  return message.length > MAX_LOCAL_DIAGNOSTIC_LENGTH
+export const boundLocalDiagnosticMessage = (message: string): string =>
+  message.length > MAX_LOCAL_DIAGNOSTIC_LENGTH
     ? `${localCodeUnitPrefix(message, MAX_LOCAL_DIAGNOSTIC_LENGTH - 1)}…`
     : message;
-}
 
-/** `fields` is a whitespace-separated list of public writable parameter names. */
-export function parseValidationFields(raw: string): string[] {
+export const parseValidationFields = (raw: string): string[] => {
   const trimmed = raw.trim();
   return trimmed ? trimmed.split(/\s+/) : [];
-}
+};
 
 export function localLineStarts(source: string): number[] {
   const starts = [0];
-  for (let index = source.indexOf('\n'); index >= 0; index = source.indexOf('\n', index + 1)) {
-    starts.push(index + 1);
-  }
+  for (let i = source.indexOf('\n'); i >= 0; i = source.indexOf('\n', i + 1)) starts.push(i + 1);
   return starts;
 }
 
-/**
- * Runtime rules are metadata, so a hand-built document may carry anything.
- * Only well-formed rules are evaluated; malformed entries are ignored instead
- * of crashing the runtime.
- */
 export function isLocalValidation(rule: unknown): rule is LocalValidation {
-  if (!rule || typeof rule !== 'object') return false;
-  const candidate = rule as Partial<LocalValidation>;
-  const range = candidate.range;
-  return (
-    typeof candidate.expression === 'string'
+  const candidate = rule as Partial<LocalValidation> | null | undefined;
+  const range = candidate?.range;
+  return Boolean(
+    candidate && typeof candidate === 'object'
+    && typeof candidate.expression === 'string'
     && typeof candidate.message === 'string'
     && Array.isArray(candidate.fields)
-    && !!range
-    && Number.isFinite(range.start)
-    && Number.isFinite(range.end)
+    && range && Number.isFinite(range.start) && Number.isFinite(range.end),
   );
 }
 
-/**
- * Build a runtime diagnostic with the authored location and compiled identity.
- */
+/** Build a runtime diagnostic with the authored location and compiled identity. */
 export function validationDiagnostic(
   source: string,
   lineStarts: readonly number[],
@@ -94,9 +63,9 @@ export function validationDiagnostic(
   let low = 0;
   let high = Math.max(0, lineStarts.length - 1);
   while (low < high) {
-    const middle = Math.ceil((low + high) / 2);
-    if (lineStarts[middle] <= start) low = middle;
-    else high = middle - 1;
+    const mid = Math.ceil((low + high) / 2);
+    if (lineStarts[mid] <= start) low = mid;
+    else high = mid - 1;
   }
   return {
     code,

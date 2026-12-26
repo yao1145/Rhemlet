@@ -8,18 +8,12 @@ import { evaluateOneShot } from './one-shot-semantics';
 import type { WasmParser } from './wasm';
 
 const defaults = new WeakMap<object, DirectCompiler>();
-
-function defaultDirect(options: SinglePassDefaults) {
+const defaultDirect = (options: SinglePassDefaults) => {
   let compiler = defaults.get(options);
-  if (!compiler) {
-    compiler = directCompiler(options, directProfile(options.schemaByName));
-    defaults.set(options, compiler);
-  }
+  if (!compiler) defaults.set(options, compiler = directCompiler(options, directProfile(options.schemaByName)));
   return compiler;
-}
+};
 
-/** Injected by the public synchronous dispatcher, not by edit sessions.
- * The checked assembly is the SDK's own default, never generated host input. */
 export function compileSdkOneShot(
   parser: WasmParser, source: string, records: Uint32Array, options: SinglePassDefaults,
 ): SinglePassPublication | undefined {
@@ -27,11 +21,7 @@ export function compileSdkOneShot(
   const candidate = projectOneShot(parser, source, records, direct);
   if (!candidate) return;
   const product = publishOneShot(source, candidate, direct, options.componentConfigKey);
-  if (product) return {
-    publication: product.result, syntaxNodes: candidate.syntaxNodes,
-    semantics: product.strategy === 'static' ? 'static' : 'evaluated',
-  };
-
+  if (product) return { publication: product.result, syntaxNodes: candidate.syntaxNodes, semantics: product.strategy === 'static' ? 'static' : 'evaluated' };
   const semantic = new LocalSemanticCache(standardAssembly.semantics.display);
   semantic.begin(options.componentConfigKey);
   const publication = evaluateOneShot(source, candidate.revision, options, candidate.cold, {

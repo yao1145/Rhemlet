@@ -12,30 +12,22 @@ const staticTypes = new Set([
   'footnoteReference', 'footnoteDefinition', 'comment', 'definition', 'externalSlot',
 ]);
 
-/**
- * A component can join a runtime-free document only when its manifest declares
- * static projection and every attribute is already literal; any interpolation
- * or dynamic attribute keeps the runtime path. The document-level checks
- * reject the remaining stateful cases.
- */
-function staticallyProjectable(node: LocalNode, definition: LocalComponentDefinition | undefined): boolean {
-  return definition?.capabilities.static === true && hasLiteralComponentAttributes(node);
-}
+export const hasLiteralComponentAttributes = (node: LocalNode): boolean =>
+  node.literalAttributes === true || !Object.values(node.attrs ?? {}).some(value => value.includes('{{'));
 
-export function hasLiteralComponentAttributes(node: LocalNode): boolean {
-  return node.literalAttributes === true || !Object.values(node.attrs ?? {}).some(value => value.includes('{{'));
-}
+const staticallyProjectable = (node: LocalNode, definition: LocalComponentDefinition | undefined): boolean =>
+  definition?.capabilities.static === true && hasLiteralComponentAttributes(node);
 
 export function localDocumentRequiresRuntime(document: LocalDocument): boolean {
   if (document.html || document.capabilities?.scripts.length
     || [document.bindings, document.computations, document.validations, document.externals, document.dynamicConstraints]
       .some(data => data && Object.keys(data).length)) return true;
-  const definitions = new Map((document.componentDefinitions ?? []).map(definition => [definition.name, definition]));
+  const definitions = new Map((document.componentDefinitions ?? []).map(def => [def.name, def]));
   const extensions = document.extensions;
   if (extensions && (extensions.protocol !== LOCAL_EXTENSIONS_PROTOCOL || !Array.isArray(extensions.components)
     || extensions.components.length > MAX_LOCAL_SDK_COMPONENTS)) return true;
-  const requirements = extensions && new Map(extensions.components.flatMap(requirement =>
-    requirement && typeof requirement.name === 'string' ? [[requirement.name, requirement] as const] : []));
+  const requirements = extensions && new Map(extensions.components.flatMap(req =>
+    req && typeof req.name === 'string' ? [[req.name, req] as const] : []));
   const builtInIf = definitions.get('if')?.id === 'reactive-md/if';
   for (const node of walkLocalNodes(document.nodes)) {
     if (staticTypes.has(node.type)) continue;

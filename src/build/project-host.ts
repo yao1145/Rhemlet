@@ -2,22 +2,18 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Diagnostic } from '../local/types';
 import { readLocalFontAliases, type LocalFontAliases } from '../contracts/font-aliases';
 import type { LocalReactHost } from '../react/package';
 import {
-  discoverDirectories,
-  type DiscoveredPlugin,
-  type DiscoveredTheme,
+  discoverDirectories, type DirectoryDiscovery, type DiscoveredPlugin, type DiscoveredTheme,
 } from '../vite/discovery';
 import {
-  createDirectoryRegistration,
-  mergeDiscoveredAssets,
-  type DirectoryRegistrationSource,
+  createDirectoryRegistration, mergeDiscoveredAssets, type DirectoryRegistrationSource,
 } from '../vite/registration';
-import { buildDiagnostic, LocalBuildError } from './diagnostics';
+import { buildDiagnostic, isInside, isRecord, LocalBuildError, messageOf, normalizePath, sortedUnique } from './diagnostics';
 import { buildLocalStandaloneBundle, type LocalStandaloneBuild } from './index';
 import type { LocalBuildAsset } from './resources';
 import { resolveLocalVite, type LocalViteApi, type LocalViteSource } from './vite';
@@ -38,39 +34,33 @@ export interface LocalProjectDiscovery {
   readonly assets: readonly LocalBuildAsset[];
 }
 
-export interface LocalProjectHostDirectoryOptions {
+interface CommonHostBuildOptions {
   readonly projectRoot: string;
+  readonly cacheDir?: string;
+  readonly includeWebviewBundle?: boolean;
+  readonly includeStandaloneBundle?: boolean;
+  readonly vite?: LocalViteSource;
+  /** Optional resolver mapping external bare specifiers to file paths or `file:` URLs. */
+  readonly resolveExternal?: (specifier: string) => string | null;
+}
+
+export interface LocalProjectHostDirectoryOptions extends CommonHostBuildOptions {
   readonly themeDir?: string;
   readonly pluginDir?: string;
   readonly defaultPreset?: boolean | 'minimal';
   readonly fonts?: LocalFontAliases;
   readonly extensions?: never;
-  readonly cacheDir?: string;
-  readonly includeWebviewBundle?: boolean;
-  readonly includeStandaloneBundle?: boolean;
-  readonly vite?: LocalViteSource;
-  /** Optional resolver mapping external bare specifiers to file paths or `file:` URLs. */
-  readonly resolveExternal?: (specifier: string) => string | null;
 }
 
-export interface LocalProjectHostManualOptions {
-  readonly projectRoot: string;
+export interface LocalProjectHostManualOptions extends CommonHostBuildOptions {
   readonly extensions: string;
   readonly themeDir?: never;
   readonly pluginDir?: never;
   readonly defaultPreset?: never;
   readonly fonts?: never;
-  readonly cacheDir?: string;
-  readonly includeWebviewBundle?: boolean;
-  readonly includeStandaloneBundle?: boolean;
-  readonly vite?: LocalViteSource;
-  /** Optional resolver mapping external bare specifiers to file paths or `file:` URLs. */
-  readonly resolveExternal?: (specifier: string) => string | null;
 }
 
-export type LocalProjectHostBuildOptions =
-  | LocalProjectHostDirectoryOptions
-  | LocalProjectHostManualOptions;
+export type LocalProjectHostBuildOptions = LocalProjectHostDirectoryOptions | LocalProjectHostManualOptions;
 
 export interface LocalProjectHostBuild {
   readonly mode: 'directories' | 'manual';
@@ -92,94 +82,40 @@ const DEFAULT_THEME_DIR = 'theme';
 const DEFAULT_PLUGIN_DIR = 'plugin';
 
 const WEBVIEW_EXTERNAL_EXACT = new Set([
-  'react',
-  'react/jsx-runtime',
-  'react/jsx-dev-runtime',
-  'react-dom',
-  'react-dom/client',
-  'reactive-md',
-  'reactive-md/react',
-  'reactive-md/react/runtime',
-  'reactive-md/react/minimal',
-  'reactive-md/react/unstyled',
-  'reactive-md/sdk',
-  'reactive-md/contracts',
-  'reactive-md/presets/default',
-  'reactive-md/presets/minimal',
-  'reactive-md/presets/minimal/react',
-  'reactive-md/runtime',
-  'reactive-md/runtime/browser',
+  'react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client',
+  'reactive-md', 'reactive-md/react', 'reactive-md/react/runtime', 'reactive-md/react/minimal',
+  'reactive-md/react/unstyled', 'reactive-md/sdk', 'reactive-md/contracts',
+  'reactive-md/presets/default', 'reactive-md/presets/minimal', 'reactive-md/presets/minimal/react',
+  'reactive-md/runtime', 'reactive-md/runtime/browser',
 ]);
 
-function normalize(file: string): string {
-  return file.replaceAll('\\', '/');
-}
-
-function isInside(parent: string, child: string): boolean {
-  const path = relative(parent, child);
-  return path === '' || (!path.startsWith(`..${sep}`) && path !== '..' && !isAbsolute(path));
-}
-
-function isWebviewExternal(id: string): boolean {
-  return WEBVIEW_EXTERNAL_EXACT.has(id) || id.startsWith('reactive-md/plugins/');
-}
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-function sortedUnique(values: Iterable<string>): string[] {
-  return [...new Set(values)].sort(compareCodeUnits);
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-async function canonicalPath(file: string): Promise<string> {
-  const normalized = resolve(file);
-  try {
-    return await realpath(normalized);
-  } catch {
-    return normalized;
-  }
-}
+const isWebviewExternal = (id: string): boolean => WEBVIEW_EXTERNAL_EXACT.has(id) || id.startsWith('reactive-md/plugins/');
+const canonicalPath = async (file: string): Promise<string> => realpath(resolve(file)).catch(() => resolve(file));
 
 function readRelativePath(value: unknown, key: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
+  if (typeof value !== 'string' || !value.trim()) {
     throw new TypeError(`buildLocalProjectHost ${key} must be a non-empty relative path.`);
   }
   const trimmed = value.trim();
-  const normalized = normalize(trimmed);
-  if (/^[a-z]+:\/\//i.test(trimmed)
-    || normalized.startsWith('//')
-    || isAbsolute(trimmed)
-    || normalized.startsWith('/')
-    || /^[A-Za-z]:\//.test(normalized)
-    || normalized.split('/').includes('..')) {
+  const normalized = normalizePath(trimmed);
+  if (/^[a-z]+:\/\//i.test(trimmed) || normalized.startsWith('//') || isAbsolute(trimmed)
+    || normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized) || normalized.split('/').includes('..')) {
     throw new TypeError(`buildLocalProjectHost ${key} must be a relative path inside projectRoot.`);
   }
   return trimmed;
 }
 
 async function resolveProjectEntry(projectRoot: string, entry: string): Promise<string> {
-  const relativeEntry = readRelativePath(entry, 'extensions');
-  const candidate = resolve(projectRoot, relativeEntry);
+  const candidate = resolve(projectRoot, readRelativePath(entry, 'extensions'));
   if (!isInside(projectRoot, candidate)) {
     throw new Error(`Project extensions entry "${entry}" resolves outside the project root.`);
   }
-  if (existsSync(candidate)) {
-    const real = await realpath(candidate);
-    if (!isInside(projectRoot, real)) {
-      throw new Error(`Project extensions entry "${entry}" resolves outside the project root through a symbolic link.`);
-    }
-    return real;
+  if (!existsSync(candidate)) return candidate;
+  const real = await realpath(candidate);
+  if (!isInside(projectRoot, real)) {
+    throw new Error(`Project extensions entry "${entry}" resolves outside the project root through a symbolic link.`);
   }
-  return candidate;
+  return real;
 }
 
 interface PackageLocation {
@@ -188,38 +124,25 @@ interface PackageLocation {
 }
 
 let cachedPackage: PackageLocation | null | undefined;
-
-function currentModuleFileUrl(): string | null {
-  try {
-    const url = import.meta?.url;
-    return typeof url === 'string' && url.startsWith('file:') ? url : null;
-  } catch {
-    return null;
-  }
-}
+const currentModuleFileUrl = (): string | null => {
+  try { return typeof import.meta?.url === 'string' && import.meta.url.startsWith('file:') ? import.meta.url : null; }
+  catch { return null; }
+};
 
 function locateReactiveMdPackage(): PackageLocation | null {
   if (cachedPackage !== undefined) return cachedPackage;
   const moduleUrl = currentModuleFileUrl();
-  if (!moduleUrl) {
-    cachedPackage = null;
-    return null;
-  }
+  if (!moduleUrl) return (cachedPackage = null);
   let directory: string;
-  try {
-    directory = dirname(fileURLToPath(moduleUrl));
-  } catch {
-    cachedPackage = null;
-    return null;
-  }
+  try { directory = dirname(fileURLToPath(moduleUrl)); }
+  catch { return (cachedPackage = null); }
   for (let depth = 0; depth < 6; depth += 1) {
     const candidate = join(directory, 'package.json');
     if (existsSync(candidate)) {
       try {
         const metadata = JSON.parse(readFileSync(candidate, 'utf8')) as { name?: unknown; exports?: unknown };
         if (metadata.name === 'reactive-md' && isRecord(metadata.exports)) {
-          cachedPackage = { root: directory, exports: metadata.exports };
-          return cachedPackage;
+          return (cachedPackage = { root: directory, exports: metadata.exports });
         }
       } catch { /* Continue walking toward the package root. */ }
     }
@@ -227,18 +150,13 @@ function locateReactiveMdPackage(): PackageLocation | null {
     if (parent === directory) break;
     directory = parent;
   }
-  cachedPackage = null;
-  return null;
+  return (cachedPackage = null);
 }
 
 function resolvePackageExport(pkg: PackageLocation, specifier: string): string | null {
-  const subpath = specifier === 'reactive-md' ? '.' : `./${specifier.slice('reactive-md/'.length)}`;
-  const target = pkg.exports[subpath];
-  if (typeof target === 'string') return pathToFileURL(resolve(pkg.root, target)).href;
-  if (isRecord(target) && typeof target.import === 'string') {
-    return pathToFileURL(resolve(pkg.root, target.import)).href;
-  }
-  return null;
+  const target = pkg.exports[specifier === 'reactive-md' ? '.' : `./${specifier.slice('reactive-md/'.length)}`];
+  const rel = typeof target === 'string' ? target : isRecord(target) && typeof target.import === 'string' ? target.import : null;
+  return rel ? pathToFileURL(resolve(pkg.root, rel)).href : null;
 }
 
 function resolveExternalModuleUrl(
@@ -248,41 +166,27 @@ function resolveExternalModuleUrl(
 ): string | null {
   if (customResolver) {
     const custom = customResolver(specifier);
-    if (custom !== null) {
-      if (custom.startsWith('file:')) return custom;
-      return isAbsolute(custom) ? pathToFileURL(custom).href : custom;
-    }
+    if (custom !== null) return custom.startsWith('file:') ? custom : isAbsolute(custom) ? pathToFileURL(custom).href : custom;
   }
   const projectPackage = join(projectRoot, 'package.json');
   if (specifier === 'reactive-md' || specifier.startsWith('reactive-md/')) {
-    const ownPackage = locateReactiveMdPackage();
-    if (ownPackage) {
-      const resolved = resolvePackageExport(ownPackage, specifier);
-      if (resolved) return resolved;
-    }
+    const own = locateReactiveMdPackage();
+    const fromOwn = own ? resolvePackageExport(own, specifier) : null;
+    if (fromOwn) return fromOwn;
     try {
       const req = createRequire(projectPackage);
       try {
         const pkgJsonPath = req.resolve('reactive-md/package.json');
         const metadata = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as { exports?: unknown };
-        if (isRecord(metadata.exports)) {
-          const resolved = resolvePackageExport({ root: dirname(pkgJsonPath), exports: metadata.exports }, specifier);
-          if (resolved) return resolved;
-        }
+        const fromPkg = isRecord(metadata.exports) ? resolvePackageExport({ root: dirname(pkgJsonPath), exports: metadata.exports }, specifier) : null;
+        if (fromPkg) return fromPkg;
       } catch { /* Fall back to direct Node resolution. */ }
       return pathToFileURL(req.resolve(specifier)).href;
-    } catch {
-      return null;
-    }
+    } catch { return null; }
   }
-  const anchors = [projectPackage];
-  const moduleUrl = currentModuleFileUrl();
-  if (moduleUrl) anchors.push(moduleUrl);
-  for (const anchor of anchors) {
-    try {
-      const req = createRequire(anchor);
-      return pathToFileURL(req.resolve(specifier)).href;
-    } catch { /* Try the next resolution anchor. */ }
+  for (const anchor of [projectPackage, currentModuleFileUrl()].filter((v): v is string => v !== null)) {
+    try { return pathToFileURL(createRequire(anchor).resolve(specifier)).href; }
+    catch { /* Try the next anchor. */ }
   }
   return null;
 }
@@ -299,31 +203,35 @@ function readSingleChunk(result: unknown, label: string): string {
   return chunks[0].code;
 }
 
-/**
- * Discover `theme/` and `plugin/` extensions inside a trusted project root.
- * Reuses the same scanner, budgets, symlink checks and CSS inlining as the Vite adapter.
- */
+async function toDiscoverySummary(
+  projectRoot: string,
+  raw: DirectoryDiscovery,
+  options: LocalProjectDiscoveryOptions,
+): Promise<LocalProjectDiscovery> {
+  const themeDir = await canonicalPath(resolve(projectRoot, options.themeDir ?? DEFAULT_THEME_DIR));
+  const pluginDir = await canonicalPath(resolve(projectRoot, options.pluginDir ?? DEFAULT_PLUGIN_DIR));
+  return Object.freeze({
+    projectRoot: normalizePath(projectRoot),
+    pluginDir: normalizePath(pluginDir),
+    themeDir: normalizePath(themeDir),
+    directories: Object.freeze(raw.directories.map(normalizePath)),
+    files: Object.freeze(raw.files.map(normalizePath)),
+    plugins: raw.plugins,
+    themes: raw.themes,
+    assets: raw.assets,
+  });
+}
+
+/** Discover `theme/` and `plugin/` extensions inside a trusted project root. */
 export async function discoverLocalProjectExtensions(
   projectRoot: string,
   options: LocalProjectDiscoveryOptions = {},
 ): Promise<LocalProjectDiscovery> {
-  if (typeof projectRoot !== 'string' || projectRoot.trim().length === 0) {
+  if (typeof projectRoot !== 'string' || !projectRoot.trim()) {
     throw new TypeError('discoverLocalProjectExtensions requires a project root path.');
   }
   const root = await canonicalPath(projectRoot);
-  const discovery = await discoverDirectories(root, options);
-  const themeDir = await canonicalPath(resolve(root, options.themeDir ?? DEFAULT_THEME_DIR));
-  const pluginDir = await canonicalPath(resolve(root, options.pluginDir ?? DEFAULT_PLUGIN_DIR));
-  return Object.freeze({
-    projectRoot: normalize(root),
-    pluginDir: normalize(pluginDir),
-    themeDir: normalize(themeDir),
-    directories: Object.freeze(discovery.directories.map(normalize)),
-    files: Object.freeze(discovery.files.map(normalize)),
-    plugins: discovery.plugins,
-    themes: discovery.themes,
-    assets: discovery.assets,
-  });
+  return toDiscoverySummary(root, await discoverDirectories(root, options), options);
 }
 
 interface ValidatedMode {
@@ -336,180 +244,89 @@ interface ValidatedMode {
 }
 
 function validateBuildOptions(options: LocalProjectHostBuildOptions): ValidatedMode {
-  if (!isRecord(options)) {
-    throw new TypeError('buildLocalProjectHost options must be an object.');
-  }
-  if (typeof options.projectRoot !== 'string' || options.projectRoot.trim().length === 0) {
+  if (!isRecord(options)) throw new TypeError('buildLocalProjectHost options must be an object.');
+  if (typeof options.projectRoot !== 'string' || !options.projectRoot.trim()) {
     throw new TypeError('buildLocalProjectHost requires a projectRoot path.');
   }
   const record = options as unknown as Record<string, unknown>;
-  const hasExtensions = Object.hasOwn(record, 'extensions') && record.extensions !== undefined;
-  const hasThemeDir = Object.hasOwn(record, 'themeDir') && record.themeDir !== undefined;
-  const hasPluginDir = Object.hasOwn(record, 'pluginDir') && record.pluginDir !== undefined;
-  const hasDefaultPreset = Object.hasOwn(record, 'defaultPreset') && record.defaultPreset !== undefined;
-  const hasFonts = Object.hasOwn(record, 'fonts') && record.fonts !== undefined;
-  if (hasExtensions && (hasThemeDir || hasPluginDir || hasDefaultPreset || hasFonts)) {
-    throw new TypeError(
-      'buildLocalProjectHost options cannot mix "extensions" with "themeDir", "pluginDir", "defaultPreset" or "fonts".',
-    );
+  const has = (key: string) => Object.hasOwn(record, key) && record[key] !== undefined;
+  if (has('extensions') && (has('themeDir') || has('pluginDir') || has('defaultPreset') || has('fonts'))) {
+    throw new TypeError('buildLocalProjectHost options cannot mix "extensions" with "themeDir", "pluginDir", "defaultPreset" or "fonts".');
   }
-  if (hasDefaultPreset && typeof record.defaultPreset !== 'boolean' && record.defaultPreset !== 'minimal') {
+  if (has('defaultPreset') && typeof record.defaultPreset !== 'boolean' && record.defaultPreset !== 'minimal') {
     throw new TypeError('buildLocalProjectHost defaultPreset must be a boolean or "minimal".');
   }
-  if (hasExtensions) {
-    return { kind: 'manual', entry: readRelativePath(record.extensions, 'extensions') };
-  }
+  if (has('extensions')) return { kind: 'manual', entry: readRelativePath(record.extensions, 'extensions') };
   const fonts = readLocalFontAliases(record.fonts, 'buildLocalProjectHost fonts');
   return {
     kind: 'directories',
-    ...(hasThemeDir ? { themeDir: readRelativePath(record.themeDir, 'themeDir') } : {}),
-    ...(hasPluginDir ? { pluginDir: readRelativePath(record.pluginDir, 'pluginDir') } : {}),
-    ...(hasDefaultPreset ? { defaultPreset: record.defaultPreset as boolean | 'minimal' } : {}),
+    ...(has('themeDir') ? { themeDir: readRelativePath(record.themeDir, 'themeDir') } : {}),
+    ...(has('pluginDir') ? { pluginDir: readRelativePath(record.pluginDir, 'pluginDir') } : {}),
+    ...(has('defaultPreset') ? { defaultPreset: record.defaultPreset as boolean | 'minimal' } : {}),
     ...(fonts ? { fonts } : {}),
   };
 }
 
-interface HostBuildInput {
-  readonly projectRoot: string;
-  readonly entryRoot: string;
-  readonly manualEntry?: string;
-  readonly registration?: DirectoryRegistrationSource;
-  readonly watchFiles: Set<string>;
-  readonly resolveExternal?: (specifier: string) => string | null;
-}
-
-async function buildNodeHostCode(input: HostBuildInput, vite: LocalViteApi): Promise<string> {
-  const { projectRoot, entryRoot, manualEntry, registration, watchFiles, resolveExternal } = input;
-  const entry = registration ? VIRTUAL_REGISTRATION : normalize(manualEntry ?? '');
+async function buildHostArtifact(
+  projectRoot: string,
+  target: 'node' | 'webview',
+  source: { readonly entryRoot?: string; readonly manualEntry?: string; readonly registration?: DirectoryRegistrationSource; readonly watchFiles?: Set<string>; readonly resolveExternal?: (specifier: string) => string | null },
+  vite: LocalViteApi,
+): Promise<string> {
+  const { registration, manualEntry, entryRoot, watchFiles, resolveExternal } = source;
+  const virtualId = target === 'node' ? VIRTUAL_NODE_HOST : VIRTUAL_WEBVIEW_HOST;
+  const entry = registration ? VIRTUAL_REGISTRATION : normalizePath(manualEntry ?? '');
   const result = await vite.build({
     root: projectRoot,
     configFile: false,
     logLevel: 'silent',
     publicDir: false,
-    ssr: { noExternal: true },
+    ...(target === 'node' ? { ssr: { noExternal: true } } : { appType: 'custom', define: { 'process.env.NODE_ENV': JSON.stringify('production') } }),
     oxc: { jsx: { development: false } },
     plugins: [{
-      name: 'reactive-md-project-node-host',
+      name: `reactive-md-project-${target}-host`,
       enforce: 'pre',
       resolveId(id: string) {
-        if (id === VIRTUAL_NODE_HOST) return RESOLVED(VIRTUAL_NODE_HOST);
+        if (id === virtualId) return RESOLVED(virtualId);
         if (registration && id === VIRTUAL_REGISTRATION) return RESOLVED(VIRTUAL_REGISTRATION);
-        if (EXTERNAL_PACKAGE.test(id)) {
+        if (target === 'node' && EXTERNAL_PACKAGE.test(id)) {
           const resolved = resolveExternalModuleUrl(id, projectRoot, resolveExternal);
           if (resolved) return { id: resolved, external: true };
         }
+        if (target === 'webview' && isWebviewExternal(id)) return { id, external: true };
         return null;
       },
       load(id: string) {
         if (registration && id === RESOLVED(VIRTUAL_REGISTRATION)) return registration.forExport();
-        if (id !== RESOLVED(VIRTUAL_NODE_HOST)) return null;
-        return `import { host } from ${JSON.stringify(entry)};
-export { host };
-export const { config, reactConfig, resources, notices } = host;
-export const root = ${JSON.stringify(entryRoot)};
-export const allowlist = [root];`;
+        if (id !== RESOLVED(virtualId)) return null;
+        return target === 'node'
+          ? `import { host } from ${JSON.stringify(entry)};\nexport { host };\nexport const { config, reactConfig, resources, notices } = host;\nexport const root = ${JSON.stringify(entryRoot)};\nexport const allowlist = [root];`
+          : `import { host } from ${JSON.stringify(entry)};\nconst payload = Object.freeze({ host, config: host.config, reactConfig: host.reactConfig, resources: host.resources, css: host.css, notices: host.notices });\nglobalThis.__RMD_PROJECT_HOST__ = payload;\nif (typeof globalThis.__RMD_ON_PROJECT_HOST__ === 'function') globalThis.__RMD_ON_PROJECT_HOST__(payload);`;
       },
-      moduleParsed(info: { id: string }) {
-        if (!info.id.startsWith('\0')) watchFiles.add(normalize(info.id.split('?')[0]));
-      },
+      ...(watchFiles ? { moduleParsed: (info: { id: string }) => { if (!info.id.startsWith('\0')) watchFiles.add(normalizePath(info.id.split('?')[0])); } } : {}),
     }],
-    build: {
-      write: false,
-      ssr: true,
-      minify: false,
-      rolldownOptions: {
-        input: VIRTUAL_NODE_HOST,
-        output: { format: 'es', codeSplitting: false },
-      },
-    },
-  });
-  return readSingleChunk(result, 'project host');
-}
-
-async function buildWebviewHostScript(
-  projectRoot: string,
-  source: { readonly manualEntry?: string; readonly registration?: DirectoryRegistrationSource },
-  vite: LocalViteApi,
-): Promise<string> {
-  const { manualEntry, registration } = source;
-  const entry = registration ? VIRTUAL_REGISTRATION : normalize(manualEntry ?? '');
-  const result = await vite.build({
-    root: projectRoot,
-    configFile: false,
-    logLevel: 'silent',
-    publicDir: false,
-    appType: 'custom',
-    define: {
-      'process.env.NODE_ENV': JSON.stringify('production'),
-    },
-    oxc: { jsx: { development: false } },
-    plugins: [{
-      name: 'reactive-md-project-webview-host',
-      enforce: 'pre',
-      resolveId(id: string) {
-        if (id === VIRTUAL_WEBVIEW_HOST) return RESOLVED(VIRTUAL_WEBVIEW_HOST);
-        if (registration && id === VIRTUAL_REGISTRATION) return RESOLVED(VIRTUAL_REGISTRATION);
-        if (isWebviewExternal(id)) return { id, external: true };
-        return null;
-      },
-      load(id: string) {
-        if (registration && id === RESOLVED(VIRTUAL_REGISTRATION)) return registration.forExport();
-        if (id !== RESOLVED(VIRTUAL_WEBVIEW_HOST)) return null;
-        return `import { host } from ${JSON.stringify(entry)};
-const payload = Object.freeze({
-  host,
-  config: host.config,
-  reactConfig: host.reactConfig,
-  resources: host.resources,
-  css: host.css,
-  notices: host.notices,
-});
-globalThis.__RMD_PROJECT_HOST__ = payload;
-if (typeof globalThis.__RMD_ON_PROJECT_HOST__ === 'function') {
-  globalThis.__RMD_ON_PROJECT_HOST__(payload);
-}`;
-      },
-    }],
-    build: {
-      write: false,
-      emptyOutDir: false,
-      copyPublicDir: false,
-      modulePreload: false,
-      target: 'es2022',
-      minify: 'oxc',
-      sourcemap: false,
-      cssCodeSplit: false,
-      rolldownOptions: {
-        input: VIRTUAL_WEBVIEW_HOST,
-        external: (id: string) => isWebviewExternal(id),
-        output: {
-          format: 'iife',
-          codeSplitting: false,
-          name: 'ReactiveMDProjectHost',
-          globals: (id: string) => `globalThis.__RMD_WEBVIEW_MODULES__[${JSON.stringify(id)}]`,
+    build: target === 'node'
+      ? { write: false, ssr: true, minify: false, rolldownOptions: { input: virtualId, output: { format: 'es', codeSplitting: false } } }
+      : {
+          write: false, emptyOutDir: false, copyPublicDir: false, modulePreload: false,
+          target: 'es2022', minify: 'oxc', sourcemap: false, cssCodeSplit: false,
+          rolldownOptions: {
+            input: virtualId,
+            external: (id: string) => isWebviewExternal(id),
+            output: { format: 'iife', codeSplitting: false, name: 'ReactiveMDProjectHost', globals: (id: string) => `globalThis.__RMD_WEBVIEW_MODULES__[${JSON.stringify(id)}]` },
+          },
         },
-      },
-    },
   });
-  return readSingleChunk(result, 'webview host bundle');
+  return readSingleChunk(result, target === 'node' ? 'project host' : 'webview host bundle');
 }
 
-/**
- * Build a trusted project's ReactiveMD host outside the Vite dev server lifecycle.
- *
- * Temporary build files live in `options.cacheDir` (or an ephemeral directory under
- * `os.tmpdir()`), never inside `projectRoot`, and are deleted before returning.
- */
-export async function buildLocalProjectHost(
-  options: LocalProjectHostBuildOptions,
-): Promise<LocalProjectHostBuild> {
+/** Build a trusted project's ReactiveMD host outside the Vite dev server lifecycle. */
+export async function buildLocalProjectHost(options: LocalProjectHostBuildOptions): Promise<LocalProjectHostBuild> {
   const mode = validateBuildOptions(options);
   const projectRoot = await canonicalPath(options.projectRoot);
   const diagnostics: Diagnostic[] = [];
   const vite = await resolveLocalVite(options.vite, diagnostics);
-  if (!vite) {
-    throw new LocalBuildError('The project host build could not load Vite.', diagnostics);
-  }
+  if (!vite) throw new LocalBuildError('The project host build could not load Vite.', diagnostics);
 
   let discovery: LocalProjectDiscovery | undefined;
   let registration: DirectoryRegistrationSource | undefined;
@@ -517,43 +334,24 @@ export async function buildLocalProjectHost(
   const watchFiles = new Set<string>();
 
   if (mode.kind === 'directories') {
-    const rawDiscovery = await discoverDirectories(projectRoot, {
+    const raw = await discoverDirectories(projectRoot, {
       ...(mode.themeDir === undefined ? {} : { themeDir: mode.themeDir }),
       ...(mode.pluginDir === undefined ? {} : { pluginDir: mode.pluginDir }),
     });
-    const themeDir = await canonicalPath(resolve(projectRoot, mode.themeDir ?? DEFAULT_THEME_DIR));
-    const pluginDir = await canonicalPath(resolve(projectRoot, mode.pluginDir ?? DEFAULT_PLUGIN_DIR));
-    discovery = Object.freeze({
-      projectRoot: normalize(projectRoot),
-      pluginDir: normalize(pluginDir),
-      themeDir: normalize(themeDir),
-      directories: Object.freeze(rawDiscovery.directories.map(normalize)),
-      files: Object.freeze(rawDiscovery.files.map(normalize)),
-      plugins: rawDiscovery.plugins,
-      themes: rawDiscovery.themes,
-      assets: rawDiscovery.assets,
-    });
+    discovery = await toDiscoverySummary(projectRoot, raw, mode);
     for (const file of discovery.files) watchFiles.add(file);
-    registration = createDirectoryRegistration(rawDiscovery, 'project-host', {
-      defaultPreset: mode.defaultPreset,
-      fonts: mode.fonts,
-    });
+    registration = createDirectoryRegistration(raw, 'project-host', { defaultPreset: mode.defaultPreset, fonts: mode.fonts });
   } else {
     manualEntry = await resolveProjectEntry(projectRoot, mode.entry as string);
-    watchFiles.add(normalize(manualEntry));
+    watchFiles.add(normalizePath(manualEntry));
   }
 
   const baseTemp = options.cacheDir ? resolve(options.cacheDir) : tmpdir();
   if (options.cacheDir) await mkdir(baseTemp, { recursive: true });
   const tempDir = await mkdtemp(join(baseTemp, 'rmd-project-host-'));
   try {
-    const hostCode = await buildNodeHostCode({
-      projectRoot,
-      entryRoot: tempDir,
-      manualEntry,
-      registration,
-      watchFiles,
-      resolveExternal: options.resolveExternal,
+    const hostCode = await buildHostArtifact(projectRoot, 'node', {
+      entryRoot: tempDir, manualEntry, registration, watchFiles, resolveExternal: options.resolveExternal,
     }, vite);
     const hostEntry = join(tempDir, 'index.mjs');
     await writeFile(hostEntry, hostCode, 'utf8');
@@ -562,25 +360,18 @@ export async function buildLocalProjectHost(
     if (!loaded.host || typeof loaded.host !== 'object') {
       throw new Error('The built project host module did not export a valid "host".');
     }
-
     const webviewBundle = options.includeWebviewBundle
-      ? await buildWebviewHostScript(projectRoot, { manualEntry, registration }, vite)
+      ? await buildHostArtifact(projectRoot, 'webview', { manualEntry, registration }, vite)
       : undefined;
 
     let standaloneBundle: LocalStandaloneBuild | undefined;
     let standaloneDiagnostics: readonly Diagnostic[] | undefined;
     if (options.includeStandaloneBundle) {
       try {
-        const built = await buildLocalStandaloneBundle({
-          entry: hostEntry,
-          vite,
-        });
-        standaloneBundle = discovery
-          ? mergeDiscoveredAssets(built, discovery.assets)
-          : built;
+        const built = await buildLocalStandaloneBundle({ entry: hostEntry, vite });
+        standaloneBundle = discovery ? mergeDiscoveredAssets(built, discovery.assets) : built;
       } catch (error) {
-        if (error instanceof LocalBuildError
-          && error.diagnostics.length > 0
+        if (error instanceof LocalBuildError && error.diagnostics.length > 0
           && error.diagnostics.every((item) => item.code === 'local.extension.export-capability')) {
           standaloneDiagnostics = error.diagnostics;
         } else {
@@ -588,10 +379,9 @@ export async function buildLocalProjectHost(
         }
       }
     }
-
     return Object.freeze({
       mode: mode.kind,
-      projectRoot: normalize(projectRoot),
+      projectRoot: normalizePath(projectRoot),
       host: loaded.host,
       ...(discovery ? { discovery } : {}),
       watchFiles: Object.freeze(sortedUnique(watchFiles)),
@@ -601,9 +391,7 @@ export async function buildLocalProjectHost(
     });
   } catch (error) {
     if (error instanceof LocalBuildError) throw error;
-    throw new LocalBuildError(`The project host build failed: ${messageOf(error)}`, [
-      buildDiagnostic('local.build.vite', messageOf(error)),
-    ]);
+    throw new LocalBuildError(`The project host build failed: ${messageOf(error)}`, [buildDiagnostic('local.build.vite', messageOf(error))]);
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

@@ -16,24 +16,17 @@ import {
 } from '../../../local/types';
 import type { NormalizedComponent } from '../../../contracts/component-kernel';
 import { activeLocalFontAliases, LOCAL_TEXT_COMPONENT_ID, localTextFontChoices } from '../../../contracts/font-aliases';
-import type { LocalComponentDefinition } from '../../../sdk/types';
 import { readEmbedding } from '../../../local/configuration/embedding';
 import { compilerComponentConfigKey, type LocalOptionCheck } from '../../../local/configuration/options-core';
 import {
+  buildDiagnostic,
   reportWarning,
   type CompileState,
   type LocalCompilerCoreServices,
 } from './compiler-services';
-import {
-  MAX_LOCAL_DIAGNOSTIC_LENGTH,
-  MAX_LOCAL_DIAGNOSTICS,
-} from '../../../contracts/limits';
-import {
-  diagnosticEnglish,
-  localDiagnosticDetails,
-  type LocalDiagnosticDetails,
-} from '../../../local/configuration/diagnostics';
-import { localCodeUnitPrefix, SourceContext } from '../../../local/source/source-context';
+import { MAX_LOCAL_DIAGNOSTICS } from '../../../contracts/limits';
+import { diagnosticEnglish } from '../../../local/configuration/diagnostics';
+import { SourceContext } from '../../../local/source/source-context';
 import {
   collectEntries,
   collectLegacyFences,
@@ -74,38 +67,15 @@ import { expandLocalMacros, type LocalMacroExpansion } from './compiler-macros';
 import { MACRO_NODE_PREFIX } from '../../../local/evaluation/expression/internal-names';
 import { sha256Utf16 } from '../../../contracts/sha256-utf16';
 
-/**
- * Attach parser recovery records to a result. An empty list or a strict pass
- * that recovered nothing leaves the result shape untouched, preserving the
- * historical snapshots. Recoveries never turn a failure into a success: the
- * caller decides `ok` from the remaining diagnostics alone.
- */
-function withRecoveries(
-  result: LocalCompileResult,
-  recoveries: readonly LocalRecovery[] | undefined,
-): LocalCompileResult {
-  if (!recoveries || recoveries.length === 0) return result;
-  return { ...result, recoveries: [...recoveries] };
+function withRecoveries(result: LocalCompileResult, recoveries: readonly LocalRecovery[] | undefined): LocalCompileResult {
+  return recoveries?.length ? { ...result, recoveries: [...recoveries] } : result;
 }
 
-/** Fields the unified options/registry layer exposes in phase two. */
-interface UnifiedRegistryCheck {
-  schemaByName?: ReadonlyMap<string, NormalizedComponent>;
-  componentByName?: ReadonlyMap<string, LocalComponentDefinition>;
-  legacyHostNames?: ReadonlySet<string>;
-}
-
-function registrySchemaMap(check: LocalOptionCheck & UnifiedRegistryCheck): ReadonlyMap<string, NormalizedComponent> {
-  // The unified registry is authoritative; there is no second schema table.
-  return check.schemaByName ?? new Map();
-}
-
-function registryDefinitionMap(check: LocalOptionCheck & UnifiedRegistryCheck): ReadonlyMap<string, LocalComponentDefinition> {
-  return check.componentByName ?? new Map();
-}
+const sortDiagnostics = (diagnostics: Diagnostic[]) =>
+  diagnostics.sort((a, b) => a.range.start - b.range.start || a.range.end - b.range.end);
 
 function documentSchemas(check: Extract<LocalOptionCheck, { ok: true }>, theme: string | undefined) {
-  const registry = registrySchemaMap(check);
+  const registry = check.schemaByName ?? new Map<string, NormalizedComponent>();
   const text = registry.get('text');
   const font = text?.props.font;
   if (!text || font?.kind !== 'enum' || check.componentByName.get('text')?.id !== LOCAL_TEXT_COMPONENT_ID) return registry;
@@ -145,14 +115,7 @@ interface ParsedCompile {
   mark?: (name: string) => void;
 }
 
-/**
- * Run the shared semantic pipeline with a parser supplied by the caller. Source
- * shape and options must already be validated. The
- * validated `optionCheck` is the option snapshot this pass reads, so later
- * mutation of the caller's options object cannot change compilation semantics.
- *
- * Services supply optional reusable semantic products and checks.
- */
+/** Run the shared semantic pipeline with a caller-supplied parser. */
 export function compileLocalWithParser(
   source: string,
   options: LocalCompileOptions | undefined,
@@ -167,35 +130,18 @@ export function compileLocalWithParser(
   const sourceContext = new SourceContext(source, services?.sourceIndex?.(source));
   let macroExpansion: LocalMacroExpansion | undefined;
   const report: ReportDiagnostic = (
-    code: string,
-    message: string | LocalDiagnosticDetails,
-    start: number,
-    end = start + 1,
-    details?: LocalDiagnosticDetails,
-    relatedRanges?: Diagnostic['relatedRanges'],
-    bindingNodeId?: string,
+    code, message, start, end = start + 1, details, relatedRanges, bindingNodeId,
   ) => {
-    // Key-first calls derive the English text from the registered template,
-    // so the same diagnostic id cannot drift between message and translation.
     const resolved = typeof message === 'string' ? details : message;
     const text = typeof message === 'string' ? message : diagnosticEnglish(message);
     const bindingKey = resolved?.params?.key;
-    if (macroExpansion && typeof bindingKey === 'string'
-      && (code.startsWith('local.binding.') || code === 'local.initial.duplicate')) {
+    if (macroExpansion && typeof bindingKey === 'string' && (code.startsWith('local.binding.') || code === 'local.initial.duplicate')) {
       const mappings = macroExpansion.mappings.get(bindingKey) ?? [];
       const path = bindingNodeId?.startsWith(MACRO_NODE_PREFIX) ? bindingNodeId.split(':')[1] : undefined;
-      const mapping = mappings.find(item => item.path === path)
-        ?? (mappings.length === 1 ? mappings[0] : undefined);
-      if (mapping) {
-        code = 'local.macro.output';
-        start = mapping.range.start;
-        end = mapping.range.end;
-        relatedRanges = mapping.related;
-      }
+      const mapping = mappings.find(item => item.path === path) ?? (mappings.length === 1 ? mappings[0] : undefined);
+      if (mapping) { code = 'local.macro.output'; start = mapping.range.start; end = mapping.range.end; relatedRanges = mapping.related; }
     }
     if (diagnostics.length >= MAX_LOCAL_DIAGNOSTICS) {
-      // Parser warnings can fill the budget first; a real error still needs to
-      // be visible, so replace the newest disposable warning.
       let index = diagnostics.length - 1;
       while (index >= 0 && diagnostics[index].severity !== 'warning') index -= 1;
       if (index < 0) return;
@@ -204,7 +150,6 @@ export function compileLocalWithParser(
     const safeStart = Math.max(0, Math.min(source.length, start));
     const safeEnd = Math.max(safeStart, Math.min(source.length, Math.max(safeStart, end)));
     const lineIndex = sourceContext.lineIndexAt(safeStart);
-    const bounded = localDiagnosticDetails(resolved?.key ?? code, resolved?.params);
     let related: Map<string, NonNullable<Diagnostic['relatedRanges']>[number]> | undefined;
     const addRelated = (ranges: NonNullable<Diagnostic['relatedRanges']>) => {
       related ??= new Map();
@@ -217,8 +162,6 @@ export function compileLocalWithParser(
     };
     if (relatedRanges?.length) addRelated(relatedRanges);
     else if (macroExpansion) {
-      // The same definition location may be checked under multiple calls.
-      // Prefer the narrowest authored site and include each matching use.
       let width = Infinity;
       for (const origin of macroExpansion.origins) {
         if (origin.range.start > safeStart || origin.range.end <= safeStart) continue;
@@ -231,21 +174,11 @@ export function compileLocalWithParser(
         addRelated(origin.related);
       }
     }
-    diagnostics.push({
-      code,
-      message: text.length > MAX_LOCAL_DIAGNOSTIC_LENGTH
-        ? `${localCodeUnitPrefix(text, MAX_LOCAL_DIAGNOSTIC_LENGTH - 1)}…`
-        : text,
-      severity: 'error',
-      range: { start: safeStart, end: safeEnd },
-      ...(related?.size ? { relatedRanges: [...related.values()] } : {}),
-      line: lineIndex + 1,
-      column: safeStart - sourceContext.lineStarts[lineIndex] + 1,
-      messageKey: bounded.key,
-      phase: code.includes('budget') ? 'resource' : code === 'local.parse' ? 'parse' : 'semantic',
-      recoverable: false,
-      ...(bounded.params ? { params: bounded.params } : {}),
-    });
+    diagnostics.push(buildDiagnostic(
+      code, text, 'error', safeStart, safeEnd, lineIndex, sourceContext.lineStarts[lineIndex],
+      resolved, code.includes('budget') ? 'resource' : code === 'local.parse' ? 'parse' : 'semantic',
+      false, related?.size ? [...related.values()] : undefined,
+    ));
   };
 
   let parsed: PipelineSyntax;
@@ -297,17 +230,8 @@ export function compileLocalWithParser(
     parsed = { ...parsed, nodes: expanded.nodes, hasAuthorOrDeclarations: true, hasAuthorContent: undefined, checkpointFacts: undefined };
   }
 
-  // A fenced `reactive-md` block keeps the legacy configuration language name
-  // (state/actions/data/computed). Ordinary markdown/text code fences stay
-  // literal and are not diagnosed.
   for (const code of parsed.checkpointFacts?.hasLegacyFence === false ? [] : collectLegacyFences(parsed.nodes)) {
-    report(
-      'local.legacy',
-      'Legacy reactive-md configuration fences (state/data/computed/actions, etc.) are not part of the local interaction syntax; select legacy mode explicitly in the host.',
-      code.range.start,
-      code.range.end,
-      { key: 'local.legacy' },
-    );
+    report('local.legacy', 'Legacy reactive-md configuration fences (state/data/computed/actions, etc.) are not part of the local interaction syntax; select legacy mode explicitly in the host.', code.range.start, code.range.end, { key: 'local.legacy' });
   }
 
   const graph = optionCheck.embedding === readEmbedding(undefined) ? services?.graph : undefined;
@@ -324,11 +248,9 @@ export function compileLocalWithParser(
     if (result) return result;
     if (passes >= MAX_EMBEDDING_REPLAYS) {
       report('local.budget.embedding', { key: 'local.budget.embedding', params: { limit: MAX_EMBEDDING_REPLAYS } }, 0);
-      diagnostics.sort((a, b) => a.range.start - b.range.start || a.range.end - b.range.end);
+      sortDiagnostics(diagnostics);
       return withRecoveries({ ok: false, diagnostics }, recoveries);
     }
-    // Rebuild from the original parse with the rejected subtrees replaced.
-    // Discard the old pass, including any derived bindings and diagnostics.
     for (const [id, reason] of rejected) fallbacks.set(id, reason);
     rejected.clear();
     diagnostics.length = 0;
@@ -343,37 +265,15 @@ function compileParsedLocal(
   rejected?: Map<string, EmbeddingRejection>,
 ): LocalCompileResult | undefined {
   const state: CompileState = {
-    semantic: services?.semantic,
-    graph: services?.graph,
-    macroExpansion,
-    display: services?.display,
-    htmlFragment: services?.htmlFragment,
-    plotMath: services?.plotMath,
-    source,
-    get lineStarts() { return sourceContext.lineStarts; },
-    nodes: parsed.nodes,
-    diagnostics,
+    semantic: services?.semantic, graph: services?.graph, macroExpansion,
+    display: services?.display, htmlFragment: services?.htmlFragment, plotMath: services?.plotMath,
+    source, get lineStarts() { return sourceContext.lineStarts; }, nodes: parsed.nodes, diagnostics,
     schemaByName: documentSchemas(optionCheck, parsed.theme),
-    definitionsByName: registryDefinitionMap(optionCheck),
-    report,
-    entries: [],
-    attrs: new Map(),
-    options: new Map(),
-    tabs: new Map(),
-    steps: new Map(),
-    selections: new Map(),
-    diagramNodes: new Map(),
-    checklists: new Map(),
-    tables: new Map(),
-    tableShapes: new Map(),
-    bindingSlots: Object.create(null),
-    bindingKinds: {},
-    computationKinds: {},
-    computations: {},
-    externals: {},
-    externalKinds: {},
-    dynamicConstraints: {},
-    expressionKinds: new Map(),
+    definitionsByName: optionCheck.componentByName ?? new Map(),
+    report, entries: [], attrs: new Map(), options: new Map(), tabs: new Map(), steps: new Map(),
+    selections: new Map(), diagramNodes: new Map(), checklists: new Map(), tables: new Map(),
+    tableShapes: new Map(), bindingSlots: Object.create(null), bindingKinds: {}, computationKinds: {},
+    computations: {}, externals: {}, externalKinds: {}, dynamicConstraints: {}, expressionKinds: new Map(),
   };
 
   const reportForNode = rejected && collectEmbeddingRejections(report, rejected);
@@ -436,7 +336,7 @@ function compileParsedLocal(
   if (checkCalls) {
     checkCalls.check();
     if (diagnostics.some(item => item.severity === 'error')) {
-      diagnostics.sort((a, b) => a.range.start - b.range.start || a.range.end - b.range.end);
+      sortDiagnostics(diagnostics);
       return withRecoveries({ ok: false, diagnostics }, recoveries);
     }
   }
@@ -482,18 +382,11 @@ function compileParsedLocal(
   }
   mark?.('mathDisplayMs');
 
-  diagnostics.sort((a, b) => a.range.start - b.range.start || a.range.end - b.range.end);
-  const hasError = diagnostics.some((diagnostic) => diagnostic.severity === 'error');
-  if (hasError) return withRecoveries({ ok: false, diagnostics }, recoveries);
+  sortDiagnostics(diagnostics);
+  if (diagnostics.some((d) => d.severity === 'error')) return withRecoveries({ ok: false, diagnostics }, recoveries);
 
   const bindingSlots = slotMap(state);
-  const computationNames = Object.keys(state.computations);
-  const externalNames = Object.keys(state.externals);
-  const dynamicConstraints = Object.keys(state.dynamicConstraints).length
-    ? state.dynamicConstraints
-    : undefined;
   const extensions = extensionRequirements(state.nodes, optionCheck.sdkByName, hostNodes);
-  const kernelMetadata = compileKernelMetadata(state, bindings);
   const usedDefinitions = componentDefinitionsFor(state);
   const nodes = processAuthorNodes ? stripDeclarationNodes(state.nodes) : state.nodes;
   const macroConfigKey = macroExpansion ? sha256Utf16(JSON.stringify({
@@ -505,10 +398,8 @@ function compileParsedLocal(
     parser: services?.parserCapabilities ?? Object.keys(optionCheck.capabilities).sort(),
   })) : undefined;
   const document: LocalDocument = {
-    syntax: 'local',
-    source,
-    ...((optionCheck.config || !options?.hostComponents)
-      ? { componentConfigKey: compilerComponentConfigKey(optionCheck) } : {}),
+    syntax: 'local', source,
+    ...((optionCheck.config || !options?.hostComponents) ? { componentConfigKey: compilerComponentConfigKey(optionCheck) } : {}),
     syntaxVersion: LOCAL_SYNTAX_VERSION,
     ...(macroConfigKey ? { macroConfigKey } : {}),
     ...declarationIdentity(optionCheck.documentExpressions),
@@ -516,19 +407,17 @@ function compileParsedLocal(
     nodes,
     usedComponents: usedComponentNames ? Object.freeze([...usedComponentNames]) : collectUsedComponents(nodes),
     ...(capabilities ? { capabilities } : {}),
-    initialState,
-    bindings,
-    // The compiler uses only the registered font names and never loads CSS.
+    initialState, bindings,
     theme: parsed.theme ?? 'default',
     ...(parsed.themeRange ? { themeRange: parsed.themeRange } : {}),
     ...(bindingSlots ? { bindingSlots } : {}),
-    ...(computationNames.length ? { computations: state.computations } : {}),
-    ...(externalNames.length ? { externals: state.externals } : {}),
-    ...(dynamicConstraints ? { dynamicConstraints } : {}),
+    ...(Object.keys(state.computations).length ? { computations: state.computations } : {}),
+    ...(Object.keys(state.externals).length ? { externals: state.externals } : {}),
+    ...(Object.keys(state.dynamicConstraints).length ? { dynamicConstraints: state.dynamicConstraints } : {}),
     ...(choiceConstraints.length ? { choiceConstraints } : {}),
     ...(validations.length ? { validations } : {}),
     ...(extensions ? { extensions } : {}),
-    kernel: kernelMetadata,
+    kernel: compileKernelMetadata(state, bindings),
     ...(usedDefinitions.length ? { componentDefinitions: Object.freeze(usedDefinitions) } : {}),
   };
   attachNodeDependencies(document, optionCheck.registry, state.semantic, publication?.postorder, services?.publishDependencies);

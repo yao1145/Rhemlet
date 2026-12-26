@@ -1,5 +1,4 @@
-import type { Diagnostic } from './types';
-import type { LocalSourcePhase } from './types';
+import type { Diagnostic, LocalSourcePhase } from './types';
 
 export interface LocalTraceEvent {
   readonly type: 'compile-start' | 'compile-end' | 'worker-request' | 'worker-response'
@@ -33,11 +32,7 @@ export interface LocalTraceEvent {
   readonly code?: string;
   readonly status?: string;
   readonly stage?: string;
-  /**
-   * Bounded free text for the observer only. Diagnostic reports copy an
-   * allowlist that omits it, so a reason can reach host logging without
-   * entering a shareable report.
-   */
+  /** Observer-only free text; diagnostic reports omit it. */
   readonly detail?: string;
 }
 
@@ -45,6 +40,17 @@ export interface LocalObserver {
   onDiagnostic?: (diagnostic: Diagnostic) => void;
   onTrace?: (event: LocalTraceEvent) => void;
 }
+
+const PHASE_PREFIXES: readonly (readonly [string, NonNullable<Diagnostic['phase']>])[] = [
+  ['local.budget', 'resource'],
+  ['local.parse', 'parse'],
+  ['local.tag', 'parse'],
+  ['local.html', 'parse'],
+  ['local.runtime', 'runtime'],
+  ['local.worker', 'worker'],
+  ['local.export', 'export'],
+  ['host.', 'host'],
+];
 
 export function createLocalTraceId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `rmd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -56,14 +62,7 @@ export function emitLocalTrace(observer: LocalObserver | undefined, event: Local
 
 export function emitLocalDiagnostic(observer: LocalObserver | undefined, diagnostic: Diagnostic): void {
   if (!observer?.onDiagnostic) return;
-  const phase = diagnostic.phase ?? (
-    diagnostic.code.startsWith('local.budget') ? 'resource'
-      : diagnostic.code.startsWith('local.parse') || diagnostic.code.startsWith('local.tag') || diagnostic.code.startsWith('local.html') ? 'parse'
-        : diagnostic.code.startsWith('local.runtime') ? 'runtime'
-          : diagnostic.code.startsWith('local.worker') ? 'worker'
-            : diagnostic.code.startsWith('local.export') ? 'export'
-              : diagnostic.code.startsWith('host.') ? 'host' : 'semantic'
-  );
+  const phase = diagnostic.phase ?? PHASE_PREFIXES.find(([prefix]) => diagnostic.code.startsWith(prefix))?.[1] ?? 'semantic';
   const copy = {
     ...diagnostic,
     phase,

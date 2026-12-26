@@ -19,7 +19,6 @@ export interface PreparedWorkerDocument {
 /** Publish only the latest prepared revision. A plain or previously loaded document is synchronous. */
 export function prepareWorkerDocument(document: LocalDocument, host = getPreparedWorkerHost()): PreparedWorkerDocument | Promise<PreparedWorkerDocument> {
   const demand = standardViewDemand(document, name => componentViewDemand(host, name));
-  // Initiate all view modules and feature services before awaiting either group.
   const active = hostForCarriedContracts(host, demand.components, document.componentDefinitions);
   const pending = active === host ? loadDocumentComponents(host, demand.components, demand.allStock) : [];
   const services = loadStandardViewServices(demand.services);
@@ -28,10 +27,8 @@ export function prepareWorkerDocument(document: LocalDocument, host = getPrepare
   return Promise.all([services, active, ...pending] as const).then(([views, selected]) => present(views, selected));
 }
 
-// When an explicit host and the transported contract disagree, Standard uses its
-// default registry to display normal diagnostics rather than aborting the whole preview.
 const fallbackConfig = () => getPreparedWorkerHost().reactConfig;
-export function PreparedDocumentView({ prepared, ...props }: Omit<LocalDocumentViewProps, 'document' | 'reactConfig'> & { prepared: PreparedWorkerDocument }) {
-  return <LocalDocumentViewCore {...props} document={prepared.document} reactConfig={prepared.host.reactConfig}
-    views={prepared.views} getBaseConfig={fallbackConfig} />;
-}
+export const PreparedDocumentView = ({ prepared, ...props }: Omit<LocalDocumentViewProps, 'document' | 'reactConfig'> & { prepared: PreparedWorkerDocument }) => (
+  <LocalDocumentViewCore {...props} document={prepared.document} reactConfig={prepared.host.reactConfig}
+    views={prepared.views} getBaseConfig={fallbackConfig} />
+);

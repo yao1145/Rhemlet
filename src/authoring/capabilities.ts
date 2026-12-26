@@ -81,86 +81,105 @@ export interface LocalCapabilityConfig {
   readonly flags: LocalCapabilityConfigFlags;
 }
 
-export interface LocalCapabilitySyntax {
-  readonly revision: typeof LOCAL_SYNTAX_VERSION;
-  readonly prologueDirective: {
-    readonly optional: true;
-    readonly example: string;
-    readonly legacyMacrosExample: string;
-  };
-  readonly macros: {
-    readonly enabledByDefault: true;
-    readonly legacyDirective: string;
-    readonly conflictCode: 'local.macro.conflict';
-    readonly precedence: 'project-component-unless-explicit-macros';
-    readonly tags: readonly ['macro', 'use'];
-    readonly limits: {
-      readonly maxDefinitions: 50;
-      readonly maxSignature: 20;
-      readonly maxInstances: 200;
-      readonly maxDepth: 8;
-    };
-  };
-  readonly fieldScope: {
-    readonly itemBinding: 'item';
-    readonly indexBinding: 'index';
-    readonly recordAccessSyntax: "item['fieldName']";
-    readonly appliesTo: readonly string[];
-    readonly excludedFrom: readonly string[];
-    readonly rules: readonly string[];
-  };
-  readonly typedDatasets: {
-    readonly enableAttribute: 'types';
-    readonly columnTypes: readonly ['string', 'number', 'boolean'];
-    readonly emptyCellValue: null;
-    readonly untypedFallback: string;
-    readonly tableTransforms: {
-      readonly filter: {
-        readonly signature: string;
-        readonly preservesTable: true;
-        readonly bindsItemAndIndex: true;
-      };
-      readonly sortBy: {
-        readonly signature: string;
-        readonly directions: readonly ['asc', 'desc'];
-        readonly stable: true;
-        readonly preservesTable: true;
-        readonly bindsItemAndIndex: true;
-      };
-      readonly map: {
-        readonly signature: string;
-        readonly returnsArray: true;
-        readonly bindsItemAndIndex: true;
-      };
-      readonly summarize: {
-        readonly signature: string;
-        readonly bindsItemAndIndex: false;
-        readonly measureColumnType: 'number';
-        readonly groupingOrder: 'first-seen';
-        readonly skipsNullMeasures: true;
-        readonly returnColumns: readonly { readonly name: string; readonly type: string }[];
-      };
-    };
-    readonly budgets: {
-      readonly maxRows: number;
-      readonly defaultDataTableMaxRows: number;
-      readonly maxColumns: number;
-      readonly maxFieldNameLength: number;
-      readonly maxDocumentRows: number;
-      readonly maxDocumentCells: number;
-      readonly maxValueCharacters: number;
-      readonly maxTransformDepth: number;
-      readonly maxTransformIterations: number;
-    };
-    readonly importApi: {
-      readonly entry: 'reactive-md/authoring';
-      readonly function: 'importLocalDataset';
-      readonly formats: readonly ['csv', 'json'];
-      readonly defaultTableName: 'samples';
-      readonly fallbackKeyColumn: 'rowId';
-    };
-  };
-}
+type DeepReadonly<T> = T extends readonly unknown[]
+  ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+  : T extends object
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T;
+
+const LEGACY_MACROS_DIRECTIVE = `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} + macros -->` as string;
+
+const SYNTAX_DEFINITION = {
+  revision: LOCAL_SYNTAX_VERSION,
+  prologueDirective: {
+    optional: true as const,
+    example: `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} -->` as string,
+    legacyMacrosExample: LEGACY_MACROS_DIRECTIVE,
+  },
+  macros: {
+    enabledByDefault: true as const,
+    legacyDirective: LEGACY_MACROS_DIRECTIVE,
+    conflictCode: 'local.macro.conflict' as const,
+    precedence: 'project-component-unless-explicit-macros' as const,
+    tags: ['macro', 'use'] as readonly ['macro', 'use'],
+    limits: {
+      maxDefinitions: 50 as const,
+      maxSignature: 20 as const,
+      maxInstances: 200 as const,
+      maxDepth: 8 as const,
+    },
+  },
+  fieldScope: {
+    itemBinding: 'item' as const,
+    indexBinding: 'index' as const,
+    recordAccessSyntax: "item['fieldName']" as const,
+    appliesTo: ['filter', 'map', 'sortBy', 'data-table/column', 'chart/column'] as readonly string[],
+    excludedFrom: ['summarize'] as readonly string[],
+    rules: [
+      "Use string literal bracket keys such as item['fieldName'] to read typed dataset fields.",
+      'Nested transforms shadow outer item and index bindings.',
+      'Outer document bindings remain visible inside transform callbacks unless shadowed by item or index.',
+    ] as readonly string[],
+  },
+  typedDatasets: {
+    enableAttribute: 'types' as const,
+    columnTypes: ['string', 'number', 'boolean'] as readonly ['string', 'number', 'boolean'],
+    emptyCellValue: null,
+    untypedFallback: 'Omitting types preserves draft-4 text queries (lookup, row, column).' as string,
+    tableTransforms: {
+      filter: {
+        signature: 'filter(source, condition)' as string,
+        preservesTable: true as const,
+        bindsItemAndIndex: true as const,
+      },
+      sortBy: {
+        signature: 'sortBy(source, key, order?)' as string,
+        directions: ['asc', 'desc'] as readonly ['asc', 'desc'],
+        stable: true as const,
+        preservesTable: true as const,
+        bindsItemAndIndex: true as const,
+      },
+      map: {
+        signature: 'map(source, projection)' as string,
+        returnsArray: true as const,
+        bindsItemAndIndex: true as const,
+      },
+      summarize: {
+        signature: 'summarize(table, groupColumnLiteral, measureColumnLiteral)' as string,
+        bindsItemAndIndex: false as const,
+        measureColumnType: 'number' as const,
+        groupingOrder: 'first-seen' as const,
+        skipsNullMeasures: true as const,
+        returnColumns: [
+          { name: 'group', type: 'same-as-group-column' },
+          { name: 'count', type: 'number' },
+          { name: 'sum', type: 'number' },
+          { name: 'average', type: 'number | null' },
+        ] as readonly { readonly name: string; readonly type: string }[],
+      },
+    },
+    budgets: {
+      maxRows: MAX_LOCAL_DATA_TABLE_ROWS as number,
+      defaultDataTableMaxRows: DEFAULT_LOCAL_DATA_TABLE_ROWS as number,
+      maxColumns: MAX_LOCAL_DATA_TABLE_COLUMNS as number,
+      maxFieldNameLength: MAX_FIELD_NAME as number,
+      maxDocumentRows: MAX_LOCAL_DATA_DOCUMENT_ROWS as number,
+      maxDocumentCells: MAX_LOCAL_DATA_DOCUMENT_CELLS as number,
+      maxValueCharacters: MAX_LOCAL_VALUE_CHARACTERS as number,
+      maxTransformDepth: MAX_TRANSFORM_DEPTH as number,
+      maxTransformIterations: MAX_TRANSFORM_ITERATIONS as number,
+    },
+    importApi: {
+      entry: 'reactive-md/authoring' as const,
+      function: 'importLocalDataset' as const,
+      formats: ['csv', 'json'] as readonly ['csv', 'json'],
+      defaultTableName: 'samples' as const,
+      fallbackKeyColumn: 'rowId' as const,
+    },
+  },
+};
+
+export type LocalCapabilitySyntax = DeepReadonly<typeof SYNTAX_DEFINITION>;
 
 export interface LocalCapabilityComponentProp {
   readonly name: string;
@@ -272,416 +291,78 @@ interface BuiltinMetadata {
   readonly returnColumns?: readonly string[];
 }
 
+const req = (name: string, type: string): LocalCapabilityFunctionParameter => ({ name, type });
+const opt = (name: string, type: string, defaultValue?: LocalValue): LocalCapabilityFunctionParameter =>
+  defaultValue === undefined ? { name, type, optional: true } : { name, type, optional: true, defaultValue };
+const rest = (name: string, type: string): LocalCapabilityFunctionParameter => ({ name, type, optional: true, variadic: true });
+
+const fn = (
+  category: LocalCapabilityFunctionCategory,
+  signature: string,
+  parameters: readonly LocalCapabilityFunctionParameter[],
+  returns: string,
+  returnColumns?: readonly string[],
+): BuiltinMetadata => ({ category, signature, parameters, returns, ...(returnColumns ? { returnColumns } : {}) });
+
+const unaryMath = (name: string): BuiltinMetadata => fn('math', `${name}(x)`, [req('x', 'number')], 'number');
+const variadicMath = (name: string): BuiltinMetadata => fn('math', `${name}(x, ...ys)`, [req('x', 'number'), rest('ys', 'number')], 'number');
+const unaryString = (name: string): BuiltinMetadata => fn('string', `${name}(text)`, [req('text', 'string')], 'string');
+const stringPred = (name: string): BuiltinMetadata => fn('string', `${name}(text, search)`, [req('text', 'string'), req('search', 'string')], 'boolean');
+const arrayStat = (name: string, returns: string): BuiltinMetadata => fn('array', `${name}(numbers)`, [req('numbers', 'number[]')], returns);
+const datasetSlice = (name: string): BuiltinMetadata => fn('dataset', `${name}(dataset, selector)`, [req('dataset', 'dataset'), req('selector', 'string | number')], 'string[]');
+
 const BUILTIN_METADATA: Readonly<Record<BuiltinName, BuiltinMetadata>> = {
-  abs: {
-    category: 'math',
-    signature: 'abs(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  sqrt: {
-    category: 'math',
-    signature: 'sqrt(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  floor: {
-    category: 'math',
-    signature: 'floor(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  ceil: {
-    category: 'math',
-    signature: 'ceil(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  round: {
-    category: 'math',
-    signature: 'round(x, digits?)',
-    parameters: [
-      { name: 'x', type: 'number' },
-      { name: 'digits', type: 'number', optional: true, defaultValue: 0 },
-    ],
-    returns: 'number',
-  },
-  min: {
-    category: 'math',
-    signature: 'min(x, ...ys)',
-    parameters: [
-      { name: 'x', type: 'number' },
-      { name: 'ys', type: 'number', optional: true, variadic: true },
-    ],
-    returns: 'number',
-  },
-  max: {
-    category: 'math',
-    signature: 'max(x, ...ys)',
-    parameters: [
-      { name: 'x', type: 'number' },
-      { name: 'ys', type: 'number', optional: true, variadic: true },
-    ],
-    returns: 'number',
-  },
-  pow: {
-    category: 'math',
-    signature: 'pow(base, exponent)',
-    parameters: [
-      { name: 'base', type: 'number' },
-      { name: 'exponent', type: 'number' },
-    ],
-    returns: 'number',
-  },
-  sin: {
-    category: 'math',
-    signature: 'sin(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  cos: {
-    category: 'math',
-    signature: 'cos(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  tan: {
-    category: 'math',
-    signature: 'tan(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  asin: {
-    category: 'math',
-    signature: 'asin(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  acos: {
-    category: 'math',
-    signature: 'acos(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  atan: {
-    category: 'math',
-    signature: 'atan(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  exp: {
-    category: 'math',
-    signature: 'exp(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  log: {
-    category: 'math',
-    signature: 'log(x)',
-    parameters: [{ name: 'x', type: 'number' }],
-    returns: 'number',
-  },
-  len: {
-    category: 'conversion',
-    signature: 'len(value)',
-    parameters: [{ name: 'value', type: 'string | string[] | number[] | table' }],
-    returns: 'number',
-  },
-  contains: {
-    category: 'conversion',
-    signature: 'contains(container, target)',
-    parameters: [
-      { name: 'container', type: 'string | string[] | number[]' },
-      { name: 'target', type: 'string | number' },
-    ],
-    returns: 'boolean',
-  },
-  clamp: {
-    category: 'math',
-    signature: 'clamp(value, lower, upper)',
-    parameters: [
-      { name: 'value', type: 'number' },
-      { name: 'lower', type: 'number' },
-      { name: 'upper', type: 'number' },
-    ],
-    returns: 'number',
-  },
-  number: {
-    category: 'conversion',
-    signature: 'number(value)',
-    parameters: [{ name: 'value', type: 'string' }],
-    returns: 'number',
-  },
-  string: {
-    category: 'conversion',
-    signature: 'string(value)',
-    parameters: [{ name: 'value', type: 'string | number | boolean | null' }],
-    returns: 'string',
-  },
-  sum: {
-    category: 'array',
-    signature: 'sum(numbers)',
-    parameters: [{ name: 'numbers', type: 'number[]' }],
-    returns: 'number',
-  },
-  average: {
-    category: 'array',
-    signature: 'average(numbers)',
-    parameters: [{ name: 'numbers', type: 'number[]' }],
-    returns: 'number | null',
-  },
-  minOf: {
-    category: 'array',
-    signature: 'minOf(numbers)',
-    parameters: [{ name: 'numbers', type: 'number[]' }],
-    returns: 'number | null',
-  },
-  maxOf: {
-    category: 'array',
-    signature: 'maxOf(numbers)',
-    parameters: [{ name: 'numbers', type: 'number[]' }],
-    returns: 'number | null',
-  },
-  range: {
-    category: 'array',
-    signature: 'range(start, end, step?)',
-    parameters: [
-      { name: 'start', type: 'number' },
-      { name: 'end', type: 'number' },
-      { name: 'step', type: 'number', optional: true, defaultValue: 1 },
-    ],
-    returns: 'number[]',
-  },
-  join: {
-    category: 'array',
-    signature: 'join(items, separator?)',
-    parameters: [
-      { name: 'items', type: 'string[] | number[]' },
-      { name: 'separator', type: 'string', optional: true, defaultValue: ',' },
-    ],
-    returns: 'string',
-  },
-  split: {
-    category: 'array',
-    signature: 'split(text, separator)',
-    parameters: [
-      { name: 'text', type: 'string' },
-      { name: 'separator', type: 'string' },
-    ],
-    returns: 'string[]',
-  },
-  formatNumber: {
-    category: 'format',
-    signature: 'formatNumber(value, digits?, locale?, grouping?)',
-    parameters: [
-      { name: 'value', type: 'number | null' },
-      { name: 'digits', type: 'number', optional: true, defaultValue: 2 },
-      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
-      { name: 'grouping', type: 'boolean', optional: true, defaultValue: true },
-    ],
-    returns: 'string',
-  },
-  formatPercent: {
-    category: 'format',
-    signature: 'formatPercent(value, digits?, locale?)',
-    parameters: [
-      { name: 'value', type: 'number | null' },
-      { name: 'digits', type: 'number', optional: true, defaultValue: 0 },
-      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
-    ],
-    returns: 'string',
-  },
-  formatScientific: {
-    category: 'format',
-    signature: 'formatScientific(value, digits?, locale?)',
-    parameters: [
-      { name: 'value', type: 'number | null' },
-      { name: 'digits', type: 'number', optional: true, defaultValue: 2 },
-      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
-    ],
-    returns: 'string',
-  },
-  formatCurrency: {
-    category: 'format',
-    signature: 'formatCurrency(value, currency?, digits?, locale?)',
-    parameters: [
-      { name: 'value', type: 'number | null' },
-      { name: 'currency', type: 'string', optional: true, defaultValue: 'USD' },
-      { name: 'digits', type: 'number', optional: true, defaultValue: 2 },
-      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
-    ],
-    returns: 'string',
-  },
-  trim: {
-    category: 'string',
-    signature: 'trim(text)',
-    parameters: [{ name: 'text', type: 'string' }],
-    returns: 'string',
-  },
-  lower: {
-    category: 'string',
-    signature: 'lower(text)',
-    parameters: [{ name: 'text', type: 'string' }],
-    returns: 'string',
-  },
-  upper: {
-    category: 'string',
-    signature: 'upper(text)',
-    parameters: [{ name: 'text', type: 'string' }],
-    returns: 'string',
-  },
-  startsWith: {
-    category: 'string',
-    signature: 'startsWith(text, search)',
-    parameters: [
-      { name: 'text', type: 'string' },
-      { name: 'search', type: 'string' },
-    ],
-    returns: 'boolean',
-  },
-  endsWith: {
-    category: 'string',
-    signature: 'endsWith(text, search)',
-    parameters: [
-      { name: 'text', type: 'string' },
-      { name: 'search', type: 'string' },
-    ],
-    returns: 'boolean',
-  },
-  replace: {
-    category: 'string',
-    signature: 'replace(text, search, replacement)',
-    parameters: [
-      { name: 'text', type: 'string' },
-      { name: 'search', type: 'string' },
-      { name: 'replacement', type: 'string' },
-    ],
-    returns: 'string',
-  },
-  slice: {
-    category: 'string',
-    signature: 'slice(text, start, end?)',
-    parameters: [
-      { name: 'text', type: 'string' },
-      { name: 'start', type: 'number' },
-      { name: 'end', type: 'number', optional: true },
-    ],
-    returns: 'string',
-  },
-  ifBlank: {
-    category: 'string',
-    signature: 'ifBlank(text, fallback)',
-    parameters: [
-      { name: 'text', type: 'string' },
-      { name: 'fallback', type: 'string' },
-    ],
-    returns: 'string',
-  },
-  dateCompare: {
-    category: 'date',
-    signature: 'dateCompare(left, right)',
-    parameters: [
-      { name: 'left', type: 'string' },
-      { name: 'right', type: 'string' },
-    ],
-    returns: 'number',
-  },
-  dateDiff: {
-    category: 'date',
-    signature: 'dateDiff(left, right, unit?)',
-    parameters: [
-      { name: 'left', type: 'string' },
-      { name: 'right', type: 'string' },
-      { name: 'unit', type: 'string', optional: true, defaultValue: 'days' },
-    ],
-    returns: 'number',
-  },
-  dateAdd: {
-    category: 'date',
-    signature: 'dateAdd(date, amount, unit?)',
-    parameters: [
-      { name: 'date', type: 'string' },
-      { name: 'amount', type: 'number' },
-      { name: 'unit', type: 'string', optional: true, defaultValue: 'days' },
-    ],
-    returns: 'string',
-  },
-  formatDate: {
-    category: 'date',
-    signature: 'formatDate(date, locale?)',
-    parameters: [
-      { name: 'date', type: 'string' },
-      { name: 'locale', type: 'string', optional: true, defaultValue: 'en-US' },
-    ],
-    returns: 'string',
-  },
-  filter: {
-    category: 'transform',
-    signature: 'filter(source, condition)',
-    parameters: [
-      { name: 'source', type: 'string[] | number[] | table' },
-      { name: 'condition', type: 'boolean' },
-    ],
-    returns: 'string[] | number[] | table',
-  },
-  map: {
-    category: 'transform',
-    signature: 'map(source, projection)',
-    parameters: [
-      { name: 'source', type: 'string[] | number[] | table' },
-      { name: 'projection', type: 'string | number' },
-    ],
-    returns: 'string[] | number[]',
-  },
-  sortBy: {
-    category: 'transform',
-    signature: 'sortBy(source, key, order?)',
-    parameters: [
-      { name: 'source', type: 'string[] | number[] | table' },
-      { name: 'key', type: 'string | number' },
-      { name: 'order', type: "'asc' | 'desc'", optional: true, defaultValue: 'asc' },
-    ],
-    returns: 'string[] | number[] | table',
-  },
-  summarize: {
-    category: 'transform',
-    signature: 'summarize(table, groupColumnLiteral, measureColumnLiteral)',
-    parameters: [
-      { name: 'table', type: 'table' },
-      { name: 'groupColumnLiteral', type: 'string' },
-      { name: 'measureColumnLiteral', type: 'string' },
-    ],
-    returns: 'table',
-    returnColumns: ['group', 'count', 'sum', 'average'],
-  },
-  lookup: {
-    category: 'dataset',
-    signature: 'lookup(dataset, selectorLiteral, columnLiteral?)',
-    parameters: [
-      { name: 'dataset', type: 'dataset' },
-      { name: 'selectorLiteral', type: 'string | number' },
-      { name: 'columnLiteral', type: 'string | number', optional: true },
-    ],
-    returns: 'string | string[] | null',
-  },
-  row: {
-    category: 'dataset',
-    signature: 'row(dataset, selector)',
-    parameters: [
-      { name: 'dataset', type: 'dataset' },
-      { name: 'selector', type: 'string | number' },
-    ],
-    returns: 'string[]',
-  },
-  column: {
-    category: 'dataset',
-    signature: 'column(dataset, selector)',
-    parameters: [
-      { name: 'dataset', type: 'dataset' },
-      { name: 'selector', type: 'string | number' },
-    ],
-    returns: 'string[]',
-  },
+  abs: unaryMath('abs'),
+  sqrt: unaryMath('sqrt'),
+  floor: unaryMath('floor'),
+  ceil: unaryMath('ceil'),
+  round: fn('math', 'round(x, digits?)', [req('x', 'number'), opt('digits', 'number', 0)], 'number'),
+  min: variadicMath('min'),
+  max: variadicMath('max'),
+  pow: fn('math', 'pow(base, exponent)', [req('base', 'number'), req('exponent', 'number')], 'number'),
+  sin: unaryMath('sin'),
+  cos: unaryMath('cos'),
+  tan: unaryMath('tan'),
+  asin: unaryMath('asin'),
+  acos: unaryMath('acos'),
+  atan: unaryMath('atan'),
+  exp: unaryMath('exp'),
+  log: unaryMath('log'),
+  len: fn('conversion', 'len(value)', [req('value', 'string | string[] | number[] | table')], 'number'),
+  contains: fn('conversion', 'contains(container, target)', [req('container', 'string | string[] | number[]'), req('target', 'string | number')], 'boolean'),
+  clamp: fn('math', 'clamp(value, lower, upper)', [req('value', 'number'), req('lower', 'number'), req('upper', 'number')], 'number'),
+  number: fn('conversion', 'number(value)', [req('value', 'string')], 'number'),
+  string: fn('conversion', 'string(value)', [req('value', 'string | number | boolean | null')], 'string'),
+  sum: arrayStat('sum', 'number'),
+  average: arrayStat('average', 'number | null'),
+  minOf: arrayStat('minOf', 'number | null'),
+  maxOf: arrayStat('maxOf', 'number | null'),
+  range: fn('array', 'range(start, end, step?)', [req('start', 'number'), req('end', 'number'), opt('step', 'number', 1)], 'number[]'),
+  join: fn('array', 'join(items, separator?)', [req('items', 'string[] | number[]'), opt('separator', 'string', ',')], 'string'),
+  split: fn('array', 'split(text, separator)', [req('text', 'string'), req('separator', 'string')], 'string[]'),
+  formatNumber: fn('format', 'formatNumber(value, digits?, locale?, grouping?)', [req('value', 'number | null'), opt('digits', 'number', 2), opt('locale', 'string', 'en-US'), opt('grouping', 'boolean', true)], 'string'),
+  formatPercent: fn('format', 'formatPercent(value, digits?, locale?)', [req('value', 'number | null'), opt('digits', 'number', 0), opt('locale', 'string', 'en-US')], 'string'),
+  formatScientific: fn('format', 'formatScientific(value, digits?, locale?)', [req('value', 'number | null'), opt('digits', 'number', 2), opt('locale', 'string', 'en-US')], 'string'),
+  formatCurrency: fn('format', 'formatCurrency(value, currency?, digits?, locale?)', [req('value', 'number | null'), opt('currency', 'string', 'USD'), opt('digits', 'number', 2), opt('locale', 'string', 'en-US')], 'string'),
+  trim: unaryString('trim'),
+  lower: unaryString('lower'),
+  upper: unaryString('upper'),
+  startsWith: stringPred('startsWith'),
+  endsWith: stringPred('endsWith'),
+  replace: fn('string', 'replace(text, search, replacement)', [req('text', 'string'), req('search', 'string'), req('replacement', 'string')], 'string'),
+  slice: fn('string', 'slice(text, start, end?)', [req('text', 'string'), req('start', 'number'), opt('end', 'number')], 'string'),
+  ifBlank: fn('string', 'ifBlank(text, fallback)', [req('text', 'string'), req('fallback', 'string')], 'string'),
+  dateCompare: fn('date', 'dateCompare(left, right)', [req('left', 'string'), req('right', 'string')], 'number'),
+  dateDiff: fn('date', 'dateDiff(left, right, unit?)', [req('left', 'string'), req('right', 'string'), opt('unit', 'string', 'days')], 'number'),
+  dateAdd: fn('date', 'dateAdd(date, amount, unit?)', [req('date', 'string'), req('amount', 'number'), opt('unit', 'string', 'days')], 'string'),
+  formatDate: fn('date', 'formatDate(date, locale?)', [req('date', 'string'), opt('locale', 'string', 'en-US')], 'string'),
+  filter: fn('transform', 'filter(source, condition)', [req('source', 'string[] | number[] | table'), req('condition', 'boolean')], 'string[] | number[] | table'),
+  map: fn('transform', 'map(source, projection)', [req('source', 'string[] | number[] | table'), req('projection', 'string | number')], 'string[] | number[]'),
+  sortBy: fn('transform', 'sortBy(source, key, order?)', [req('source', 'string[] | number[] | table'), req('key', 'string | number'), opt('order', "'asc' | 'desc'", 'asc')], 'string[] | number[] | table'),
+  summarize: fn('transform', 'summarize(table, groupColumnLiteral, measureColumnLiteral)', [req('table', 'table'), req('groupColumnLiteral', 'string'), req('measureColumnLiteral', 'string')], 'table', ['group', 'count', 'sum', 'average']),
+  lookup: fn('dataset', 'lookup(dataset, selectorLiteral, columnLiteral?)', [req('dataset', 'dataset'), req('selectorLiteral', 'string | number'), opt('columnLiteral', 'string | number')], 'string | string[] | null'),
+  row: datasetSlice('row'),
+  column: datasetSlice('column'),
 };
 
 const DEFAULT_THEME_INFO: LocalCapabilityThemeInfo = {
@@ -692,9 +373,9 @@ const DEFAULT_THEME_INFO: LocalCapabilityThemeInfo = {
   fonts: [],
 };
 
-function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
+const PRESET_LABELS = new Set<LocalCapabilityPresetLabel>(['default', 'minimal', 'none', 'custom']);
+
+const compareText = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
 function deepFreeze<T>(value: T): T {
   if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value;
@@ -707,16 +388,15 @@ function presetNameFromId(id: string): string {
   return slash >= 0 && slash < id.length - 1 ? id.slice(slash + 1) : id;
 }
 
-const PRESET_LABELS = new Set<LocalCapabilityPresetLabel>(['default', 'minimal', 'none', 'custom']);
+function hasHostComponents(options: LocalCompileOptions | undefined): boolean {
+  return Array.isArray(options?.hostComponents) && options.hostComponents.length > 0;
+}
 
 function inferConfigPresetLabel(
   compileOptions: LocalCompileOptions | undefined,
   resolvedConfig: LocalConfig,
 ): LocalCapabilityPresetLabel {
-  const hasHostComponents = Array.isArray(compileOptions?.hostComponents) && compileOptions.hostComponents.length > 0;
-  if (compileOptions?.config === undefined) {
-    return hasHostComponents ? 'custom' : 'default';
-  }
+  if (compileOptions?.config === undefined) return hasHostComponents(compileOptions) ? 'custom' : 'default';
   const { presets } = resolvedConfig;
   if (presets.length === 0) return 'none';
   if (presets.length === 1 && presets[0].id === defaultPreset.id) return 'default';
@@ -733,18 +413,15 @@ function resolvePresetCompileOptions(
     throw new TypeError(`Invalid preset "${String(explicitPreset)}". Use default, minimal, none, or custom.`);
   }
   const hasConfig = compileOptions?.config !== undefined;
-  const hasHostComponents = Array.isArray(compileOptions?.hostComponents) && compileOptions.hostComponents.length > 0;
   if (explicitPreset === 'custom') {
-    if (!hasConfig && !hasHostComponents) {
+    if (!hasConfig && !hasHostComponents(compileOptions)) {
       throw new TypeError('Preset "custom" requires compileOptions.config or compileOptions.hostComponents.');
     }
     return compileOptions;
   }
-  if (hasConfig) return compileOptions;
-  if (explicitPreset === 'default') return compileOptions;
+  if (hasConfig || explicitPreset === 'default') return compileOptions;
   const presets = explicitPreset === 'minimal' ? [minimalPreset] : [];
-  const config = createLocalConfig({ presets });
-  return { ...compileOptions, config };
+  return { ...compileOptions, config: createLocalConfig({ presets }) };
 }
 
 function resolvePresetLabel(
@@ -753,30 +430,20 @@ function resolvePresetLabel(
   explicit?: LocalCapabilityPresetLabel,
 ): LocalCapabilityPresetLabel {
   const inferred = inferConfigPresetLabel(compileOptions, resolvedConfig);
-  if (explicit === undefined) return inferred;
-  if (explicit === inferred) return explicit;
+  if (explicit === undefined || explicit === inferred) return inferred;
   const hasConfig = compileOptions?.config !== undefined;
-  const hasHostComponents = Array.isArray(compileOptions?.hostComponents) && compileOptions.hostComponents.length > 0;
-  if (explicit === 'custom' && (hasHostComponents || (hasConfig && resolvedConfig.components.length > 0))) {
+  const hostComponents = hasHostComponents(compileOptions);
+  if (explicit === 'custom' && (hostComponents || (hasConfig && resolvedConfig.components.length > 0))) {
     return 'custom';
   }
-  if (explicit === 'default' && !hasConfig && hasHostComponents) {
-    return 'default';
-  }
-  throw new TypeError(
-    `Capability manifest preset "${explicit}" contradicts compileOptions.config preset "${inferred}".`,
-  );
+  if (explicit === 'default' && !hasConfig && hostComponents) return 'default';
+  throw new TypeError(`Capability manifest preset "${explicit}" contradicts compileOptions.config preset "${inferred}".`);
 }
 
 function buildThemes(resolvedConfig: LocalConfig): LocalCapabilityThemeInfo[] {
-  const byName = new Map<string, LocalCapabilityThemeInfo>();
-  byName.set(DEFAULT_THEME_INFO.name, {
-    id: DEFAULT_THEME_INFO.id,
-    name: DEFAULT_THEME_INFO.name,
-    version: DEFAULT_THEME_INFO.version,
-    colorSchemes: [...DEFAULT_THEME_INFO.colorSchemes],
-    fonts: [...DEFAULT_THEME_INFO.fonts],
-  });
+  const byName = new Map<string, LocalCapabilityThemeInfo>([
+    [DEFAULT_THEME_INFO.name, { ...DEFAULT_THEME_INFO, colorSchemes: [...DEFAULT_THEME_INFO.colorSchemes], fonts: [] }],
+  ]);
   for (const theme of resolvedConfig.themes) {
     if (byName.has(theme.name)) continue;
     byName.set(theme.name, {
@@ -788,98 +455,6 @@ function buildThemes(resolvedConfig: LocalConfig): LocalCapabilityThemeInfo[] {
     });
   }
   return [...byName.values()];
-}
-
-function buildSyntax(): LocalCapabilitySyntax {
-  return {
-    revision: LOCAL_SYNTAX_VERSION,
-    prologueDirective: {
-      optional: true,
-      example: `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} -->`,
-      legacyMacrosExample: `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} + macros -->`,
-    },
-    macros: {
-      enabledByDefault: true,
-      legacyDirective: `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} + macros -->`,
-      conflictCode: 'local.macro.conflict',
-      precedence: 'project-component-unless-explicit-macros',
-      tags: ['macro', 'use'],
-      limits: {
-        maxDefinitions: 50,
-        maxSignature: 20,
-        maxInstances: 200,
-        maxDepth: 8,
-      },
-    },
-    fieldScope: {
-      itemBinding: 'item',
-      indexBinding: 'index',
-      recordAccessSyntax: "item['fieldName']",
-      appliesTo: ['filter', 'map', 'sortBy', 'data-table/column', 'chart/column'],
-      excludedFrom: ['summarize'],
-      rules: [
-        'Use string literal bracket keys such as item[\'fieldName\'] to read typed dataset fields.',
-        'Nested transforms shadow outer item and index bindings.',
-        'Outer document bindings remain visible inside transform callbacks unless shadowed by item or index.',
-      ],
-    },
-    typedDatasets: {
-      enableAttribute: 'types',
-      columnTypes: ['string', 'number', 'boolean'],
-      emptyCellValue: null,
-      untypedFallback: 'Omitting types preserves draft-4 text queries (lookup, row, column).',
-      tableTransforms: {
-        filter: {
-          signature: 'filter(source, condition)',
-          preservesTable: true,
-          bindsItemAndIndex: true,
-        },
-        sortBy: {
-          signature: 'sortBy(source, key, order?)',
-          directions: ['asc', 'desc'],
-          stable: true,
-          preservesTable: true,
-          bindsItemAndIndex: true,
-        },
-        map: {
-          signature: 'map(source, projection)',
-          returnsArray: true,
-          bindsItemAndIndex: true,
-        },
-        summarize: {
-          signature: 'summarize(table, groupColumnLiteral, measureColumnLiteral)',
-          bindsItemAndIndex: false,
-          measureColumnType: 'number',
-          groupingOrder: 'first-seen',
-          skipsNullMeasures: true,
-          returnColumns: [
-            { name: 'group', type: 'same-as-group-column' },
-            { name: 'count', type: 'number' },
-            { name: 'sum', type: 'number' },
-            { name: 'average', type: 'number | null' },
-          ],
-        },
-      },
-      budgets: {
-        maxRows: MAX_LOCAL_DATA_TABLE_ROWS,
-        defaultDataTableMaxRows: DEFAULT_LOCAL_DATA_TABLE_ROWS,
-        maxColumns: MAX_LOCAL_DATA_TABLE_COLUMNS,
-        maxFieldNameLength: MAX_FIELD_NAME,
-        maxDocumentRows: MAX_LOCAL_DATA_DOCUMENT_ROWS,
-        maxDocumentCells: MAX_LOCAL_DATA_DOCUMENT_CELLS,
-        maxValueCharacters: MAX_LOCAL_VALUE_CHARACTERS,
-        maxTransformDepth: MAX_TRANSFORM_DEPTH,
-        maxTransformIterations: MAX_TRANSFORM_ITERATIONS,
-      },
-      importApi: {
-        entry: 'reactive-md/authoring',
-        function: 'importLocalDataset',
-        formats: ['csv', 'json'],
-        defaultTableName: 'samples',
-        fallbackKeyColumn: 'rowId',
-      },
-    },
-  };
 }
 
 function buildComponents(
@@ -956,12 +531,10 @@ function buildBuiltinFunctions(): LocalCapabilityBuiltinFunction[] {
 }
 
 function diagnosticTemplateForCode(code: string, locale: EditorLocale): string | undefined {
-  const direct = localDiagnosticTemplate(code, locale);
-  if (direct !== undefined) return direct;
-  if (code.startsWith('local.expression.')) {
-    return localDiagnosticTemplate(`error.${code.slice('local.expression.'.length)}`, locale);
-  }
-  return localDiagnosticTemplate(`error.${code}`, locale);
+  return localDiagnosticTemplate(code, locale)
+    ?? (code.startsWith('local.expression.')
+      ? localDiagnosticTemplate(`error.${code.slice('local.expression.'.length)}`, locale)
+      : localDiagnosticTemplate(`error.${code}`, locale));
 }
 
 function buildDiagnostics(locale: EditorLocale): LocalCapabilityDiagnostic[] {
@@ -969,6 +542,14 @@ function buildDiagnostics(locale: EditorLocale): LocalCapabilityDiagnostic[] {
     const template = diagnosticTemplateForCode(code, locale);
     return template === undefined ? { code } : { code, template };
   });
+}
+
+function uniqueResultName(used: ReadonlySet<string>): string {
+  let name = 'result';
+  for (let suffix = 1; used.has(name); suffix += 1) {
+    name = `output${suffix === 1 ? '' : suffix}`;
+  }
+  return name;
 }
 
 function buildExamples(
@@ -981,36 +562,43 @@ function buildExamples(
 ): LocalCapabilityExample[] {
   const zh = locale === 'zh';
   const examples: LocalCapabilityExample[] = [];
-  const hasSlider = componentByName.has('slider');
+  const add = (id: string, enTitle: string, zhTitle: string, enDesc: string, zhDesc: string, lines: string | string[]) => {
+    examples.push({
+      id,
+      title: zh ? zhTitle : enTitle,
+      description: zh ? zhDesc : enDesc,
+      source: Array.isArray(lines) ? lines.join('\n') : lines,
+    });
+  };
 
-  if (hasSlider) {
-    examples.push({
-      id: 'basic-controls',
-      title: zh ? '基础交互控件' : 'Basic controls',
-      description: zh
-        ? '声明滑块绑定并在正文中插入响应式值。'
-        : 'Declare a slider binding and interpolate its value in Markdown.',
-      source: '<slider bind="count" label="Count" min="0" max="10" step="1" initial="3">\n\nSelected value: {{ count }}',
-    });
+  if (componentByName.has('slider')) {
+    add(
+      'basic-controls',
+      'Basic controls',
+      '基础交互控件',
+      'Declare a slider binding and interpolate its value in Markdown.',
+      '声明滑块绑定并在正文中插入响应式值。',
+      '<slider bind="count" label="Count" min="0" max="10" step="1" initial="3">\n\nSelected value: {{ count }}',
+    );
   } else if (preset === 'minimal' || preset === 'none') {
-    examples.push({
-      id: 'minimal-core',
-      title: zh ? '核心常量与计算' : 'Minimal core declarations',
-      description: zh
-        ? '仅使用内核声明定义常量、计算值和插值。'
-        : 'Use kernel declarations for constants, computed bindings and interpolation.',
-      source: '<const name="price" value="{{ 25 }}">\n<const name="quantity" value="{{ 4 }}">\n<computed name="subtotal" value="{{ price * quantity }}">\n\nSubtotal: {{ subtotal }}',
-    });
+    add(
+      'minimal-core',
+      'Minimal core declarations',
+      '核心常量与计算',
+      'Use kernel declarations for constants, computed bindings and interpolation.',
+      '仅使用内核声明定义常量、计算值和插值。',
+      '<const name="price" value="{{ 25 }}">\n<const name="quantity" value="{{ 4 }}">\n<computed name="subtotal" value="{{ price * quantity }}">\n\nSubtotal: {{ subtotal }}',
+    );
   }
 
   if (!schemaByName.has('macro') && !schemaByName.has('use')) {
-    examples.push({
-      id: 'default-macro',
-      title: zh ? '默认宏定义与调用' : 'Default macro definition and call',
-      description: zh
-        ? '使用默认启用的 <macro> 和 <use> 复用参数化内容。'
-        : 'Reuse parameterized content with default-enabled <macro> and <use>.',
-      source: [
+    add(
+      'default-macro',
+      'Default macro definition and call',
+      '默认宏定义与调用',
+      'Reuse parameterized content with default-enabled <macro> and <use>.',
+      '使用默认启用的 <macro> 和 <use> 复用参数化内容。',
+      [
         '<macro name="summary-card" params="title,amount,rate">',
         '  <computed name="total" value="{{ round(amount * (1 + rate), 2) }}">',
         '',
@@ -1018,23 +606,18 @@ function buildExamples(
         '</macro>',
         '',
         '<use macro="summary-card" title="Order" amount="{{ 100 }}" rate="{{ 0.08 }}">',
-      ].join('\n'),
-    });
+      ],
+    );
   }
 
-  if (
-    schemaByName.has('dataset')
-    && schemaByName.has('data-table')
-    && schemaByName.has('column')
-    && schemaByName.has('chart')
-  ) {
-    examples.push({
-      id: 'typed-dataset-summarize',
-      title: zh ? '类型化数据集与汇总' : 'Typed dataset and summarize',
-      description: zh
-        ? '声明带 types 的数据表，并用 summarize、data-table 和 chart 展示分组统计。'
-        : 'Declare a typed dataset and present grouped totals with summarize, data-table and chart.',
-      source: [
+  if (['dataset', 'data-table', 'column', 'chart'].every((name) => schemaByName.has(name))) {
+    add(
+      'typed-dataset-summarize',
+      'Typed dataset and summarize',
+      '类型化数据集与汇总',
+      'Declare a typed dataset and present grouped totals with summarize, data-table and chart.',
+      '声明带 types 的数据表，并用 summarize、data-table 和 chart 展示分组统计。',
+      [
         '<dataset name="sales" key="id" types="string,string,number">',
         '',
         '| id | region | amount |',
@@ -1045,7 +628,7 @@ function buildExamples(
         '',
         '</dataset>',
         '',
-        '<computed name="summary" value="{{ summarize(sales, \'region\', \'amount\') }}">',
+        "<computed name=\"summary\" value=\"{{ summarize(sales, 'region', 'amount') }}\">",
         '',
         '<data-table label="Regional Summary" rows="{{ summary }}" key="{{ item[\'group\'] }}">',
         '<column label="Region" value="{{ item[\'group\'] }}">',
@@ -1056,70 +639,52 @@ function buildExamples(
         '<column label="Region" value="{{ item[\'group\'] }}">',
         '<column label="Sum" value="{{ item[\'sum\'] }}">',
         '</chart>',
-      ].join('\n'),
-    });
+      ],
+    );
   }
 
   if (hostFunctions.length > 0) {
-    const fn = hostFunctions[0];
+    const hostFn = hostFunctions[0];
     const hasNumber = componentByName.has('number');
-    const deps = fn.dependencies.map((dep) => (
+    const deps = hostFn.dependencies.map((dep) =>
       hasNumber
         ? `<number bind="${dep.name}" label="${dep.name}" initial="10">`
-        : `<const name="${dep.name}" value="{{ 10 }}">`
-    ));
-    const args = fn.parameters.map((_, index) => String(index + 1)).join(', ');
-    const call = `${fn.name}(${args})`;
-    const body = fn.protocol === 'reactive-md-document-expressions/v1'
+        : `<const name="${dep.name}" value="{{ 10 }}">`,
+    );
+    const call = `${hostFn.name}(${hostFn.parameters.map((_, i) => String(i + 1)).join(', ')})`;
+    const body = hostFn.protocol === 'reactive-md-document-expressions/v1' || !schemaByName.has('computed')
       ? [`Result: {{ ${call} }}`]
       : (() => {
-          const depNames = new Set(fn.dependencies.map((dep) => dep.name));
-          let resultName = 'result';
-          let suffix = 1;
-          while (depNames.has(resultName)) {
-            resultName = `output${suffix === 1 ? '' : suffix}`;
-            suffix += 1;
-          }
-          if (!schemaByName.has('computed')) {
-            return [`Result: {{ ${call} }}`];
-          }
-          return [
-            `<computed name="${resultName}" value="{{ ${call} }}">`,
-            '',
-            `Result: {{ ${resultName} }}`,
-          ];
+          const resultName = uniqueResultName(new Set(hostFn.dependencies.map((dep) => dep.name)));
+          return [`<computed name="${resultName}" value="{{ ${call} }}">`, '', `Result: {{ ${resultName} }}`];
         })();
-    examples.push({
-      id: 'host-function',
-      title: zh ? '宿主表达式函数' : 'Host expression function',
-      description: zh
-        ? `调用已协商的宿主函数 ${fn.name}。`
-        : `Call the negotiated host function ${fn.name}.`,
-      source: [
-        ...deps,
-        ...(deps.length > 0 ? [''] : []),
-        ...body,
-      ].join('\n'),
-    });
+    add(
+      'host-function',
+      'Host expression function',
+      '宿主表达式函数',
+      `Call the negotiated host function ${hostFn.name}.`,
+      `调用已协商的宿主函数 ${hostFn.name}。`,
+      [...deps, ...(deps.length > 0 ? [''] : []), ...body],
+    );
   }
 
   const customComponents = [...componentByName.values()]
     .filter((entry) => !entry.id.startsWith('reactive-md/'))
     .sort((left, right) => compareText(left.name, right.name));
   if (customComponents.length > 0) {
-    const names = customComponents.map((entry) => entry.name);
+    const names = customComponents.map((entry) => entry.name).join(', ');
     const catalogEntry = customComponents
       .map((entry) => catalog.find((item) => item.name === entry.name))
-      .find((item) => item !== undefined && (!item.parents || item.parents.length === 0) && item.insertText.trim().length > 0);
+      .find((item) => item && (!item.parents || item.parents.length === 0) && item.insertText.trim().length > 0);
     if (catalogEntry) {
-      examples.push({
-        id: 'custom-component',
-        title: zh ? '自定义扩展组件' : 'Custom extension component',
-        description: zh
-          ? `已注册自定义组件：${names.join(', ')}。`
-          : `Registered custom components: ${names.join(', ')}.`,
-        source: catalogEntry.insertText,
-      });
+      add(
+        'custom-component',
+        'Custom extension component',
+        '自定义扩展组件',
+        `Registered custom components: ${names}.`,
+        `已注册自定义组件：${names}。`,
+        catalogEntry.insertText,
+      );
     }
   }
 
@@ -1148,23 +713,21 @@ export function createLocalCapabilityManifest(
   const preset = resolvePresetLabel(effectiveCompileOptions, resolvedConfig, options.preset);
   const themes = buildThemes(resolvedConfig);
   if (theme !== undefined && !themes.some((entry) => entry.name === theme)) {
-    throw new TypeError(
-      `Unknown theme "${theme}". Registered themes: ${themes.map((entry) => entry.name).join(', ')}.`,
-    );
+    throw new TypeError(`Unknown theme "${theme}". Registered themes: ${themes.map((entry) => entry.name).join(', ')}.`);
   }
   const aliases = activeLocalFontAliases(resolvedConfig, theme);
   const contract = check.documentExpressions;
   const hostFunctions: LocalCapabilityHostFunction[] = contract
-    ? contract.functions.map((fn) => {
-        const parameters = 'parameter' in fn ? [fn.parameter] : fn.parameters;
+    ? contract.functions.map((hostFn) => {
+        const parameters = 'parameter' in hostFn ? [hostFn.parameter] : hostFn.parameters;
         return {
-          name: fn.name,
-          version: fn.version,
+          name: hostFn.name,
+          version: hostFn.version,
           protocol: contract.protocol,
           parameters: parameters.map((param) => ({ name: param.name, kind: param.kind })),
-          result: fn.result,
-          signature: `${fn.name}(${parameters.map((param) => `${param.name}: ${param.kind}`).join(', ')}): ${fn.result}`,
-          dependencies: fn.dependencies.map((dep) => ({ name: dep.name, kind: dep.kind })),
+          result: hostFn.result,
+          signature: `${hostFn.name}(${parameters.map((param) => `${param.name}: ${param.kind}`).join(', ')}): ${hostFn.result}`,
+          dependencies: hostFn.dependencies.map((dep) => ({ name: dep.name, kind: dep.kind })),
         };
       })
     : [];
@@ -1198,7 +761,7 @@ export function createLocalCapabilityManifest(
         strict: check.strict,
       },
     },
-    syntax: buildSyntax(),
+    syntax: SYNTAX_DEFINITION,
     components,
     functions: {
       builtin: buildBuiltinFunctions(),

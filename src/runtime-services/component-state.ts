@@ -1,23 +1,15 @@
 /**
- * Versioned, bounded component state and an in-memory state registry.
- *
- * This module defines the save protocol. It does not decide where bytes live:
- * the host can export a snapshot, pass it back to a new runtime, or persist it
- * through a browser backend. Multi-instance writing is deliberately explicit;
- * there is no cross-tab synchronization.
+ * Versioned, bounded component state protocol and in-memory state registry.
+ * Multi-instance writing is explicit; there is no cross-tab synchronization.
  */
 
 import type { Diagnostic } from '../local/types';
 import { MAX_LOCAL_DIAGNOSTICS } from '../contracts/limits';
 import { componentStateKey, resolveDocumentId } from './identity';
-import {
-  normalizeRandomState,
-  type LocalRandomState,
-} from './random';
+import { normalizeRandomState, type LocalRandomState } from './random';
 
 export const LOCAL_COMPONENT_STATE_FORMAT = 'reactive-md-component-state/v1' as const;
-export const LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT =
-  'reactive-md-component-state-document/v1' as const;
+export const LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT = 'reactive-md-component-state-document/v1' as const;
 
 export const MAX_COMPONENT_STATE_BYTES = 16 * 1024;
 export const MAX_COMPONENT_STATE_TOTAL_BYTES = 256 * 1024;
@@ -32,6 +24,10 @@ const MAX_STATE_KEY = 512;
 const MAX_STATE_VERSION = 1_000_000;
 const MAX_CONFIG_KEY = 128;
 const CONTROL_TEXT = /[\u0000-\u001f\u007f-\u009f]/;
+const ALLOWED_RECORD_KEYS = new Set([
+  'format', 'component', 'componentVersion', 'stateVersion',
+  'key', 'documentId', 'data', 'random',
+]);
 
 const textEncoder = new TextEncoder();
 
@@ -56,12 +52,7 @@ export interface LocalComponentStateRecord {
 
 export interface LocalComponentStateDocument {
   readonly format: typeof LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT;
-  /**
-   * Semantic configuration that produced these records. Sidecars written
-   * before this field existed restore through the existing record checks; a
-   * present value must match the current config key or one of its legacy
-   * aliases.
-   */
+  /** Semantic configuration that produced these records; omitted on legacy sidecars. */
   readonly configKey?: string;
   readonly records: Readonly<Record<string, LocalComponentStateRecord>>;
 }
@@ -93,10 +84,7 @@ export interface LocalComponentStateHandle {
   readonly componentVersion: string;
   readonly duplicate: boolean;
   load(): LocalComponentStateRecord | null;
-  save(
-    data: unknown,
-    options?: { version?: number; random?: LocalRandomState },
-  ): LocalComponentStateSaveResult;
+  save(data: unknown, options?: { version?: number; random?: LocalRandomState }): LocalComponentStateSaveResult;
   clear(): void;
 }
 
@@ -111,27 +99,15 @@ export interface LocalComponentStateRegistry {
   restore(input: unknown): LocalComponentStateRestoreResult;
   /** Write any pending sidecar now instead of waiting for `writeDelayMs`. */
   flush(): void;
-  /** Latest 100 registry diagnostics in chronological order; restore() returns its full per-call details. */
+  /** Latest 100 registry diagnostics in chronological order. */
   diagnostics(): readonly Diagnostic[];
   subscribe(listener: () => void): () => void;
 }
 
-/**
- * Persistence port. The registry owns the save protocol and calls this after
- * every successful save or clear; with `writeDelayMs` it may call once for
- * several changes. It never syncs across tabs and never reads after creation.
- * Implementations may be in-memory, browser storage or a host service.
- */
+/** Persistence port; never syncs across tabs and never reads after creation. */
 export interface LocalComponentStateStorage {
-  /**
-   * Return the persisted sidecar (JSON text or a JSON-safe value), or `null`
-   * when nothing is stored. The registry validates the payload like any other
-   * sidecar and skips what does not match.
-   */
   read(): unknown;
-  /** Persist one complete sidecar. Throwing leaves the in-memory state intact. */
   write(document: LocalComponentStateDocument): void;
-  /** Delete the persisted sidecar. */
   remove(): void;
 }
 
@@ -145,16 +121,21 @@ export type LocalComponentStateParseResult =
   }
   | { readonly ok: false; readonly diagnostics: Diagnostic[] };
 
-function diagnostic(code: string, message: string, severity: 'error' | 'warning' = 'error'): Diagnostic {
-  return {
-    code,
-    message,
-    severity,
-    range: { start: 0, end: 0 },
-    line: 1,
-    column: 1,
-  };
-}
+const diagnostic = (code: string, message: string, severity: 'error' | 'warning' = 'error'): Diagnostic => ({
+  code, message, severity, range: { start: 0, end: 0 }, line: 1, column: 1,
+});
+const errorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
+const jsonBytes = (value: unknown): number => textEncoder.encode(JSON.stringify(value)).length;
+const invalid = (code: string, message: string): { ok: false; diagnostics: Diagnostic[] } =>
+  ({ ok: false, diagnostics: [diagnostic(code, message)] });
+const totalSizeDiagnostic = (): Diagnostic => diagnostic(
+  'local.runtime.state.total-size',
+  `Component state exceeds the ${MAX_COMPONENT_STATE_TOTAL_BYTES}-byte document limit.`,
+);
+const duplicateKeyDiagnostic = (key: string): Diagnostic => diagnostic(
+  'local.runtime.state.duplicate-key',
+  `Component state key "${key}" is used by more than one component instance.`,
+);
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -163,12 +144,12 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isWellFormedText(value: string): boolean {
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
     if (code >= 0xd800 && code <= 0xdbff) {
-      const next = value.charCodeAt(index + 1);
+      const next = value.charCodeAt(i + 1);
       if (next >= 0xdc00 && next <= 0xdfff) {
-        index += 1;
+        i += 1;
         continue;
       }
       return false;
@@ -178,27 +159,15 @@ function isWellFormedText(value: string): boolean {
   return true;
 }
 
-/** A configuration key is an opaque, bounded identity string. */
-function isConfigKey(value: unknown): value is string {
-  return typeof value === 'string'
-    && value.length > 0
-    && value.length <= MAX_CONFIG_KEY
-    && !CONTROL_TEXT.test(value)
-    && isWellFormedText(value);
-}
+const isBoundedText = (value: unknown, max: number): value is string =>
+  typeof value === 'string' && value.trim() !== '' && value.length <= max;
 
-function configKeyAccepted(
-  saved: string,
-  current: string | undefined,
-  legacy: readonly string[],
-): boolean {
-  if (current === undefined) return true;
-  return saved === current || legacy.includes(saved);
-}
+const isConfigKey = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= MAX_CONFIG_KEY
+  && !CONTROL_TEXT.test(value) && isWellFormedText(value);
 
 function cloneData(value: unknown, depth: number): LocalComponentStateData {
-  if (value === null) return null;
-  if (typeof value === 'boolean') return value;
+  if (value === null || typeof value === 'boolean') return value;
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) throw new TypeError('numbers must be finite');
     return value;
@@ -210,32 +179,20 @@ function cloneData(value: unknown, depth: number): LocalComponentStateData {
     if (!isWellFormedText(value)) throw new TypeError('strings must be well-formed Unicode');
     return value;
   }
-  if (depth >= MAX_COMPONENT_STATE_DEPTH) {
-    throw new RangeError(`nesting exceeds ${MAX_COMPONENT_STATE_DEPTH} levels`);
-  }
+  if (depth >= MAX_COMPONENT_STATE_DEPTH) throw new RangeError(`nesting exceeds ${MAX_COMPONENT_STATE_DEPTH} levels`);
   if (Array.isArray(value)) {
-    if (value.length > MAX_COMPONENT_STATE_ITEMS) {
-      throw new RangeError(`arrays exceed ${MAX_COMPONENT_STATE_ITEMS} items`);
-    }
-    if (Object.getOwnPropertySymbols(value).length > 0) {
-      throw new TypeError('arrays cannot use symbol keys');
-    }
+    if (value.length > MAX_COMPONENT_STATE_ITEMS) throw new RangeError(`arrays exceed ${MAX_COMPONENT_STATE_ITEMS} items`);
+    if (Object.getOwnPropertySymbols(value).length > 0) throw new TypeError('arrays cannot use symbol keys');
     return value.map((entry) => cloneData(entry, depth + 1));
   }
   if (isPlainRecord(value)) {
-    if (Object.getOwnPropertySymbols(value).length > 0) {
-      throw new TypeError('objects cannot use symbol keys');
-    }
+    if (Object.getOwnPropertySymbols(value).length > 0) throw new TypeError('objects cannot use symbol keys');
     const keys = Object.keys(value);
-    if (keys.length > MAX_COMPONENT_STATE_ITEMS) {
-      throw new RangeError(`objects exceed ${MAX_COMPONENT_STATE_ITEMS} keys`);
-    }
+    if (keys.length > MAX_COMPONENT_STATE_ITEMS) throw new RangeError(`objects exceed ${MAX_COMPONENT_STATE_ITEMS} keys`);
     const output: Record<string, LocalComponentStateData> = {};
     for (const key of keys) {
       if (key === '__proto__') throw new TypeError('the key "__proto__" is not allowed');
-      if (key.length > MAX_COMPONENT_STATE_STRING) {
-        throw new RangeError(`keys exceed ${MAX_COMPONENT_STATE_STRING} characters`);
-      }
+      if (key.length > MAX_COMPONENT_STATE_STRING) throw new RangeError(`keys exceed ${MAX_COMPONENT_STATE_STRING} characters`);
       if (!isWellFormedText(key)) throw new TypeError('keys must be well-formed Unicode');
       output[key] = cloneData(value[key], depth + 1);
     }
@@ -244,182 +201,120 @@ function cloneData(value: unknown, depth: number): LocalComponentStateData {
   throw new TypeError('values must be JSON-safe primitives, arrays or plain objects');
 }
 
-function inspectData(value: unknown): LocalComponentStateData {
-  return cloneData(value, 0);
-}
+const cloneRecord = (record: LocalComponentStateRecord): LocalComponentStateRecord => Object.freeze({
+  ...record,
+  data: cloneData(record.data, 0),
+  ...(record.random === undefined ? {} : { random: normalizeRandomState(record.random) ?? record.random }),
+});
 
-function cloneRecord(record: LocalComponentStateRecord): LocalComponentStateRecord {
-  return Object.freeze({
-    ...record,
-    data: cloneData(record.data, 0),
-    ...(record.random === undefined
-      ? {}
-      : { random: normalizeRandomState(record.random) ?? record.random }),
-  });
-}
-
-function normalizeRecord(value: unknown): {
-  ok: true;
-  record: LocalComponentStateRecord;
-} | {
-  ok: false;
-  diagnostics: Diagnostic[];
-} {
+function normalizeRecord(value: unknown):
+  | { ok: true; record: LocalComponentStateRecord }
+  | { ok: false; diagnostics: Diagnostic[] } {
   if (!isPlainRecord(value)) {
-    return { ok: false, diagnostics: [diagnostic('local.runtime.state.shape', 'A component state record must be a plain object.')] };
+    return invalid('local.runtime.state.shape', 'A component state record must be a plain object.');
   }
-  const allowed = new Set([
-    'format', 'component', 'componentVersion', 'stateVersion',
-    'key', 'documentId', 'data', 'random',
-  ]);
   for (const key of Object.keys(value)) {
-    if (!allowed.has(key)) {
-      return {
-        ok: false,
-        diagnostics: [diagnostic('local.runtime.state.key', `Unknown component state key "${key}".`)],
-      };
+    if (!ALLOWED_RECORD_KEYS.has(key)) {
+      return invalid('local.runtime.state.key', `Unknown component state key "${key}".`);
     }
   }
   if (value.format !== LOCAL_COMPONENT_STATE_FORMAT) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.runtime.state.format', `Unsupported component state format; expected "${LOCAL_COMPONENT_STATE_FORMAT}".`)],
-    };
+    return invalid('local.runtime.state.format', `Unsupported component state format; expected "${LOCAL_COMPONENT_STATE_FORMAT}".`);
   }
-  const component = value.component;
-  if (typeof component !== 'string' || component.trim() === '' || component.length > MAX_COMPONENT_NAME) {
-    return { ok: false, diagnostics: [diagnostic('local.runtime.state.component', 'Component name must be a non-empty string.')] };
+  const { component, componentVersion, stateVersion, key, documentId } = value;
+  const textChecks: ReadonlyArray<readonly [unknown, number, string, string]> = [
+    [component, MAX_COMPONENT_NAME, 'local.runtime.state.component', 'Component name'],
+    [componentVersion, MAX_COMPONENT_VERSION, 'local.runtime.state.component-version', 'Component version'],
+    [key, MAX_STATE_KEY, 'local.runtime.state.key-name', 'State key'],
+  ];
+  for (const [field, max, code, label] of textChecks) {
+    if (!isBoundedText(field, max)) return invalid(code, `${label} must be a non-empty string.`);
   }
-  const componentVersion = value.componentVersion;
-  if (typeof componentVersion !== 'string' || componentVersion.trim() === '' || componentVersion.length > MAX_COMPONENT_VERSION) {
-    return { ok: false, diagnostics: [diagnostic('local.runtime.state.component-version', 'Component version must be a non-empty string.')] };
-  }
-  const stateVersion = value.stateVersion;
   if (typeof stateVersion !== 'number' || !Number.isInteger(stateVersion)
     || stateVersion < 0 || stateVersion > MAX_STATE_VERSION) {
-    return { ok: false, diagnostics: [diagnostic('local.runtime.state.version', 'State version must be a non-negative integer.')] };
+    return invalid('local.runtime.state.version', 'State version must be a non-negative integer.');
   }
-  const key = value.key;
-  if (typeof key !== 'string' || key.trim() === '' || key.length > MAX_STATE_KEY) {
-    return { ok: false, diagnostics: [diagnostic('local.runtime.state.key-name', 'State key must be a non-empty string.')] };
-  }
-  const documentId = value.documentId;
-  if (documentId !== undefined
-    && (typeof documentId !== 'string' || documentId.trim() === '' || documentId.length > 256)) {
-    return { ok: false, diagnostics: [diagnostic('local.runtime.state.document', 'State documentId must be a non-empty string.')] };
+  if (documentId !== undefined && !isBoundedText(documentId, 256)) {
+    return invalid('local.runtime.state.document', 'State documentId must be a non-empty string.');
   }
   let data: LocalComponentStateData;
   try {
-    data = inspectData(value.data);
+    data = cloneData(value.data, 0);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { ok: false, diagnostics: [diagnostic('local.runtime.state.data', `Invalid component state data: ${message}.`)] };
+    return invalid('local.runtime.state.data', `Invalid component state data: ${errorMessage(error)}.`);
   }
-  let random: LocalRandomState | undefined;
-  if (value.random !== undefined) {
-    random = normalizeRandomState(value.random) ?? undefined;
-    if (random === undefined) {
-      return { ok: false, diagnostics: [diagnostic('local.runtime.state.random', 'Invalid random state.')] };
-    }
+  const random = value.random === undefined ? undefined : normalizeRandomState(value.random) ?? undefined;
+  if (value.random !== undefined && random === undefined) {
+    return invalid('local.runtime.state.random', 'Invalid random state.');
   }
   const record: LocalComponentStateRecord = {
     format: LOCAL_COMPONENT_STATE_FORMAT,
-    component,
-    componentVersion,
+    component: component as string,
+    componentVersion: componentVersion as string,
     stateVersion,
-    key,
+    key: key as string,
     ...(documentId === undefined ? {} : { documentId }),
     data,
     ...(random === undefined ? {} : { random }),
   };
-  const bytes = textEncoder.encode(JSON.stringify(record)).length;
-  if (bytes > MAX_COMPONENT_STATE_BYTES) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.runtime.state.size', `Component state exceeds the ${MAX_COMPONENT_STATE_BYTES}-byte limit.`)],
-    };
+  if (jsonBytes(record) > MAX_COMPONENT_STATE_BYTES) {
+    return invalid('local.runtime.state.size', `Component state exceeds the ${MAX_COMPONENT_STATE_BYTES}-byte limit.`);
   }
   return { ok: true, record: Object.freeze(record) };
 }
 
-function parseDocumentInput(input: unknown): {
-  ok: true;
-  configKey?: string;
-  records: Record<string, LocalComponentStateRecord>;
-  diagnostics: Diagnostic[];
-  skipped: string[];
-} | {
-  ok: false;
-  diagnostics: Diagnostic[];
-} {
+function parseDocumentInput(input: unknown):
+  | {
+    ok: true;
+    configKey?: string;
+    records: Record<string, LocalComponentStateRecord>;
+    diagnostics: Diagnostic[];
+    skipped: string[];
+  }
+  | { ok: false; diagnostics: Diagnostic[] } {
   let payload = input;
   if (typeof input === 'string') {
     if (input.length > MAX_COMPONENT_STATE_DOCUMENT_INPUT) {
-      return {
-        ok: false,
-        diagnostics: [diagnostic('local.runtime.state.size', 'The component state payload is too large.')],
-      };
+      return invalid('local.runtime.state.size', 'The component state payload is too large.');
     }
-    try {
-      payload = JSON.parse(input);
-    } catch {
-      return {
-        ok: false,
-        diagnostics: [diagnostic('local.runtime.state.json', 'The component state payload is not valid JSON.')],
-      };
+    try { payload = JSON.parse(input); } catch {
+      return invalid('local.runtime.state.json', 'The component state payload is not valid JSON.');
     }
   }
   if (!isPlainRecord(payload)) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.runtime.state.shape', 'The component state document must be a plain object.')],
-    };
+    return invalid('local.runtime.state.shape', 'The component state document must be a plain object.');
   }
   if (payload.format !== LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.runtime.state.document-format', `Unsupported component state document format; expected "${LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT}".`)],
-    };
+    return invalid('local.runtime.state.document-format', `Unsupported component state document format; expected "${LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT}".`);
   }
   const configKey = payload.configKey;
   if (configKey !== undefined && !isConfigKey(configKey)) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.runtime.state.config-key', 'The component state configKey must be a non-empty bounded string.')],
-    };
+    return invalid('local.runtime.state.config-key', 'The component state configKey must be a non-empty bounded string.');
   }
   if (!isPlainRecord(payload.records)) {
-    return {
-      ok: false,
-      diagnostics: [diagnostic('local.runtime.state.records', 'Component state records must be a plain object.')],
-    };
+    return invalid('local.runtime.state.records', 'Component state records must be a plain object.');
   }
   const records: Record<string, LocalComponentStateRecord> = {};
   const diagnostics: Diagnostic[] = [];
   const skipped: string[] = [];
+  const skip = (key: string, ...issues: Diagnostic[]): void => {
+    skipped.push(key);
+    diagnostics.push(...issues);
+  };
   let totalBytes = 0;
   for (const key of Object.keys(payload.records)) {
     const normalized = normalizeRecord(payload.records[key]);
     if (!normalized.ok) {
-      skipped.push(key);
-      diagnostics.push(...normalized.diagnostics);
+      skip(key, ...normalized.diagnostics);
       continue;
     }
     if (normalized.record.key !== key) {
-      skipped.push(key);
-      diagnostics.push(diagnostic(
-        'local.runtime.state.key-mismatch',
-        `Component state record "${key}" declares a different key "${normalized.record.key}".`,
-      ));
+      skip(key, diagnostic('local.runtime.state.key-mismatch', `Component state record "${key}" declares a different key "${normalized.record.key}".`));
       continue;
     }
-    const bytes = textEncoder.encode(JSON.stringify(normalized.record)).length;
+    const bytes = jsonBytes(normalized.record);
     if (totalBytes + bytes > MAX_COMPONENT_STATE_TOTAL_BYTES) {
-      skipped.push(key);
-      diagnostics.push(diagnostic(
-        'local.runtime.state.total-size',
-        `Component state exceeds the ${MAX_COMPONENT_STATE_TOTAL_BYTES}-byte document limit.`,
-      ));
+      skip(key, totalSizeDiagnostic());
       continue;
     }
     totalBytes += bytes;
@@ -428,24 +323,19 @@ function parseDocumentInput(input: unknown): {
   return { ok: true, ...(configKey === undefined ? {} : { configKey }), records, diagnostics, skipped };
 }
 
-/**
- * Validate a sidecar without creating a registry. Individual records that fail
- * validation are skipped and reported; a payload that is not a sidecar at all
- * returns `ok: false`.
- */
+/** Validate a sidecar without creating a registry. */
 export function parseLocalComponentStateDocument(input: unknown): LocalComponentStateParseResult {
   const parsed = parseDocumentInput(input);
   if (!parsed.ok) return parsed;
-  const records: Record<string, LocalComponentStateRecord> = {};
-  for (const [key, record] of Object.entries(parsed.records)) records[key] = record;
+  const records = Object.freeze(parsed.records);
   return {
     ok: true,
     document: Object.freeze({
       format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT,
       ...(parsed.configKey === undefined ? {} : { configKey: parsed.configKey }),
-      records: Object.freeze(records),
+      records,
     }),
-    records: Object.freeze(records),
+    records,
     diagnostics: parsed.diagnostics,
     skipped: parsed.skipped,
   };
@@ -454,37 +344,15 @@ export function parseLocalComponentStateDocument(input: unknown): LocalComponent
 export interface CreateLocalComponentStateRegistryOptions {
   readonly documentId?: string;
   readonly sourceDigest: string;
-  /** Sidecar payload to restore before the first render. */
   readonly initial?: unknown;
-  /**
-   * Persistence port. When set and `initial` is omitted, the registry restores
-   * the stored sidecar; later saves and clears write the complete sidecar back.
-   */
   readonly storage?: LocalComponentStateStorage;
-  /**
-   * Coalesce persistence writes. Memory always updates immediately; with a
-   * positive delay the complete sidecar is written at most once per window, so
-   * high-frequency saves do not serialize and store on every change. Call
-   * `flush()` to write pending state now, for example on `pagehide`. Defaults
-   * to 0, which writes synchronously after every save or clear.
-   */
+  /** Coalesce persistence writes in milliseconds. Defaults to 0 (synchronous). */
   readonly writeDelayMs?: number;
-  /**
-   * Keys currently present in the document. A function is evaluated at each
-   * restore so live document updates are reflected.
-   */
   readonly knownKeys?: ReadonlySet<string> | (() => ReadonlySet<string>);
-  /**
-   * Current semantic configuration key. When set, snapshots and persisted
-   * sidecars carry it and restore skips records written by another config.
-   */
   readonly configKey?: string;
-  /** Legacy configuration identities accepted during restore. */
   readonly legacyConfigKeys?: readonly string[];
 }
 
-// The claim, unlike a numeric node id, is not reused after deletion + undo.
-// Releasing a claim never clears the saved record.
 interface StateClaim { readonly nodeId: string; readonly scope?: string }
 interface StateClaims {
   readonly owners: Map<string, StateClaim>;
@@ -535,8 +403,6 @@ export function createLocalComponentStateRegistry(
   const duplicateKeys = new Set<string>();
   const listeners = new Set<() => void>();
   const diagnostics: Diagnostic[] = [];
-  // React snapshots this list during rendering. Retain a bounded history
-  // without truncating or mutating the results returned to restore callers.
   const remember = (issues: Diagnostic | Diagnostic[]): void => {
     const recent = Array.isArray(issues) ? issues.slice(-MAX_LOCAL_DIAGNOSTICS) : [issues];
     const overflow = diagnostics.length + recent.length - MAX_LOCAL_DIAGNOSTICS;
@@ -545,7 +411,6 @@ export function createLocalComponentStateRegistry(
   };
   let storage = options.storage;
   let retired = false;
-  /** Last storage failure; repeating the same message does not add diagnostics. */
   let storageFailure: string | null = null;
   let persistTimer: ReturnType<typeof setTimeout> | null = null;
   let persistPending = false;
@@ -553,8 +418,14 @@ export function createLocalComponentStateRegistry(
   const notify = (): void => {
     for (const listener of listeners) listener();
   };
-
-  function persistSidecar(): boolean {
+  const totalBytes = (excluding?: string): number => {
+    let total = 0;
+    for (const [key, record] of records) {
+      if (key !== excluding) total += jsonBytes(record);
+    }
+    return total;
+  };
+  const persistSidecar = (): boolean => {
     if (storage === undefined) return true;
     try {
       const document = registry.snapshot();
@@ -563,35 +434,22 @@ export function createLocalComponentStateRegistry(
       storageFailure = null;
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
       if (message !== storageFailure) {
         storageFailure = message;
-        remember(diagnostic(
-          'local.runtime.state.storage',
-          `The component state could not be persisted: ${message}`,
-          'warning',
-        ));
+        remember(diagnostic('local.runtime.state.storage', `The component state could not be persisted: ${message}`, 'warning'));
       }
       return false;
     }
-  }
-
-  const clearPersistTimer = (): void => {
-    if (persistTimer === null) return;
-    clearTimeout(persistTimer);
-    persistTimer = null;
   };
-
-  /**
-   * Write pending state now. A failed backend keeps the pending flag so the
-   * next save, flush or disposal retries instead of dropping the last save.
-   */
-  function flushPersist(): void {
+  const flushPersist = (): void => {
     if (!persistPending) return;
-    clearPersistTimer();
+    if (persistTimer !== null) {
+      clearTimeout(persistTimer);
+      persistTimer = null;
+    }
     if (persistSidecar()) persistPending = false;
-  }
-
+  };
   const schedulePersist = (): void => {
     if (storage === undefined) return;
     if (writeDelayMs <= 0) {
@@ -605,28 +463,16 @@ export function createLocalComponentStateRegistry(
       flushPersist();
     }, Math.min(writeDelayMs, 2_147_483_647));
   };
-
-  const totalBytes = (excluding?: string): number => {
-    let total = 0;
-    for (const [key, record] of records) {
-      if (key === excluding) continue;
-      total += textEncoder.encode(JSON.stringify(record)).length;
-    }
-    return total;
+  const commit = (): void => {
+    // Mark the write before notifying: a subscriber may flush or dispose immediately.
+    schedulePersist();
+    notify();
   };
 
   const registry: LocalComponentStateRegistry = {
     documentId,
     sourceDigest,
-
-    key(input): string {
-      return componentStateKey({
-        documentId,
-        sourceDigest,
-        nodeId: input.nodeId,
-        stateKey: input.stateKey,
-      });
-    },
+    key: (input) => componentStateKey({ documentId, sourceDigest, nodeId: input.nodeId, stateKey: input.stateKey }),
 
     handle(input): LocalComponentStateHandle {
       const key = registry.key({ nodeId: input.nodeId, stateKey: input.stateKey });
@@ -636,90 +482,64 @@ export function createLocalComponentStateRegistry(
         if (!duplicateKeys.has(key)) {
           duplicateKeys.add(key);
           if (duplicateKeys.size > MAX_LOCAL_DIAGNOSTICS) duplicateKeys.delete(duplicateKeys.values().next().value!);
-          remember(diagnostic(
-            'local.runtime.state.duplicate-key',
-            `Component state key "${key}" is used by more than one component instance.`,
-          ));
+          remember(duplicateKeyDiagnostic(key));
         }
       } else if (!retired) {
         owners.set(key, owner);
       }
 
-      function compatible(record: LocalComponentStateRecord): boolean {
+      const compatible = (record: LocalComponentStateRecord): boolean => {
         if (record.component !== input.component || record.componentVersion !== input.componentVersion) return false;
         const scope = recordScopes.get(record);
         return scope === undefined || scope === owner.scope;
-      }
-      const handle: LocalComponentStateHandle = {
+      };
+      const owned = (): boolean => !duplicate && owners.get(key) === owner;
+
+      return Object.freeze<LocalComponentStateHandle>({
         key,
         component: input.component,
         componentVersion: input.componentVersion,
         duplicate,
         load(): LocalComponentStateRecord | null {
-          if (duplicate || owners.get(key) !== owner) return null;
+          if (!owned()) return null;
           const record = records.get(key);
           if (!record || !compatible(record)) return null;
           if (owner.scope !== undefined) recordScopes.set(record, owner.scope);
           return cloneRecord(record);
         },
         save(data, saveOptions): LocalComponentStateSaveResult {
-          if (duplicate) {
-            return {
-              ok: false,
-              diagnostics: [diagnostic(
-                'local.runtime.state.duplicate-key',
-                `Component state key "${key}" is used by more than one component instance.`,
-              )],
-            };
-          }
+          if (duplicate) return { ok: false, diagnostics: [duplicateKeyDiagnostic(key)] };
           if (owners.get(key) !== owner) {
             return {
               ok: false,
-              diagnostics: [diagnostic('local.runtime.state.stale-handle',
-                `The component owning state key "${key}" was removed or moved.`, 'warning')],
+              diagnostics: [diagnostic('local.runtime.state.stale-handle', `The component owning state key "${key}" was removed or moved.`, 'warning')],
             };
           }
-          const version = saveOptions?.version ?? input.stateVersion ?? 0;
           const normalized = normalizeRecord({
             format: LOCAL_COMPONENT_STATE_FORMAT,
             component: input.component,
             componentVersion: input.componentVersion,
-            stateVersion: version,
+            stateVersion: saveOptions?.version ?? input.stateVersion ?? 0,
             key,
             documentId,
             data,
             ...(saveOptions?.random === undefined ? {} : { random: saveOptions.random }),
           });
           if (!normalized.ok) return { ok: false, diagnostics: normalized.diagnostics };
-          const bytes = textEncoder.encode(JSON.stringify(normalized.record)).length;
-          if (totalBytes(key) + bytes > MAX_COMPONENT_STATE_TOTAL_BYTES) {
-            return {
-              ok: false,
-              diagnostics: [diagnostic(
-                'local.runtime.state.total-size',
-                `Component state exceeds the ${MAX_COMPONENT_STATE_TOTAL_BYTES}-byte document limit.`,
-              )],
-            };
+          if (totalBytes(key) + jsonBytes(normalized.record) > MAX_COMPONENT_STATE_TOTAL_BYTES) {
+            return { ok: false, diagnostics: [totalSizeDiagnostic()] };
           }
           if (owner.scope !== undefined) recordScopes.set(normalized.record, owner.scope);
           records.set(key, normalized.record);
-          // Mark the write first: a subscriber may replace this runtime and
-          // flush or dispose it before notify() returns.
-          schedulePersist();
-          notify();
+          commit();
           return { ok: true, diagnostics: [], record: cloneRecord(normalized.record) };
         },
         clear(): void {
-          if (duplicate || owners.get(key) !== owner) return;
+          if (!owned()) return;
           const record = records.get(key);
-          if (!record || !compatible(record)) return;
-          if (records.delete(key)) {
-            schedulePersist();
-            notify();
-          }
+          if (record && compatible(record) && records.delete(key)) commit();
         },
-      };
-      return Object.freeze(handle);
+      });
     },
 
     load(key): LocalComponentStateRecord | null {
@@ -728,10 +548,7 @@ export function createLocalComponentStateRegistry(
     },
 
     clear(key): void {
-      if (!retired && records.delete(key)) {
-        schedulePersist();
-        notify();
-      }
+      if (!retired && records.delete(key)) commit();
     },
 
     snapshot(): LocalComponentStateDocument {
@@ -745,15 +562,20 @@ export function createLocalComponentStateRegistry(
     },
 
     restore(input): LocalComponentStateRestoreResult {
-      if (retired) return { accepted: [], skipped: [], diagnostics: [
-        diagnostic('local.runtime.state.stale-handle', 'The component state registry is no longer active.', 'warning'),
-      ] };
+      if (retired) {
+        return {
+          accepted: [],
+          skipped: [],
+          diagnostics: [diagnostic('local.runtime.state.stale-handle', 'The component state registry is no longer active.', 'warning')],
+        };
+      }
       const parsed = parseDocumentInput(input);
       if (!parsed.ok) {
         remember(parsed.diagnostics);
         return { accepted: [], skipped: [], diagnostics: parsed.diagnostics };
       }
-      if (parsed.configKey !== undefined && !configKeyAccepted(parsed.configKey, configKey, legacyConfigKeys)) {
+      if (parsed.configKey !== undefined && configKey !== undefined
+        && parsed.configKey !== configKey && !legacyConfigKeys.includes(parsed.configKey)) {
         const skipped = [...new Set([...parsed.skipped, ...Object.keys(parsed.records)])];
         parsed.diagnostics.push(diagnostic(
           'local.runtime.state.config-mismatch',
@@ -765,36 +587,25 @@ export function createLocalComponentStateRegistry(
       }
       const accepted: string[] = [];
       const known = typeof knownKeys === 'function' ? knownKeys() : knownKeys;
-      // An initial restore was already bounded by parseDocumentInput. A
-      // subsequent merge must also account for untouched live records.
       let occupied = records.size ? totalBytes() : undefined;
+      const skip = (key: string, issue: Diagnostic): void => {
+        parsed.skipped.push(key);
+        parsed.diagnostics.push(issue);
+      };
       for (const [key, record] of Object.entries(parsed.records)) {
         if (record.documentId !== undefined && record.documentId !== documentId) {
-          parsed.skipped.push(key);
-          parsed.diagnostics.push(diagnostic(
-            'local.runtime.state.document-mismatch',
-            `Saved state key "${key}" belongs to a different document.`,
-          ));
+          skip(key, diagnostic('local.runtime.state.document-mismatch', `Saved state key "${key}" belongs to a different document.`));
           continue;
         }
         if (known !== undefined && !known.has(key)) {
-          parsed.skipped.push(key);
-          parsed.diagnostics.push(diagnostic(
-            'local.runtime.state.unknown-component',
-            `Saved state key "${key}" does not match any component in this document.`,
-          ));
+          skip(key, diagnostic('local.runtime.state.unknown-component', `Saved state key "${key}" does not match any component in this document.`));
           continue;
         }
         if (occupied !== undefined) {
           const previous = records.get(key);
-          const next = occupied + textEncoder.encode(JSON.stringify(record)).length
-            - (previous ? textEncoder.encode(JSON.stringify(previous)).length : 0);
+          const next = occupied + jsonBytes(record) - (previous ? jsonBytes(previous) : 0);
           if (next > MAX_COMPONENT_STATE_TOTAL_BYTES) {
-            parsed.skipped.push(key);
-            parsed.diagnostics.push(diagnostic(
-              'local.runtime.state.total-size',
-              `Component state exceeds the ${MAX_COMPONENT_STATE_TOTAL_BYTES}-byte document limit.`,
-            ));
+            skip(key, totalSizeDiagnostic());
             continue;
           }
           occupied = next;
@@ -804,34 +615,24 @@ export function createLocalComponentStateRegistry(
       }
       if (parsed.diagnostics.length) remember(parsed.diagnostics);
       if (accepted.length) notify();
-      return {
-        accepted,
-        skipped: parsed.skipped,
-        diagnostics: parsed.diagnostics,
-      };
+      return { accepted, skipped: parsed.skipped, diagnostics: parsed.diagnostics };
     },
 
     flush(): void {
       if (!retired) flushPersist();
     },
 
-    diagnostics(): readonly Diagnostic[] {
-      return Object.freeze([...diagnostics]);
-    },
+    diagnostics: () => Object.freeze([...diagnostics]),
 
     subscribe(listener): () => void {
       if (retired) return () => {};
       listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return () => { listeners.delete(listener); };
     },
   };
 
   state.retire = () => {
     if (retired) return;
-    // Revoke writers before flushing: storage callbacks can synchronously
-    // run plugin code. No delayed callback may overwrite a newer runtime.
     retired = true;
     owners.clear();
     listeners.clear();
@@ -843,23 +644,17 @@ export function createLocalComponentStateRegistry(
     persistPending = false;
   };
   claims.set(registry, state);
+
   let initial = options.initial;
   if (initial === undefined && storage !== undefined) {
     try {
       const stored = storage.read();
       if (stored !== null) initial = stored;
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      remember(diagnostic(
-        'local.runtime.state.storage',
-        `The component state could not be read: ${message}`,
-        'warning',
-      ));
+      remember(diagnostic('local.runtime.state.storage', `The component state could not be read: ${errorMessage(error)}`, 'warning'));
     }
   }
-  if (initial !== undefined) {
-    registry.restore(initial);
-  }
+  if (initial !== undefined) registry.restore(initial);
 
   return Object.freeze(registry);
 }

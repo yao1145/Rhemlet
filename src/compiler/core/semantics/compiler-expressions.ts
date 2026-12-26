@@ -20,12 +20,107 @@ import type { AttrMap, AttrState } from './compiler-structure';
 import { MAX_LOCAL_DATA_TABLE_ROWS } from '../../../contracts/limits';
 import type { ReportForNode } from './compiler-embedding';
 
+const PROP_EXPECTED: Partial<Record<string, 'number' | 'boolean' | 'string'>> = {
+  number: 'number',
+  boolean: 'boolean',
+  enum: 'string',
+};
+
+const isTransformError = (error: LocalExpressionError): boolean =>
+  error.code.startsWith('local.transform.') || error.code === 'local.budget.transform';
+
+function reportExpressionError(
+  report: CompileState['report'],
+  source: string,
+  error: unknown,
+  base: number,
+  structured: boolean,
+): void {
+  if (error instanceof LocalExpressionError) {
+    const offset = Number.isFinite(error.offset) ? error.offset : 0;
+    const transform = isTransformError(error);
+    const code = transform ? error.code : `local.expression.${error.code || 'invalid'}`;
+    if (transform || structured) {
+      report(code, `Expression error: ${error.message}`, base + offset, undefined, {
+        key: 'local.expression.error',
+        params: {
+          detail: error.message,
+          code: transform ? error.code : error.code || 'invalid',
+          near: source.slice(Math.max(base, base + error.offset - 16), base + error.offset + 24),
+        },
+      });
+    } else {
+      report(code, `Expression error: ${error.message}`, base + offset);
+    }
+    return;
+  }
+  const detail = error instanceof Error ? error.message : String(error);
+  if (structured) {
+    report('local.expression.invalid', { key: 'local.expression.error', params: { detail, code: 'invalid' } }, base, undefined);
+  } else {
+    report('local.expression.invalid', `Expression error: ${detail}`, base);
+  }
+}
+
+function checkExpression(
+  state: CompileState,
+  report: CompileState['report'],
+  expression: string,
+  base: number,
+  env: Record<string, LocalValueKind>,
+  infer: boolean,
+  structured: boolean,
+  attribute?: { node: LocalNode; name: string; segment?: number },
+): { compiled: LocalExpression; kind: LocalValueKind | null } | null {
+  if (!expression.trim()) {
+    if (structured) report('local.expression.empty', { key: 'local.expression.empty' }, base, undefined);
+    else report('local.expression.empty', 'Interpolation expression cannot be empty.', base);
+    return null;
+  }
+  let compiled: LocalExpression;
+  try {
+    compiled = state.semantic?.expression(expression) ?? compileExpression(expression);
+  } catch (error) {
+    reportExpressionError(report, state.source, error, base, structured);
+    return null;
+  }
+  let names: string[] | undefined;
+  let missing = false;
+  for (const dependency of compiled.dependencies) {
+    if (Object.hasOwn(env, dependency)) continue;
+    missing = true;
+    const dataset = datasetName(dependency);
+    if (dataset !== undefined) {
+      const start = base + (expressionDependencyOffset(compiled, dependency) ?? 0);
+      const range = attribute && authoredDatasetRange(state.source, attribute, compiled, dependency);
+      report('local.dataset.unknown', { key: 'dataset.unknown', params: { name: dataset } }, range?.start ?? start, range?.end ?? start + dataset.length);
+      continue;
+    }
+    const suggestion = suggestName(dependency, names ??= Object.keys(env));
+    const at = base + Math.max(0, expression.indexOf(dependency));
+    if (structured) {
+      report('local.binding.unknown', suggestion
+        ? { key: 'local.binding.unknown.suggestion', params: { name: dependency, suggestion } }
+        : { key: 'local.binding.unknown', params: { name: dependency } }, at, undefined);
+    } else {
+      report('local.binding.unknown', `Reference to undeclared parameter ${dependency}.${suggestion ? ` Did you mean ${suggestion}?` : ''}`, at);
+    }
+  }
+  if (missing || !infer) return { compiled, kind: null };
+  try {
+    const kind = state.semantic ? state.semantic.infer(compiled, env) : compiled.inferType(env);
+    return { compiled, kind };
+  } catch (error) {
+    reportExpressionError(report, state.source, error, base, structured);
+    return null;
+  }
+}
+
 export function validateExpressions(
   state: CompileState, rejectAttribute?: (node: LocalNode) => void, reportForNode?: ReportForNode,
   interpolations?: readonly LocalNode[],
 ): void {
-  let expressionEnvironment: ReturnType<typeof expressionEnv> | undefined;
-  let names: string[] | undefined;
+  let env: ReturnType<typeof expressionEnv> | undefined;
   let attributeOwner: LocalNode | undefined;
   let reportInterpolation: CompileState['report'] | undefined;
   let reportTask = state.report;
@@ -35,80 +130,21 @@ export function validateExpressions(
     else reportTask(code, ...args);
   };
 
-  const expressionError = (error: unknown, base: number): void => {
-    if (error instanceof LocalExpressionError) {
-      if (isTransformExpressionError(error)) {
-        reportTransformExpressionError(report, state.source, error, base);
-        return;
-      }
-      report(
-        `local.expression.${error.code || 'invalid'}`,
-        `Expression error: ${error.message}`,
-        base + (Number.isFinite(error.offset) ? error.offset : 0),
-        undefined,
-        { key: 'local.expression.error', params: {
-          detail: error.message, code: error.code || 'invalid',
-          near: state.source.slice(Math.max(base, base + error.offset - 16), base + error.offset + 24),
-        } },
-      );
-      return;
-    }
-    report('local.expression.invalid', { key: 'local.expression.error', params: { detail: error instanceof Error ? error.message : String(error), code: 'invalid' } }, base, undefined);
-  };
-
   const validate = (
     expression: string,
     base: number,
     expected: 'text' | 'number' | 'boolean' | 'string',
     attribute?: { node: LocalNode; name: string; segment?: number },
   ): LocalValueKind | null => {
-    if (!expression.trim()) {
-      report('local.expression.empty', { key: 'local.expression.empty' }, base, undefined);
-      return null;
-    }
-    let compiled: LocalExpression | null = null;
-    try {
-      compiled = state.semantic?.expression(expression) ?? compileExpression(expression);
-    } catch (error) {
-      expressionError(error, base);
-      return null;
-    }
-    if (!compiled) return null;
-    const env = expressionEnvironment ??= expressionEnv(state);
-    let missing = false;
-    for (const dependency of compiled.dependencies) {
-      if (!Object.hasOwn(env, dependency)) {
-        const dataset = datasetName(dependency);
-        if (dataset !== undefined) {
-          const start = base + (expressionDependencyOffset(compiled, dependency) ?? 0);
-          const range = attribute && authoredDatasetRange(state.source, attribute, compiled, dependency);
-          report('local.dataset.unknown', { key: 'dataset.unknown', params: { name: dataset } }, range?.start ?? start, range?.end ?? start + dataset.length);
-          missing = true;
-          continue;
-        }
-        const suggestion = suggestName(dependency, names ??= Object.keys(env));
-        report('local.binding.unknown', suggestion
-            ? { key: 'local.binding.unknown.suggestion', params: { name: dependency, suggestion } }
-            : { key: 'local.binding.unknown', params: { name: dependency } }, base + Math.max(0, expression.indexOf(dependency)), undefined);
-        missing = true;
+    const checked = checkExpression(state, report, expression, base, env ??= expressionEnv(state), true, true, attribute);
+    const kind = checked?.kind ?? null;
+    if (kind === null) return null;
+    if (expected === 'text') {
+      if (kind === 'array' || kind === 'number-array' || kind.startsWith('table:') || kind.startsWith('record:')) {
+        report('local.type', { key: 'local.type.array' }, base, undefined);
       }
-    }
-    if (missing) return null;
-    let kind: LocalValueKind;
-    try {
-      kind = state.semantic ? state.semantic.infer(compiled,env) : compiled.inferType(env);
-    } catch (error) {
-      expressionError(error, base);
-      return null;
-    }
-    if (expected === 'number' && kind !== 'number') {
-      report('local.type', { key: 'local.type.number', params: { kind: typeName(kind) } }, base, undefined);
-    } else if (expected === 'boolean' && kind !== 'boolean') {
-      report('local.type', { key: 'local.type.boolean', params: { kind: typeName(kind) } }, base, undefined);
-    } else if (expected === 'string' && kind !== 'string') {
-      report('local.type', { key: 'local.type.string', params: { kind: typeName(kind) } }, base, undefined);
-    } else if (expected === 'text' && (kind === 'array' || kind === 'number-array' || kind.startsWith('table:') || kind.startsWith('record:'))) {
-      report('local.type', { key: 'local.type.array' }, base, undefined);
+    } else if (kind !== expected) {
+      report('local.type', { key: `local.type.${expected}`, params: { kind: typeName(kind) } }, base, undefined);
     }
     return kind;
   };
@@ -116,21 +152,17 @@ export function validateExpressions(
   for (const node of interpolations ?? walkLocalNodes(state.nodes)) {
     if (node.type !== 'interpolation') continue;
     const kind = semanticTask(state, 'interpolation', node, taskReport => {
-        reportTask = taskReport;
-        const raw = state.source.slice(node.range.start + 2, Math.max(node.range.start + 2, node.range.end - 2));
-        const value = node.value ?? '';
-        const leading = Math.max(0, raw.indexOf(value));
-        const base = node.range.start + 2 + leading;
-        reportInterpolation = reportForNode?.(node);
-        return validate(value, base, 'text');
+      reportTask = taskReport;
+      const raw = state.source.slice(node.range.start + 2, Math.max(node.range.start + 2, node.range.end - 2));
+      const value = node.value ?? '';
+      reportInterpolation = reportForNode?.(node);
+      return validate(value, node.range.start + 2 + Math.max(0, raw.indexOf(value)), 'text');
     }, [node.value]);
     state.expressionKinds.set(node.id, kind);
   }
 
   reportInterpolation = undefined;
   for (const entry of state.entries) {
-    // Declaration values are expressions, not text templates; they are
-    // validated by resolveComputations with their own dependency graph.
     if (entry.name === 'computed' || entry.name === 'const') continue;
     if (!Object.values(entry.node.attrs ?? {}).some(value => value.includes('{{'))
       && !kernelRules(entry.kernel).some(rule => rule.kind === 'require-full-interpolation')) continue;
@@ -142,45 +174,30 @@ export function validateExpressions(
       const fullRequired = new Set<string>();
       for (const rule of kernelRules(entry.kernel)) {
         if (rule.kind === 'scoped-expressions') for (const name of rule.attributes) scoped.add(name);
-        else if (rule.kind === 'row-values') {
-          scoped.add(rule.rows);
-          scoped.add(rule.key);
-        } else if (rule.kind === 'validation-rule') scoped.add(rule.when);
+        else if (rule.kind === 'row-values') { scoped.add(rule.rows); scoped.add(rule.key); }
+        else if (rule.kind === 'validation-rule') scoped.add(rule.when);
         else if (rule.kind === 'require-full-interpolation') for (const name of rule.attributes) fullRequired.add(name);
       }
       for (const [name, info] of Object.entries(attrs)) {
         const prop = entry.kernel.props[name];
-        if (!prop || prop.static) continue;
+        if (!prop || prop.static || scoped.has(name)) continue;
         const attribute = { node: entry.node, name };
-        // Row-scoped and rule attributes have their own environment and are
-        // validated by validateDataTables / validateValidations.
-        if (scoped.has(name)) continue;
         if (prop.kind === 'string') {
           if (entry.node.literalAttributes || entry.node.macroLiteralAttrs?.includes(name)) continue;
           if (prop.dynamic) {
-            // A full interpolation is a typed string expression; a literal is a
-            // static fallback and has no expression to validate.
             if (info.dynamic) validate(info.expression ?? '', info.expressionOffset ?? info.offset, 'string', attribute);
             continue;
           }
           if (!info.raw.includes('{{')) continue;
           const scanned = scanInterpolations(info.raw);
-          for (const offset of scanned.unterminated) {
-            report('local.interpolation', { key: 'local.interpolation.unclosed' }, info.offset + offset, undefined);
-          }
+          for (const offset of scanned.unterminated) report('local.interpolation', { key: 'local.interpolation.unclosed' }, info.offset + offset, undefined);
           for (const [index, segment] of scanned.segments.entries()) {
             validate(segment.expression, info.offset + segment.start, 'text', { ...attribute, segment: index });
           }
           continue;
         }
-        if (!info.dynamic) continue;
-        if (prop.kind === 'number') {
-          validate(info.expression ?? '', info.expressionOffset ?? info.offset, 'number', attribute);
-        } else if (prop.kind === 'boolean') {
-          validate(info.expression ?? '', info.expressionOffset ?? info.offset, 'boolean', attribute);
-        } else if (prop.kind === 'enum') {
-          validate(info.expression ?? '', info.expressionOffset ?? info.offset, 'string', attribute);
-        }
+        const expected = PROP_EXPECTED[prop.kind];
+        if (info.dynamic && expected) validate(info.expression ?? '', info.expressionOffset ?? info.offset, expected, attribute);
       }
       for (const name of fullRequired) {
         const info = attrs[name];
@@ -194,7 +211,6 @@ export function validateExpressions(
   }
 }
 
-/** Heading targets exclude explicit anchors so collisions are order independent. */
 function navigationHeadingSlugs(
   state: CompileState,
   bindings: Record<string, LocalBinding>,
@@ -205,17 +221,12 @@ function navigationHeadingSlugs(
     ...(Object.keys(state.computations).length ? { computations: state.computations } : {}),
   };
   const namespace = '__local_core_check__';
-  const anchors = createHeadingAnchors(document, namespace, false);
   const slugs = new Set<string>();
-  for (const id of anchors.ids.values()) slugs.add(id.slice(namespace.length + 1));
+  for (const id of createHeadingAnchors(document, namespace, false).ids.values()) slugs.add(id.slice(namespace.length + 1));
   return slugs;
 }
 
-/**
- * Validate static navigation targets after bindings are known. Heading slugs
- * can depend on initial interpolation values, and explicit anchors must be
- * unique with each other and with headings.
- */
+/** Validate static navigation targets and explicit anchor uniqueness. */
 export function validateNavigation(
   state: CompileState,
   bindings: Record<string, LocalBinding>,
@@ -245,92 +256,25 @@ export function validateNavigation(
         report('local.anchor.id', { key: 'local.anchor.id', params: { id } }, anchor.offset, undefined);
       } else {
         explicit ??= new Set();
-        if (explicit.has(id)) {
-          report('local.anchor.duplicate', { key: 'local.anchor.duplicate', params: { id } }, anchor.offset, undefined);
-        } else {
-          explicit.add(id);
-        }
+        if (explicit.has(id)) report('local.anchor.duplicate', { key: 'local.anchor.duplicate', params: { id } }, anchor.offset, undefined);
+        else explicit.add(id);
         headingSlugs ??= navigationHeadingSlugs(state, bindings, initialState);
-        if (headingSlugs.has(id)) {
-          report('local.anchor.duplicate', { key: 'local.anchor.heading-collision', params: { id } }, anchor.offset, undefined);
-        }
+        if (headingSlugs.has(id)) report('local.anchor.duplicate', { key: 'local.anchor.heading-collision', params: { id } }, anchor.offset, undefined);
       }
     }
     const target = targetAttribute === undefined ? undefined : attrs[targetAttribute];
     if (target) {
       if (reportForNode) (targetOwners ??= new Map()).set(target.offset, entry.node);
-      (targets ??= []).push({
-        name: entry.name,
-        target: typeof target.value === 'string' ? target.value : '',
-        offset: target.offset,
-      });
+      (targets ??= []).push({ name: entry.name, target: typeof target.value === 'string' ? target.value : '', offset: target.offset });
     }
   }
-
   if (!targets) return;
   headingSlugs ??= navigationHeadingSlugs(state, bindings, initialState);
   for (const issue of kernelNavigationIssues(targets, explicit ?? new Set(), headingSlugs)) {
     const owner = targetOwners?.get(issue.start);
     const report = owner && reportForNode ? reportForNode(owner) : state.report;
-    report(
-      issue.code,
-      issue.message,
-      issue.start,
-      issue.end,
-      { key: issue.key, ...(issue.params ? { params: issue.params } : {}) },
-    );
+    report(issue.code, issue.message, issue.start, issue.end, { key: issue.key, ...(issue.params ? { params: issue.params } : {}) });
   }
-}
-
-interface ScopedExpression {
-  compiled: LocalExpression;
-  /** Null when dependencies were missing or inference was not requested. */
-  kind: LocalValueKind | null;
-}
-
-/** Transform failures carry their own registered codes instead of local.expression.*. */
-function isTransformExpressionError(error: LocalExpressionError): boolean {
-  return error.code.startsWith('local.transform.') || error.code === 'local.budget.transform';
-}
-
-/** Keep the current offset math and source excerpt for transform failures. */
-function reportTransformExpressionError(
-  report: CompileState['report'],
-  source: string,
-  error: LocalExpressionError,
-  base: number,
-): void {
-  const offset = Number.isFinite(error.offset) ? error.offset : 0;
-  report(
-    error.code,
-    `Expression error: ${error.message}`,
-    base + offset,
-    undefined,
-    { key: 'local.expression.error', params: {
-      detail: error.message, code: error.code,
-      near: source.slice(Math.max(base, base + error.offset - 16), base + error.offset + 24),
-    } },
-  );
-}
-
-function reportExpressionError(state: CompileState, error: unknown, base: number): void {
-  if (error instanceof LocalExpressionError) {
-    if (isTransformExpressionError(error)) {
-      reportTransformExpressionError(state.report, state.source, error, base);
-      return;
-    }
-    state.report(
-      `local.expression.${error.code || 'invalid'}`,
-      `Expression error: ${error.message}`,
-      base + (Number.isFinite(error.offset) ? error.offset : 0),
-    );
-    return;
-  }
-  state.report(
-    'local.expression.invalid',
-    `Expression error: ${error instanceof Error ? error.message : String(error)}`,
-    base,
-  );
 }
 
 export function authoredDatasetRange(
@@ -350,24 +294,16 @@ export function authoredDatasetRange(
     : scanInterpolations(decoded.text).segments[attribute.segment];
   if (!authored) return undefined;
   try {
-    // Macro expansion may change the length of identifiers in the expression.
     const original = authored.expression === expression.source ? expression : compileExpression(authored.expression);
     const offset = expressionDependencyOffset(original, dependency);
     if (offset === undefined) return undefined;
-    return {
-      start: decoded.offsets[authored.start + offset],
-      end: decoded.offsets[authored.start + offset + name.length],
-    };
+    return { start: decoded.offsets[authored.start + offset], end: decoded.offsets[authored.start + offset + name.length] };
   } catch {
     return undefined;
   }
 }
 
-/**
- * Compile one expression against a caller-provided type environment. Used by
- * the row scope of data tables and by validation rules; ordinary attributes
- * keep using the document environment in validateExpressions.
- */
+/** Compile one expression against a caller-provided type environment. */
 export function validateScopedExpression(
   state: CompileState,
   expression: string,
@@ -375,48 +311,8 @@ export function validateScopedExpression(
   env: Record<string, LocalValueKind>,
   infer: boolean,
   attribute: { node: LocalNode; name: string },
-): ScopedExpression | null {
-  if (!expression.trim()) {
-    state.report('local.expression.empty', 'Interpolation expression cannot be empty.', base);
-    return null;
-  }
-  let compiled: LocalExpression;
-  try {
-    compiled = state.semantic?.expression(expression) ?? compileExpression(expression);
-  } catch (error) {
-    reportExpressionError(state, error, base);
-    return null;
-  }
-  // Only an undeclared-name suggestion needs the whole environment.
-  let names: string[] | undefined;
-  let missing = false;
-  for (const dependency of compiled.dependencies) {
-    if (!Object.hasOwn(env, dependency)) {
-      missing = true;
-      const dataset = datasetName(dependency);
-      if (dataset !== undefined) {
-        const range = authoredDatasetRange(state.source, attribute, compiled, dependency);
-        const start = base + (expressionDependencyOffset(compiled, dependency) ?? 0);
-        state.report('local.dataset.unknown', { key: 'dataset.unknown', params: { name: dataset } }, range?.start ?? start, range?.end ?? start + dataset.length);
-        continue;
-      }
-      const suggestion = suggestName(dependency, names ??= Object.keys(env));
-      state.report(
-        'local.binding.unknown',
-        `Reference to undeclared parameter ${dependency}.${suggestion ? ` Did you mean ${suggestion}?` : ''}`,
-        base + Math.max(0, expression.indexOf(dependency)),
-      );
-    }
-  }
-  if (missing || !infer) return { compiled, kind: null };
-  let kind: LocalValueKind;
-  try {
-    kind = state.semantic ? state.semantic.infer(compiled,env) : compiled.inferType(env);
-  } catch (error) {
-    reportExpressionError(state, error, base);
-    return null;
-  }
-  return { compiled, kind };
+): { compiled: LocalExpression; kind: LocalValueKind | null } | null {
+  return checkExpression(state, state.report, expression, base, env, infer, false, attribute);
 }
 
 /** Require a whole-value `{{ expression }}` attribute; returns its expression. */
@@ -430,12 +326,7 @@ export function fullExpressionAttribute(
   if (!info) return null;
   const full = fullInterpolation(info.raw);
   if (!full) {
-    state.report(
-      code,
-      `<${component}> ${attribute} must be exactly one {{ expression }} interpolation.`,
-      info.offset,
-      info.offset + info.raw.length,
-    );
+    state.report(code, `<${component}> ${attribute} must be exactly one {{ expression }} interpolation.`, info.offset, info.offset + info.raw.length);
     return null;
   }
   if (!full.expression) {
@@ -448,12 +339,7 @@ export function fullExpressionAttribute(
 export function dataTableMaxRows(attrs: AttrMap, rule: Extract<KernelRule, { kind: 'data-table' }>): number {
   const info = attrs[rule.maxRows];
   const fallback = Math.min(rule.defaultMaxRows, MAX_LOCAL_DATA_TABLE_ROWS);
-  if (
-    info && !info.dynamic
-    && typeof info.value === 'number'
-    && Number.isInteger(info.value)
-    && info.value > 0
-    && info.value <= MAX_LOCAL_DATA_TABLE_ROWS
-  ) return info.value;
-  return fallback;
+  return info && !info.dynamic && typeof info.value === 'number' && Number.isInteger(info.value) && info.value > 0 && info.value <= MAX_LOCAL_DATA_TABLE_ROWS
+    ? info.value
+    : fallback;
 }

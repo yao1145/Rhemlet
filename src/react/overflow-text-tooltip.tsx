@@ -6,41 +6,40 @@ interface TruncatedText { anchor: Element; text: string }
 function textOf(element: Element): string {
   const explicit = element.getAttribute('data-rmd-overflow-text');
   if (explicit !== null) return explicit.trim();
-  // innerText follows rendering, so display:none descendants (for example a
-  // closed tooltip bubble inside a clipped tab label) never leak their hidden
-  // text into the overflow tooltip.
-  if (typeof HTMLElement !== 'undefined' && element instanceof HTMLElement) {
-    return element.innerText.trim();
-  }
+  // innerText ignores display:none descendants such as closed tooltip bubbles.
+  if (typeof HTMLElement !== 'undefined' && element instanceof HTMLElement) return element.innerText.trim();
   return (element.textContent ?? '').trim();
 }
 
 function truncated(element: Element): boolean {
   if (element.hasAttribute('data-rmd-overflow-text')) return true;
-  const style = getComputedStyle(element);
-  return style.textOverflow === 'ellipsis' && element.clientWidth > 0
-    && element.scrollWidth > element.clientWidth + 1;
+  return getComputedStyle(element).textOverflow === 'ellipsis'
+    && element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1;
+}
+
+function firstTruncated(elements: Iterable<Element>): TruncatedText | null {
+  for (const element of elements) {
+    if (!truncated(element)) continue;
+    const text = textOf(element);
+    if (text) return { anchor: element, text };
+  }
+  return null;
 }
 
 function findText(root: HTMLElement, target: EventTarget | null): TruncatedText | null {
-  if (!(target instanceof Element) || !root.contains(target)) return null;
-  // The tooltip component owns its own bubble; a delegated overflow bubble
-  // would repeat that text and compete with the local popover.
-  if (target.closest('.local-tooltip')) return null;
+  if (!(target instanceof Element) || !root.contains(target) || target.closest('.local-tooltip')) return null;
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
     for (const label of target.labels ?? []) {
-      for (const candidate of [label, ...label.querySelectorAll('*')]) {
-        if (truncated(candidate) && textOf(candidate)) return { anchor: candidate, text: textOf(candidate) };
-      }
+      const hit = firstTruncated([label, ...label.querySelectorAll('*')]);
+      if (hit) return hit;
     }
   }
   for (let element: Element | null = target; element && element !== root; element = element.parentElement) {
-    if (truncated(element) && textOf(element)) return { anchor: element, text: textOf(element) };
-    // Keyboard focus lands on the control, while its clipped label may be a child.
+    const hit = firstTruncated([element]);
+    if (hit) return hit;
     if (element.matches('button, label, [role="option"], [role="radio"], [tabindex]')) {
-      for (const child of element.querySelectorAll('*')) {
-        if (truncated(child) && textOf(child)) return { anchor: child, text: textOf(child) };
-      }
+      const childHit = firstTruncated(element.querySelectorAll('*'));
+      if (childHit) return childHit;
     }
   }
   return null;
@@ -55,7 +54,6 @@ export function OverflowTextTooltip({ rootRef, enabled }: {
   const bubbleRef = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<TruncatedText | null>(null);
   const [position, setPosition] = useState({ left: 8, top: 8, ready: false });
-  // Show the top-layer bubble before the layout effect measures it.
   useTooltipPopover(bubbleRef, enabled && tip !== null);
 
   useEffect(() => {
@@ -78,18 +76,13 @@ export function OverflowTextTooltip({ rootRef, enabled }: {
         else descriptionTarget.removeAttribute('aria-describedby');
       }
       descriptionTarget = null;
-      for (const [element, title] of titles) {
-        if (!element.hasAttribute('title')) element.setAttribute('title', title);
-      }
+      for (const [element, title] of titles) if (!element.hasAttribute('title')) element.setAttribute('title', title);
       titles.clear(); active = null; pending = null;
       if (!disposed) setTip(null);
     };
     const closeSoon = () => { clearTimeout(closeTimer); closeTimer = setTimeout(hide, 100); };
     const inspect = (target: EventTarget | null) => {
-      if (target instanceof Node && bubbleRef.current?.contains(target)) {
-        clearTimeout(closeTimer);
-        return;
-      }
+      if (target instanceof Node && bubbleRef.current?.contains(target)) { clearTimeout(closeTimer); return; }
       const found = findText(root, target);
       if (!found) { closeSoon(); return; }
       clearTimeout(closeTimer);
@@ -104,7 +97,7 @@ export function OverflowTextTooltip({ rootRef, enabled }: {
           ?? label?.control ?? found.anchor;
         const ids = (descriptionTarget.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
         descriptionTarget.setAttribute('aria-describedby', [...new Set([...ids, id])].join(' '));
-        // Avoid showing a second native title bubble over the styled tooltip.
+        // Suppress native title tooltips while the styled bubble is active.
         for (let element: Element | null = found.anchor; element && element !== root; element = element.parentElement) {
           const title = element.getAttribute('title');
           if (title !== null) { titles.set(element, title); element.removeAttribute('title'); }
@@ -113,36 +106,13 @@ export function OverflowTextTooltip({ rootRef, enabled }: {
         setTip(active);
       }, 180);
     };
-    const onOver = (event: Event) => {
-      // Scrolling a newly focused control can synthesize mouseover beneath a
-      // stationary pointer. Keyboard focus wins until the pointer really moves.
-      if (focusedTarget === document.activeElement) return;
-      inspect(event.target);
-    };
-    const onFocus = (event: FocusEvent) => {
-      focusedTarget = event.target instanceof Element ? event.target : null;
-      inspect(event.target);
-    };
-    const onMove = (event: MouseEvent) => {
-      if (!focusedTarget || (!event.movementX && !event.movementY)) return;
-      focusedTarget = null;
-      inspect(event.target);
-    };
     const onOut = (event: MouseEvent | FocusEvent) => {
       const next = event.relatedTarget;
       if (next instanceof Node && (active?.anchor.contains(next) || bubbleRef.current?.contains(next))) return;
       closeSoon();
     };
-    const onMouseOut = (event: MouseEvent) => {
-      if (focusedTarget === document.activeElement) return;
-      onOut(event);
-    };
-    const onBlur = (event: FocusEvent) => { focusedTarget = null; onOut(event); };
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') hide(); };
     const onScroll = (event: Event) => {
       if (event.target instanceof Node && bubbleRef.current?.contains(event.target)) return;
-      // Pointer/keyboard focus can scroll a clipped label into view. Keep the
-      // pending reveal when its anchor remains visible; measure after it settles.
       if (pending) {
         const rect = pending.getBoundingClientRect();
         if (rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth) return;
@@ -153,26 +123,25 @@ export function OverflowTextTooltip({ rootRef, enabled }: {
       if (active && (!root.contains(active.anchor) || active.anchor.getClientRects().length === 0 || textOf(active.anchor) !== active.text)) hide();
     });
     observer.observe(root, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-hidden'] });
-    root.addEventListener('mouseover', onOver);
-    root.addEventListener('mousemove', onMove);
-    root.addEventListener('mouseout', onMouseOut);
-    root.addEventListener('focusin', onFocus);
-    root.addEventListener('focusout', onBlur);
-    window.addEventListener('keydown', onKey, true);
-    root.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', hide);
-    window.addEventListener('scroll', onScroll, true);
+    const listeners: [EventTarget, string, EventListener, boolean?][] = [
+      [root, 'mouseover', event => { if (focusedTarget !== document.activeElement) inspect(event.target); }],
+      [root, 'mousemove', event => {
+        const mouse = event as MouseEvent;
+        if (!focusedTarget || (!mouse.movementX && !mouse.movementY)) return;
+        focusedTarget = null; inspect(mouse.target);
+      }],
+      [root, 'mouseout', event => { if (focusedTarget !== document.activeElement) onOut(event as MouseEvent); }],
+      [root, 'focusin', event => { focusedTarget = event.target instanceof Element ? event.target : null; inspect(event.target); }],
+      [root, 'focusout', event => { focusedTarget = null; onOut(event as FocusEvent); }],
+      [window, 'keydown', event => { if ((event as KeyboardEvent).key === 'Escape') hide(); }, true],
+      [root, 'scroll', onScroll, true],
+      [window, 'resize', hide],
+      [window, 'scroll', onScroll, true],
+    ];
+    for (const [target, type, handler, capture] of listeners) target.addEventListener(type, handler, capture);
     return () => {
       disposed = true; hide(); observer.disconnect();
-      root.removeEventListener('mouseover', onOver);
-      root.removeEventListener('mousemove', onMove);
-      root.removeEventListener('mouseout', onMouseOut);
-      root.removeEventListener('focusin', onFocus);
-      root.removeEventListener('focusout', onBlur);
-      window.removeEventListener('keydown', onKey, true);
-      root.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', hide);
-      window.removeEventListener('scroll', onScroll, true);
+      for (const [target, type, handler, capture] of listeners) target.removeEventListener(type, handler, capture);
     };
   }, [enabled, id, rootRef]);
 
@@ -187,8 +156,10 @@ export function OverflowTextTooltip({ rootRef, enabled }: {
   }, [tip]);
 
   if (!enabled || !tip) return null;
-  // `popover="manual"` promotes the bubble out of clipped ancestors while
-  // leaving it in this document's DOM tree, so tokens and author rules apply.
-  return <div ref={bubbleRef} id={id} role="tooltip" popover="manual" className="rmd-overflow-tooltip" data-rmd-overflow-tooltip=""
-    style={{ left: position.left, top: position.top, visibility: position.ready ? 'visible' : 'hidden' }}>{tip.text}</div>;
+  return (
+    <div ref={bubbleRef} id={id} role="tooltip" popover="manual" className="rmd-overflow-tooltip" data-rmd-overflow-tooltip=""
+      style={{ left: position.left, top: position.top, visibility: position.ready ? 'visible' : 'hidden' }}>
+      {tip.text}
+    </div>
+  );
 }

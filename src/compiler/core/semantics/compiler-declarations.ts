@@ -1,9 +1,7 @@
 import { MAX_FIELD_NAME, parseCell, snapshot } from '../../../local/evaluation/structured';
-import type { LocalField, LocalScalar, LocalTable } from '../../../local/types';
-import type { CompileState } from './compiler-services';
+import type { LocalBinding, LocalDynamicConstraints, LocalField, LocalNode, LocalScalar, LocalTable, LocalValue, LocalValueKind } from '../../../local/types';
+import { semanticBodyKey, semanticTask, type CompileState } from './compiler-services';
 import type { DocumentCallPass } from './document-expressions';
-import { semanticBodyKey, semanticTask } from './compiler-services';
-import type { LocalBinding, LocalDynamicConstraints, LocalNode, LocalValue, LocalValueKind } from '../../../local/types';
 import {
   kernelDefaultInitial,
   kernelNumericConstraints,
@@ -14,15 +12,8 @@ import {
   kernelValueBinding,
   type KernelBindingSchema,
 } from '../../../contracts/component-kernel';
-import { EXTRA_RESERVED, lineAt, requireBindingAttribute } from './compiler-bindings';
-import {
-  fullInterpolation,
-  IDENTIFIER,
-  MAX_LOCAL_NAME_LENGTH,
-  hasInterpolation,
-  plainText,
-  type NumericConstraints,
-} from './compiler-values';
+import { EXTRA_RESERVED, lineAt, requireBindingAttribute, validateBindingKey } from './compiler-bindings';
+import { fullInterpolation, hasInterpolation, IDENTIFIER, MAX_LOCAL_NAME_LENGTH, plainText, type NumericConstraints } from './compiler-values';
 import { localValueBudgetError, RESERVED_NAMES } from '../../../local/evaluation/expression/compile';
 import type { AttrMap, AttrState, Entry } from './compiler-structure';
 import { openingTag } from './compiler-attributes';
@@ -34,12 +25,7 @@ import { readDatasetTable } from './compiler-tables';
 import type { ReportForNode } from './compiler-embedding';
 import { MAX_LOCAL_ARRAY_LENGTH, MAX_LOCAL_DATA_TABLE_COLUMNS, MAX_LOCAL_DATA_TABLE_ROWS } from '../../../contracts/limits';
 
-/**
- * Resolve the independent, exclusive slot bindings of `<range-slider>` and
- * `<coordinate>`. Each slot registers its own binding key, so `setMany` can
- * update the slots atomically while `bindingSlots` tells the renderer which
- * slot maps to which public parameter.
- */
+/** Resolve exclusive slot bindings for multi-slot controls. */
 export function resolveSlotBindings(state: CompileState, bindings: Record<string, LocalBinding>): void {
   const used = new Set(Object.keys(bindings));
   const primaryByNode = new Map<string, string>();
@@ -52,9 +38,8 @@ export function resolveSlotBindings(state: CompileState, bindings: Record<string
     const attrs = state.attrs.get(entry.node.id) ?? {};
     const map: Record<string, string> = Object.create(null);
     const keys = new Map<string, string>();
-    // Mixed contracts retain the primary value in the same transaction map.
     const valueBinding = kernelValueBinding(entry.kernel);
-    if (valueBinding && !valueBinding.requiresAttributes?.some(attribute => !Object.hasOwn(attrs, attribute))) {
+    if (valueBinding && !valueBinding.requiresAttributes?.some(attr => !Object.hasOwn(attrs, attr))) {
       const scalar = primaryByNode.get(entry.node.id);
       if (scalar) {
         map.value = scalar;
@@ -62,24 +47,12 @@ export function resolveSlotBindings(state: CompileState, bindings: Record<string
       }
     }
     for (const slot of slots) {
-      if (slot.requiresAttributes?.some(attribute => !Object.hasOwn(attrs, attribute))) continue;
+      if (slot.requiresAttributes?.some(attr => !Object.hasOwn(attrs, attr))) continue;
       requireBindingAttribute(entry, slot, attrs, state);
       const bindInfo = attrs[slot.bind];
-      let publicKey: string | undefined;
-      if (bindInfo) {
-        const raw = typeof bindInfo.value === 'string' ? bindInfo.value : '';
-        if (entry.node.id.startsWith(MACRO_NODE_PREFIX) && isMacroSymbol(raw)) {
-          publicKey = raw;
-        } else if (raw.length > MAX_LOCAL_NAME_LENGTH) {
-          state.report('local.budget.identifier', { key: 'local.budget.identifier', params: { limit: MAX_LOCAL_NAME_LENGTH } }, bindInfo.offset ?? entry.node.range.start, undefined);
-        } else if (!IDENTIFIER.test(raw)) {
-          state.report('local.binding.name', { key: 'local.binding.name', params: { name: raw } }, bindInfo.offset ?? entry.node.range.start, undefined);
-        } else if (RESERVED_NAMES.has(raw) || EXTRA_RESERVED.has(raw)) {
-          state.report('local.binding.reserved', { key: 'local.binding.reserved', params: { name: raw } }, bindInfo.offset ?? entry.node.range.start, undefined);
-        } else {
-          publicKey = raw;
-        }
-      }
+      const publicKey = bindInfo
+        ? validateBindingKey(typeof bindInfo.value === 'string' ? bindInfo.value : '', entry.node.id, bindInfo.offset ?? entry.node.range.start, state)
+        : undefined;
       let key = publicKey ?? `@${entry.node.id}:${slot.slot}`;
       if (publicKey && used.has(publicKey)) {
         state.report('local.binding.exclusive', { key: 'local.binding.exclusive.slot', params: { key: publicKey, slot: slot.slot, name: entry.name } }, bindInfo?.offset ?? entry.node.range.start, undefined, undefined, undefined, entry.node.id);
@@ -87,17 +60,16 @@ export function resolveSlotBindings(state: CompileState, bindings: Record<string
       }
       used.add(key);
       const constraints = kernelNumericConstraints(entry.kernel, slot, attrs);
-      const initial = slotInitial(entry, attrs, slot, constraints, state);
       const binding: LocalBinding = {
         name: key,
         nodeIds: [entry.node.id],
         type: slot.kind,
-        initial,
+        initial: slotInitial(entry, attrs, slot, constraints, state),
         owner: entry.node.id,
+        ...(constraints.min === undefined ? {} : { min: constraints.min }),
+        ...(constraints.max === undefined ? {} : { max: constraints.max }),
+        step: constraints.step,
       };
-      if (constraints.min !== undefined) binding.min = constraints.min;
-      if (constraints.max !== undefined) binding.max = constraints.max;
-      binding.step = constraints.step;
       bindings[key] = binding;
       map[slot.slot] = key;
       keys.set(slot.slot, key);
@@ -142,36 +114,60 @@ function slotInitial(
   return 'value' in derived && derived.value !== undefined ? derived.value : 0;
 }
 
-export function slotMap(state: CompileState): Record<string, Record<string, string>> | undefined {
-  return Object.keys(state.bindingSlots).length ? state.bindingSlots : undefined;
-}
+export const slotMap = (state: CompileState): Record<string, Record<string, string>> | undefined =>
+  Object.keys(state.bindingSlots).length ? state.bindingSlots : undefined;
 
-/** A declaration must be its own top-level source line. */
 function standaloneDeclaration(state: CompileState, node: LocalNode): boolean {
-  const lineStart = state.lineStarts[lineAt(state,node.range.start)-1];
-  const next = state.lineStarts[lineAt(state,node.range.end)];
-  const lineEnd = next === undefined ? state.source.length : next-1;
-  return (
-    state.source.slice(lineStart, node.range.start).trim() === ''
-    && state.source.slice(node.range.end, lineEnd).trim() === ''
-  );
+  const lineStart = state.lineStarts[lineAt(state, node.range.start) - 1];
+  const next = state.lineStarts[lineAt(state, node.range.end)];
+  const lineEnd = next === undefined ? state.source.length : next - 1;
+  return state.source.slice(lineStart, node.range.start).trim() === ''
+    && state.source.slice(node.range.end, lineEnd).trim() === '';
 }
 
-/** Absolute offset of the expression inside the declaration's value attribute. */
 function declarationExpressionOffset(state: CompileState, entry: Entry, expressionStart: number): number {
   const text = openingTag(state.source, entry.node.range.start, entry.node.range.end);
   const match = /(?:^|[\s"'/])value\s*=\s*(["'])/.exec(text);
   if (!match) return entry.node.range.start;
-  const valueStart = entry.node.range.start + match.index + match[0].length;
-  return Math.min(entry.node.range.end, valueStart + expressionStart);
+  return Math.min(entry.node.range.end, entry.node.range.start + match.index + match[0].length + expressionStart);
 }
 
-/**
- * Resolve top-level `<computed>` and `<const>` declarations into document
- * metadata. Namespace checks happen here because both controls and slot
- * bindings are already resolved; the graph walk and type inference live in
- * `computations.ts`.
- */
+function validateDeclarationName(
+  state: CompileState,
+  rawName: string,
+  offset: number,
+  prefix: 'computation' | 'external',
+  internal: boolean,
+  duplicateCheck: () => string | undefined,
+): boolean {
+  const isExt = prefix === 'external';
+  const emit = (code: string, msg: string, key: string, params: Record<string, string | number>) =>
+    isExt ? state.report(code, { key, params }, offset, undefined) : state.report(code, msg, offset);
+  if (!internal && rawName.length > MAX_LOCAL_NAME_LENGTH) {
+    emit('local.budget.identifier', `Computation name exceeds the ${MAX_LOCAL_NAME_LENGTH}-character limit.`, 'local.budget.identifier', { limit: MAX_LOCAL_NAME_LENGTH });
+    return false;
+  }
+  if (!internal && !IDENTIFIER.test(rawName)) {
+    emit(`local.${prefix}.name`, `Computation name "${rawName}" must match [A-Za-z_][A-Za-z0-9_]*.`, `local.${prefix}.name`, { name: rawName });
+    return false;
+  }
+  if (RESERVED_NAMES.has(rawName) || EXTRA_RESERVED.has(rawName)) {
+    emit(`local.${prefix}.reserved`, `Computation name "${rawName}" is reserved; choose another name.`, `local.${prefix}.reserved`, { name: rawName });
+    return false;
+  }
+  if (Object.hasOwn(state.bindingKinds, rawName)) {
+    emit(`local.${prefix}.duplicate`, `Computation name "${rawName}" conflicts with a control parameter of the same name.`, `local.${prefix}.conflict`, { name: rawName });
+    return false;
+  }
+  const duplicate = duplicateCheck();
+  if (duplicate) {
+    emit(`local.${prefix}.duplicate`, duplicate, `local.${prefix}.duplicate`, { name: rawName });
+    return false;
+  }
+  return true;
+}
+
+/** Resolve top-level `<computed>`, `<const>`, and `<dataset>` declarations. */
 export function resolveComputations(state: CompileState, reportForNode?: ReportForNode, calls?: DocumentCallPass): void {
   const inputs: ComputationInput[] = [];
   const declared = new Map<string, 'computed' | 'const'>();
@@ -180,8 +176,7 @@ export function resolveComputations(state: CompileState, reportForNode?: ReportF
   for (const entry of state.entries) {
     let typed: LocalTable | undefined;
     if (entry.name === 'dataset') {
-      const report = reportForNode?.(entry.node) ?? state.report;
-      const input = readDataset(state, entry, roots, datasets, report);
+      const input = readDataset(state, entry, roots, datasets, reportForNode?.(entry.node) ?? state.report);
       if (!input) continue;
       inputs.push(input.raw);
       if (!input.typed) continue;
@@ -191,83 +186,27 @@ export function resolveComputations(state: CompileState, reportForNode?: ReportF
     const node = entry.node;
     const compiledMacro = node.id.startsWith(MACRO_NODE_PREFIX);
     if (!roots.has(node) || (!compiledMacro && !standaloneDeclaration(state, node))) {
-      state.report(
-        'local.computation.placement',
-        `<${kind}> declarations must be standalone tags at the document top level.`,
-        node.range.start,
-        node.range.end,
-      );
+      state.report('local.computation.placement', `<${kind}> declarations must be standalone tags at the document top level.`, node.range.start, node.range.end);
       continue;
     }
     const attrs = state.attrs.get(node.id) ?? {};
     const nameInfo = attrs.name;
     const rawName = typeof nameInfo?.value === 'string' ? nameInfo.value : '';
     if (!nameInfo || !rawName) continue;
-    const internal = compiledMacro && isMacroSymbol(rawName);
-    if (!internal && rawName.length > MAX_LOCAL_NAME_LENGTH) {
-      state.report(
-        'local.budget.identifier',
-        `Computation name exceeds the ${MAX_LOCAL_NAME_LENGTH}-character limit.`,
-        nameInfo.offset,
-      );
-      continue;
-    }
-    if (!internal && !IDENTIFIER.test(rawName)) {
-      state.report(
-        'local.computation.name',
-        `Computation name "${rawName}" must match [A-Za-z_][A-Za-z0-9_]*.`,
-        nameInfo.offset,
-      );
-      continue;
-    }
-    if (RESERVED_NAMES.has(rawName) || EXTRA_RESERVED.has(rawName)) {
-      state.report(
-        'local.computation.reserved',
-        `Computation name "${rawName}" is reserved; choose another name.`,
-        nameInfo.offset,
-      );
-      continue;
-    }
-    if (Object.hasOwn(state.bindingKinds, rawName)) {
-      state.report(
-        'local.computation.duplicate',
-        `Computation name "${rawName}" conflicts with a control parameter of the same name.`,
-        nameInfo.offset,
-      );
-      continue;
-    }
-    if (Object.hasOwn(state.externalKinds, rawName)) {
-      state.report(
-        'local.computation.duplicate',
-        `Computation name "${rawName}" conflicts with an external declaration of the same name.`,
-        nameInfo.offset,
-      );
-      continue;
-    }
-    if (declared.has(rawName)) {
-      state.report(
-        'local.computation.duplicate',
-        `Computation name "${rawName}" is declared more than once.`,
-        nameInfo.offset,
-      );
-      continue;
-    }
+    if (!validateDeclarationName(state, rawName, nameInfo.offset, 'computation', compiledMacro && isMacroSymbol(rawName), () =>
+      Object.hasOwn(state.externalKinds, rawName)
+        ? `Computation name "${rawName}" conflicts with an external declaration of the same name.`
+        : declared.has(rawName) ? `Computation name "${rawName}" is declared more than once.` : undefined)) continue;
     declared.set(rawName, kind);
     if (typed) {
       inputs.push({ name: rawName, kind, nodeId: node.id, range: node.range, source: '', expressionOffset: node.range.start, value: typed });
       continue;
     }
-
     const valueInfo = attrs.value;
     if (!valueInfo) continue;
     const full = fullInterpolation(valueInfo.raw);
     if (!full) {
-      state.report(
-        'local.computation.value',
-        `The value of <${kind}> must be exactly one {{ expression }} interpolation.`,
-        valueInfo.offset,
-        valueInfo.offset + valueInfo.raw.length,
-      );
+      state.report('local.computation.value', `The value of <${kind}> must be exactly one {{ expression }} interpolation.`, valueInfo.offset, valueInfo.offset + valueInfo.raw.length);
       continue;
     }
     if (!full.expression) {
@@ -291,12 +230,8 @@ export function resolveComputations(state: CompileState, reportForNode?: ReportF
   }
 
   const resolved = resolveComputationGraph(
-    inputs,
-    { ...state.bindingKinds, ...state.externalKinds },
-    state.report,
-    new Set(Object.keys(state.externalKinds)),
-    state.semantic,
-    state.graph,
+    inputs, { ...state.bindingKinds, ...state.externalKinds }, state.report,
+    new Set(Object.keys(state.externalKinds)), state.semantic, state.graph,
   );
   state.computations = resolved.computations;
   state.computationKinds = resolved.kinds;
@@ -309,7 +244,7 @@ function readDataset(
   datasets: Set<string>,
   report: CompileState['report'],
 ): { raw: ComputationInput; typed?: LocalTable } | undefined {
-  const node = entry.node;
+  const { node } = entry;
   const { start, end } = node.range;
   const attrs = state.attrs.get(node.id);
   const name = attrs?.name?.value;
@@ -362,7 +297,7 @@ function datasetValue(
       report('local.budget.dataset', { key: 'dataset.budget' }, start, end);
       return;
     }
-    if (kinds.length !== shape.header.length || kinds.some(type => !['string', 'number', 'boolean'].includes(type))) {
+    if (kinds.length !== shape.header.length || kinds.some(type => type !== 'string' && type !== 'number' && type !== 'boolean')) {
       report('local.dataset.types', { key: 'dataset.types' }, types.offset, types.offset + types.raw.length);
       return;
     }
@@ -375,40 +310,39 @@ function datasetValue(
       report('local.dataset.cell', { key: 'dataset.cell' }, invalid.range.start, invalid.range.end);
       return;
     }
-    const keyCell = row[keyIndex];
     const cells = row.map(cell => plainText(cell).trim());
     const rowKey = cells[keyIndex];
     if (!rowKey || rows.has(rowKey)) {
-      report('local.dataset.row-key', { key: 'dataset.rowKey' }, keyCell.range.start, keyCell.range.end);
+      report('local.dataset.row-key', { key: 'dataset.rowKey' }, row[keyIndex].range.start, row[keyIndex].range.end);
       return;
     }
     rows.add(rowKey);
     if (types) {
       const values: LocalScalar[] = [];
       for (const [i, text] of cells.entries()) {
-        const value = parseCell(text, fields[i].type);
-        if (value === undefined) {
+        const parsed = parseCell(text, fields[i].type);
+        if (parsed === undefined) {
           report('local.dataset.type', { key: 'dataset.type', params: { type: fields[i].type, column: fields[i].name } }, row[i].range.start, row[i].range.end);
           return;
         }
-        values.push(value);
+        values.push(parsed);
       }
       typedRows.push(values);
     }
-    for (const cell of cells) value.push(cell);
+    value.push(...cells);
   }
-  const budget = localValueBudgetError(value);
-  if (budget) {
+  if (localValueBudgetError(value)) {
     report('local.budget.dataset', { key: 'dataset.budget' }, start, end);
     return;
   }
   return { raw: value, typed: types ? snapshot({ kind: 'table', fields, rows: typedRows }) : undefined };
 }
 
+const DECLARATION_TAGS = new Set(['computed', 'const', 'external', 'dataset']);
+
 /** Declaration tags never reach the published tree; they are metadata only. */
 export function stripDeclarationNodes(nodes: LocalNode[]): LocalNode[] {
-  interface Frame { nodes: LocalNode[]; index: number; changed?: LocalNode[]; owner?: LocalNode }
-  const pending: Frame[] = [{ nodes, index: 0 }];
+  const pending: { nodes: LocalNode[]; index: number; changed?: LocalNode[]; owner?: LocalNode }[] = [{ nodes, index: 0 }];
   while (pending.length) {
     const frame = pending[pending.length - 1];
     if (frame.index === frame.nodes.length) {
@@ -422,8 +356,7 @@ export function stripDeclarationNodes(nodes: LocalNode[]): LocalNode[] {
       continue;
     }
     const node = frame.nodes[frame.index++];
-    if (node.type === 'component' && (node.name === 'computed' || node.name === 'const'
-      || node.name === 'external' || node.name === 'dataset')) {
+    if (node.type === 'component' && node.name && DECLARATION_TAGS.has(node.name)) {
       frame.changed ??= frame.nodes.slice(0, frame.index - 1);
     } else if (node.children?.length) {
       pending.push({ nodes: node.children, index: 0, owner: node });
@@ -432,7 +365,6 @@ export function stripDeclarationNodes(nodes: LocalNode[]): LocalNode[] {
   return nodes;
 }
 
-/** Author-facing type names for `<external type="...">`. */
 const EXTERNAL_TYPES: Readonly<Record<string, LocalValueKind>> = {
   string: 'string',
   number: 'number',
@@ -441,17 +373,12 @@ const EXTERNAL_TYPES: Readonly<Record<string, LocalValueKind>> = {
   'number-array': 'number-array',
 };
 
-/**
- * Resolve top-level `<external>` declarations into read-only document metadata.
- * Names share the expression namespace with controls and computations but are
- * never writable: they do not enter `bindings`, public parameters or state
- * files.
- */
+/** Resolve top-level `<external>` declarations into read-only document metadata. */
 export function resolveExternals(state: CompileState): void {
   const roots = new Set(state.nodes);
   for (const entry of state.entries) {
     if (entry.name !== 'external') continue;
-    const node = entry.node;
+    const { node } = entry;
     if (!roots.has(node) || !standaloneDeclaration(state, node)) {
       state.report('local.external.placement', { key: 'local.external.placement' }, node.range.start, node.range.end);
       continue;
@@ -460,60 +387,27 @@ export function resolveExternals(state: CompileState): void {
     const nameInfo = attrs.name;
     const rawName = typeof nameInfo?.value === 'string' ? nameInfo.value : '';
     if (!nameInfo || !rawName) continue;
-    if (rawName.length > MAX_LOCAL_NAME_LENGTH) {
-      state.report('local.budget.identifier', { key: 'local.budget.identifier', params: { limit: MAX_LOCAL_NAME_LENGTH } }, nameInfo.offset, undefined);
-      continue;
-    }
-    if (!IDENTIFIER.test(rawName)) {
-      state.report('local.external.name', { key: 'local.external.name', params: { name: rawName } }, nameInfo.offset, undefined);
-      continue;
-    }
-    if (RESERVED_NAMES.has(rawName) || EXTRA_RESERVED.has(rawName)) {
-      state.report('local.external.reserved', { key: 'local.external.reserved', params: { name: rawName } }, nameInfo.offset, undefined);
-      continue;
-    }
-    if (Object.hasOwn(state.bindingKinds, rawName)) {
-      state.report('local.external.duplicate', { key: 'local.external.conflict', params: { name: rawName } }, nameInfo.offset, undefined);
-      continue;
-    }
-    if (Object.hasOwn(state.externals, rawName)) {
-      state.report('local.external.duplicate', { key: 'local.external.duplicate', params: { name: rawName } }, nameInfo.offset, undefined);
-      continue;
-    }
+    if (!validateDeclarationName(state, rawName, nameInfo.offset, 'external', false, () =>
+      Object.hasOwn(state.externals, rawName) ? rawName : undefined)) continue;
     const typeInfo = attrs.type;
-    const rawType = typeof typeInfo?.value === 'string' ? typeInfo.value : '';
-    const kind = EXTERNAL_TYPES[rawType];
+    const kind = EXTERNAL_TYPES[typeof typeInfo?.value === 'string' ? typeInfo.value : ''];
     if (!kind) {
       state.report('local.external.type', { key: 'local.external.type', params: { name: rawName } }, typeInfo?.offset ?? node.range.start, undefined);
       continue;
     }
-    state.externals[rawName] = {
-      name: rawName,
-      type: kind,
-      nodeId: node.id,
-      range: { ...node.range },
-    };
+    state.externals[rawName] = { name: rawName, type: kind, nodeId: node.id, range: { ...node.range } };
     state.externalKinds[rawName] = kind;
   }
 }
 
-/**
- * Record dynamic `min`, `max` and `required` expressions for the runtime. Any
- * attribute named by a manifest `dynamic-constraints` rule or by a numeric
- * binding constraint prop is eligible; tag names play no part.
- */
+/** Record dynamic `min`, `max` and `required` expressions for the runtime. */
 export function collectDynamicConstraints(state: CompileState): void {
   for (const entry of state.entries) {
     const attrs = state.attrs.get(entry.node.id) ?? {};
     let collected: LocalDynamicConstraints | undefined;
-    const record = (
-      attribute: 'min' | 'max' | 'required',
-      info: AttrState,
-      numeric?: { min?: number; max?: number; integer?: boolean },
-    ): void => {
-      if (!info.dynamic || info.expression === undefined) return;
-      collected ??= {};
-      collected[attribute] = {
+    const record = (attribute: 'min' | 'max' | 'required', info: AttrState | undefined, numeric?: { min?: number; max?: number; integer?: boolean }) => {
+      if (!info?.dynamic || info.expression === undefined) return;
+      (collected ??= {})[attribute] = {
         source: info.expression,
         offset: info.expressionOffset ?? info.offset,
         ...(numeric ? { numeric } : {}),
@@ -521,10 +415,7 @@ export function collectDynamicConstraints(state: CompileState): void {
     };
     for (const rule of kernelRulesOf(entry.kernel, 'dynamic-constraints')) {
       for (const name of rule.attributes) {
-        if (name === 'min' || name === 'max' || name === 'required') {
-          const info = attrs[name];
-          if (info) record(name, info);
-        }
+        if (name === 'min' || name === 'max' || name === 'required') record(name, attrs[name]);
       }
     }
     const scalar = kernelValueBinding(entry.kernel);
@@ -532,10 +423,8 @@ export function collectDynamicConstraints(state: CompileState): void {
       for (const attribute of ['min', 'max'] as const) {
         const constraint = scalar.constraints[attribute];
         if (!constraint || !('prop' in constraint)) continue;
-        const info = attrs[constraint.prop];
-        if (!info) continue;
         const prop = entry.kernel.props[constraint.prop];
-        record(attribute, info, prop ? {
+        record(attribute, attrs[constraint.prop], prop ? {
           ...(prop.min === undefined ? {} : { min: prop.min }),
           ...(prop.max === undefined ? {} : { max: prop.max }),
           ...(prop.integer === true ? { integer: true } : {}),

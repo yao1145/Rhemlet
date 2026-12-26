@@ -9,36 +9,32 @@ interface HtmlAttributeScan {
   entries: HtmlAttributeValue[];
   invalid: HtmlAttributeValue[];
 }
-/** Attribute values are raw decoded strings; the source is never executed. */
+
+/** Scan HTML attributes into decoded strings; first occurrence wins for duplicates. */
 export function scanHtmlAttributes(raw: string, offset: number, decode: (value: string) => string): HtmlAttributeScan {
   const attrs: Record<string, string> = Object.create(null);
   const entries: HtmlAttributeValue[] = [];
   const invalid: HtmlAttributeValue[] = [];
   let index = 0;
+  const skipWs = () => { while (index < raw.length && /\s/.test(raw[index])) index += 1; };
+
   while (index < raw.length) {
-    while (index < raw.length && /\s/.test(raw[index])) index += 1;
+    skipWs();
     if (index >= raw.length || raw[index] === '/') break;
     const start = index;
     const match = /^[A-Za-z_:][A-Za-z0-9_.:-]*/.exec(raw.slice(index));
-    if (!match) {
-      index += 1;
-      continue;
-    }
+    if (!match) { index += 1; continue; }
     const name = match[0].toLowerCase();
     index += match[0].length;
-    while (index < raw.length && /\s/.test(raw[index])) index += 1;
+    skipWs();
     let value = 'true';
     if (raw[index] === '=') {
       index += 1;
-      while (index < raw.length && /\s/.test(raw[index])) index += 1;
+      skipWs();
       const quote = raw[index];
       if (quote === '"' || quote === "'") {
-        index += 1;
-        const end = raw.indexOf(quote, index);
-        if (end < 0) {
-          invalid.push({ name, value: '', start: offset + start, end: offset + raw.length });
-          break;
-        }
+        const end = raw.indexOf(quote, ++index);
+        if (end < 0) { invalid.push({ name, value: '', start: offset + start, end: offset + raw.length }); break; }
         value = decode(raw.slice(index, end));
         index = end + 1;
       } else {
@@ -48,12 +44,7 @@ export function scanHtmlAttributes(raw: string, offset: number, decode: (value: 
       }
     }
     const entry = { name, value, start: offset + start, end: offset + index };
-    if (Object.hasOwn(attrs, name)) {
-      // HTML keeps the first occurrence; duplicates are inert.
-      entries.push(entry);
-      continue;
-    }
-    attrs[name] = value;
+    if (!Object.hasOwn(attrs, name)) attrs[name] = value;
     entries.push(entry);
   }
   return { attrs, entries, invalid };

@@ -26,49 +26,34 @@ export interface KernelDocumentMetadata {
   }>>;
 }
 
-function stripUndefined<T extends Record<string, unknown>>(value: T): T {
-  const out: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (entry !== undefined) out[key] = entry;
-  }
-  return out as T;
-}
+const stripUndefined = <T extends Record<string, unknown>>(value: T): T =>
+  Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 
 const valueRuleCache = new WeakMap<KernelComponentSchema, readonly KernelValueRule[]>();
 
 /** Lower a component's runtime value rules; compile-time rules are ignored. */
 export function kernelValueRules(schema: KernelComponentSchema): readonly KernelValueRule[] {
-  // Normalized registry schemas are immutable and stable for the compiler's
-  // lifetime. Keep the legacy helper's mutable-schema behavior uncached.
+  // Normalized registry schemas are immutable; keep mutable schemas uncached.
   if (!Object.isFrozen(schema)) return lowerValueRules(schema);
-  const cached = valueRuleCache.get(schema);
-  if (cached) return cached;
-  const lowered = lowerValueRules(schema);
-  valueRuleCache.set(schema, lowered);
+  let lowered = valueRuleCache.get(schema);
+  if (!lowered) valueRuleCache.set(schema, lowered = lowerValueRules(schema));
   return lowered;
 }
 
 function lowerValueRules(schema: KernelComponentSchema): readonly KernelValueRule[] {
   const rules: KernelValueRule[] = [];
   for (const rule of kernelRules(schema)) {
-    switch (rule.kind) {
-      case 'value-date':
-        rules.push(stripUndefined({ kind: 'date', min: rule.min, max: rule.max, required: rule.required }));
-        break;
-      case 'value-length':
-        rules.push(stripUndefined({ kind: 'length', min: rule.min, max: rule.max }));
-        if (rule.email !== undefined || rule.emailType !== undefined) {
-          rules.push(stripUndefined({ kind: 'email', type: rule.email ?? 'type', value: rule.emailType ?? 'email' }));
-        }
-        break;
-      case 'value-email':
-        rules.push(stripUndefined({ kind: 'email', type: rule.type ?? 'type', value: rule.value ?? 'email' }));
-        break;
-      case 'value-required':
-        rules.push({ kind: 'required', required: rule.required });
-        break;
-      default:
-        break;
+    if (rule.kind === 'value-date') {
+      rules.push(stripUndefined({ kind: 'date', min: rule.min, max: rule.max, required: rule.required }));
+    } else if (rule.kind === 'value-length') {
+      rules.push(stripUndefined({ kind: 'length', min: rule.min, max: rule.max }));
+      if (rule.email !== undefined || rule.emailType !== undefined) {
+        rules.push({ kind: 'email', type: rule.email ?? 'type', value: rule.emailType ?? 'email' });
+      }
+    } else if (rule.kind === 'value-email') {
+      rules.push({ kind: 'email', type: rule.type ?? 'type', value: rule.value ?? 'email' });
+    } else if (rule.kind === 'value-required') {
+      rules.push({ kind: 'required', required: rule.required });
     }
   }
   return rules;
@@ -76,17 +61,13 @@ function lowerValueRules(schema: KernelComponentSchema): readonly KernelValueRul
 
 /** The serialized kernel metadata a compiled document carries. */
 export function kernelDocumentMetadata(document: unknown): KernelDocumentMetadata | undefined {
-  if (!document || typeof document !== 'object') return undefined;
-  const value = (document as { kernel?: unknown }).kernel;
-  if (!value || typeof value !== 'object') return undefined;
-  return value as KernelDocumentMetadata;
+  const kernel = document && typeof document === 'object' ? (document as { kernel?: unknown }).kernel : undefined;
+  return kernel && typeof kernel === 'object' ? kernel as KernelDocumentMetadata : undefined;
 }
 
 const ANCHOR_ID = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
-export function isKernelAnchorId(value: string): boolean {
-  return ANCHOR_ID.test(value);
-}
+export const isKernelAnchorId = (value: string): boolean => ANCHOR_ID.test(value);
 
 export interface KernelNavigationTarget {
   name: string;
@@ -104,32 +85,22 @@ export function kernelNavigationIssues(
   headings: ReadonlySet<string>,
 ): KernelDiagnosticIssue[] {
   const issues: KernelDiagnosticIssue[] = [];
-  for (const item of targets) {
-    const to = item.target;
+  for (const { name, target: to, offset: start } of targets) {
     if (!to) {
+      issues.push({ code: 'local.jump.target', message: '<jump> target cannot be empty.', start, key: 'local.jump.empty' });
+    } else if (to.startsWith('#') || /\s/.test(to)) {
       issues.push({
         code: 'local.jump.target',
-        message: '<jump> target cannot be empty.',
-        start: item.offset,
-        key: 'local.jump.empty',
-      });
-      continue;
-    }
-    if (to.startsWith('#') || /\s/.test(to)) {
-      issues.push({
-        code: 'local.jump.target',
-        message: `<${item.name}> target "${to}" must be a bare heading slug or anchor id without "#" or whitespace.`,
-        start: item.offset,
+        message: `<${name}> target "${to}" must be a bare heading slug or anchor id without "#" or whitespace.`,
+        start,
         key: 'local.jump.bad-target',
         params: { target: to },
       });
-      continue;
-    }
-    if (!explicit.has(to) && !headings.has(to)) {
+    } else if (!explicit.has(to) && !headings.has(to)) {
       issues.push({
         code: 'local.jump.target',
-        message: `<${item.name}> target "${to}" does not resolve to a heading or explicit anchor in this document.`,
-        start: item.offset,
+        message: `<${name}> target "${to}" does not resolve to a heading or explicit anchor in this document.`,
+        start,
         key: 'local.jump.unresolved',
         params: { target: to },
       });

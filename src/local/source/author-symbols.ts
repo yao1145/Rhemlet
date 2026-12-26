@@ -1,5 +1,6 @@
 import type { LocalDocument, LocalNode, SourceRange } from '../types';
 import type { AuthorAnalysis } from './authoring';
+import { compareRanges } from './authoring-syntax';
 
 export type LocalSymbolKind = 'binding' | 'macro' | 'function' | 'heading';
 
@@ -30,133 +31,57 @@ const INACTIVE_HEADING_PARENTS = new Set([
   'code', 'inlineCode', 'math', 'inlineMath', 'fallback', 'comment',
   'authorCss', 'authorJavaScript', 'extendedHtmlRaw', 'rawBody',
 ]);
+const SYMBOL_KIND_ORDER: Readonly<Record<LocalSymbolKind, number>> = { heading: 0, macro: 1, binding: 2, function: 3 };
 
-const SYMBOL_KIND_ORDER: Readonly<Record<LocalSymbolKind, number>> = {
-  heading: 0,
-  macro: 1,
-  binding: 2,
-  function: 3,
-};
-
-function copyRange(range: SourceRange): SourceRange {
-  return { start: range.start, end: range.end };
-}
-
-function validOffset(offset: number): boolean {
-  return Number.isSafeInteger(offset) && offset >= 0;
-}
-
-function findHitRange(ranges: readonly SourceRange[], offset: number): SourceRange | undefined {
-  let boundary: SourceRange | undefined;
-  for (const range of ranges) {
-    if (offset >= range.start && offset < range.end) return range;
-    if (!boundary && offset === range.end && range.end >= range.start) boundary = range;
-  }
-  return boundary;
-}
+const copyRange = (range: SourceRange): SourceRange => ({ start: range.start, end: range.end });
+const validOffset = (offset: number): boolean => Number.isSafeInteger(offset) && offset >= 0;
 
 function rangeHit(range: SourceRange | undefined, offset: number): 'strict' | 'boundary' | false {
   if (!range) return false;
   if (offset >= range.start && offset < range.end) return 'strict';
-  if (offset === range.end && range.end >= range.start) return 'boundary';
-  return false;
+  return offset === range.end && range.end >= range.start ? 'boundary' : false;
 }
 
-function findBindingAt(analysis: AuthorAnalysis, offset: number): {
-  readonly binding: AuthorAnalysis['bindings'][number];
-  readonly range: SourceRange;
-  readonly isDeclaration: boolean;
-} | undefined {
-  let fallback: {
-    readonly binding: AuthorAnalysis['bindings'][number];
-    readonly range: SourceRange;
-    readonly isDeclaration: boolean;
-  } | undefined;
-  for (const binding of analysis.bindings) {
-    for (const decl of binding.declarations) {
-      const hit = rangeHit(decl, offset);
-      if (hit === 'strict') return { binding, range: decl, isDeclaration: true };
-      if (hit === 'boundary' && !fallback) fallback = { binding, range: decl, isDeclaration: true };
-    }
-    for (const ref of binding.references) {
-      const hit = rangeHit(ref, offset);
-      if (hit === 'strict') return { binding, range: ref, isDeclaration: false };
-      if (hit === 'boundary' && !fallback) fallback = { binding, range: ref, isDeclaration: false };
+function findHit<T>(
+  items: readonly T[],
+  offset: number,
+  rangesOf: (item: T) => readonly (readonly [SourceRange, boolean])[],
+): { readonly item: T; readonly range: SourceRange; readonly isDeclaration: boolean } | undefined {
+  let fallback: { readonly item: T; readonly range: SourceRange; readonly isDeclaration: boolean } | undefined;
+  for (const item of items) {
+    for (const [range, isDeclaration] of rangesOf(item)) {
+      const hit = rangeHit(range, offset);
+      if (hit === 'strict') return { item, range, isDeclaration };
+      if (hit === 'boundary' && !fallback) fallback = { item, range, isDeclaration };
     }
   }
   return fallback;
 }
 
-function findMacroAt(analysis: AuthorAnalysis, offset: number): {
-  readonly macro: NonNullable<AuthorAnalysis['macros']>[number];
-  readonly range: SourceRange;
-  readonly isDeclaration: boolean;
-} | undefined {
-  let fallback: {
-    readonly macro: NonNullable<AuthorAnalysis['macros']>[number];
-    readonly range: SourceRange;
-    readonly isDeclaration: boolean;
-  } | undefined;
-  for (const macro of analysis.macros ?? []) {
-    const declRange = macro.nameRange ?? macro.range;
-    const declHit = rangeHit(declRange, offset);
-    if (declHit === 'strict') return { macro, range: declRange, isDeclaration: true };
-    if (declHit === 'boundary' && !fallback) fallback = { macro, range: declRange, isDeclaration: true };
-    for (const useRange of macro.uses ?? []) {
-      const useHit = rangeHit(useRange, offset);
-      if (useHit === 'strict') return { macro, range: useRange, isDeclaration: false };
-      if (useHit === 'boundary' && !fallback) fallback = { macro, range: useRange, isDeclaration: false };
-    }
-  }
-  return fallback;
-}
+const findBindingAt = (analysis: AuthorAnalysis, offset: number) =>
+  findHit(analysis.bindings, offset, b => [
+    ...b.declarations.map(r => [r, true] as const),
+    ...b.references.map(r => [r, false] as const),
+  ]);
 
-function findFunctionAt(analysis: AuthorAnalysis, offset: number): {
-  readonly fn: NonNullable<AuthorAnalysis['functions']>[number];
-  readonly range: SourceRange;
-} | undefined {
-  let fallback: {
-    readonly fn: NonNullable<AuthorAnalysis['functions']>[number];
-    readonly range: SourceRange;
-  } | undefined;
-  for (const fn of analysis.functions ?? []) {
-    for (const call of fn.calls) {
-      const hit = rangeHit(call.nameRange, offset);
-      if (hit === 'strict') return { fn, range: call.nameRange };
-      if (hit === 'boundary' && !fallback) fallback = { fn, range: call.nameRange };
-    }
-  }
-  return fallback;
-}
+const findMacroAt = (analysis: AuthorAnalysis, offset: number) =>
+  findHit(analysis.macros ?? [], offset, m => [
+    [m.nameRange ?? m.range, true] as const,
+    ...(m.uses ?? []).map(r => [r, false] as const),
+  ]);
 
-function compareRanges(left: SourceRange, right: SourceRange): number {
-  return left.start - right.start || left.end - right.end;
-}
+const findFunctionAt = (analysis: AuthorAnalysis, offset: number) =>
+  findHit(analysis.functions ?? [], offset, fn => fn.calls.map(c => [c.nameRange, false] as const));
 
 function headingText(nodes: readonly LocalNode[] | undefined): string {
   if (!nodes?.length) return '';
   let out = '';
   for (const node of nodes) {
-    switch (node.type) {
-      case 'text':
-      case 'inlineCode':
-      case 'inlineMath':
-      case 'fallback':
-        out += node.value ?? '';
-        break;
-      case 'image':
-        out += node.alt ?? '';
-        break;
-      case 'break':
-        out += ' ';
-        break;
-      case 'interpolation':
-        out += `{{ ${node.value ?? ''} }}`;
-        break;
-      default:
-        out += headingText(node.children);
-        break;
-    }
+    if (node.type === 'text' || node.type === 'inlineCode' || node.type === 'inlineMath' || node.type === 'fallback') out += node.value ?? '';
+    else if (node.type === 'image') out += node.alt ?? '';
+    else if (node.type === 'break') out += ' ';
+    else if (node.type === 'interpolation') out += `{{ ${node.value ?? ''} }}`;
+    else out += headingText(node.children);
   }
   return out.replace(/\s+/g, ' ').trim();
 }
@@ -165,11 +90,10 @@ function collectHeadingSymbols(nodes: readonly LocalNode[], out: LocalDocumentSy
   for (const node of nodes) {
     if (INACTIVE_HEADING_PARENTS.has(node.type)) continue;
     if (node.type === 'heading') {
-      const text = headingText(node.children);
       const range = copyRange(node.range);
       out.push({
         kind: 'heading',
-        name: text || `Heading ${node.depth ?? 1}`,
+        name: headingText(node.children) || `Heading ${node.depth ?? 1}`,
         ...(typeof node.depth === 'number' ? { level: node.depth } : {}),
         range,
         selectionRange: copyRange(range),
@@ -179,41 +103,22 @@ function collectHeadingSymbols(nodes: readonly LocalNode[], out: LocalDocumentSy
   }
 }
 
-/**
- * Resolve the primary declaration for a symbol at `offset`.
- * Ambiguous bindings (more than one declaration) and host-declared functions
- * without a source declaration range return `undefined`.
- */
+/** Resolve the primary declaration for a symbol at `offset`. */
 export function localDefinitionAt(analysis: AuthorAnalysis, offset: number): LocalSymbolLocation | undefined {
   if (!analysis || !validOffset(offset)) return undefined;
   const bindingHit = findBindingAt(analysis, offset);
   if (bindingHit) {
-    if (bindingHit.binding.declarations.length !== 1) return undefined;
-    const target = copyRange(bindingHit.binding.declarations[0]);
-    return {
-      kind: 'binding',
-      name: bindingHit.binding.name,
-      range: target,
-      selectionRange: copyRange(target),
-    };
+    if (bindingHit.item.declarations.length !== 1) return undefined;
+    const range = copyRange(bindingHit.item.declarations[0]);
+    return { kind: 'binding', name: bindingHit.item.name, range, selectionRange: copyRange(range) };
   }
   const macroHit = findMacroAt(analysis, offset);
-  if (macroHit) {
-    const target = copyRange(macroHit.macro.nameRange ?? macroHit.macro.range);
-    return {
-      kind: 'macro',
-      name: macroHit.macro.name,
-      range: target,
-      selectionRange: copyRange(target),
-    };
-  }
-  // Host functions are declared outside the Markdown document and have no source range.
-  return undefined;
+  if (!macroHit) return undefined;
+  const range = copyRange(macroHit.item.nameRange ?? macroHit.item.range);
+  return { kind: 'macro', name: macroHit.item.name, range, selectionRange: copyRange(range) };
 }
 
-/**
- * Collect declarations and references for the symbol at `offset`.
- */
+/** Collect declarations and references for the symbol at `offset`. */
 export function localReferencesAt(
   analysis: AuthorAnalysis,
   offset: number,
@@ -221,94 +126,51 @@ export function localReferencesAt(
 ): readonly LocalSymbolReference[] {
   if (!analysis || !validOffset(offset)) return [];
   const includeDeclaration = options?.includeDeclaration ?? true;
+  const sortRefs = (items: LocalSymbolReference[]) => items.sort((a, b) => compareRanges(a.range, b.range));
 
   const bindingHit = findBindingAt(analysis, offset);
   if (bindingHit) {
-    const { binding } = bindingHit;
+    const { item: binding } = bindingHit;
     const byRange = new Map<string, LocalSymbolReference>();
-    if (includeDeclaration) {
-      for (const decl of binding.declarations) {
-        byRange.set(`${decl.start}:${decl.end}`, {
-          kind: 'binding',
-          name: binding.name,
-          range: copyRange(decl),
-          isDeclaration: true,
-        });
-      }
-    }
-    for (const ref of binding.references) {
-      const key = `${ref.start}:${ref.end}`;
-      if (!byRange.has(key)) {
-        byRange.set(key, {
-          kind: 'binding',
-          name: binding.name,
-          range: copyRange(ref),
-          isDeclaration: false,
-        });
-      }
-    }
-    return [...byRange.values()].sort((left, right) => compareRanges(left.range, right.range));
+    const push = (range: SourceRange, isDeclaration: boolean) => {
+      const key = `${range.start}:${range.end}`;
+      if (!byRange.has(key)) byRange.set(key, { kind: 'binding', name: binding.name, range: copyRange(range), isDeclaration });
+    };
+    if (includeDeclaration) for (const decl of binding.declarations) push(decl, true);
+    for (const ref of binding.references) push(ref, false);
+    return sortRefs([...byRange.values()]);
   }
 
   const macroHit = findMacroAt(analysis, offset);
   if (macroHit) {
-    const { macro } = macroHit;
-    const items: LocalSymbolReference[] = [];
-    if (includeDeclaration) {
-      items.push({
-        kind: 'macro',
-        name: macro.name,
-        range: copyRange(macro.nameRange ?? macro.range),
-        isDeclaration: true,
-      });
-    }
+    const { item: macro } = macroHit;
+    const items: LocalSymbolReference[] = includeDeclaration
+      ? [{ kind: 'macro', name: macro.name, range: copyRange(macro.nameRange ?? macro.range), isDeclaration: true }]
+      : [];
     for (const useRange of macro.uses ?? []) {
-      items.push({
-        kind: 'macro',
-        name: macro.name,
-        range: copyRange(useRange),
-        isDeclaration: false,
-      });
+      items.push({ kind: 'macro', name: macro.name, range: copyRange(useRange), isDeclaration: false });
     }
-    return items.sort((left, right) => compareRanges(left.range, right.range));
+    return sortRefs(items);
   }
 
   const fnHit = findFunctionAt(analysis, offset);
-  if (fnHit) {
-    return fnHit.fn.calls
-      .map((call): LocalSymbolReference => ({
-        kind: 'function',
-        name: fnHit.fn.name,
-        range: copyRange(call.nameRange),
-        isDeclaration: false,
-      }))
-      .sort((left, right) => compareRanges(left.range, right.range));
-  }
-
-  return [];
+  return fnHit
+    ? sortRefs(fnHit.item.calls.map(call => ({ kind: 'function', name: fnHit.item.name, range: copyRange(call.nameRange), isDeclaration: false })))
+    : [];
 }
 
-/**
- * Return the rename target range when `offset` sits on a uniquely declared binding.
- */
+/** Return the rename target range when `offset` sits on a uniquely declared binding. */
 export function localPrepareRenameAt(
   analysis: AuthorAnalysis,
   offset: number,
 ): { readonly name: string; readonly range: SourceRange } | undefined {
   if (!analysis || !validOffset(offset)) return undefined;
   const bindingHit = findBindingAt(analysis, offset);
-  if (!bindingHit || bindingHit.binding.declarations.length !== 1) return undefined;
-  const matched = findHitRange(
-    [...bindingHit.binding.declarations, ...bindingHit.binding.references],
-    offset,
-  );
-  if (!matched) return undefined;
-  return { name: bindingHit.binding.name, range: copyRange(matched) };
+  if (!bindingHit || bindingHit.item.declarations.length !== 1) return undefined;
+  return { name: bindingHit.item.name, range: copyRange(bindingHit.range) };
 }
 
-/**
- * Collect headings, macros, declared bindings and called host functions, sorted by `range.start`.
- */
+/** Collect headings, macros, declared bindings and called host functions, sorted by `range.start`. */
 export function localDocumentSymbols(
   analysis: AuthorAnalysis,
   document?: LocalDocument,
@@ -317,44 +179,32 @@ export function localDocumentSymbols(
   if (document?.nodes?.length) collectHeadingSymbols(document.nodes, symbols);
   if (analysis) {
     for (const macro of analysis.macros ?? []) {
-      const signature = [
-        ...macro.params,
-        ...macro.outputs.map((output) => `bind-${output}`),
-      ].join(', ');
+      const detail = [...macro.params, ...macro.outputs.map(output => `bind-${output}`)].join(', ');
       symbols.push({
-        kind: 'macro',
-        name: macro.name,
-        ...(signature ? { detail: signature } : {}),
-        range: copyRange(macro.range),
-        selectionRange: copyRange(macro.nameRange ?? macro.range),
+        kind: 'macro', name: macro.name, ...(detail ? { detail } : {}),
+        range: copyRange(macro.range), selectionRange: copyRange(macro.nameRange ?? macro.range),
       });
     }
     for (const binding of analysis.bindings) {
-      if (binding.declarations.length === 0) continue;
-      const decl = copyRange(binding.declarations[0]);
+      if (!binding.declarations.length) continue;
+      const range = copyRange(binding.declarations[0]);
       symbols.push({
-        kind: 'binding',
-        name: binding.name,
+        kind: 'binding', name: binding.name,
         ...(binding.declaredKind ? { detail: binding.declaredKind } : {}),
-        range: decl,
-        selectionRange: copyRange(decl),
+        range, selectionRange: copyRange(range),
       });
     }
     for (const fn of analysis.functions ?? []) {
-      if (fn.calls.length === 0) continue;
+      if (!fn.calls.length) continue;
       const first = fn.calls[0];
       symbols.push({
-        kind: 'function',
-        name: fn.name,
-        detail: fn.signature,
-        range: copyRange(first.range),
-        selectionRange: copyRange(first.nameRange),
+        kind: 'function', name: fn.name, detail: fn.signature,
+        range: copyRange(first.range), selectionRange: copyRange(first.nameRange),
       });
     }
   }
-  symbols.sort((left, right) =>
-    compareRanges(left.range, right.range)
-    || SYMBOL_KIND_ORDER[left.kind] - SYMBOL_KIND_ORDER[right.kind]
-    || (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
-  return symbols;
+  return symbols.sort((a, b) =>
+    compareRanges(a.range, b.range)
+    || SYMBOL_KIND_ORDER[a.kind] - SYMBOL_KIND_ORDER[b.kind]
+    || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }

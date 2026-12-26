@@ -2,8 +2,7 @@ import { compileLocal } from '../compilation/compiler';
 import { diagnosticEnglish, localDiagnosticDetails } from '../configuration/diagnostics';
 import { MAX_LOCAL_DIAGNOSTICS } from '../../contracts/limits';
 import { parseLocal, type ParsedLocal } from '../parsing/parser';
-import { LOCAL_SYNTAX_VERSION } from '../types';
-import type { Diagnostic, LocalNode, SourceRange } from '../types';
+import { LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalNode, type SourceRange } from '../types';
 
 export interface LocalSourceVersion {
   declaredVersion: string | null;
@@ -16,7 +15,6 @@ export interface LocalSourceVersion {
 
 export interface LocalUpgradeOptions {
   fromVersion?: string;
-  /** Accept the documented UTF-16 -> code-point text-constraint change. */
   allowSemanticChanges?: boolean;
 }
 
@@ -35,20 +33,17 @@ export interface LocalMigrationResult extends LocalUpgradeReport {
 }
 
 const NEW_NAMES = new Set([
-  'sum', 'average', 'minOf', 'maxOf', 'formatNumber', 'formatPercent', 'formatScientific',
-  'formatCurrency', 'trim', 'lower', 'upper', 'startsWith', 'endsWith', 'replace', 'slice', 'dateCompare', 'dateDiff',
+  'sum', 'average', 'minOf', 'maxOf', 'formatNumber', 'formatPercent', 'formatScientific', 'formatCurrency',
+  'trim', 'lower', 'upper', 'startsWith', 'endsWith', 'replace', 'slice', 'dateCompare', 'dateDiff',
 ]);
-/** Names whose call form activates in draft-4 but which stay usable as bindings. */
 const NEW_CALL_NAMES = new Set([...NEW_NAMES, 'filter', 'map', 'sortBy']);
 const NEW_TAGS = new Set([
   'jump', 'anchor', 'text', 'section', 'multi-select', 'range-slider', 'coordinate', 'quiz', 'steps', 'step',
   'computed', 'const', 'validation', 'data-table', 'column', 'external', 'else', 'dataset',
 ]);
-/** Tags that were inert in local-draft-2 and activate in local-draft-3. */
-const DRAFT3_TAGS = new Set(['external']);
-/** Tags that were inert in local-draft-3 and activate in local-draft-4. */
 const DRAFT4_TAGS = new Set(['else', 'dataset']);
-const DRAFT2_TO_4_TAGS = new Set([...DRAFT3_TAGS, ...DRAFT4_TAGS]);
+const DRAFT2_TO_4_TAGS = new Set(['external', ...DRAFT4_TAGS]);
+const BIND_ATTRS = ['bind', 'bind-start', 'bind-end', 'bind-x', 'bind-y'] as const;
 const ACCEPTED_SOURCES = new Set(['local-draft-1', 'local-draft-2', 'local-draft-3', LOCAL_SYNTAX_VERSION]);
 const CURRENT_DECLARATION = `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} -->`;
 
@@ -67,17 +62,17 @@ function versionInfo(parsed: ParsedLocal): LocalSourceVersion {
 }
 
 /** Inspect source metadata without constructing a runtime or evaluating declarations. */
-export function inspectLocalSourceVersion(source: string): LocalSourceVersion {
-  return versionInfo(parseLocal(source));
-}
+export const inspectLocalSourceVersion = (source: string): LocalSourceVersion => versionInfo(parseLocal(source));
 
-function issue(source: string, code: string, range: SourceRange, params?: Record<string, string>, severity: 'error' | 'warning' = 'error'): Diagnostic {
+function issue(
+  source: string, code: string, range: SourceRange,
+  params?: Record<string, string>, severity: 'error' | 'warning' = 'error',
+): Diagnostic {
   const detail = localDiagnosticDetails(code, params);
   const prefix = source.slice(0, range.start);
-  const lastLine = prefix.lastIndexOf('\n');
   return {
     code, severity, range: { ...range }, message: diagnosticEnglish(detail),
-    line: prefix.split('\n').length, column: range.start - lastLine,
+    line: prefix.split('\n').length, column: range.start - prefix.lastIndexOf('\n'),
     messageKey: detail.key, ...(detail.params ? { params: detail.params } : {}),
   };
 }
@@ -94,20 +89,19 @@ function check(source: string, options: LocalUpgradeOptions = {}): { report: Loc
     diagnostics: info.diagnostics.filter(item => item.code !== 'local.version.unsupported'),
   };
   const output = { report, declaration: parsed.versionDeclaration };
-  // Source type and source-budget diagnostics take precedence over metadata work.
   if (typeof source !== 'string' || report.diagnostics.some(item => item.severity === 'error')) return output;
   const range = info.range ?? { start: 0, end: 0 };
-  const append = (diagnostic: Diagnostic) => {
+  const append = (diagnostic: Diagnostic): void => {
     if (report.diagnostics.length >= MAX_LOCAL_DIAGNOSTICS) {
       if (diagnostic.severity === 'warning') return;
       let replace = report.diagnostics.length - 1;
-      while (replace >= 0 && report.diagnostics[replace].severity !== 'warning') replace -= 1;
+      while (replace >= 0 && report.diagnostics[replace].severity !== 'warning') replace--;
       if (replace < 0) return;
       report.diagnostics.splice(replace, 1);
     }
     report.diagnostics.push(diagnostic);
   };
-  const add = (code: string, at: SourceRange, params?: Record<string, string>, severity?: 'error' | 'warning') => {
+  const add = (code: string, at: SourceRange, params?: Record<string, string>, severity?: 'error' | 'warning'): void => {
     append(issue(source, code, at, params, severity));
   };
   if (!validOptions || typeof from !== 'string' || !ACCEPTED_SOURCES.has(fromVersion)
@@ -119,28 +113,19 @@ function check(source: string, options: LocalUpgradeOptions = {}): { report: Loc
     return output;
   }
 
-  // Replace metadata with equal-length whitespace so every reported body
-  // position still addresses the original source. Only the caller's returned
-  // edit changes the real document bytes.
+  // Blank out the declaration with equal-length whitespace so offsets stay original.
   const body = parsed.versionDeclaration && !parsed.versionDeclaration.features
     ? source.slice(0, range.start) + source.slice(range.start, range.end).replace(/[^\r\n]/g, ' ') + source.slice(range.end)
     : source;
   const bodyParsed = body === source ? parsed : parseLocal(body);
   if (fromVersion !== LOCAL_SYNTAX_VERSION) {
-    const newlyActive = fromVersion === 'local-draft-1'
-      ? NEW_TAGS
-      : fromVersion === 'local-draft-2'
-        ? DRAFT2_TO_4_TAGS
-        : DRAFT4_TAGS;
+    const newlyActive = fromVersion === 'local-draft-1' ? NEW_TAGS : fromVersion === 'local-draft-2' ? DRAFT2_TO_4_TAGS : DRAFT4_TAGS;
     const visit = (nodes: LocalNode[]): void => {
       for (const node of nodes) {
-        if (node.name && newlyActive.has(node.name)) {
-          add('local.upgrade.tag', node.range, { name: node.name });
-          continue;
-        }
+        if (node.name && newlyActive.has(node.name)) { add('local.upgrade.tag', node.range, { name: node.name }); continue; }
         if (fromVersion === 'local-draft-1') {
-          for (const name of ['bind', 'bind-start', 'bind-end', 'bind-x', 'bind-y']) {
-            const binding = node.attrs?.[name];
+          for (const attr of BIND_ATTRS) {
+            const binding = node.attrs?.[attr];
             if (binding && NEW_NAMES.has(binding)) add('local.upgrade.reserved-binding', node.range, { name: binding });
           }
           if ((node.name === 'input' || node.name === 'textarea')
@@ -149,11 +134,9 @@ function check(source: string, options: LocalUpgradeOptions = {}): { report: Loc
           }
           const expressions = [
             ...(node.type === 'interpolation' ? [node.value ?? ''] : []),
-            ...Object.values(node.attrs ?? {}).flatMap(value => [...value.matchAll(/\{\{([\s\S]*?)\}\}/g)].map(match => match[1])),
+            ...Object.values(node.attrs ?? {}).flatMap(value => [...value.matchAll(/\{\{([\s\S]*?)\}\}/g)].map(m => m[1])),
           ];
           for (const expression of expressions) {
-            // Strings are literal data, so a string such as "sum([x])" must not
-            // be classified as a newly active operation.
             const surface = expression.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, '');
             if (surface.includes('[') || [...NEW_CALL_NAMES].some(name => new RegExp(`\\b${name}\\s*\\(`).test(surface))) {
               add('local.upgrade.expression', node.range);
@@ -167,27 +150,23 @@ function check(source: string, options: LocalUpgradeOptions = {}): { report: Loc
   }
   if (report.diagnostics.some(item => item.severity === 'error')) return output;
   const compiled = compileLocal(body);
-  for (const diagnostic of compiled.diagnostics) {
-    append(diagnostic);
-  }
+  for (const diagnostic of compiled.diagnostics) append(diagnostic);
   if (!compiled.ok) return output;
   if (!parsed.versionDeclaration && report.diagnostics.length < MAX_LOCAL_DIAGNOSTICS) {
-    add('local.upgrade.version-missing', { start: source.charCodeAt(0) === 0xfeff ? 1 : 0, end: source.charCodeAt(0) === 0xfeff ? 1 : 0 }, { version: LOCAL_SYNTAX_VERSION }, 'warning');
+    const start = source.charCodeAt(0) === 0xfeff ? 1 : 0;
+    add('local.upgrade.version-missing', { start, end: start }, { version: LOCAL_SYNTAX_VERSION }, 'warning');
   }
   report.ok = true;
   return output;
 }
 
 /** Report blockers and declared compatibility exceptions before editing source. */
-export function checkLocalUpgrade(source: string, options?: LocalUpgradeOptions): LocalUpgradeReport {
-  return check(source, options).report;
-}
+export const checkLocalUpgrade = (source: string, options?: LocalUpgradeOptions): LocalUpgradeReport => check(source, options).report;
 
 /** Pure, idempotent metadata migration. Failure returns the original source. */
 export function migrateLocalSource(source: string, options?: LocalUpgradeOptions): LocalMigrationResult {
   const { report, declaration } = check(source, options);
-  const unchanged = { ...report, source, changed: false, edits: [] };
-  if (!report.ok || !report.needsMigration) return unchanged;
+  if (!report.ok || !report.needsMigration) return { ...report, source, changed: false, edits: [] };
   const offset = source.charCodeAt(0) === 0xfeff ? 1 : 0;
   const range = declaration?.range ?? { start: offset, end: offset };
   const newline = source.includes('\r\n') ? '\r\n' : '\n';

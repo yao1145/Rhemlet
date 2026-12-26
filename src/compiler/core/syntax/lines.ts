@@ -32,11 +32,10 @@ export class LineCursor {
 
   take(): PhysicalLine | undefined {
     const line = this.peek();
-    if (line) this.consumed++;
-    if (this.consumed === this.pending.length) {
-      this.pending.length = 0;
-      this.consumed = 0;
-    } else if (this.consumed >= 64 && this.consumed * 2 >= this.pending.length) {
+    if (!line) return;
+    this.consumed++;
+    if (this.consumed === this.pending.length) { this.pending.length = 0; this.consumed = 0; }
+    else if (this.consumed >= 64 && this.consumed * 2 >= this.pending.length) {
       this.pending = this.pending.slice(this.consumed);
       this.consumed = 0;
     }
@@ -46,9 +45,7 @@ export class LineCursor {
 
 function* physicalLines(source: SourceText, from: number): Generator<PhysicalLine> {
   const ending = /\r\n?|\n/g;
-  let start = from;
-  let base = from;
-  let text = '';
+  let start = from, base = from, text = '';
   let pendingCr: PhysicalLine | undefined;
   for (const chunk of source.chunks(from)) {
     let cursor = 0;
@@ -60,8 +57,7 @@ function* physicalLines(source: SourceText, from: number): Generator<PhysicalLin
     }
     ending.lastIndex = cursor;
     for (let match = ending.exec(chunk); match; match = ending.exec(chunk)) {
-      const end = base + match.index;
-      const next = base + ending.lastIndex;
+      const end = base + match.index, next = base + ending.lastIndex;
       const line = { from: start, end, next, text: text + chunk.slice(cursor, match.index) };
       text = '';
       cursor = ending.lastIndex;

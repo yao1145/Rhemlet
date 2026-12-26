@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import type { LocalComponentContext } from '../../react/component-api';
-import { useAuthorComponentRoot,
+import {
+  useAuthorComponentRoot,
   PrintValue,
   FieldError,
   accentStyle,
@@ -19,37 +20,29 @@ import { useAuthorComponentRoot,
 import { MafsCoordinatePlane } from './mafs-visuals';
 import { useHydrated } from '../shared/use-hydrated';
 
-interface NumberDraftFieldProps {
-  id: string;
-  label: string;
-  value: number;
+interface AxisRange {
   min: number;
   max: number;
   step: number;
+}
+
+const snapAxis = (value: number, r: AxisRange) => snapToStep(value, r.min, r.max, r.step);
+
+function NumberDraftField({
+  id, label, value, range, disabled, onCommit, reset,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  range: AxisRange;
   disabled: boolean;
   onCommit: (value: number) => void;
   reset: number;
-}
-
-function NumberDraftField({
-  id,
-  label,
-  value,
-  min,
-  max,
-  step,
-  disabled,
-  onCommit,
-  reset,
-}: NumberDraftFieldProps) {
+}) {
   const [draft, setDraft] = useState(() => String(value));
   const [focused, setFocused] = useState(false);
   const last = useRef(value);
-  useEffect(() => {
-    setDraft(String(value));
-    setFocused(false);
-  }, [reset]);
-
+  useEffect(() => { setDraft(String(value)); setFocused(false); }, [reset]);
   useEffect(() => {
     if (last.current !== value) {
       last.current = value;
@@ -59,17 +52,14 @@ function NumberDraftField({
 
   const parse = (text: string): number | null => {
     const trimmed = text.trim();
-    if (trimmed === '' || trimmed === '-' || trimmed === '.' || trimmed === '-.') return null;
+    if (!trimmed || trimmed === '-' || trimmed === '.' || trimmed === '-.') return null;
     const parsed = Number(trimmed);
-    if (!Number.isFinite(parsed)) return null;
-    return snapToStep(clamp(parsed, min, max), min, max, step);
+    return Number.isFinite(parsed) ? snapAxis(clamp(parsed, range.min, range.max), range) : null;
   };
 
   return (
     <div className="local-number-field">
-      <label className="md-label" htmlFor={id}>
-        {label}
-      </label>
+      <label className="md-label" htmlFor={id}>{label}</label>
       <input
         id={id}
         className="md-text-input"
@@ -78,15 +68,10 @@ function NumberDraftField({
         value={draft}
         disabled={disabled}
         onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          const parsed = parse(draft);
-          setDraft(String(parsed ?? value));
-        }}
+        onBlur={() => { setFocused(false); setDraft(String(parse(draft) ?? value)); }}
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
-          const text = event.target.value;
-          setDraft(text);
-          const parsed = parse(text);
+          setDraft(event.target.value);
+          const parsed = parse(event.target.value);
           if (parsed !== null) onCommit(parsed);
         }}
       />
@@ -96,44 +81,33 @@ function NumberDraftField({
 
 export function CoordinateView(context: LocalComponentContext) {
   const authorRoot = useAuthorComponentRoot(context);
-  const view = useComponentView(context);
+  const { content, mode, resetToken, t } = useComponentView(context);
   const domId = useId();
-  const { content, mode, resetToken, t } = view;
   const { write, writeMany, error, setError } = useWriter(context);
   const label = textAttr(context, 'label', t('Coordinate', '坐标'));
   const { disabled, invalid: disabledInvalid } = useDisabled(context);
   const validation = useValidationField(context);
   const xRange = numericRange(context, 'x-min', 'x-max', -5, 5, 1);
   const yRange = numericRange(context, 'y-min', 'y-max', -5, 5, 1);
-  const defaultX = snapToStep(0, xRange.min, xRange.max, xRange.step);
-  const defaultY = snapToStep(0, yRange.min, yRange.max, yRange.step);
-  const x = snapToStep(slotNumber(context, 'x', defaultX), xRange.min, xRange.max, xRange.step);
-  const y = snapToStep(slotNumber(context, 'y', defaultY), yRange.min, yRange.max, yRange.step);
+  const x = snapAxis(slotNumber(context, 'x', snapAxis(0, xRange)), xRange);
+  const y = snapAxis(slotNumber(context, 'y', snapAxis(0, yRange)), yRange);
   const padRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
-  const hydrated = useHydrated();
-  // Mafs is client-only; the static and server passes keep the plain SVG plane
-  // so the first client render matches the server markup.
-  const useMafs = hydrated;
+  const useMafs = useHydrated();
   useResetToken(context, () => setError(null));
 
   const coordinateSummary = `X: ${x} · Y: ${y}`;
-
-  const projectX = (value: number) => xRange.max > xRange.min
-    ? 40 + ((value - xRange.min) / (xRange.max - xRange.min)) * 320 : 200;
-  const projectY = (value: number) => yRange.max > yRange.min
-    ? 360 - ((value - yRange.min) / (yRange.max - yRange.min)) * 320 : 200;
+  const projectX = (v: number) => (xRange.max > xRange.min ? 40 + ((v - xRange.min) / (xRange.max - xRange.min)) * 320 : 200);
+  const projectY = (v: number) => (yRange.max > yRange.min ? 360 - ((v - yRange.min) / (yRange.max - yRange.min)) * 320 : 200);
   const pointX = projectX(x);
   const pointY = projectY(y);
   const axisX = projectX(clamp(0, xRange.min, xRange.max));
   const axisY = projectY(clamp(0, yRange.min, yRange.max));
-  const labelY = pointY <= axisY
-    ? (pointY < 62 ? pointY + 28 : pointY - 18)
-    : (pointY > 340 ? pointY - 18 : pointY + 28);
-  const gridValues = (range: typeof xRange) => {
-    const stride = range.step * Math.max(1, Math.ceil((range.max - range.min) / (range.step * 10)));
-    const count = Math.min(11, Math.floor((range.max - range.min) / stride) + 1);
-    return Array.from({ length: count }, (_, index) => range.min + index * stride);
+  const labelY = pointY <= axisY ? (pointY < 62 ? pointY + 28 : pointY - 18) : (pointY > 340 ? pointY - 18 : pointY + 28);
+  const gridValues = (r: AxisRange) => {
+    const stride = r.step * Math.max(1, Math.ceil((r.max - r.min) / (r.step * 10)));
+    const count = Math.min(11, Math.floor((r.max - r.min) / stride) + 1);
+    return Array.from({ length: count }, (_, i) => r.min + i * stride);
   };
 
   const svgPlane = (
@@ -145,8 +119,8 @@ export function CoordinateView(context: LocalComponentContext) {
       </defs>
       <g className="local-coordinate-grid">
         <rect x="40" y="40" width="320" height="320" />
-        {gridValues(xRange).map((value, index) => <line key={`x-${index}`} x1={projectX(value)} y1="40" x2={projectX(value)} y2="360" />)}
-        {gridValues(yRange).map((value, index) => <line key={`y-${index}`} x1="40" y1={projectY(value)} x2="360" y2={projectY(value)} />)}
+        {gridValues(xRange).map((v, i) => <line key={`x-${i}`} x1={projectX(v)} y1="40" x2={projectX(v)} y2="360" />)}
+        {gridValues(yRange).map((v, i) => <line key={`y-${i}`} x1="40" y1={projectY(v)} x2="360" y2={projectY(v)} />)}
       </g>
       <g className="local-coordinate-axes">
         <line className="local-coordinate-horizontal" x1="26" y1={axisY} x2="372" y2={axisY} markerEnd={`url(#${domId}-coordinate-arrow)`} />
@@ -161,8 +135,9 @@ export function CoordinateView(context: LocalComponentContext) {
         <line x1={pointX} y1={pointY} x2={axisX} y2={pointY} />
       </g>
       <circle className="local-coordinate-dot" cx={pointX} cy={pointY} r="10" />
-      <text className="local-coordinate-value" x={pointX} y={labelY}
-        textAnchor={pointX < 80 ? 'start' : pointX > 320 ? 'end' : 'middle'}>{`(${x}, ${y})`}</text>
+      <text className="local-coordinate-value" x={pointX} y={labelY} textAnchor={pointX < 80 ? 'start' : pointX > 320 ? 'end' : 'middle'}>
+        {`(${x}, ${y})`}
+      </text>
     </svg>
   );
 
@@ -178,84 +153,51 @@ export function CoordinateView(context: LocalComponentContext) {
       >
         <span className="md-label">{label}</span>
         <div className="local-coordinate-surface">
-          <div className="local-coordinate-pad local-static-coordinate-pad">
-            {svgPlane}
-          </div>
+          <div className="local-coordinate-pad local-static-coordinate-pad">{svgPlane}</div>
         </div>
         <div className="local-coordinate-fields">
-          <div className="local-number-field">
-            <span className="md-label">X</span>
-            <div className="md-text-input local-static-input local-static-number">{x}</div>
-          </div>
-          <div className="local-number-field">
-            <span className="md-label">Y</span>
-            <div className="md-text-input local-static-input local-static-number">{y}</div>
-          </div>
+          {([['X', x], ['Y', y]] as const).map(([axis, val]) => (
+            <div key={axis} className="local-number-field">
+              <span className="md-label">{axis}</span>
+              <div className="md-text-input local-static-input local-static-number">{val}</div>
+            </div>
+          ))}
         </div>
-        <span className="local-static-sr" data-local-static-value="">
-          {coordinateSummary}
-        </span>
+        <span className="local-static-sr" data-local-static-value="">{coordinateSummary}</span>
       </div>
     );
   }
 
+  const moveTo = (nextX: number, nextY: number) => {
+    if (nextX !== x || nextY !== y) writeMany({ x: nextX, y: nextY });
+  };
+
   const pointValue = (event: ReactPointerEvent<HTMLDivElement>) => {
     const rect = padRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || rect.height === 0) return null;
-    const ratioX = clamp(((event.clientX - rect.left) / rect.width - 0.1) / 0.8, 0, 1);
-    const ratioY = clamp(((event.clientY - rect.top) / rect.height - 0.1) / 0.8, 0, 1);
+    const rx = clamp(((event.clientX - rect.left) / rect.width - 0.1) / 0.8, 0, 1);
+    const ry = clamp(((event.clientY - rect.top) / rect.height - 0.1) / 0.8, 0, 1);
     return {
-      x: snapToStep(
-        xRange.min + ratioX * (xRange.max - xRange.min),
-        xRange.min,
-        xRange.max,
-        xRange.step,
-      ),
-      y: snapToStep(
-        yRange.min + (1 - ratioY) * (yRange.max - yRange.min),
-        yRange.min,
-        yRange.max,
-        yRange.step,
-      ),
+      x: snapAxis(xRange.min + rx * (xRange.max - xRange.min), xRange),
+      y: snapAxis(yRange.min + (1 - ry) * (yRange.max - yRange.min), yRange),
     };
-  };
-
-  const moveTo = (nextX: number, nextY: number) => {
-    if (nextX === x && nextY === y) return;
-    writeMany({ x: nextX, y: nextY });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (disabled) return;
-    let nextX = x;
-    let nextY = y;
-    switch (event.key) {
-      case 'ArrowLeft':
-        nextX = snapToStep(x - xRange.step, xRange.min, xRange.max, xRange.step);
-        break;
-      case 'ArrowRight':
-        nextX = snapToStep(x + xRange.step, xRange.min, xRange.max, xRange.step);
-        break;
-      case 'ArrowDown':
-        nextY = snapToStep(y - yRange.step, yRange.min, yRange.max, yRange.step);
-        break;
-      case 'ArrowUp':
-        nextY = snapToStep(y + yRange.step, yRange.min, yRange.max, yRange.step);
-        break;
-      case 'Home':
-        nextX = xRange.min;
-        nextY = yRange.min;
-        break;
-      case 'End':
-        nextX = snapToStep(xRange.max, xRange.min, xRange.max, xRange.step);
-        nextY = snapToStep(yRange.max, yRange.min, yRange.max, yRange.step);
-        break;
-      default:
-        return;
-    }
+    const target: Record<string, [number, number]> = {
+      ArrowLeft: [snapAxis(x - xRange.step, xRange), y],
+      ArrowRight: [snapAxis(x + xRange.step, xRange), y],
+      ArrowDown: [x, snapAxis(y - yRange.step, yRange)],
+      ArrowUp: [x, snapAxis(y + yRange.step, yRange)],
+      Home: [xRange.min, yRange.min],
+      End: [snapAxis(xRange.max, xRange), snapAxis(yRange.max, yRange)],
+    };
+    const next = target[event.key];
+    if (!next) return;
     event.preventDefault();
     event.stopPropagation();
-    moveTo(nextX, nextY);
+    moveTo(next[0], next[1]);
   };
 
   const accent = 'var(--local-accent, var(--coordinate-point))';
@@ -286,68 +228,29 @@ export function CoordinateView(context: LocalComponentContext) {
             event.preventDefault();
             dragging.current = true;
             padRef.current?.focus({ preventScroll: true });
-            try {
-              event.currentTarget.setPointerCapture(event.pointerId);
-            } catch {
-              /* Pointer capture is not available in every environment. */
-            }
-            const point = pointValue(event);
-            if (point) moveTo(point.x, point.y);
+            try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Optional capture. */ }
+            const pt = pointValue(event);
+            if (pt) moveTo(pt.x, pt.y);
           }}
           onPointerMove={useMafs ? undefined : (event: ReactPointerEvent<HTMLDivElement>) => {
             if (!dragging.current || disabled) return;
-            const point = pointValue(event);
-            if (point) moveTo(point.x, point.y);
+            const pt = pointValue(event);
+            if (pt) moveTo(pt.x, pt.y);
           }}
           onPointerUp={useMafs ? undefined : (event: ReactPointerEvent<HTMLDivElement>) => {
             dragging.current = false;
-            try {
-              event.currentTarget.releasePointerCapture(event.pointerId);
-            } catch {
-              /* The pointer may already be released. */
-            }
+            try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* Already released. */ }
           }}
-          onPointerCancel={useMafs ? undefined : () => {
-            dragging.current = false;
-          }}
+          onPointerCancel={useMafs ? undefined : () => { dragging.current = false; }}
         >
           {useMafs ? (
-            <MafsCoordinatePlane
-              x={x}
-              y={y}
-              xRange={xRange}
-              yRange={yRange}
-              step={xRange.step}
-              disabled={disabled}
-              accent={accent}
-              onMove={moveTo}
-            />
+            <MafsCoordinatePlane x={x} y={y} xRange={xRange} yRange={yRange} step={xRange.step} disabled={disabled} accent={accent} onMove={moveTo} />
           ) : svgPlane}
         </div>
       </div>
       <div className="local-coordinate-fields">
-        <NumberDraftField
-          id={`${domId}-coordinate-x`}
-          reset={resetToken}
-          label={`${label} X`}
-          value={x}
-          min={xRange.min}
-          max={xRange.max}
-          step={xRange.step}
-          disabled={disabled}
-          onCommit={(value) => write(value, 'x')}
-        />
-        <NumberDraftField
-          id={`${domId}-coordinate-y`}
-          reset={resetToken}
-          label={`${label} Y`}
-          value={y}
-          min={yRange.min}
-          max={yRange.max}
-          step={yRange.step}
-          disabled={disabled}
-          onCommit={(value) => write(value, 'y')}
-        />
+        <NumberDraftField id={`${domId}-coordinate-x`} reset={resetToken} label={`${label} X`} value={x} range={xRange} disabled={disabled} onCommit={v => write(v, 'x')} />
+        <NumberDraftField id={`${domId}-coordinate-y`} reset={resetToken} label={`${label} Y`} value={y} range={yRange} disabled={disabled} onCommit={v => write(v, 'y')} />
       </div>
       <PrintValue value={coordinateSummary} />
       <FieldError message={disabledInvalid ? t('Cannot compute', '无法计算') : error} />
