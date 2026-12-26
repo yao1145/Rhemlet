@@ -2,12 +2,14 @@
 
 **English** · [中文](release-0.5.1-ch.md)
 
-`@rhemlet/engine@0.5.1` is a 0.x preview that targets the `next` channel. It keeps syntax revision `local-draft-2`, component protocol `component-protocol-1` and theme protocol `rhemlet-theme-1`. Existing 0.5.x imports and documents need no migration. `latest` remains `0.4.0`.
+> Archived release notes retain the package names and commands of that release. For current Rhemlet installation instructions, see the [README](../../README.md).
+
+`reactive-md@0.5.1` is a 0.x preview that targets the `next` channel. It keeps syntax revision `local-draft-2`, component protocol `component-protocol-1` and theme protocol `reactive-md-theme-1`. Existing 0.5.x imports and documents need no migration. `latest` remains `0.4.0`.
 
 ```sh
-npm install @rhemlet/engine@next
+npm install reactive-md@next
 # or pin the preview
-npm install @rhemlet/engine@0.5.1
+npm install reactive-md@0.5.1
 ```
 
 For offline installation, use the [npm tarball](https://registry.npmjs.org/reactive-md/-/reactive-md-0.5.1.tgz).
@@ -24,15 +26,15 @@ See [React source editor](../integration/editor-en.md) for the full prop table a
 
 ## HTML compatibility
 
-The default renderer now accepts a P0 HTML subset, including disclosures, containers, headings, code, lists, links and images. Three host-owned options add author CSS, JavaScript and extended HTML. All three are off by default. Enabling any one routes the whole document to isolated native HTML, which stops Markdown and Rhemlet interpretation for that path.
+The default renderer now accepts a P0 HTML subset, including disclosures, containers, headings, code, lists, links and images. Three host-owned options add author CSS, JavaScript and extended HTML. All three are off by default. Enabling any one routes the whole document to isolated native HTML, which stops Markdown and ReactiveMD interpretation for that path.
 
 This routing is a temporary policy for the next release. Static export disables author JavaScript. See [HTML compatibility](../reference/html-compatibility-en.md) for the supported subset, options and conflict rules.
 
 ## Compatibility
 
-Existing `@rhemlet/engine`, `@rhemlet/engine/react`, `@rhemlet/engine/editor` and `@rhemlet/engine/styles.css` imports keep working. Documents written for `0.4.x` and `0.5.0` need no edit. The syntax revision, component protocol and theme protocol keep their current versions.
+Existing `reactive-md`, `reactive-md/react`, `reactive-md/editor` and `reactive-md/styles.css` imports keep working. Documents written for `0.4.x` and `0.5.0` need no edit. The syntax revision, component protocol and theme protocol keep their current versions.
 
-The editor requires React 19. The core `@rhemlet/engine` entry still does not depend on React. See the [changelog](../../CHANGELOG.md) and [Versions and compatibility](../compatibility/compatibility-en.md) for the version axes.
+The editor requires React 19. The core `reactive-md` entry still does not depend on React. See the [changelog](../../CHANGELOG.md) and [Versions and compatibility](../compatibility/compatibility-en.md) for the version axes.
 
 ## Validation and limits
 

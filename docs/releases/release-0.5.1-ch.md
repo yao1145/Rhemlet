@@ -2,12 +2,14 @@
 
 **中文** · [English](release-0.5.1-en.md)
 
-`@rhemlet/engine@0.5.1` 是面向 `next` 渠道的 0.x 预览版。语法仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `rhemlet-theme-1`。现有 0.5.x 导入和文档无需迁移。`latest` 仍为 `0.4.0`。
+> 历史发布记录，保留当时的包名与命令。当前 Rhemlet 的安装方式见[中文指南](../../README-ch.md)。
+
+`reactive-md@0.5.1` 是面向 `next` 渠道的 0.x 预览版。语法仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `reactive-md-theme-1`。现有 0.5.x 导入和文档无需迁移。`latest` 仍为 `0.4.0`。
 
 ```sh
-npm install @rhemlet/engine@next
+npm install reactive-md@next
 # 或固定预览版
-npm install @rhemlet/engine@0.5.1
+npm install reactive-md@0.5.1
 ```
 
 离线安装可下载 [npm 安装包](https://registry.npmjs.org/reactive-md/-/reactive-md-0.5.1.tgz)。
@@ -24,15 +26,15 @@ npm install @rhemlet/engine@0.5.1
 
 ## HTML 兼容
 
-默认渲染器新增 P0 HTML 子集，包括富文本折叠、容器、标题、代码、列表、链接和图片。宿主可额外开启作者 CSS、JavaScript 和扩展 HTML；三个选项默认全部关闭。任意开启一个，整篇文档分流到隔离的原生 HTML 路径，该路径停止解析 Markdown 和 Rhemlet。
+默认渲染器新增 P0 HTML 子集，包括富文本折叠、容器、标题、代码、列表、链接和图片。宿主可额外开启作者 CSS、JavaScript 和扩展 HTML；三个选项默认全部关闭。任意开启一个，整篇文档分流到隔离的原生 HTML 路径，该路径停止解析 Markdown 和 ReactiveMD。
 
 这项分流是下一版本前的暂时策略。静态导出禁用作者 JavaScript。支持的子集、选项和冲突规则见 [HTML 部分兼容](../reference/html-compatibility-ch.md)。
 
 ## 兼容性
 
-现有 `@rhemlet/engine`、`@rhemlet/engine/react`、`@rhemlet/engine/editor` 和 `@rhemlet/engine/styles.css` 导入保持不变。为 `0.4.x` 和 `0.5.0` 编写的文档无需修改。语法修订、组块协议和主题协议版本不变。
+现有 `reactive-md`、`reactive-md/react`、`reactive-md/editor` 和 `reactive-md/styles.css` 导入保持不变。为 `0.4.x` 和 `0.5.0` 编写的文档无需修改。语法修订、组块协议和主题协议版本不变。
 
-编辑器需要 React 19；核心 `@rhemlet/engine` 入口仍不依赖 React。版本轴说明见[变更记录](../../CHANGELOG-ch.md)和[版本与兼容性](../compatibility/compatibility-ch.md)。
+编辑器需要 React 19；核心 `reactive-md` 入口仍不依赖 React。版本轴说明见[变更记录](../../CHANGELOG-ch.md)和[版本与兼容性](../compatibility/compatibility-ch.md)。
 
 ## 验证与限制
 

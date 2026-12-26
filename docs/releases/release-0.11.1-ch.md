@@ -1,12 +1,14 @@
-# Rhemlet 0.11.1
+# ReactiveMD 0.11.1
 
 **中文** · [English](release-0.11.1-en.md)
+
+> 历史发布记录，保留当时的包名与命令。当前 Rhemlet 的安装方式见[中文指南](../../README-ch.md)。
 
 0.11.1 是延续 0.11.0 的补丁发行，也带上了 P4 的功能。**升级前请检查公开接口和 Worker 的配套版本。** 它不是只改内部实现的补丁。npm 和 pnpm 的 `^0.11.0` 范围允许选择 0.11.1；已锁定的安装不会自行换版。若暂时不能迁移，请将直接依赖精确固定为 `0.11.0` 并保留对应锁文件。
 
 ```sh
-npm install --save-exact @rhemlet/engine@0.11.1
-npm ls @rhemlet/engine
+npm install --save-exact reactive-md@0.11.1
+npm ls reactive-md
 ```
 
 ## 这次能做什么
@@ -21,15 +23,15 @@ npm ls @rhemlet/engine
 1. **类型与声明。** 原 `documentExpressions` 字段仅表示 v1，单参数仍读 `parameter`。多参数使用 `documentExpressionsV2` 和 `parameters`，不要同时设置两种字段。P4 预览期将 v2 填入旧字段的 TypeScript 代码需要改名。直接调用会根据 offer 推导类型；若使用 `ReturnType<typeof negotiateLocalDocumentExpressions>`，新重载得到 v1/v2 联合，读参数前须按 `protocol` 缩窄。只接受旧协议的封装可显式使用 `LocalDocumentExpressionContract`。
 2. **补全。** 默认补全仍只有原来的四种类型。若要函数建议，显式传第四个参数并处理 `AuthorCompletionWithFunctions` 的 `function` 分支。旧的四项字典不要直接索引扩展结果。
 3. **部署与缓存。** 页面和 Worker 要从同一引擎构建，带内容哈希一起更新。`patch-v1` 只协商增量传输，不能表明旧 Worker 支持函数 v2。未确认声明时调度器报告 `local.worker.compile`，请同时刷新两端，不要猜测旧语义。按新版本重新生成 `.rmdc` 和离线 HTML；旧版缓存不命中时从源码编译。语法仍为 `local-draft-4`，无需为升级改写已有文档。
-4. **配套包。** 本次仅发布引擎。npm 上的 `@rhemlet/editor@0.4.0` 声明的 peer 为 `^0.11.0`，可用于普通编辑，不会随引擎升级获得新版编辑器界面或替换其内置 Worker。仓库验收用的本地 Editor 构建要求 `^0.11.1`，四个私有测试包固定 `0.11.1`，都不是新的 npm 发行版。独立项目保留 0.11.0 基线锁，P4 组合另装候选归档。详见[独立消费者验收](../integration/p4-consumers-ch.md)。
+4. **配套包。** 本次仅发布引擎。npm 上的 `reactive-md-editor@0.4.0` 声明的 peer 为 `^0.11.0`，可用于普通编辑，不会随引擎升级获得新版编辑器界面或替换其内置 Worker。仓库验收用的本地 Editor 构建要求 `^0.11.1`，四个私有测试包固定 `0.11.1`，都不是新的 npm 发行版。独立项目保留 0.11.0 基线锁，P4 组合另装候选归档。详见[独立消费者验收](../integration/p4-consumers-ch.md)。
 
 ```ts
-import { compileLocal } from '@rhemlet/engine';
-import { completeLocalSource } from '@rhemlet/engine/authoring';
+import { compileLocal } from 'reactive-md';
+import { completeLocalSource } from 'reactive-md/authoring';
 import {
   LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2,
   negotiateLocalDocumentExpressions,
-} from '@rhemlet/engine/sdk';
+} from 'reactive-md/sdk';
 
 const contract = negotiateLocalDocumentExpressions({
   target: 'document',

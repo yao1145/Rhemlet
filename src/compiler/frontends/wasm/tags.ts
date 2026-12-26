@@ -3,7 +3,7 @@ import { componentTag, type ComponentTag } from '../../core/syntax/component-tag
 import type { ParsedLocal } from '../../core/syntax/document-parser';
 import { parseInline, type InlineOptions } from './references';
 import type { GreenNode } from '../../core/syntax/syntax';
-import { SOURCE_REVISION } from '../../../local/parsing/source-revision';
+import { SOURCE_REVISION, SOURCE_REVISION_PREFIX } from '../../../local/parsing/source-revision';
 import { standaloneTheme, themeNameFrom, themeTagAt } from '../../../local/parsing/theme-declaration';
 import { LOCAL_SYNTAX_VERSION } from '../../../local/types';
 
@@ -43,7 +43,7 @@ export function readHeader(source: string, start: number, end: number, header: P
       if (header.versionDeclaration || header.theme || match[1] !== LOCAL_SYNTAX_VERSION
         || (match[2] && match[2] !== 'macros') || (end < source.length && !/^\r?\n/.test(source.slice(end, end + 2)))) return false;
       header.versionDeclaration = { version: match[1], range: { start, end: start + value.length }, ...(match[2] && { features: ['macros'] }) };
-    } else if (/rhemlet/i.test(value)) return false;
+    } else if (SOURCE_REVISION_PREFIX.test(value)) return false;
   } else {
     const tag = themeTagAt(source, start, end);
     if (!tag || header.theme || tag.closing || !standaloneTheme(source, tag)) return false;

@@ -1,11 +1,13 @@
-# Rhemlet 0.11.0
+# ReactiveMD 0.11.0
 
 **中文** · [English](release-0.11.0-en.md)
 
-从 npm 安装 `@rhemlet/engine@0.11.0`：
+> 历史发布记录，保留当时的包名与命令。当前 Rhemlet 的安装方式见[中文指南](../../README-ch.md)。
+
+从 npm 安装 `reactive-md@0.11.0`：
 
 ```sh
-npm install @rhemlet/engine@0.11.0
+npm install reactive-md@0.11.0
 ```
 
 0.11.0 次版本发布说明（2026-12-13），使用 `latest` 渠道。
@@ -14,13 +16,13 @@ npm install @rhemlet/engine@0.11.0
 
 ### 编译器 V3 成为默认前端
 
-SDK、编译会话和 Worker 默认优先使用 Rust/Wasm 编译器 V3。同步 JavaScript 前端继续保留，两条路径共用同一修订、语义和发布核心，返回相同的公开文档、诊断与恢复记录。`compileLocal` 保持同步；宿主可用 `backend: 'v2'`、`compilerBackend="v2"`、`@rhemlet/engine/compiler/v2` 或 Demo 的 `?compiler=v2` 显式保留 JavaScript 路径。
+SDK、编译会话和 Worker 默认优先使用 Rust/Wasm 编译器 V3。同步 JavaScript 前端继续保留，两条路径共用同一修订、语义和发布核心，返回相同的公开文档、诊断与恢复记录。`compileLocal` 保持同步；宿主可用 `backend: 'v2'`、`compilerBackend="v2"`、`reactive-md/compiler/v2` 或 Demo 的 `?compiler=v2` 显式保留 JavaScript 路径。
 
 V3 的实时编辑在完整重新解析时回到 Rust，展示性编辑只重排展示结果而不重复文档语义，并保留插件感知编辑、Markdown 列表上下文，隔离文末 Markdown 追加。
 
 ### 封存离线 IR 与渐进加载
 
-`serializeLocalPrecompiled` 写出 `rhemlet-ir/v1` 文件，固定引擎与语法版本，并校验源码、选项、注册表与正文摘要。`readLocalPrecompiled` 校验后恢复受信文件，`startLocalCompileWorker(undefined, { loadPrecompiled })` 在首次完整请求时尝试读取，未命中时编译源码。命中时单独报告 `metrics.precompiledMs`，不计入冷编译。`LocalDocumentView` 与 `LocalReactiveDocument` 的可选 `progressive` 根块先准备可见区及其依赖闭包，其余内容随后在可中断的更新中挂载；文内锚点、Tab、打印和源码编辑会先展开全文。
+`serializeLocalPrecompiled` 写出 `reactive-md-ir/v1` 文件，固定引擎与语法版本，并校验源码、选项、注册表与正文摘要。`readLocalPrecompiled` 校验后恢复受信文件，`startLocalCompileWorker(undefined, { loadPrecompiled })` 在首次完整请求时尝试读取，未命中时编译源码。命中时单独报告 `metrics.precompiledMs`，不计入冷编译。`LocalDocumentView` 与 `LocalReactiveDocument` 的可选 `progressive` 根块先准备可见区及其依赖闭包，其余内容随后在可中断的更新中挂载；文内锚点、Tab、打印和源码编辑会先展开全文。
 
 ### 增量与保留架构
 
@@ -34,4 +36,4 @@ V3 的实时编辑在完整重新解析时回到 Rust，展示性编辑只重排
 
 ## 兼容性
 
-`local-draft-4` 保持为当前语法修订。SDK 契约 `0.7.0`、`component-protocol-3`、`rhemlet-theme-1` 与 `rhemlet-state/v1` 不变，文档源码和状态文件无需迁移。V2 编译器仍可通过 `backend: 'v2'`、`compilerBackend="v2"` 或 Demo 的 `?compiler=v2` 显式使用。本版本与 `@rhemlet/editor@0.4.0` 配对，该版本声明 `@rhemlet/engine@^0.11.0`，请一起发布。Demo 候选按其仓库流程更新。
+`local-draft-4` 保持为当前语法修订。SDK 契约 `0.7.0`、`component-protocol-3`、`reactive-md-theme-1` 与 `reactive-md-state/v1` 不变，文档源码和状态文件无需迁移。V2 编译器仍可通过 `backend: 'v2'`、`compilerBackend="v2"` 或 Demo 的 `?compiler=v2` 显式使用。本版本与 `reactive-md-editor@0.4.0` 配对，该版本声明 `reactive-md@^0.11.0`，请一起发布。Demo 候选按其仓库流程更新。

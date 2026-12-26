@@ -1,11 +1,13 @@
-# Rhemlet 0.10.0
+# ReactiveMD 0.10.0
 
 **English** · [中文](release-0.10.0-ch.md)
 
-Install `@rhemlet/engine@0.10.0` from npm:
+> Archived release notes retain the package names and commands of that release. For current Rhemlet installation instructions, see the [README](../../README.md).
+
+Install `reactive-md@0.10.0` from npm:
 
 ```sh
-npm install @rhemlet/engine@0.10.0
+npm install reactive-md@0.10.0
 ```
 
 Release notes for the 0.10.0 feature release (2026-12-01).
@@ -14,7 +16,7 @@ Release notes for the 0.10.0 feature release (2026-12-01).
 
 ### Local-draft-4 and migration
 
-The engine now accepts `local-draft-4` sources. Native Markdown datasets, `<else>` branches, the new expression helpers and the array transforms belong to this revision. Sources that declare `local-draft-3` must migrate with `rhemlet migrate` before this engine accepts them; the migration reports each newly active `<else>` and `<dataset>` tag at its source position. Draft-4 helper and transform names remain valid binding and declaration names, and a name followed by `(` selects the call form.
+The engine now accepts `local-draft-4` sources. Native Markdown datasets, `<else>` branches, the new expression helpers and the array transforms belong to this revision. Sources that declare `local-draft-3` must migrate with `reactive-md migrate` before this engine accepts them; the migration reports each newly active `<else>` and `<dataset>` tag at its source position. Draft-4 helper and transform names remain valid binding and declaration names, and a name followed by `(` selects the call form.
 
 ### Conditional else branches
 
@@ -34,7 +36,7 @@ Numeric columns accept `summary="sum"` or `summary="average"` and format the foo
 
 ### Interaction macros
 
-Documents declare `<!-- rhemlet: local-draft-4 + macros -->` and define reusable control groups with `<macro name="…" params="…" outputs="…">`. `<use macro="…">` calls may appear before the definition. Parameters accept static text or one complete expression, outputs map to caller bindings with `bind-<output>`, and nested calls read their arguments in the parent scope. Each instance owns its bindings; Panel Reset restores that subtree. Limits cover 50 macros, 20 parameters and outputs per macro, 200 instances and eight nesting levels.
+Documents declare `<!-- reactive-md: local-draft-4 + macros -->` and define reusable control groups with `<macro name="…" params="…" outputs="…">`. `<use macro="…">` calls may appear before the definition. Parameters accept static text or one complete expression, outputs map to caller bindings with `bind-<output>`, and nested calls read their arguments in the parent scope. Each instance owns its bindings; Panel Reset restores that subtree. Limits cover 50 macros, 20 parameters and outputs per macro, 200 instances and eight nesting levels.
 
 ### Inline typography and scoped fonts
 
@@ -42,4 +44,4 @@ Documents declare `<!-- rhemlet: local-draft-4 + macros -->` and define reusable
 
 ## Compatibility
 
-This release publishes `local-draft-4` and is a breaking syntax change. Migrate draft-3 sources and re-export state files after migration so the source digest is current; the state protocol remains `rhemlet-state/v1`. The SDK contract `0.7.0`, `component-protocol-3` and `rhemlet-theme-1` are unchanged. This release pairs with `@rhemlet/editor@0.3.0`, which declares `@rhemlet/engine@^0.10.0`; publish the two together. `@rhemlet/editor@0.2.1` stays on the `0.9.x` engine series, since its `^0.9.2` peer does not accept `0.10.0`. PDF export remains a preview feature; layout, pagination and print diagnostics may change. The Demo candidate follows its own repository workflow.
+This release publishes `local-draft-4` and is a breaking syntax change. Migrate draft-3 sources and re-export state files after migration so the source digest is current; the state protocol remains `reactive-md-state/v1`. The SDK contract `0.7.0`, `component-protocol-3` and `reactive-md-theme-1` are unchanged. This release pairs with `reactive-md-editor@0.3.0`, which declares `reactive-md@^0.10.0`; publish the two together. `reactive-md-editor@0.2.1` stays on the `0.9.x` engine series, since its `^0.9.2` peer does not accept `0.10.0`. PDF export remains a preview feature; layout, pagination and print diagnostics may change. The Demo candidate follows its own repository workflow.

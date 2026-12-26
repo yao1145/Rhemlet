@@ -2,12 +2,14 @@
 
 **English** · [中文](release-0.7.0-ch.md)
 
-`@rhemlet/engine@0.7.0` moves both `latest` and `next` to the first release that ships the public extension SDK, the `local-draft-3` syntax revision and the CM6-only editor. It also includes a large compilation and rendering performance round. Existing imports keep working, but documents with an explicit older revision and host integrations using removed editor fields need the migration steps below.
+> Archived release notes retain the package names and commands of that release. For current Rhemlet installation instructions, see the [README](../../README.md).
+
+`reactive-md@0.7.0` moves both `latest` and `next` to the first release that ships the public extension SDK, the `local-draft-3` syntax revision and the CM6-only editor. It also includes a large compilation and rendering performance round. Existing imports keep working, but documents with an explicit older revision and host integrations using removed editor fields need the migration steps below.
 
 ```sh
-npm install @rhemlet/engine
+npm install reactive-md
 # or pin the version
-npm install @rhemlet/engine@0.7.0
+npm install reactive-md@0.7.0
 ```
 
 For offline installation, use the [npm tarball](https://registry.npmjs.org/reactive-md/-/reactive-md-0.7.0.tgz).
@@ -19,7 +21,7 @@ For offline installation, use the [npm tarball](https://registry.npmjs.org/react
 - Add `<external name="..." type="...">` read-only declarations. Text, conditions, charts and calculations may read host values supplied through `externalValues` on `LocalReactiveDocument` or `runtime.setExternalValues()`. A missing value fails only the expressions that read it; it is never converted to `0`, `false` or an empty string.
 - Add dynamic `min`, `max` and `required` constraints on `number`, `slider`, `date`, `input` and `textarea`. Constraints are checked when a value is written and when the control is displayed. Narrowing a range keeps the stored value and shows a constraint error instead of clamping it.
 - Shared bindings must declare the same static range and step and, when a bound is dynamic, the same expression. Date bounds and `required` follow the same rule.
-- The optional prologue directive remains one line: `<!-- rhemlet: local-draft-3 -->`. `inspectLocalSourceVersion`, `checkLocalUpgrade` and `migrateLocalSource` expose the check outside the compiler, and `rhemlet migrate` moves one source's metadata and blocks body-level conflicts.
+- The optional prologue directive remains one line: `<!-- reactive-md: local-draft-3 -->`. `inspectLocalSourceVersion`, `checkLocalUpgrade` and `migrateLocalSource` expose the check outside the compiler, and `reactive-md migrate` moves one source's metadata and blocks body-level conflicts.
 - Migration from `local-draft-2` blocks newly active `<external>` tags. Preserve literal examples as code before migrating; the migrator does not rewrite the body.
 
 ## Extension SDK
@@ -28,15 +30,15 @@ The `0.7.0` package publishes the SDK entries that were previously available onl
 
 | Entry | Purpose |
 | --- | --- |
-| `@rhemlet/engine/sdk` | Manifests, configuration, themes and version contracts |
-| `@rhemlet/engine/vite` | Vite adapter, virtual host, style loading and deduplication |
-| `@rhemlet/engine/react` | Renderer plus `defineReactComponent`, `createReactConfig` and `createReactHost` |
-| `@rhemlet/engine/build` | Resource collection and standalone bundle builds |
-| `@rhemlet/engine/testing`, `/testing/react`, `/testing/browser` | Manifest, behavior, SSR and browser compliance |
-| `@rhemlet/engine/authoring` | Schema, catalog and editor helpers without React or CSS |
-| `@rhemlet/engine/export` | Shareable HTML and state restoration |
-| `@rhemlet/engine/react/server` | Strict static rendering |
-| `@rhemlet/engine/standalone` | Browser mount APIs |
+| `reactive-md/sdk` | Manifests, configuration, themes and version contracts |
+| `reactive-md/vite` | Vite adapter, virtual host, style loading and deduplication |
+| `reactive-md/react` | Renderer plus `defineReactComponent`, `createReactConfig` and `createReactHost` |
+| `reactive-md/build` | Resource collection and standalone bundle builds |
+| `reactive-md/testing`, `/testing/react`, `/testing/browser` | Manifest, behavior, SSR and browser compliance |
+| `reactive-md/authoring` | Schema, catalog and editor helpers without React or CSS |
+| `reactive-md/export` | Shareable HTML and state restoration |
+| `reactive-md/react/server` | Strict static rendering |
+| `reactive-md/standalone` | Browser mount APIs |
 
 `defineLocalComponent`, `defineReactComponentPackage`, `createLocalConfig`, `createReactConfig`, `createReactHost`, `defineLocalTheme` and `composeLocalTheme` form the authoring path. The Vite adapter reads one registration module and configures styles, dependency deduplication and the offline runtime. Component packages can declare styles, authoring metadata, dependencies, capabilities and resources; the editor catalog, preview and offline export consume the same registration.
 
@@ -46,7 +48,7 @@ Legacy `hostComponents`, `hostRenderer` and `hostData` remain available for migr
 
 ## Editor and authoring
 
-CodeMirror 6 is now the only source editor at `@rhemlet/engine/editor`; `@rhemlet/engine/editor/codemirror` remains an alias for the same component, stylesheet and runtime. The textarea editor and its `textareaRef` / `getTextarea` fields are removed. Use the ref's `getSource()`, `getSelection()`, `selectRange()` and `getEditorElement()` for source and DOM access. Document `<textarea>` form controls remain supported.
+CodeMirror 6 is now the only source editor at `reactive-md/editor`; `reactive-md/editor/codemirror` remains an alias for the same component, stylesheet and runtime. The textarea editor and its `textareaRef` / `getTextarea` fields are removed. Use the ref's `getSource()`, `getSelection()`, `selectRange()` and `getEditorElement()` for source and DOM access. Document `<textarea>` form controls remain supported.
 
 Authoring menus now derive from component manifests, so external packages appear in the editor catalog with their titles, categories, descriptions and insertion templates. The round also adds preview-to-source navigation and fixes composition commits, preserved line breaks and selections, and pane scroll synchronization.
 
@@ -71,12 +73,12 @@ The Demo now consumes Tetris and 2048 as installed npm tarballs from `demo/vendo
 ## Compatibility
 
 - Package version: `0.7.0`; `latest` and `next` both point here.
-- Syntax revision: `local-draft-3`; `component-protocol-3`; theme protocol `rhemlet-theme-1` is unchanged.
-- Explicit `local-draft-1` and `local-draft-2` declarations are rejected. Migrate them with `rhemlet migrate` or keep rendering them with the old package version.
+- Syntax revision: `local-draft-3`; `component-protocol-3`; theme protocol `reactive-md-theme-1` is unchanged.
+- Explicit `local-draft-1` and `local-draft-2` declarations are rejected. Migrate them with `reactive-md migrate` or keep rendering them with the old package version.
 - Newly active `<external>` tags and dynamic constraints may change how previously literal source is parsed. Move literal examples into code spans or fences.
 - `LOCAL_SDK_VERSION` changes the configuration key. Documents that carry an old `componentConfigKey` report `local.extension.config-mismatch` and must be recompiled with the installed configuration.
 - The editor textarea ref fields are removed; use the editor ref APIs above.
-- Persist original `.rmd` sources, not runtime ASTs or in-memory state. Migration changes the source digest, so export a fresh `rhemlet-state/v1` file after migrating.
+- Persist original `.reactive.md` sources, not runtime ASTs or in-memory state. Migration changes the source digest, so export a fresh `reactive-md-state/v1` file after migrating.
 
 ## Validation and limits
 

@@ -66,6 +66,21 @@ describe('published author lint command', () => {
     expect(readFileSync(bad, 'utf8')).toBe('{{ missing }}');
   });
 
+  it('discovers current and historical documents without linting unrelated Markdown by default', () => {
+    const dir = join(lintDir(), 'document-types');
+    mkdirSync(dir);
+    for (const name of ['new.rmd', 'old.reactive.md', 'readme.md', 'statistics.Rmd']) {
+      writeFileSync(join(dir, name), '# Hello');
+    }
+    const result = run(['lint', '--json', dir]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).map((item: { file: string }) => item.file)).toEqual([
+      join(dir, 'new.rmd'), join(dir, 'old.reactive.md'),
+    ]);
+    const explicit = run(['lint', '--json', join(dir, 'readme.md')]);
+    expect(JSON.parse(explicit.stdout)[0]).toMatchObject({ file: join(dir, 'readme.md'), ok: true });
+  });
+
   it('reads stdin, shares compiler source positions, and reports success', () => {
     expect(run(['lint', '-'], '# Hello').status).toBe(0);
     const result = run(['lint', '--json', '-'], '你好😀\n\n{{ absent }}');

@@ -2,12 +2,14 @@
 
 **中文** · [English](release-0.6.1-en.md)
 
-`@rhemlet/engine@0.6.1` 将公式展示从原生 MathML 切换为 KaTeX，同时更新 `latest` 与 `next`。语法修订 `local-draft-2`、组块协议 `component-protocol-2` 和主题协议 `rhemlet-theme-1` 保持不变。
+> 历史发布记录，保留当时的包名与命令。当前 Rhemlet 的安装方式见[中文指南](../../README-ch.md)。
+
+`reactive-md@0.6.1` 将公式展示从原生 MathML 切换为 KaTeX，同时更新 `latest` 与 `next`。语法修订 `local-draft-2`、组块协议 `component-protocol-2` 和主题协议 `reactive-md-theme-1` 保持不变。
 
 ```sh
-npm install @rhemlet/engine
+npm install reactive-md
 # 或固定版本
-npm install @rhemlet/engine@0.6.1
+npm install reactive-md@0.6.1
 ```
 
 离线安装可下载 [npm 安装包](https://registry.npmjs.org/reactive-md/-/reactive-md-0.6.1.tgz)。
@@ -20,7 +22,7 @@ KaTeX 使用配套数学字体排版行内与独立公式，输出可视 HTML、
 
 ## 兼容性
 
-现有导入继续有效。使用无样式 React 入口时，加载 `@rhemlet/engine/styles.css`，或由宿主提供 KaTeX 样式和字体。内嵌渲染器与字体会增加下载体积。
+现有导入继续有效。使用无样式 React 入口时，加载 `reactive-md/styles.css`，或由宿主提供 KaTeX 样式和字体。内嵌渲染器与字体会增加下载体积。
 
 `align` 现在自动按行编号；无需自动编号时使用 `align*` 或 `aligned`。显式 `\tag` 用于独立公式。无效或不支持的公式现在整条回退为有界原文，并在对应源码位置给出 `local.math.display` 警告。
 

@@ -239,6 +239,22 @@ describe('createLocalAgentToolkit', () => {
     expect(result.steps[3].values['average(values)']).toEqual({ ok: true, value: 25 });
   });
 
+  it.each([
+    ['v1', 'subtotal(5)', 15],
+    ['v2', 'subtotal(5,2)', 21],
+  ] as const)('reads pre-rename %s contracts for MCP evaluation and template rendering', async (version, expression, expected) => {
+    const contractPath = path.join(repoRoot, 'tests', 'fixtures', `pre-rename-expression-${version}.json`);
+    const toolkit = createLocalAgentToolkit({ documentExpressions: contractPath });
+    const template = `Original: {{ ${expression} }}`;
+    const result = await toolkit.evaluateDocument({
+      source: '<!-- reactive-md: local-draft-4 -->\n\n<number bind="rate" label="Rate" initial="3">\n\n' + template,
+      steps: [{ label: 'initial', expressions: [expression], templates: [template] }],
+    });
+    expect(result.ok).toBe(true);
+    expect(result.steps[0].values[expression]).toEqual({ ok: true, value: expected });
+    expect(result.steps[0].templates?.[template]).toBe(`Original: ${expected}`);
+  });
+
   it('evaluates host document function v2 discount(price, rate)', async () => {
     const contract = makeDiscountContract();
     const toolkit = createLocalAgentToolkit({ documentExpressions: contract });

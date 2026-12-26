@@ -1,11 +1,13 @@
-# Rhemlet 0.9.1
+# ReactiveMD 0.9.1
 
 **English** · [中文](release-0.9.1-ch.md)
 
-Install `@rhemlet/engine@0.9.1` from npm:
+> Archived release notes retain the package names and commands of that release. For current Rhemlet installation instructions, see the [README](../../README.md).
+
+Install `reactive-md@0.9.1` from npm:
 
 ```sh
-npm install @rhemlet/engine@0.9.1
+npm install reactive-md@0.9.1
 ```
 
 Release notes for the 0.9.1 patch release (2026-11-22).
@@ -26,4 +28,4 @@ The runtime rejects unsupported `sourcePhase` values instead of falling back to 
 
 ## Compatibility
 
-No syntax, SDK, theme, component or state protocol revision changes. `local-draft-3`, `component-protocol-3`, `rhemlet-theme-1`, `rhemlet-state/v1` and the SDK contract `0.7.0` remain current. Existing document source and state files need no migration. The published `@rhemlet/editor@0.2.0` remains compatible with the `0.9.x` engine series; editor-side snapshot refinements ship in a separate editor release.
+No syntax, SDK, theme, component or state protocol revision changes. `local-draft-3`, `component-protocol-3`, `reactive-md-theme-1`, `reactive-md-state/v1` and the SDK contract `0.7.0` remain current. Existing document source and state files need no migration. The published `reactive-md-editor@0.2.0` remains compatible with the `0.9.x` engine series; editor-side snapshot refinements ship in a separate editor release.

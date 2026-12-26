@@ -4,6 +4,7 @@ import { createLocalCapabilityManifest } from '../authoring/capabilities';
 import { importLocalDataset } from '../authoring/dataset-import';
 import { expandDocumentExpressionCall } from '../compiler/core/semantics/document-expressions';
 import { createLocalExportPlan } from '../export';
+import { readDocumentExpressionOption } from '../sdk/document-expressions';
 import { compileLocal } from '../local/compilation/compiler';
 import { createLocalCompileSession } from '../local/compilation/dispatch';
 import { createLocalRuntime } from '../local/runtime/runtime';
@@ -273,7 +274,7 @@ export function createLocalAgentToolkit(defaults?: LocalAgentProjectOptions): Lo
         }];
 
     const initialExternals = input.steps !== undefined ? input.externalValues : steps[0]?.externalValues;
-    const activeContract = context.compileOptions.documentExpressionsV2 ?? context.compileOptions.documentExpressions;
+    const activeContract = readDocumentExpressionOption(context.compileOptions);
     const lowerExpr = (expression: string): string =>
       activeContract ? (expandDocumentExpressionCall(expression, activeContract) ?? expression) : expression;
     const lowerTemplate = (template: string): string => {

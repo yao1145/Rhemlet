@@ -17,7 +17,7 @@ import type { createTagScanner } from './document-tags';
 import { markdownTreeFacts } from '../../../local/parsing/markdown-blocks';
 import { HTML_RAW_TEXT_ELEMENTS, HTML_VOID_ELEMENTS, htmlCommentEnd } from '../../../local/html/html-policy';
 import { EXTENDED_HTML_NAMES, opaqueHtmlClose } from '../../../local/parsing/author-markdown';
-import { SOURCE_REVISION } from '../../../local/parsing/source-revision';
+import { SOURCE_REVISION, SOURCE_REVISION_PREFIX } from '../../../local/parsing/source-revision';
 import { isThemeTagAt, skipThemePrefix, standaloneTheme, themeNameFrom, themeTagAt } from '../../../local/parsing/theme-declaration';
 import { HTML_TABLE_NAMES } from '../../../local/html/html-table-names';
 import { closestName } from '../../../contracts/schema-core';
@@ -201,7 +201,7 @@ export function createRegionScanner({
 
   function scanComment(tokens: Token[], i: number, end: number, footnoteMode: boolean, parent?: string): number {
     const stop = htmlCommentEnd(source, i, end), comment = source.slice(i, stop);
-    if (!footnoteMode && /^<!--\s*rhemlet(?=[\s:]|-->|$)/i.test(comment)) {
+    if (!footnoteMode && SOURCE_REVISION_PREFIX.test(comment)) {
       if ((streaming || !strict) && !comment.endsWith('-->')) {
         warning('local.version.malformed', { key: 'local.version.malformed' }, i, stop);
         if (!strict) pushRecovery('local.version.malformed', i, stop, i, stop, 'eof');

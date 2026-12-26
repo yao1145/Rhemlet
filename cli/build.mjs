@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { readExpressionCompileOptions } from './project-options.mjs';
 import { collectImageNodes, collectInlineAssets, createAssetPolicy } from './assets.mjs';
 import { displayPath, extractDocumentTitle, formatDiagnostic } from './document.mjs';
 import { CliError, EXIT, errorText } from './errors.mjs';
@@ -6,7 +7,6 @@ import {
   assertDistinctPaths,
   assertOutputDirectory,
   atomicWriteFile,
-  readDocumentExpressionContract,
   readTextFile,
 } from './fs-utils.mjs';
 import {
@@ -89,7 +89,7 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
     const file = path.resolve(options.expressionFile);
     await assertDistinctPaths(file, outputPath);
     try {
-      compileOptions = { ...compileOptions, documentExpressions: await readDocumentExpressionContract(file) };
+      compileOptions = { ...compileOptions, ...await readExpressionCompileOptions(file) };
     } catch (error) {
       throw new CliError('Cannot read document expression contract (expected a UTF-8 JSON file up to 64 KiB).', EXIT.IO, { cause: error });
     }

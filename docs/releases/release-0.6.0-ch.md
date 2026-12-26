@@ -2,12 +2,14 @@
 
 **中文** · [English](release-0.6.0-en.md)
 
-`@rhemlet/engine@0.6.0` 是同时更新 `latest` 与 `next` 的 0.x 预览版。语法修订保持 `local-draft-2`，组块协议保持 `component-protocol-2`，主题协议保持 `rhemlet-theme-1`。现有导入和文档无需迁移。
+> 历史发布记录，保留当时的包名与命令。当前 Rhemlet 的安装方式见[中文指南](../../README-ch.md)。
+
+`reactive-md@0.6.0` 是同时更新 `latest` 与 `next` 的 0.x 预览版。语法修订保持 `local-draft-2`，组块协议保持 `component-protocol-2`，主题协议保持 `reactive-md-theme-1`。现有导入和文档无需迁移。
 
 ```sh
-npm install @rhemlet/engine
+npm install reactive-md
 # 或固定版本
-npm install @rhemlet/engine@0.6.0
+npm install reactive-md@0.6.0
 ```
 
 离线安装可下载 [npm 安装包](https://registry.npmjs.org/reactive-md/-/reactive-md-0.6.0.tgz)。

@@ -17,7 +17,7 @@ import { createLocalConfig, getDefaultLocalConfig } from '../assemblies/default-
 import { minimalPreset } from '../presets/minimal';
 import { buildLocalProjectHost } from '../build/project-host';
 import {
-  LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2,
+  isV2DocumentExpressionProtocol,
   type AnyLocalDocumentExpressionContract,
 } from '../sdk/document-expressions';
 import type { LocalConfig } from '../sdk/types';
@@ -100,7 +100,7 @@ async function readContractInput(
   if (!isPlainObject(raw)) {
     throw new TypeError('Document expression contract must be a JSON object or file path.');
   }
-  return raw.protocol === LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2
+  return isV2DocumentExpressionProtocol(raw.protocol)
     ? { documentExpressionsV2: raw as unknown as AnyLocalDocumentExpressionContract as never }
     : { documentExpressions: raw as unknown as AnyLocalDocumentExpressionContract as never };
 }

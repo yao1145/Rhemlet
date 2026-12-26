@@ -12,6 +12,11 @@ import { fileURLToPath } from 'node:url';
  */
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const sibling = suffix => {
+  const current = path.resolve(root, '..', 'Rhemlet-' + suffix);
+  const legacy = path.resolve(root, '..', 'ReactiveMD-' + suffix);
+  return existsSync(current) || !existsSync(legacy) ? current : legacy;
+};
 const schema = 'rhemlet-support-evidence/v2';
 const defaultEvidencePath = path.join(root, 'artifacts', 'support', 'latest.json');
 const matrixDocs = ['docs/compatibility/support-matrix-en.md', 'docs/compatibility/support-matrix-ch.md'];
@@ -292,7 +297,7 @@ const manifest = [
     profile: 'release',
     kind: 'command',
     command: 'npm run test:browser:smoke',
-    cwd: '../Rhemlet-Demo',
+    cwd: path.relative(root, sibling('Demo')),
     env: { PLAYWRIGHT_CHANNEL: 'msedge' },
   },
   {
@@ -302,7 +307,7 @@ const manifest = [
     profile: 'release',
     kind: 'command',
     command: 'npm run check',
-    cwd: '../Rhemlet-Editor',
+    cwd: path.relative(root, sibling('Editor')),
   },
 ];
 
@@ -522,8 +527,8 @@ for (const check of selection) results.push(await runCheck(check, context, optio
 
 const sources = {
   engine: await sourceAt(root),
-  editor: await sourceAt(existsSync(path.resolve(root, '..', 'Rhemlet-Editor')) ? path.resolve(root, '..', 'Rhemlet-Editor') : path.resolve(root, '..', 'ReactiveMD-Editor')),
-  demo: await sourceAt(existsSync(path.resolve(root, '..', 'Rhemlet-Demo')) ? path.resolve(root, '..', 'Rhemlet-Demo') : path.resolve(root, '..', 'ReactiveMD-Demo')),
+  editor: await sourceAt(sibling('Editor')),
+  demo: await sourceAt(sibling('Demo')),
 };
 const nodeLine = process.versions.node.split('.')[0];
 const evidence = {

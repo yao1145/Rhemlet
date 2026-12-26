@@ -5,6 +5,11 @@ import { readExpressionFields, readExpressionList, readExpressionName, sortedExp
 export const LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL = 'rhemlet-document-expressions/v1' as const;
 export const LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2 = 'rhemlet-document-expressions/v2' as const;
 
+const legacyV1 = 'reactive-md-document-expressions/v1';
+const legacyV2 = 'reactive-md-document-expressions/v2';
+const currentProtocol = (value: unknown) => value === legacyV1 ? LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL
+  : value === legacyV2 ? LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2 : value;
+
 type NumericInput = { readonly name: string; readonly kind: 'number' };
 
 /** The first document protocol permits only one numeric argument. */
@@ -53,6 +58,7 @@ export type AnyLocalDocumentExpressionContract = LocalDocumentExpressionContract
 export type LocalDocumentExpressionIdentityV2 = Pick<LocalDocumentExpressionContractV2, 'protocol' | 'key'>;
 export type AnyLocalDocumentExpressionIdentity = LocalDocumentExpressionIdentity | LocalDocumentExpressionIdentityV2;
 
+export const isV2DocumentExpressionProtocol = (value: unknown) => currentProtocol(value) === LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2;
 const isV2 = (contract: { readonly protocol: string }) => contract.protocol === LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2;
 
 export function declarationOptions(contract?: AnyLocalDocumentExpressionContract) {
@@ -146,13 +152,18 @@ export function readDocumentExpressionOption(options: object): AnyLocalDocumentE
   if (first?.value !== undefined && second?.value !== undefined) invalid('use a single document expression protocol');
   const entry = second?.value !== undefined ? second : first;
   if (entry?.value === undefined) return undefined;
-  if (entry === second && Object.getOwnPropertyDescriptor(entry.value ?? {}, 'protocol')?.value !== LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2) {
+  if (entry === second && currentProtocol(Object.getOwnPropertyDescriptor(entry.value ?? {}, 'protocol')?.value) !== LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2) {
     invalid('expected the v2 protocol');
   }
   if (canonicalContracts.has(entry.value)) return entry.value;
   const fields = readExpressionFields(entry.value, ['target', 'protocol', 'sdkVersion', 'functions', 'key']);
   if (fields.target !== 'document' || fields.sdkVersion !== LOCAL_SDK_VERSION) invalid('incompatible contract');
-  const contract = canonical(fields.functions, [fields.protocol]);
-  if (contract.key !== fields.key) invalid('contract key mismatch');
+  const protocol = currentProtocol(fields.protocol);
+  const contract = canonical(fields.functions, [protocol]);
+  const { key, ...payload } = contract;
+  // Validate the stored contract against its original protocol, then expose only
+  // the canonical current identity to compilers, Workers and exports.
+  const expected = protocol === fields.protocol ? key : sha256Utf16(JSON.stringify({ ...payload, protocol: fields.protocol }));
+  if (fields.key !== expected) invalid('contract key mismatch');
   return contract;
 }

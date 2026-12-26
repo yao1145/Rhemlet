@@ -66,6 +66,8 @@ import { analyzeResult, snapshotCompileOptions } from '../src/compiler/transport
 import type { LocalCompileWorkerResponse } from '../src/compiler/transport/worker';
 import { FakeWorker, negotiatedResponse, okResult } from './fixtures/compile-worker';
 import p4Fixture from './fixtures/p4-document-expressions.json';
+import legacyFn from './fixtures/pre-rename-expression-v1.json';
+import legacyFnV2 from './fixtures/pre-rename-expression-v2.json';
 
 function evaluate(source: string, env: Record<string, LocalValue> = {}): LocalValue {
   return compileExpression(source).evaluate(env);
@@ -1579,6 +1581,22 @@ describe('declarative document expression protocol (v1)', () => {
     try { return runtime.evaluate(node.value!); }
     finally { runtime.dispose(); }
   }
+
+  it('reads pre-rename document function files, validates their original keys and publishes current identities', () => {
+    for (const [contract, expression, expected] of [[legacyFn, 'subtotal(5)', 15], [legacyFnV2, 'subtotal(5, 2)', 21]] as const) {
+      const v2 = contract === legacyFnV2, slot = v2 ? 'documentExpressionsV2' : 'documentExpressions';
+      const source = `<number bind="rate" label="Rate" initial="3">\n\n{{ ${expression} }}`;
+      const read = (value: unknown) => compileLocal(source, { [slot]: value } as never);
+      const result = read(contract);
+      expect(evalLastInterpolation(result)).toBe(expected);
+      if (!result.ok) throw new Error('Expected successful compile');
+      const identity = result.document[slot];
+      expect(identity?.protocol).toBe(v2 ? 'rhemlet-document-expressions/v2' : 'rhemlet-document-expressions/v1');
+      expect(identity?.key).not.toBe(contract.key);
+      expect(read({ ...contract, key: identity?.key }).ok).toBe(false);
+      expect(read({ ...contract, functions: [{ ...contract.functions[0], body: 'amount + rate' }] }).ok).toBe(false);
+    }
+  });
 
   it('keeps normalized contracts and verified options keys separate from standalone handlers', () => {
     const first = options.documentExpressions;

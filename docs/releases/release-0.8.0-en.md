@@ -2,41 +2,43 @@
 
 **English** · [中文](release-0.8.0-ch.md)
 
-This page records the contents, breaking change and publication checks for `@rhemlet/engine@0.8.0`. The engine publishes first, then the editor: `@rhemlet/editor@0.1.0` is a separate package in a separate repository.
+> Archived release notes retain the package names and commands of that release. For current Rhemlet installation instructions, see the [README](../../README.md).
+
+This page records the contents, breaking change and publication checks for `reactive-md@0.8.0`. The engine publishes first, then the editor: `reactive-md-editor@0.1.0` is a separate package in a separate repository.
 
 ## Release status
 
 | Item | Value |
 | --- | --- |
-| Engine package | `@rhemlet/engine@0.8.0` (2026-11-12; latest) |
-| Editor package | `@rhemlet/editor@0.1.0` (separate package; publish after the engine) |
+| Engine package | `reactive-md@0.8.0` (2026-11-12; latest) |
+| Editor package | `reactive-md-editor@0.1.0` (separate package; publish after the engine) |
 | SDK contract | `0.7.0` (`LOCAL_SDK_VERSION`, unchanged) |
 | Syntax | `local-draft-3` (unchanged) |
 | Component protocol | `component-protocol-3` (unchanged) |
-| Theme protocol | `rhemlet-theme-1` (unchanged) |
-| State formats | `rhemlet-state/v1`; `rhemlet-component-state/v1` |
+| Theme protocol | `reactive-md-theme-1` (unchanged) |
+| State formats | `reactive-md-state/v1`; `reactive-md-component-state/v1` |
 | Runtime | Node.js 22.12 or newer; ESM only |
 
 After the engine and the editor are published, install:
 
 ```sh
-npm install @rhemlet/engine@0.8.0
-npm install @rhemlet/editor@0.1.0
+npm install reactive-md@0.8.0
+npm install reactive-md-editor@0.1.0
 npm install react@19 react-dom@19
 ```
 
-`react` and `react-dom` 19 are required by `@rhemlet/engine/react` and `@rhemlet/editor`. Vite 8 is an optional peer of `@rhemlet/engine`, needed only when using `@rhemlet/engine/vite`.
+`react` and `react-dom` 19 are required by `reactive-md/react` and `reactive-md-editor`. Vite 8 is an optional peer of `reactive-md`, needed only when using `reactive-md/vite`.
 
 ## Breaking changes
 
 The engine package no longer exports the editor. The old entries belong to published 0.7 packages and do not move to 0.8.
 
-| Removed from `@rhemlet/engine` 0.8 | Replacement |
+| Removed from `reactive-md` 0.8 | Replacement |
 | --- | --- |
-| `@rhemlet/engine/editor` | `@rhemlet/editor` |
-| `@rhemlet/engine/editor/codemirror` | `@rhemlet/editor/codemirror` |
-| `@rhemlet/engine/editor/styles.css` | `@rhemlet/editor/styles.css` |
-| `@rhemlet/engine/editor/codemirror/styles.css` | `@rhemlet/editor/codemirror/styles.css` |
+| `reactive-md/editor` | `reactive-md-editor` |
+| `reactive-md/editor/codemirror` | `reactive-md-editor/codemirror` |
+| `reactive-md/editor/styles.css` | `reactive-md-editor/styles.css` |
+| `reactive-md/editor/codemirror/styles.css` | `reactive-md-editor/codemirror/styles.css` |
 
 The editor remains a controlled React 19 component with the same editing surface: highlighting, toolbar and insertion commands, completion, binding navigation, rename and format, undo and redo, diagnostics and the ref handle. See the [editor guide](../integration/editor-en.md) and [repository split and import migration](#repository-split-and-import-migration).
 
@@ -48,11 +50,11 @@ The engine, editor and website have independent repositories, versions and relea
 
 | Repository | Prepared release | Responsibility |
 | --- | --- | --- |
-| [Rhemlet](https://github.com/yao1145/Rhemlet) | `@rhemlet/engine@0.8.0` | Compiler, runtime, sessions, Worker, authoring services, SDK, React/SSR, export |
-| [Rhemlet Editor](https://github.com/yao1145/Rhemlet-Editor) | `@rhemlet/editor@0.1.0` | CodeMirror, toolbar, navigation, diagnostics, editor Worker |
-| [Rhemlet Demo](https://github.com/yao1145/Rhemlet-Demo) | Private website package `0.1.0` | Website, examples, extension assembly, deployment |
+| [ReactiveMD](https://github.com/yao1145/ReactiveMD) | `reactive-md@0.8.0` | Compiler, runtime, sessions, Worker, authoring services, SDK, React/SSR, export |
+| [ReactiveMD-Editor](https://github.com/yao1145/ReactiveMD-Editor) | `reactive-md-editor@0.1.0` | CodeMirror, toolbar, navigation, diagnostics, editor Worker |
+| [ReactiveMD-Demo](https://github.com/yao1145/ReactiveMD-Demo) | Private website package `0.1.0` | Website, examples, extension assembly, deployment |
 
-The import replacement table is in [Breaking changes](#breaking-changes) above. The editor consumes only public `@rhemlet/engine` and `@rhemlet/engine/authoring` APIs; authoring commands and catalogs stay available from `@rhemlet/engine/authoring` without the editor UI.
+The import replacement table is in [Breaking changes](#breaking-changes) above. The editor consumes only public `reactive-md` and `reactive-md/authoring` APIs; authoring commands and catalogs stay available from `reactive-md/authoring` without the editor UI.
 
 Candidate consumers commit content-addressed `vendor/*.tgz` tarballs with lockfile integrity. The editor declares its engine peer range from public API compatibility; its development install and the Demo pin exact tarballs. Publish the 0.8.0 engine before the 0.1.0 editor. To update the candidates: run the engine `npm run check` and `npm run notices`, pack with `--ignore-scripts`, copy the package into the editor `vendor` directory, install in the editor, run its check and pack it, then update the Demo vendor if a website update is requested. Refresh tarballs and lockfiles whenever candidate contents change. After registry publication, switch to registry version ranges and verify a clean install.
 
@@ -60,9 +62,9 @@ Engine CI runs one Node 24 job for types, build, retained regressions and actual
 
 ## Minimal upgrade
 
-1. Update the engine to `@rhemlet/engine@0.8.0`.
-2. If the application renders the source editor, add `@rhemlet/editor@0.1.0` and replace the four imports and stylesheet paths in the table above. Keep the source in application state and the preview in `@rhemlet/engine/react`.
-3. If the application uses `rhemlet()` from `@rhemlet/engine/vite`, keep the existing Vite setup. Directory discovery needs no import change; the adapter itself requires Vite 8.
+1. Update the engine to `reactive-md@0.8.0`.
+2. If the application renders the source editor, add `reactive-md-editor@0.1.0` and replace the four imports and stylesheet paths in the table above. Keep the source in application state and the preview in `reactive-md/react`.
+3. If the application uses `reactiveMd()` from `reactive-md/vite`, keep the existing Vite setup. Directory discovery needs no import change; the adapter itself requires Vite 8.
 4. Keep document sources and state files as they are. Run the application's compile and render checks against its own documents after the upgrade.
 
 ## Compiler entries
@@ -70,14 +72,14 @@ Engine CI runs one Node 24 job for types, build, retained regressions and actual
 The release adds two one-shot compiler entries that return plain data for a host to run or render:
 
 ```ts
-import { createCompiler } from '@rhemlet/engine/compiler';
-import { createStandardCompiler } from '@rhemlet/engine/compiler/standard';
+import { createCompiler } from 'reactive-md/compiler';
+import { createStandardCompiler } from 'reactive-md/compiler/standard';
 
 const minimal = createCompiler().compile('# Notes');
 const standard = createStandardCompiler().compile('<number bind="n" label="Count" initial="2">\n\n{{ n * 3 }}');
 ```
 
-`createCompiler` registers no components and keeps CommonMark, Rhemlet structure, expressions, bindings and budgets. `createStandardCompiler` installs the default preset and the KaTeX display checks. Compilation creates no editing session, Worker or runtime and loads no React, theme implementation or CSS. Results use `status: 'valid' | 'recovered' | 'failed'` and keep the `ok` and `document` read path. A minimal result carries its own component configuration key, so passing it to the existing renderer with its default configuration reports `local.extension.config-mismatch`; use the standard entry for the existing React and SSR hosts.
+`createCompiler` registers no components and keeps CommonMark, RMD structure, expressions, bindings and budgets. `createStandardCompiler` installs the default preset and the KaTeX display checks. Compilation creates no editing session, Worker or runtime and loads no React, theme implementation or CSS. Results use `status: 'valid' | 'recovered' | 'failed'` and keep the `ok` and `document` read path. A minimal result carries its own component configuration key, so passing it to the existing renderer with its default configuration reports `local.extension.config-mismatch`; use the standard entry for the existing React and SSR hosts.
 
 Both factories accept `strict`. Strict mode is the default. With `strict: false`, an unclosed or mismatched region stays as literal source, each finalized recovery produces one stable warning, and compilation resumes at a reliable boundary. Recoverable structure does not downgrade binding, type, configuration, version or budget errors. Both modes map a blank-line-free `<details>` / `<summary>` fragment to one disclosure. See [one-shot compilation](../integration/compiler-en.md) and [strict parsing and local recovery](../integration/local-integration-en.md#strict-parsing-and-local-recovery).
 
@@ -85,17 +87,17 @@ Both factories accept `strict`. Strict mode is the default. With `strict: false`
 
 New public entries cover component time, randomness and saved progress:
 
-- `@rhemlet/engine/runtime` provides document and component identity, serializable seeded randomness, an injectable clock and scheduler, the component-state registry and its budgets.
-- `@rhemlet/engine/runtime/browser` provides a Web Storage persistence backend and `flushComponentStateOnPageHide`. The registry accepts any `LocalComponentStateStorage`.
-- `@rhemlet/engine/react/runtime` provides `useTicker`, `useFrame`, `useSwipe`, `useKeys` and `useComponentState`.
+- `reactive-md/runtime` provides document and component identity, serializable seeded randomness, an injectable clock and scheduler, the component-state registry and its budgets.
+- `reactive-md/runtime/browser` provides a Web Storage persistence backend and `flushComponentStateOnPageHide`. The registry accepts any `LocalComponentStateStorage`.
+- `reactive-md/react/runtime` provides `useTicker`, `useFrame`, `useSwipe`, `useKeys` and `useComponentState`.
 
 `LocalRuntimeOptions` and the React document components accept `documentId`, `randomSeed`, `componentState`, `componentStateStorage` and `componentStateWriteDelayMs`. A write delay coalesces high-frequency saves; `state.flush()` writes pending state, and runtime disposal also flushes. A failed backend keeps the latest state pending so the next save, flush or disposal retries it. `onComponentStateChange` reports explicit saves and clears.
 
-Component state uses the separate `rhemlet-component-state/v1` sidecar. It does not change `rhemlet-state/v1`. Cross-edit restore requires an explicit `state-key`; without it, restore is limited to the same source and session. The SDK contract remains at 0.7.0; changes to the extension assembly require recompilation and a fresh export for that configuration.
+Component state uses the separate `reactive-md-component-state/v1` sidecar. It does not change `reactive-md-state/v1`. Cross-edit restore requires an explicit `state-key`; without it, restore is limited to the same source and session. The SDK contract remains at 0.7.0; changes to the extension assembly require recompilation and a fresh export for that configuration.
 
 ## Vite directories
 
-When `rhemlet()` is called without an `extensions` module, the adapter discovers immediate children of `theme/` and `plugin/` under the Vite root:
+When `reactiveMd()` is called without an `extensions` module, the adapter discovers immediate children of `theme/` and `plugin/` under the Vite root:
 
 ```text
 theme/paper/theme.css
@@ -104,7 +106,7 @@ plugin/tetris/index.ts
 plugin/tetris/component.css  # optional
 ```
 
-Theme CSS, local imports and relative assets are resolved and inlined through the bounded build-resource collector. Remote references, paths outside the allowed directory and budget violations fail. Manual registration with `rhemlet({ extensions: './extensions.ts' })` remains available; directory and manual options are mutually exclusive. See [directory integration](../integration/directory-discovery-en.md).
+Theme CSS, local imports and relative assets are resolved and inlined through the bounded build-resource collector. Remote references, paths outside the allowed directory and budget violations fail. Manual registration with `reactiveMd({ extensions: './extensions.ts' })` remains available; directory and manual options are mutually exclusive. See [directory integration](../integration/directory-discovery-en.md).
 
 ## Default UI, charts, Mafs, diagrams and gallery
 
@@ -116,7 +118,7 @@ Theme CSS, local imports and relative assets are resolved and inlined through th
 
 ## Static, SSR and offline boundaries
 
-- Interactive export embeds the validated `rhemlet-component-state/v1` sidecar and restores it before the first render. Static export runs no component runtime and rejects `--component-state-file`.
+- Interactive export embeds the validated `reactive-md-component-state/v1` sidecar and restores it before the first render. Static export runs no component runtime and rejects `--component-state-file`.
 - Mafs interaction exists only in the client renderer. Server rendering, static export and print use the SVG coordinate and plot output.
 - The packed-consumer check covers static SSR and declarations. The host application and Demo own browser acceptance for single-file exports and hydration.
 - Offline HTML embeds the source, runtime, styles and verified local raster images. Component state and state files participate only where their formats and identities match.
@@ -127,8 +129,8 @@ The release uses the manual `.github/workflows/publish.yml` workflow with npm tr
 
 Publish in this order:
 
-1. Publish `@rhemlet/engine@0.8.0`; verify the registry tarball, integrity and the selected dist-tags.
-2. Publish `@rhemlet/editor@0.1.0` after the engine is available; the editor names the published engine in its peer range.
+1. Publish `reactive-md@0.8.0`; verify the registry tarball, integrity and the selected dist-tags.
+2. Publish `reactive-md-editor@0.1.0` after the engine is available; the editor names the published engine in its peer range.
 
 Before packing, the engine runs `npm run check` and `npm run notices`. The check builds and type-checks, runs retained regressions, verifies the compiler entry boundary and installs the actual tarball into a fresh consumer for public API and NodeNext declaration checks. Registry integrity and dist-tags are separate post-publish checks.
 

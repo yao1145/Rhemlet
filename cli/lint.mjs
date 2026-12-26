@@ -10,6 +10,7 @@ const HELP = {
   en: `Usage: rhemlet lint [--json] [--warnings-as-errors] [--locale en|zh] [options] <file... | ->
 
 Check Rhemlet documents with the language compiler. Use - for stdin.
+Directories include .rmd and legacy .reactive.md files. Use explicit paths or globs for other suffixes.
 Options: --json                       Print an array of file reports
          --preset <default|minimal|none>
                                       Preset assembly (default: default)
@@ -27,6 +28,7 @@ Exit codes: 0 clean, 1 diagnostics, 2 usage or file-read error.
   zh: `用法：rhemlet lint [--json] [--warnings-as-errors] [--locale en|zh] [选项] <文件... | ->
 
 使用语言编译器检查 Rhemlet 文档。用 - 读取标准输入。
+目录只扫描 .rmd 与旧版 .reactive.md 文件；其他后缀请传入文件路径或 glob。
 选项：--json                       输出文件报告数组
       --preset <default|minimal|none>
                                    预设装配（默认：default）

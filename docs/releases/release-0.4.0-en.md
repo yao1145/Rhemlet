@@ -2,9 +2,11 @@
 
 **English** · [中文](release-0.4.0-ch.md)
 
-Status: 0.x preview available on both `latest` and `next`. Package version `0.4.0`, syntax revision `local-draft-2`, component protocol `component-protocol-1`, theme protocol `rhemlet-theme-1`. These are separate version axes; `local-draft-2`, `component-protocol-1` and `rhemlet-theme-1` are not package versions.
+> Archived release notes retain the package names and commands of that release. For current Rhemlet installation instructions, see the [README](../../README.md).
 
-Install with `npm install @rhemlet/engine`, or pin it with `npm install @rhemlet/engine@0.4.0`. Both `latest` and `next` resolve to `0.4.0`.
+Status: 0.x preview available on both `latest` and `next`. Package version `0.4.0`, syntax revision `local-draft-2`, component protocol `component-protocol-1`, theme protocol `reactive-md-theme-1`. These are separate version axes; `local-draft-2`, `component-protocol-1` and `reactive-md-theme-1` are not package versions.
+
+Install with `npm install reactive-md`, or pin it with `npm install reactive-md@0.4.0`. Both `latest` and `next` resolve to `0.4.0`.
 
 This page summarizes what 0.4.0 contains, what changes for existing documents and hosts, and how to move from `0.3.1` / `local-draft-1`. Detailed rules remain in the linked reference pages; this page is the upgrade checklist. Explicit revision declarations and the migration tools are specified in [Source revisions and migration](../compatibility/source-versioning-en.md).
 
@@ -26,7 +28,7 @@ This page summarizes what 0.4.0 contains, what changes for existing documents an
 | Appearance | `<theme name="…">`, host theme registration, document color schemes, component accent colors and completed-checklist styling |
 | Diagnostics | Shared English/Chinese catalogue and localization in the renderer, Playground and CLI, with stable machine fields |
 | Host state | Public parameter access by name, `exportLocalState`/`importLocalState`, retention helpers and optional Worker compilation |
-| Export | `rhemlet build`/`lint`, interactive and static single-file HTML, versioned state files, verified local raster inlining, standalone `Rhemlet.mount`/`mountAll` and `<rhemlet-doc>` |
+| Export | `reactive-md build`/`lint`, interactive and static single-file HTML, versioned state files, verified local raster inlining, standalone `ReactiveMD.mount`/`mountAll` and `<reactive-md-doc>` |
 | Author tools | Highlighting, completion, binding navigation, rename, formatting and `lint --locale en|zh` |
 | Rendering | Dependency-aware rendering that avoids recomputing unaffected document subtrees |
 
@@ -54,9 +56,9 @@ The leading `<theme name="…">` declaration is document metadata, not a compone
 
 ### Version declarations and migration
 
-A source may declare `<!-- rhemlet: local-draft-2 -->` in its prologue. Unversioned source keeps current-revision behavior. An explicit `local-draft-1` or unknown revision is rejected with a `local.version.*` diagnostic and creates no runtime; declaring an old revision does not select an old parser.
+A source may declare `<!-- reactive-md: local-draft-2 -->` in its prologue. Unversioned source keeps current-revision behavior. An explicit `local-draft-1` or unknown revision is rejected with a `local.version.*` diagnostic and creates no runtime; declaring an old revision does not select an old parser.
 
-`rhemlet migrate` or the pure core `migrateLocalSource` moves one source to `local-draft-2`. Migration replaces or adds only the metadata comment and preserves body bytes, BOM and CRLF. It blocks newly reserved bindings, newly recognized tags, current compile errors and text-control length changes before writing output. It does not rename identifiers or activate formerly inert tags. Completed checklist styling is a compatibility exception and does not block migration. Because migration changes the source digest, export fresh state files afterwards. Readers built before this declaration, including `0.3.1`, treat it as an ordinary comment and do not enforce the check, so migrate old documents first.
+`reactive-md migrate` or the pure core `migrateLocalSource` moves one source to `local-draft-2`. Migration replaces or adds only the metadata comment and preserves body bytes, BOM and CRLF. It blocks newly reserved bindings, newly recognized tags, current compile errors and text-control length changes before writing output. It does not rename identifiers or activate formerly inert tags. Completed checklist styling is a compatibility exception and does not block migration. Because migration changes the source digest, export fresh state files afterwards. Readers built before this declaration, including `0.3.1`, treat it as an ordinary comment and do not enforce the check, so migrate old documents first.
 
 ### Behaviour changes
 
@@ -72,8 +74,8 @@ A source may declare `<!-- rhemlet: local-draft-2 -->` in its prologue. Unversio
 
 ## Upgrade checklist
 
-1. Install `0.4.0` with `npm install @rhemlet/engine` or pin `0.4.0`, keep the original `.rmd` sources and record `LOCAL_SYNTAX_VERSION`.
-2. Run `rhemlet migrate <file> --check` or `migrateLocalSource` on each source. Unversioned historical documents need `--from local-draft-1`; resolve every reported blocker before writing output.
+1. Install `0.4.0` with `npm install reactive-md` or pin `0.4.0`, keep the original `.reactive.md` sources and record `LOCAL_SYNTAX_VERSION`.
+2. Run `reactive-md migrate <file> --check` or `migrateLocalSource` on each source. Unversioned historical documents need `--from local-draft-1`; resolve every reported blocker before writing output.
 3. Search prose and examples for the 15 newly recognized tag names outside code regions; escape them or move them into code.
 4. Search `bind`, `bind-start`, `bind-end`, `bind-x` and `bind-y` values for the 17 newly reserved identifiers; rename the bindings and their references. The core `renameLocalBinding` helper and the editor rename action update declarations, expression references and plot parameters together.
 5. Recompile every document and fix new placement or structure diagnostics, especially top-level `computed`/`const`, `validation`, `data-table`/`column`, `steps`/`step` and `quiz`.

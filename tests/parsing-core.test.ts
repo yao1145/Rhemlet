@@ -1835,6 +1835,35 @@ describe('source upgrade and migration APIs', () => {
   const header = '<!-- rhemlet: local-draft-4 -->';
   const number = '<number bind="count" label="Count" initial="2" min="0" max="10">\n\n{{ count * 3 }}';
 
+  it('validates historical source declarations without rewriting valid source or losing offsets', () => {
+    const legacy = (version: string) => `<!-- reactive-md: ${version} -->`;
+    const header = legacy('local-draft-4 + macros');
+    const current = `\uFEFF${header}\r\n\r\nText`;
+    expect(inspectLocalSourceVersion(current)).toMatchObject({
+      declaredVersion: 'local-draft-4', features: ['macros'], supported: true,
+      range: { start: 1, end: 1 + header.length },
+    });
+    const compiled = compileLocal(current);
+    expect(compiled.ok && compiled.document.versionDeclaration?.features).toEqual(['macros']);
+    expect(migrateLocalSource(current)).toMatchObject({ ok: true, changed: false, source: current });
+    const draft3 = `${legacy('local-draft-3')}\r\n\r\nBody`;
+    const migrated = migrateLocalSource(draft3);
+    expect(migrated).toMatchObject({ ok: true, changed: true, source: '<!-- rhemlet: local-draft-4 -->\r\n\r\nBody' });
+    expect(migrateLocalSource(migrated.source).changed).toBe(false);
+    for (const [source, code] of [
+      [legacy('local-draft-9'), 'local.version.unsupported'],
+      [legacy('not-a-version'), 'local.version.malformed'],
+      [legacy('local-draft-4') + '\n<!-- rhemlet: local-draft-4 -->', 'local.version.duplicate'],
+    ]) {
+      expect(inspectLocalSourceVersion(source).diagnostics.map(d => d.code)).toContain(code);
+      const result = compileLocal(source);
+      expect(result.ok).toBe(false);
+      expect(result.diagnostics.map(d => d.code)).toContain(code);
+      expect(migrateLocalSource(source)).toMatchObject({ ok: false, changed: false, source });
+    }
+    expect(inspectLocalSourceVersion('<!-- reactive-md-not-a-header -->')).toMatchObject({ declaredVersion: null, diagnostics: [] });
+  });
+
   it('inspects versions without evaluating declarations', () => {
     expect(inspectLocalSourceVersion(`${header}\n<const name="bad" value="{{ 1 / 0 }}">`))
       .toMatchObject({ declaredVersion: 'local-draft-4', effectiveVersion: 'local-draft-4', supported: true, diagnostics: [] });

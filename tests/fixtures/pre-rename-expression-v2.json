@@ -1,0 +1,30 @@
+{
+  "target": "document",
+  "protocol": "reactive-md-document-expressions/v2",
+  "sdkVersion": "0.7.0",
+  "functions": [
+    {
+      "name": "subtotal",
+      "version": "1.0.0",
+      "parameters": [
+        {
+          "name": "amount",
+          "kind": "number"
+        },
+        {
+          "name": "tax",
+          "kind": "number"
+        }
+      ],
+      "dependencies": [
+        {
+          "name": "rate",
+          "kind": "number"
+        }
+      ],
+      "result": "number",
+      "body": "(amount + tax) * rate"
+    }
+  ],
+  "key": "sha256:d0e5c2e25317974356d0a8a106b28a03a54044860e7e6e2e73a46e95db1b7847"
+}

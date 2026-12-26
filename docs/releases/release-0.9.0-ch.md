@@ -1,11 +1,13 @@
-# Rhemlet 0.9.0
+# ReactiveMD 0.9.0
 
 [English](release-0.9.0-en.md) · **中文**
 
-从 npm 安装 `@rhemlet/engine@0.9.0`。
+> 历史发布记录，保留当时的包名与命令。当前 Rhemlet 的安装方式见[中文指南](../../README-ch.md)。
+
+从 npm 安装 `reactive-md@0.9.0`。
 
 ```sh
-npm install @rhemlet/engine@0.9.0
+npm install reactive-md@0.9.0
 ```
 
 ## 主要更新
@@ -16,11 +18,11 @@ npm install @rhemlet/engine@0.9.0
 
 ### 18 个组件的精简预设
 
-`@rhemlet/engine/presets/minimal` 与 `@rhemlet/engine/react/minimal` 提供输入、基础布局、条件内容、提示、徽标、导航和文本组件，不加载完整默认组件集。图表、网络或其他官方包可通过扩展 SDK 显式添加。精简预设由 minimal-budget 示例和脚手架检查覆盖。
+`reactive-md/presets/minimal` 与 `reactive-md/react/minimal` 提供输入、基础布局、条件内容、提示、徽标、导航和文本组件，不加载完整默认组件集。图表、网络或其他官方包可通过扩展 SDK 显式添加。精简预设由 minimal-budget 示例和脚手架检查覆盖。
 
 ### 静态 PDF 导出
 
-CLI 新增 `--format pdf`，Node 宿主可从 `@rhemlet/engine/pdf` 调用 `renderLocalPdf`。PDF 使用 Chromium 渲染静态 HTML，并支持纸张、横向、页边距和打印背景设置。导出环境需要安装 Playwright 及其 Chromium 浏览器。
+CLI 新增 `--format pdf`，Node 宿主可从 `reactive-md/pdf` 调用 `renderLocalPdf`。PDF 使用 Chromium 渲染静态 HTML，并支持纸张、横向、页边距和打印背景设置。导出环境需要安装 Playwright 及其 Chromium 浏览器。
 
 ### 具名宿主网络通道
 
@@ -28,7 +30,7 @@ CLI 新增 `--format pdf`，Node 宿主可从 `@rhemlet/engine/pdf` 调用 `rend
 
 ### 绘图公式与扩展入门
 
-`<plot>` 支持 `r = f(θ)` 等极坐标方程，并允许为显式、参数和极坐标曲线配置采样点数。采样遵守整篇文档的计算预算。扩展作者教程现覆盖组件创建、预览、SSR、离线导出和包检查。`@rhemlet/engine/export-assets` 入口为构建工具提供 HTML 导出文件的稳定清单。
+`<plot>` 支持 `r = f(θ)` 等极坐标方程，并允许为显式、参数和极坐标曲线配置采样点数。采样遵守整篇文档的计算预算。扩展作者教程现覆盖组件创建、预览、SSR、离线导出和包检查。`reactive-md/export-assets` 入口为构建工具提供 HTML 导出文件的稳定清单。
 
 ### 其他更新
 
@@ -39,6 +41,6 @@ CLI 新增 `--format pdf`，Node 宿主可从 `@rhemlet/engine/pdf` 调用 `rend
 
 ## 兼容性
 
-本次包发布不改变语法、SDK、主题、组件或状态协议版本。`local-draft-3`、`component-protocol-3`、`rhemlet-theme-1`、`rhemlet-state/v1` 和 `0.7.0` SDK 契约继续有效。升级引擎包无需迁移已有文档源码和状态文件。
+本次包发布不改变语法、SDK、主题、组件或状态协议版本。`local-draft-3`、`component-protocol-3`、`reactive-md-theme-1`、`reactive-md-state/v1` 和 `0.7.0` SDK 契约继续有效。升级引擎包无需迁移已有文档源码和状态文件。
 
-引擎、编辑器与 Demo 分别发布。通过 `@rhemlet/editor` 安装编辑器。
+引擎、编辑器与 Demo 分别发布。通过 `reactive-md-editor` 安装编辑器。

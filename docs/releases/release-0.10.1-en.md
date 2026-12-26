@@ -1,11 +1,13 @@
-# Rhemlet 0.10.1
+# ReactiveMD 0.10.1
 
 **English** · [中文](release-0.10.1-ch.md)
 
-Install `@rhemlet/engine@0.10.1` from npm:
+> Archived release notes retain the package names and commands of that release. For current Rhemlet installation instructions, see the [README](../../README.md).
+
+Install `reactive-md@0.10.1` from npm:
 
 ```sh
-npm install @rhemlet/engine@0.10.1
+npm install reactive-md@0.10.1
 ```
 
 Release notes for the 0.10.1 patch release (2026-12-07).
@@ -34,4 +36,4 @@ An edit that changes only a plain-text label on a standalone numeric control kee
 
 ## Compatibility
 
-`local-draft-4` remains current. The SDK contract `0.7.0`, `component-protocol-3`, `rhemlet-theme-1` and `rhemlet-state/v1` are unchanged; existing document sources and state files need no migration. This release pairs with `@rhemlet/editor@0.3.1`, which declares `@rhemlet/engine@^0.10.0`; publish the two together. The Demo candidate follows its own repository workflow.
+`local-draft-4` remains current. The SDK contract `0.7.0`, `component-protocol-3`, `reactive-md-theme-1` and `reactive-md-state/v1` are unchanged; existing document sources and state files need no migration. This release pairs with `reactive-md-editor@0.3.1`, which declares `reactive-md@^0.10.0`; publish the two together. The Demo candidate follows its own repository workflow.

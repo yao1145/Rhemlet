@@ -12,6 +12,8 @@ A source declares its revision with one HTML comment on its own line:
 <!-- rhemlet: local-draft-4 -->
 ```
 
+Files written before the rename may keep `<!-- reactive-md: local-draft-4 -->`, including the `+ macros` form. Both spellings declare the same revision. Keeping a valid file unchanged preserves its source digest and saved state.
+
 The directive belongs to the document prologue, before the `<theme>` declaration and before any body content. A BOM, blank lines and ordinary Markdown comments may precede it. Exactly one directive is allowed.
 
 Code spans and fences, math regions and inert fallback examples are not directives. Showing the line in documentation does not version the surrounding document.

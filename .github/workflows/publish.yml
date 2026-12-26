@@ -1,7 +1,7 @@
 name: Publish npm package
 
 # Manual publish flow using npm trusted publishing (OIDC). Configure the
-# repository and workflow as a trusted publisher for rhemlet on npm; no
+# repository and workflow as a trusted publisher for @rhemlet/engine on npm; no
 # NPM_TOKEN secret is needed. Only the verified Release archive is eligible.
 # Refuse an existing version with different bytes before touching any tags.
 
@@ -49,6 +49,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+
+      - name: Require a Rhemlet engine checkout before any registry action
+        shell: bash
+        run: node -e "require('node:assert/strict').equal(require('./package.json').name, '@rhemlet/engine')"
 
       - name: Set up Node and the npm registry
         uses: actions/setup-node@v7

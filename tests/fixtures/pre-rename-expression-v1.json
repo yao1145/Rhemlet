@@ -1,0 +1,24 @@
+{
+  "target": "document",
+  "protocol": "reactive-md-document-expressions/v1",
+  "sdkVersion": "0.7.0",
+  "functions": [
+    {
+      "name": "subtotal",
+      "version": "1.0.0",
+      "parameter": {
+        "name": "amount",
+        "kind": "number"
+      },
+      "dependencies": [
+        {
+          "name": "rate",
+          "kind": "number"
+        }
+      ],
+      "result": "number",
+      "body": "amount * rate"
+    }
+  ],
+  "key": "sha256:7858a4736f249090f7f8d35701f119fe97dec088e49b30b38514a145cefa2d6f"
+}

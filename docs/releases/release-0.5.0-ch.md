@@ -2,21 +2,23 @@
 
 **中文** · [English](release-0.5.0-en.md)
 
-`@rhemlet/engine@0.5.0` 是目标渠道为 `next` 的 0.x 预览版。语法修订仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `rhemlet-theme-1`。现有 0.4.x 导入和文档无需迁移，`latest` 仍为 `0.4.0`。
+> 历史发布记录，保留当时的包名与命令。当前 Rhemlet 的安装方式见[中文指南](../../README-ch.md)。
+
+`reactive-md@0.5.0` 是目标渠道为 `next` 的 0.x 预览版。语法修订仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `reactive-md-theme-1`。现有 0.4.x 导入和文档无需迁移，`latest` 仍为 `0.4.0`。
 
 ```sh
-npm install @rhemlet/engine@next
+npm install reactive-md@next
 # 或固定预览版
-npm install @rhemlet/engine@0.5.0
+npm install reactive-md@0.5.0
 ```
 
 离线安装可下载 [npm 安装包](https://registry.npmjs.org/reactive-md/-/reactive-md-0.5.0.tgz)。
 
 ## 编辑器入口
 
-`0.5.0` 新增 `@rhemlet/engine/editor`，这是从 Playground 抽出的受控 React 19 源码编辑器。它提供源码高亮、Markdown 格式化、组块插入模板、补全、绑定导航、重命名、格式化、撤销重做、行号和滚动同步。语言与主题按实例配置。
+`0.5.0` 新增 `reactive-md/editor`，这是从 Playground 抽出的受控 React 19 源码编辑器。它提供源码高亮、Markdown 格式化、组块插入模板、补全、绑定导航、重命名、格式化、撤销重做、行号和滚动同步。语言与主题按实例配置。
 
-编辑器使用独立样式表 `@rhemlet/engine/editor/styles.css`，规则限定在编辑器根节点，因此可以在不加载文档渲染样式时使用。需要显示预览的宿主仍按原有方式引入 `@rhemlet/engine/styles.css`。
+编辑器使用独立样式表 `reactive-md/editor/styles.css`，规则限定在编辑器根节点，因此可以在不加载文档渲染样式时使用。需要显示预览的宿主仍按原有方式引入 `reactive-md/styles.css`。
 
 `ReactiveMarkdownEditor` 接收 `value` 和 `onChange`，并通过 ref 句柄提供聚焦、选区、textarea 访问、撤销和重做。可选的 `diagnostics` 和 `document` 属性增加行号标记与绑定值类型。作者工具在本地分析源码；宿主通过 `onExport` 接入工具栏导出操作，并自行连接预览与存储。完整属性表、历史规则、只读模式和服务端渲染说明见 [React 源码编辑器](../integration/editor-ch.md)。
 
@@ -32,9 +34,9 @@ npm install @rhemlet/engine@0.5.0
 
 ## 兼容性
 
-现有 `@rhemlet/engine`、`@rhemlet/engine/react` 和 `@rhemlet/engine/styles.css` 导入继续有效，渲染器入口未变。为 `0.4.x` 编写的文档无需修改。本版本新增公开入口；只渲染文档的项目可以直接升级。
+现有 `reactive-md`、`reactive-md/react` 和 `reactive-md/styles.css` 导入继续有效，渲染器入口未变。为 `0.4.x` 编写的文档无需修改。本版本新增公开入口；只渲染文档的项目可以直接升级。
 
-编辑器需要 React 19，核心 `@rhemlet/engine` 入口仍不依赖 React。版本轴与迁移规则见[变更记录](../../CHANGELOG-ch.md)和[版本与兼容性](../compatibility/compatibility-ch.md)。
+编辑器需要 React 19，核心 `reactive-md` 入口仍不依赖 React。版本轴与迁移规则见[变更记录](../../CHANGELOG-ch.md)和[版本与兼容性](../compatibility/compatibility-ch.md)。
 
 ## 验证与限制
 

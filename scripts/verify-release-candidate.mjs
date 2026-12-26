@@ -10,6 +10,7 @@ import { verifyMatrixEvidence } from './release-matrix-evidence.mjs';
 const directory = path.resolve('artifacts/release-package');
 const tarballStem = name => name.replace(/^@/, '').replaceAll('/', '-');
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
+assert.equal(pkg.name, '@rhemlet/engine', 'Require a Rhemlet engine checkout');
 const verification = JSON.parse(await readFile(path.join(directory, 'package-verification.json'), 'utf8'));
 const manifest = JSON.parse(await readFile(path.join(directory, 'release-manifest.json'), 'utf8'));
 const filename = `${tarballStem(pkg.name)}-${pkg.version}.tgz`;
