@@ -463,6 +463,27 @@ describe('local state file validation', () => {
     if (!wrongFormat.ok) expect(wrongFormat.diagnostics.map((d) => d.code)).toContain('local.state.format');
   });
 
+  it('restores a 0.12.2 macro snapshot only for the original compilation options', () => {
+    const source = [
+      '<!-- reactive-md: local-draft-4 + macros -->', '<macro name="counter">', '<panel>',
+      '<number bind="count" label="Count" initial="1">', '</panel>', '</macro>', '<use macro="counter">',
+    ].join('\n');
+    const file = { format: 'reactive-md-state/v1', syntax: 'local-draft-4', sourceDigest: 'fnv1a32:8b5ca7f1', parameters: {} };
+    const macroState = {
+      format: 'reactive-md-macro-state/v1',
+      sourceDigest: 'sha256:10fa82ecdc967f0cd9e65a5ea343e08537a3b0d6dffef53648388395b5293337',
+      configKey: 'sha256:46498bdf4f0195449658d37c12dc3db99b561c30847ed07e8f32e9c626976a34',
+      state: { '@macro:m1:count': 5 },
+    };
+    const document = compile(source);
+    expect(resolveLocalState(document, file, { macroState })).toMatchObject({ ok: true, state: macroState.state });
+    const changed = compileLocal(source, { markdownBreaks: true });
+    if (!changed.ok) throw new Error(JSON.stringify(changed.diagnostics));
+    expect(resolveLocalState(changed.document, file, { macroState })).toMatchObject({
+      ok: false, diagnostics: [{ code: 'local.state.macro.config' }],
+    });
+  });
+
   it('reads historical pre-rename state and macro state formats and normalizes them', async () => {
     const { LOCAL_MACRO_STATE_FORMAT, parseLocalMacroState } = await import('../src/local/runtime/state-core');
     const document = compile(STATE_FILE_SOURCE);

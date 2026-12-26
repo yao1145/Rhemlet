@@ -4,7 +4,7 @@
 
 单价 200，优惠 15% 时，行内表达式和派生值 `total` 都显示 **170**。把优惠调到 20%，两处应同时变成 **160**。无脚本页面保留导出时的结果。
 
-独立示例保留 0.11.0 锁文件作为升级基线。复现后可执行 `npm install --save-exact --strict-peer-deps @rhemlet/engine@0.12.2`，提交更新后的锁文件。私有选择器需要本地构建。
+源码仓库中的示例附带锁文件。从 npm 包复制示例时，首次安装请用 `npm install --strict-peer-deps` 生成锁文件。私有选择器需要本地构建。
 
 ## 从空目录运行
 
@@ -21,7 +21,7 @@ npm run preview
 
 打开终端给出的 `/guides/quote/` 地址。只检查一个浏览器可用 `npm test -- chromium`。构建使用公开包入口和安装到本项目的 CLI。测试直接读取生产文件，浏览器版本、Worker 和 Wasm 请求路径、订阅与卸载计数写入 `dist/consumer-check.json`。
 
-锁文件固定 `@rhemlet/engine@0.11.0`、`@rhemlet/editor@0.4.0`、React 与 React DOM 19.3.1、Vite 8.3.5 和 Playwright Test 1.64.1。Editor 要求 `@rhemlet/engine@^0.11.0`，React 与 React DOM 的兼容范围均为 `^19.0.0`。引擎将 Vite 声明为可选 peer（`^8.0.0`），本例用它构建。遇到 Hook 报错或类型不一致，先运行 `npm ls @rhemlet/engine react react-dom`，按兼容范围消除重复实例。
+锁文件固定 `@rhemlet/engine@0.12.2`、`@rhemlet/editor@0.5.2`、React 与 React DOM 19.3.1、Vite 8.3.5 和 Playwright Test 1.64.1。Editor 要求 `@rhemlet/engine@^0.12.2`，React 与 React DOM 的兼容范围均为 `^19.0.0`。引擎将 Vite 声明为可选 peer（`^8.0.0`），本例用它构建。遇到 Hook 报错或类型不一致，先运行 `npm ls @rhemlet/engine react react-dom`，按兼容范围消除重复实例。
 
 ## 四条路径如何验收
 

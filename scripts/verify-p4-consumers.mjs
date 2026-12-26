@@ -53,8 +53,8 @@ const npm = (name, args) => {
   }
 };
 const archives = {
-  '@rhemlet/engine': { path: flags.engine, version: '0.12.2', sha256: 'd74d2f8f8b3ff2dc158a126f5c91557e7eb089074b4b0ba2535f4fe2f2fcf64a' },
-  '@rhemlet/editor': { path: flags.editor, version: '0.5.2', sha256: 'a821751741c9641ac73d6f711f047aeb405e870f965a93b670886797e3f72486' },
+  '@rhemlet/engine': { path: flags.engine, version: '0.12.2', sha256: '1076b7ddd5f9252622c9a0b494b181f6cac8f9573ad021e9da32d5156cdef05a' },
+  '@rhemlet/editor': { path: flags.editor, version: '0.5.2', sha256: '0e35b3c3e467f5db32324a5accece0cdf98923f0c5ba1da84a18514b871c3927' },
 };
 
 if (flags.selector) archives['rhemlet-discount-selector'] = { path: flags.selector };

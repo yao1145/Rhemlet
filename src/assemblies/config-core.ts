@@ -1,5 +1,6 @@
 import { readLocalFontAliases } from '../contracts/font-aliases';
 import { LOCAL_COMPAT_PROFILES } from '../sdk/compat-profile';
+import { migrateConfig } from '../sdk/legacy-config';
 import { localConfigFromAssembly, readLocalAssemblySnapshot, resolveLocalAssembly } from '../sdk/assembly';
 export { invalidConfigKey } from '../sdk/hash';
 import { localJsonByteLength, readLocalComponentManifest } from '../sdk/manifest';
@@ -138,13 +139,14 @@ export function readAssemblyConfig(value: unknown, legacy?: (value: Record<strin
   if (typeof value === 'object' && value !== null && trustedConfigs.has(value)) return value as LocalConfig;
   if (!isPlainRecord(value)) fail('config', 'must be an object.');
   checkKeys(value, CONFIG_KEYS, 'config');
-  if ((value.protocol === LOCAL_CONFIG_PROTOCOL || value.protocol === LEGACY_CONFIG_PROTOCOL) && legacy) {
-    const config = legacy(value);
+  const normalized = migrateConfig(value);
+  if ((normalized.protocol === LOCAL_CONFIG_PROTOCOL || normalized.protocol === LEGACY_CONFIG_PROTOCOL) && legacy) {
+    const config = legacy(normalized);
     trustedConfigs.add(config);
     return config;
   }
-  if (value.protocol !== LOCAL_CONFIG_PROTOCOL_V2) {
+  if (normalized.protocol !== LOCAL_CONFIG_PROTOCOL_V2) {
     fail('config.protocol', legacy ? `must be "${LOCAL_CONFIG_PROTOCOL_V2}" (or legacy "${LOCAL_CONFIG_PROTOCOL}" / "${LEGACY_CONFIG_PROTOCOL}").` : `must be "${LOCAL_CONFIG_PROTOCOL_V2}".`);
   }
-  return buildConfigFromAssembly(readLocalAssemblySnapshot(value.assembly));
+  return buildConfigFromAssembly(readLocalAssemblySnapshot(normalized.assembly));
 }

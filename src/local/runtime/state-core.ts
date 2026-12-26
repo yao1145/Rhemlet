@@ -290,7 +290,9 @@ function readStateValues(
     if (!parsedMacro.ok) return parsedMacro;
     const macro = parsedMacro.file;
     if (macro.sourceDigest !== sha256Utf16(document.source)) return failResult('local.state.macro.source', 'The macro state belongs to a different source.');
-    if (macro.configKey !== document.macroConfigKey) return failResult('local.state.macro.config', 'The macro state belongs to a different compilation configuration.');
+    if (macro.configKey !== document.macroConfigKey && macro.configKey !== document.legacyMacroConfigKey) {
+      return failResult('local.state.macro.config', 'The macro state belongs to a different compilation configuration.');
+    }
     const keys = macroBindingKeys(document);
     if (keys.length !== Object.keys(macro.state).length || keys.some(k => !Object.hasOwn(macro.state, k))) {
       return failResult('local.state.macro.bindings', 'The macro state does not match the private bindings of this document.');

@@ -4,7 +4,7 @@
 
 The unit price is 200. At 15% off both the inline expression and the named `total` show **170**. Move the rate to 20% and both show **160**. The no-script file keeps the exported result.
 
-The independent example keeps its 0.11.0 lock as an upgrade baseline. After reproducing it, run `npm install --save-exact --strict-peer-deps @rhemlet/engine@0.12.2` and commit the updated lock. The private selector requires a local build.
+The repository includes a lockfile for the example. When copying the example from the npm package, use `npm install --strict-peer-deps` for the first install to generate the lockfile. The private selector requires a local build.
 
 ## Run from an empty directory
 
@@ -21,7 +21,7 @@ npm run preview
 
 Open the printed URL under `/guides/quote/`. For a quick check, `npm test -- chromium` runs one browser. The build uses public package exports and the installed CLI. The tests open the production files, not the Vite development server. They write browser versions, requested Worker and Wasm paths, and lifecycle counts to `dist/consumer-check.json`.
 
-The lock installs `@rhemlet/engine@0.11.0`, `@rhemlet/editor@0.4.0`, React and React DOM 19.3.1, Vite 8.3.5 and Playwright Test 1.64.1. The editor declares `@rhemlet/engine@^0.11.0`; React and React DOM must satisfy `^19.0.0`. Vite is an optional engine peer (`^8.0.0`) used by this host. Run `npm ls @rhemlet/engine react react-dom` if hooks fail or types disagree. Resolve incompatible ranges rather than bypassing the peer check.
+The lock installs `@rhemlet/engine@0.12.2`, `@rhemlet/editor@0.5.2`, React and React DOM 19.3.1, Vite 8.3.5 and Playwright Test 1.64.1. The editor declares `@rhemlet/engine@^0.12.2`; React and React DOM must satisfy `^19.0.0`. Vite is an optional engine peer (`^8.0.0`) used by this host. Run `npm ls @rhemlet/engine react react-dom` if hooks fail or types disagree. Resolve incompatible ranges rather than bypassing the peer check.
 
 ## Four paths, one source
 

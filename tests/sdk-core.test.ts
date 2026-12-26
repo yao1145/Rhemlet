@@ -3079,7 +3079,7 @@ describe('preset assembly and pack ownership', () => {
     });
 
     it('reads an authentic pre-rename reactive-md-config/v1 configuration and validates its rmd- key', () => {
-      const probe = probeComponent();
+      const probe = { ...probeComponent(), protocol: 'reactive-md-component/v1' };
       const legacy = {
         protocol: 'reactive-md-config/v1',
         presets: [{ id: 'reactive-md/default', version: '0.7.0' }],
@@ -3090,13 +3090,31 @@ describe('preset assembly and pack ownership', () => {
       expect(config.protocol).toBe('rhemlet-config/v2');
       const alias = config.legacyKeys.find((entry) => entry.profile === 'reactive-md-config/v1');
       expect(alias).toBeDefined();
-      expect(alias?.key).toMatch(/^rmd-[0-9a-f]{16}$/);
+      expect(alias?.key).toBe('rmd-b7f5b3254baf7f92');
+      expect(createStandardCompiler({ config: legacy as unknown as LocalConfig }).compile('<probe>').ok).toBe(true);
       const document = { componentConfigKey: alias?.key } as LocalDocument;
       expect(validateLocalDocumentConfig(document, config)).toEqual([]);
       expect(() => readLocalConfig({
         ...legacy,
         components: [probeComponent({ id: 'example/v1-replacer', name: 'v1-replacer', replaces: { id: 'example/v1-replacer' } })],
       })).toThrow(/replaces is not supported/);
+    });
+
+    it('rebuilds pre-rename v2 assemblies without trusting supplied aliases or changing authored strings', () => {
+      const probe = probeComponent({ props: { label: { kind: 'string', default: 'reactive-md/example' } } });
+      const config = createLocalConfig({ presets: [], components: [probe] });
+      const historical = {
+        protocol: 'reactive-md-config/v2',
+        key: 'forged',
+        legacyKeys: [{ profile: 'reactive-md-config/v2', key: 'forged' }],
+        assembly: {
+          ...config.assembly, protocol: 'reactive-md-assembly/v1',
+          components: [{ ...probe, protocol: 'reactive-md-component/v1' }],
+        },
+      };
+      const converted = readLocalConfig(historical);
+      expect(converted).toEqual(config);
+      expect(createStandardCompiler({ config: historical as unknown as LocalConfig }).compile('<probe>').ok).toBe(true);
     });
 
     it('reads a non-default legacy identity only through an exact profile hit', () => {

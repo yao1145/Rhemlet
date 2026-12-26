@@ -148,7 +148,9 @@ export function createRuntimeWithRegistry(lookup: DefinitionLookup, document: Lo
     ...(options?.componentStateStorage !== undefined ? { componentStateStorage: options.componentStateStorage } : {}),
     ...(options?.componentStateWriteDelayMs !== undefined ? { componentStateWriteDelayMs: options.componentStateWriteDelayMs } : {}),
     configKey: options?.configKey ?? (document.extensions ? document.componentConfigKey : undefined),
-    ...(options?.legacyConfigKeys !== undefined ? { legacyConfigKeys: options.legacyConfigKeys } : {}),
+    legacyConfigKeys: options?.legacyConfigKeys ?? (document.legacyComponentConfigKey
+      && (options?.configKey === undefined || options.configKey === document.componentConfigKey)
+      ? [document.legacyComponentConfigKey] : []),
     ...(ownsServices ? { knownStateKeys } : {}),
   });
   const reconcileStateClaims = ownsServices ? trackComponentStateClaims(services.state, id => componentStateScope(core, id)) : undefined;

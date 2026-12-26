@@ -389,19 +389,24 @@ function compileParsedLocal(
   const extensions = extensionRequirements(state.nodes, optionCheck.sdkByName, hostNodes);
   const usedDefinitions = componentDefinitionsFor(state);
   const nodes = processAuthorNodes ? stripDeclarationNodes(state.nodes) : state.nodes;
-  const macroConfigKey = macroExpansion ? sha256Utf16(JSON.stringify({
-    registry: compilerComponentConfigKey(optionCheck),
+  const macroKey = (registry: string) => sha256Utf16(JSON.stringify({
+    registry,
     host: optionCheck.hostComponents,
     html: optionCheck.html,
     embedding: optionCheck.embedding,
     markdownBreaks: optionCheck.markdownBreaks,
     parser: services?.parserCapabilities ?? Object.keys(optionCheck.capabilities).sort(),
-  })) : undefined;
+  }));
+  const legacyKey = optionCheck.legacyComponentConfigKey;
   const document: LocalDocument = {
     syntax: 'local', source,
     ...((optionCheck.config || !options?.hostComponents) ? { componentConfigKey: compilerComponentConfigKey(optionCheck) } : {}),
     syntaxVersion: LOCAL_SYNTAX_VERSION,
-    ...(macroConfigKey ? { macroConfigKey } : {}),
+    ...(extensions && legacyKey ? { legacyComponentConfigKey: legacyKey } : {}),
+    ...(macroExpansion ? {
+      macroConfigKey: macroKey(compilerComponentConfigKey(optionCheck)),
+      ...(legacyKey ? { legacyMacroConfigKey: macroKey(legacyKey) } : {}),
+    } : {}),
     ...declarationIdentity(optionCheck.documentExpressions),
     ...(parsed.versionDeclaration ? { versionDeclaration: parsed.versionDeclaration } : {}),
     nodes,

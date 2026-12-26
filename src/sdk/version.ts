@@ -10,6 +10,7 @@ export const LOCAL_COMPONENT_PROTOCOL = 'rhemlet-component/v1' as const;
 export const LOCAL_CONFIG_PROTOCOL = 'rhemlet-config/v1' as const;
 /** Historical pre-rename configuration protocol from v0.7.0. */
 export const LEGACY_CONFIG_PROTOCOL = 'reactive-md-config/v1' as const;
+export const LEGACY_CONFIG_PROTOCOL_V2 = 'reactive-md-config/v2' as const;
 /** Assembly-based configuration protocol. New configs are written in this form. */
 export const LOCAL_CONFIG_PROTOCOL_V2 = 'rhemlet-config/v2' as const;
 export const LOCAL_PRESET_PROTOCOL = 'rhemlet-preset/v1' as const;

@@ -23,7 +23,8 @@ import {
 import { NO_PARSER_CAPABILITIES, type LocalParserCapabilities } from '../parsing/parser-capabilities';
 import { MINIMAL_PRESET_ID } from '../../presets/identity';
 import { unmountedOfficialLeafTags } from './official-leaf-syntax';
-import { DEFAULT_COMPILER_PRESET, compilerDefaultConfigKey, readCompilerConfig } from '../../sdk/compiler-config';
+import { LEGACY_CONFIG_PROTOCOL_V2 } from '../../sdk/version';
+import { DEFAULT_COMPILER_PRESET, compilerDefaultAssembly, readCompilerConfig } from '../../sdk/compiler-config';
 import { DEFAULT_CAPABILITY_POLICY } from './capability-policy';
 import type { LocalComponentDefinition, LocalComponentProp, LocalConfig } from '../../sdk/types';
 import type {
@@ -76,6 +77,7 @@ export type LocalOptionCheck =
       externalComponentNames: ReadonlySet<string>;
       legacyHostNames: ReadonlySet<string>;
       componentConfigKey: string;
+      legacyComponentConfigKey?: string;
       preset?: { readonly id: string; readonly version: string };
       capabilities: LocalParserCapabilities;
     }
@@ -86,6 +88,7 @@ export interface LocalOptionSources {
   readonly defaults: readonly LocalComponentDefinition[];
   readonly preset?: { readonly id: string; readonly version: string };
   readonly defaultConfigKey: string;
+  readonly defaultLegacyKeys: LocalConfig['legacyKeys'];
   readonly readConfig: (value: unknown, defaults: readonly LocalComponentDefinition[]) => LocalConfig;
   readonly configKey: (config: LocalConfig) => string;
   readonly capabilities?: LocalParserCapabilities;
@@ -610,6 +613,8 @@ export function readOptionCheck(
     externalComponentNames,
     legacyHostNames,
     componentConfigKey: config ? sources.configKey(config) : sources.defaultConfigKey,
+    legacyComponentConfigKey: (config?.legacyKeys ?? sources.defaultLegacyKeys)
+      .find(entry => entry.profile === LEGACY_CONFIG_PROTOCOL_V2)?.key,
     capabilities: sources.capabilities ?? NO_PARSER_CAPABILITIES,
     ...(sources.preset ? { preset: sources.preset } : {}),
   };
@@ -628,10 +633,12 @@ export function readCompilerOptions(
   capabilities?: LocalParserCapabilities,
 ): LocalOptionCheck {
   const preset = defaults.length > 0 ? STANDARD_PRESET : undefined;
+  const assembly = compilerDefaultAssembly(defaults);
   return readOptionCheck(options, {
     defaults,
     ...(preset ? { preset: preset } : {}),
-    defaultConfigKey: compilerDefaultConfigKey(defaults),
+    defaultConfigKey: assembly.key,
+    defaultLegacyKeys: assembly.legacyKeys,
     readConfig: readCompilerConfig,
     configKey: (config) => config.key,
     ...(capabilities ? { capabilities } : {}),

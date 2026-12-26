@@ -209,6 +209,9 @@ export interface LocalDocument {
   usedComponents?: readonly string[];
   componentConfigKey?: string;
   macroConfigKey?: string;
+  /** Equivalent pre-rename keys computed from the validated compiler configuration. */
+  legacyComponentConfigKey?: string;
+  legacyMacroConfigKey?: string;
   documentExpressions?: import('../sdk/document-expressions').LocalDocumentExpressionIdentity;
   documentExpressionsV2?: import('../sdk/document-expressions').LocalDocumentExpressionIdentityV2;
   syntaxVersion?: 'local-draft-4';

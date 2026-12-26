@@ -141,6 +141,10 @@ export function createLocalBrowserStateStorage(
       }
       storage.setItem(key, text);
     },
-    remove: (): void => storage.removeItem(key),
+    remove(): void {
+      // Drop the fallback first so a failed clear cannot expose an older save.
+      if (legacyKey !== undefined) storage.removeItem(legacyKey);
+      storage.removeItem(key);
+    },
   });
 }

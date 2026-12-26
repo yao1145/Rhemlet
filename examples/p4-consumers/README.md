@@ -2,7 +2,7 @@
 
 [English guide](../../docs/integration/p4-consumers-en.md) · [中文指南](../../docs/integration/p4-consumers-ch.md)
 
-Copy this folder outside the checkout. With Node.js 22.12+:
+Copy this folder outside the checkout and use Node.js 22.12+. If you copied the example from the npm package, replace the first command with `npm install --strict-peer-deps` to generate a lockfile.
 
 ```sh
 npm ci --strict-peer-deps

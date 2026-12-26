@@ -1185,6 +1185,16 @@ describe('browser component state storage', () => {
       .toThrow(/localStorage is unavailable/);
   });
 
+  it('clears both generations even when the current save shadows the old one', () => {
+    const old = 'reactive-md:component-state:v1:doc';
+    const storage = fakeStorage({ [old]: 'old', 'rhemlet:component-state:v1:doc': 'current' });
+    const backend = createLocalBrowserStateStorage({ documentId: 'doc', storage });
+    expect(backend.read()).toBe('current');
+    backend.remove();
+    expect(backend.read()).toBeNull();
+    expect(storage.getItem(old)).toBeNull();
+  });
+
   it('parses historical pre-rename component state documents and migrates legacy browser storage keys', () => {
     const key = 'doc:doc:state:demo';
     const legacyPayload = {

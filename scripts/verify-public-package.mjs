@@ -147,6 +147,8 @@ try {
   const exportTargets = (target) => typeof target === 'string' ? [target]
     : target && typeof target === 'object' ? Object.values(target).flatMap(exportTargets) : [];
   const packedFiles = new Set(packed.files.map(file => file.path));
+  assert.ok(!packedFiles.has('examples/p4-consumers/package-lock.json'),
+    'The P4 lock pins this tarball and must stay outside it');
   // Keep legacy runtime identities, and confine IDE migration hints to legacy imports.
   const typesText = path => readFileSync(join(root, path), 'utf8');
   for (const short of ['./compiler', './compiler/standard', './react/packed']) {

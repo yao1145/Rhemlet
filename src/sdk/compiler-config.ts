@@ -1,9 +1,10 @@
+import { migrateConfig } from './legacy-config';
 import { localConfigFromAssembly, localLegacyV1Key, readLocalAssemblySnapshot, resolveLocalAssembly } from './assembly';
 import { findLocalCompatProfile, localCompatProfiles, type LocalCompatProfile } from './compat-profile';
 import { localJsonByteLength } from './manifest';
 import { defineLocalPreset } from './preset-core';
 import { CONFIG_KEYS, MAX_LOCAL_SDK_CONFIG_BYTES, checkKeys, fail, isPlainRecord, readComponents, readPresetReferences, validateCompatProfileComponents } from './config-validation';
-import { LOCAL_ASSEMBLY_PROTOCOL, LOCAL_CONFIG_PROTOCOL, LOCAL_CONFIG_PROTOCOL_V2, LOCAL_PRESET_PROTOCOL } from './version';
+import { LEGACY_CONFIG_PROTOCOL, LOCAL_ASSEMBLY_PROTOCOL, LOCAL_CONFIG_PROTOCOL, LOCAL_CONFIG_PROTOCOL_V2, LOCAL_PRESET_PROTOCOL } from './version';
 import { DEFAULT_PRESET_ID, DEFAULT_PRESET_VERSION } from './default-identity';
 import type { LocalAssemblySnapshot, LocalComponentDefinition, LocalConfig, LocalPresetPackage } from './types';
 
@@ -16,7 +17,7 @@ export const DEFAULT_COMPILER_PRESET = Object.freeze({
 
 const ASSEMBLY_KEYS = new Set(['protocol', 'presets', 'components', 'replacementPolicy', 'themes', 'fonts']);
 const presetCache = new WeakMap<object, LocalPresetPackage>();
-const keyCache = new WeakMap<object, string>();
+const defaultAssemblies = new WeakMap<object, ReturnType<typeof resolveLocalAssembly>>();
 
 function presetFor(
   defaults: readonly LocalComponentDefinition[],
@@ -72,16 +73,17 @@ export function readCompilerConfig(
   const profiles = localCompatProfiles(additionalProfiles);
   if (!isPlainRecord(value)) fail('config', 'must be an object.');
   checkKeys(value, CONFIG_KEYS, 'config');
-  if (value.protocol === LOCAL_CONFIG_PROTOCOL_V2) {
-    if (!isPlainRecord(value.assembly)) fail('assembly', 'must be an object.');
-    checkKeys(value.assembly, ASSEMBLY_KEYS, 'assembly');
-    if (value.assembly.protocol !== LOCAL_ASSEMBLY_PROTOCOL) fail('assembly.protocol', `must be "${LOCAL_ASSEMBLY_PROTOCOL}".`);
-    return finalizeConfig(readLocalAssemblySnapshot(value.assembly), defaults, profiles);
+  const normalized = migrateConfig(value);
+  if (normalized.protocol === LOCAL_CONFIG_PROTOCOL_V2) {
+    if (!isPlainRecord(normalized.assembly)) fail('assembly', 'must be an object.');
+    checkKeys(normalized.assembly, ASSEMBLY_KEYS, 'assembly');
+    if (normalized.assembly.protocol !== LOCAL_ASSEMBLY_PROTOCOL) fail('assembly.protocol', `must be "${LOCAL_ASSEMBLY_PROTOCOL}".`);
+    return finalizeConfig(readLocalAssemblySnapshot(normalized.assembly), defaults, profiles);
   }
-  if (value.protocol !== LOCAL_CONFIG_PROTOCOL) {
+  if (normalized.protocol !== LOCAL_CONFIG_PROTOCOL && normalized.protocol !== LEGACY_CONFIG_PROTOCOL) {
     fail('config.protocol', `must be "${LOCAL_CONFIG_PROTOCOL_V2}" (or legacy "${LOCAL_CONFIG_PROTOCOL}").`);
   }
-  const selected = readPresetReferences(value.presets, DEFAULT_COMPILER_PRESET, profiles)[0] ?? DEFAULT_COMPILER_PRESET;
+  const selected = readPresetReferences(normalized.presets, DEFAULT_COMPILER_PRESET, profiles)[0] ?? DEFAULT_COMPILER_PRESET;
   const profile = findLocalCompatProfile(selected, profiles);
   if (!profile) {
     fail('presets', `local.config.migration-unsupported: no compatibility profile matches preset "${selected.id}" ${selected.version}.`);
@@ -91,18 +93,18 @@ export function readCompilerConfig(
     fail('presets', `local.config.migration-unsupported: profile "${profile.name}" has no legacy key mapping.`);
   }
   validateCompatProfileComponents(profile, defaults);
-  const components = readComponents(value.components, defaults);
+  const components = readComponents(normalized.components, defaults);
   if (components.some((c) => c.replaces !== undefined)) fail('config', 'replaces is not supported by rhemlet-config/v1.');
   const assembly = makeAssembly(presetFor(defaults, profile.preset), components);
-  const legacyKey = defaults.length > 0 ? localLegacyV1Key(profile.preset, components) : undefined;
+  const legacyKey = defaults.length > 0 ? localLegacyV1Key(profile.preset, components, legacyRule.profile) : undefined;
   return finalizeConfig(assembly, defaults, profiles, legacyKey, legacyRule.profile);
 }
 
 /** Default semantic key for one assembled compiler profile. */
-export function compilerDefaultConfigKey(defaults: readonly LocalComponentDefinition[]): string {
-  const cached = keyCache.get(defaults);
+export function compilerDefaultAssembly(defaults: readonly LocalComponentDefinition[]) {
+  const cached = defaultAssemblies.get(defaults);
   if (cached !== undefined) return cached;
-  const key = resolveLocalAssembly(makeAssembly(presetFor(defaults), Object.freeze([]))).key;
-  keyCache.set(defaults, key);
-  return key;
+  const assembly = resolveLocalAssembly(makeAssembly(presetFor(defaults), Object.freeze([])));
+  defaultAssemblies.set(defaults, assembly);
+  return assembly;
 }

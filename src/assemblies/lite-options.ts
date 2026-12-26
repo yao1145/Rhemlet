@@ -9,6 +9,7 @@ export function createLiteAssembly(services: EngineServices, config = empty) {
   return createSessionAssembly(services, readAssemblyConfig, (options, capabilities) => readOptionCheck(options, {
     defaults: empty.registry,
     defaultConfigKey: empty.key,
+    defaultLegacyKeys: empty.legacyKeys,
     readConfig: value => readAssemblyConfig(value),
     configKey: config => config.key,
     capabilities,

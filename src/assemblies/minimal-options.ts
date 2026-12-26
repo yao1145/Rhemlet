@@ -27,6 +27,7 @@ export function readMinimalCompileOptionsWithCapabilities(
     defaults: minimalPreset.components,
     preset: { id: minimalPreset.id, version: minimalPreset.version },
     defaultConfigKey: getDefaultMinimalConfig().key,
+    defaultLegacyKeys: getDefaultMinimalConfig().legacyKeys,
     readConfig: (value) => readAssemblyConfig(value),
     configKey: (config) => readAssemblyConfig(config).key,
     capabilities,
