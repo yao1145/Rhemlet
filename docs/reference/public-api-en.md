@@ -52,6 +52,7 @@ The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. Rea
 | `reactive-md/presets/minimal/react` | ESM | Yes | No | React implementations for the minimal preset |
 | `reactive-md/plugins/*` | ESM | Yes | No | Eight optional official component packages |
 | `reactive-md/authoring` | ESM | No | No | Analysis, completion, rename, formatting, catalog, capability manifest, toolbar commands |
+| `reactive-md/mcp` | ESM | No | Yes | Agent toolkit and zero-dependency MCP JSON-RPC 2.0 stdio server |
 | `reactive-md/export` | ESM | No | Partly | Export preflight, shareable HTML, bundle sealing, restoration rules |
 | `reactive-md/export-assets` | ESM | No | Yes | Locate the stylesheets, notices and runtime that an export embeds |
 | `reactive-md/build` | ESM | No | Yes | Build a standalone interactive bundle through Vite |
@@ -629,6 +630,7 @@ Component styles are emitted as CSS files, never injected by the JavaScript entr
 | --- | --- | --- |
 | `build <doc> -o <out>` | Compile one document into self-contained HTML or PDF, with state files, inlined images and optional project discovery | 0, 3, 4, 5 |
 | `capabilities [options]` | Emit a JSON capability manifest (`reactive-md-capabilities/v1`) for a preset or project | 0, 2, 3, 4 |
+| `mcp [options]` | Start the MCP JSON-RPC 2.0 stdio server exposing ReactiveMD agent tools | 0, 2, 3 |
 | `lint [--json] [--warnings-as-errors] [--locale] [options] <file... \| ->` | Compile and report diagnostics without changing files; supports `--preset`, `--project-root`, `--theme-dir`, `--plugin-dir`, `--extensions` and `--document-expressions` | 0 clean, 1 diagnostics, 2 usage or read error |
 | `migrate <file \| ->` | Rewrite syntax revision metadata, with `--check`, `--json`, `--accept-semantic-changes` | 0, 1, 2 |
 | `check <package>` | Validate an installed preset or component package without a browser run | 0, 2, 3, 4 |

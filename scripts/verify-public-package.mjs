@@ -30,7 +30,7 @@ const stableEntries = [
   './presets/default/packs/css/resources/*.css',
   ...['controls', 'layout', 'data', 'visuals'].map(name => `./presets/default/packs/css/${name}.css`),
   './runtime', './runtime/browser', './observability', './export', './export-assets',
-  './build', './vite', './vite/client', './pdf', './standalone', './standalone/host',
+  './build', './vite', './vite/client', './pdf', './mcp', './standalone', './standalone/host',
   './testing', './testing/react', './testing/browser',
   './styles.css', './styles/minimal.css', './screen.css', './print.css',
   './package.json', './notices', './assets/standalone.js',

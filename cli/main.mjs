@@ -6,6 +6,7 @@ import { EXIT, usageError } from './errors.mjs';
 import { buildHelp, mainHelp } from './help.mjs';
 import { runInit } from './init.mjs';
 import { runLint } from './lint.mjs';
+import { runMcp } from './mcp.mjs';
 import { runMigrate } from './migrate.mjs';
 import { readPackageInfo } from './package.mjs';
 
@@ -19,6 +20,7 @@ const COMMANDS = {
     return runBuild(options, context);
   },
   capabilities: runCapabilities,
+  mcp: runMcp,
   migrate: runMigrate,
   check: runCheck,
   init: runInit,

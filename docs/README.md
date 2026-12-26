@@ -50,6 +50,7 @@ Documents are grouped by purpose. Each topic has an English version (`-en.md`); 
 | Extension SDK preview | [English](integration/extension-sdk-en.md) |
 | React source editor | [English](integration/editor-en.md) |
 | Author tools | [English](integration/author-tools-en.md) |
+| Agent tools and MCP server | [English](integration/mcp-agent-tools-en.md) |
 | Sharing and static export | [English](integration/shareable-export-en.md) |
 | PDF export (preview) | [English](integration/pdf-export-en.md) |
 | Host network channels | [English](integration/network-host-en.md) |

@@ -50,6 +50,7 @@
 | 扩展 SDK 预览 | [中文](integration/extension-sdk-ch.md) |
 | React 源码编辑器 | [中文](integration/editor-ch.md) |
 | 作者工具 | [中文](integration/author-tools-ch.md) |
+| Agent 工具与 MCP 服务 | [中文](integration/mcp-agent-tools-ch.md) |
 | 分享与静态导出 | [中文](integration/shareable-export-ch.md) |
 | PDF 导出（预览） | [中文](integration/pdf-export-ch.md) |
 | 宿主网络通道 | [中文](integration/network-host-ch.md) |

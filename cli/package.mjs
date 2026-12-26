@@ -13,6 +13,7 @@ export const ARTIFACTS = Object.freeze({
   standalone: { relative: 'dist-standalone/reactive-md-standalone.js', label: 'standalone runtime build' },
   authoring: { relative: 'dist-library/reactive-md-authoring.js', label: 'authoring build' },
   build: { relative: 'dist-library/reactive-md-build.js', label: 'build adapter build' },
+  mcp: { relative: 'dist-library/reactive-md-mcp.js', label: 'MCP server build' },
   sdk: { relative: 'dist-library/reactive-md-sdk.js', label: 'SDK build' },
   defaultPreset: { relative: 'dist-library/reactive-md-default-preset.js', label: 'default preset build' },
   minimalPreset: { relative: 'dist-library/reactive-md-minimal-preset.js', label: 'minimal preset build' },
@@ -75,6 +76,8 @@ export const loadAuthoring = (packageRoot, requiredExports = ['createLocalCapabi
   loadArtifactModule(packageRoot, 'authoring', requiredExports);
 export const loadBuild = (packageRoot, requiredExports = ['buildLocalProjectHost']) =>
   loadArtifactModule(packageRoot, 'build', requiredExports);
+export const loadMcp = (packageRoot, requiredExports = ['startLocalMcpStdioServer']) =>
+  loadArtifactModule(packageRoot, 'mcp', requiredExports);
 export const loadSdk = (packageRoot, requiredExports = ['createLocalConfig']) =>
   loadArtifactModule(packageRoot, 'sdk', requiredExports);
 export const loadReactRenderer = async (packageRoot) => ({

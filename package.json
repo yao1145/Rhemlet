@@ -415,6 +415,10 @@
       "types": "./dist-library/types/authoring/index.d.ts",
       "import": "./dist-library/reactive-md-authoring.js"
     },
+    "./mcp": {
+      "types": "./dist-library/types/mcp/index.d.ts",
+      "import": "./dist-library/reactive-md-mcp.js"
+    },
     "./package.json": "./package.json",
     "./notices": "./THIRD_PARTY_NOTICES.md",
     "./assets/standalone.js": "./dist-standalone/reactive-md-standalone.js"

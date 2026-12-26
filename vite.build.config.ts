@@ -11,6 +11,7 @@ export default defineConfig({
       'reactive-md-vite': fileURLToPath(new URL('./src/vite/index.ts', import.meta.url)),
       'reactive-md-export-assets': fileURLToPath(new URL('./src/export-assets/index.ts', import.meta.url)),
       'reactive-md-pdf': fileURLToPath(new URL('./src/pdf.ts', import.meta.url)),
+      'reactive-md-mcp': fileURLToPath(new URL('./src/mcp/index.ts', import.meta.url)),
     }, formats: ['es'], fileName: (_format, name) => `${name}.js` },
     rolldownOptions: { external: [/^node:/, 'vite', 'playwright', 'playwright-core', 'react', 'react-dom', 'react-dom/server', 'react/jsx-runtime'],
       output: { entryFileNames: '[name].js', chunkFileNames: 'build-[name]-[hash].js' } },

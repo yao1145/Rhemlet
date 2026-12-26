@@ -29,6 +29,7 @@
     "src/runtime-services/browser/index.ts",
     "src/react/server.tsx",
     "src/authoring/index.ts",
+    "src/mcp/index.ts",
     "src/sdk/index.ts",
     "src/contracts/index.ts",
     "src/presets/default.ts",

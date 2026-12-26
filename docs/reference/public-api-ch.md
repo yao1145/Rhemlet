@@ -52,6 +52,7 @@
 | `reactive-md/presets/minimal/react` | ESM | 是 | 否 | 精简预设的 React 实现 |
 | `reactive-md/plugins/*` | ESM | 是 | 否 | 八个可选官方组件包 |
 | `reactive-md/authoring` | ESM | 否 | 否 | 分析、补全、重命名、格式化、目录、能力清单、工具栏命令 |
+| `reactive-md/mcp` | ESM | 否 | 是 | Agent 工具集与零依赖 MCP JSON-RPC 2.0 stdio 服务 |
 | `reactive-md/export` | ESM | 否 | 部分 | 导出预检、可分享 HTML、bundle 封印、恢复要求 |
 | `reactive-md/export-assets` | ESM | 否 | 是 | 定位导出所需的样式表、notices 与运行时 |
 | `reactive-md/build` | ESM | 否 | 是 | 通过 Vite 构建离线交互 bundle |
@@ -631,6 +632,7 @@ IIFE 产物，暴露全局 `ReactiveMD`，加载时对 `application/reactive-md+
 | --- | --- | --- |
 | `build <doc> -o <out>` | 将单个文档编译为自包含 HTML 或 PDF，支持状态文件、内联图片与项目发现 | 0、3、4、5 |
 | `capabilities [options]` | 为指定预设或项目输出 JSON 能力清单（`reactive-md-capabilities/v1`） | 0、2、3、4 |
+| `mcp [options]` | 启动暴露 ReactiveMD Agent 工具的 MCP JSON-RPC 2.0 stdio 服务 | 0、2、3 |
 | `lint [--json] [--warnings-as-errors] [--locale] [选项] <file... \| ->` | 编译并报告诊断，不修改文件；支持 `--preset`、`--project-root`、`--theme-dir`、`--plugin-dir`、`--extensions` 与 `--document-expressions` | 0 干净，1 有诊断，2 用法或读取错误 |
 | `migrate <file \| ->` | 重写语法修订元数据，支持 `--check`、`--json`、`--accept-semantic-changes` | 0、1、2 |
 | `check <package>` | 校验已安装的预设或组件包，不运行浏览器 | 0、2、3、4 |

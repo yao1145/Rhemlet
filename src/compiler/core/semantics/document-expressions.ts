@@ -99,6 +99,19 @@ function expand(expression: string, template: Template, plan: Plan): Expansion {
   return { value, ast, call, offsets };
 }
 
+/** Expand a single host document function call into its lowered runtime expression. */
+export function expandDocumentExpressionCall(
+  expression: string,
+  contract: AnyLocalDocumentExpressionContract,
+): string | undefined {
+  const trimmed = expression.trim();
+  const plan = prepare(contract);
+  const head = /^([A-Za-z_]\w*)\s*\(/.exec(trimmed);
+  const template = head && plan.templates.get(head[1]);
+  if (!template) return undefined;
+  return expand(trimmed, template, plan).value;
+}
+
 /** Replay only the declaration substitutions, never a whole Markdown parse. */
 export function documentProjectionReader(contract: AnyLocalDocumentExpressionContract) {
   const plan = prepare(contract);

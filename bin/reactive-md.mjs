@@ -27,7 +27,7 @@ const context = {
 
 // Project callbacks can log even after runCli resolves. Reserve the original
 // writer for CLI output for the lifetime of this standalone process.
-if (argv[0] === 'capabilities' || argv[0] === 'lint') {
+if (argv[0] === 'capabilities' || argv[0] === 'lint' || argv[0] === 'mcp') {
   context.stdout = { write: process.stdout.write.bind(process.stdout) };
   process.stdout.write = process.stderr.write.bind(process.stderr);
 }

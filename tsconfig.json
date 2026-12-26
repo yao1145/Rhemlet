@@ -168,6 +168,9 @@
       "reactive-md/authoring": [
         "./src/authoring/index.ts"
       ],
+      "reactive-md/mcp": [
+        "./src/mcp/index.ts"
+      ],
       "reactive-md/vite": [
         "./src/vite/index.ts"
       ],
