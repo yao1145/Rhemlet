@@ -41,15 +41,15 @@ function pack(id: string, names: ReadonlySet<string>, styles: (name: string) => 
   });
 }
 
-export const controlsPack = pack('reactive-md/default-controls', CONTROL_NAMES, name => name === 'coordinate'
-  ? ['reactive-md/controls.css', 'reactive-md/mafs-core.css', 'reactive-md/mafs.css'] : ['reactive-md/controls.css']);
-export const layoutPack = pack('reactive-md/default-layout', LAYOUT_NAMES, name => name === 'gallery' || name === 'gallery-item'
-  ? ['reactive-md/gallery.css'] : ['reactive-md/layout.css']);
-export const dataPack = pack('reactive-md/default-data', DATA_NAMES, name => name === 'column' ? []
-  : ['reactive-md/visual-base.css', 'reactive-md/data-visuals.css']);
-export const visualsPack = pack('reactive-md/default-visuals', VISUAL_NAMES, name => {
-  const styles = ['reactive-md/visual-base.css', 'reactive-md/graphics.css'];
-  if (name === 'chart') return [...styles, 'reactive-md/chart.css'];
-  if (name === 'plot') return [...styles, 'reactive-md/mafs-core.css', 'reactive-md/mafs.css'];
-  return [...styles, 'reactive-md/diagram.css'];
+export const controlsPack = pack('rhemlet/default-controls', CONTROL_NAMES, name => name === 'coordinate'
+  ? ['rhemlet/controls.css', 'rhemlet/mafs-core.css', 'rhemlet/mafs.css'] : ['rhemlet/controls.css']);
+export const layoutPack = pack('rhemlet/default-layout', LAYOUT_NAMES, name => name === 'gallery' || name === 'gallery-item'
+  ? ['rhemlet/gallery.css'] : ['rhemlet/layout.css']);
+export const dataPack = pack('rhemlet/default-data', DATA_NAMES, name => name === 'column' ? []
+  : ['rhemlet/visual-base.css', 'rhemlet/data-visuals.css']);
+export const visualsPack = pack('rhemlet/default-visuals', VISUAL_NAMES, name => {
+  const styles = ['rhemlet/visual-base.css', 'rhemlet/graphics.css'];
+  if (name === 'chart') return [...styles, 'rhemlet/chart.css'];
+  if (name === 'plot') return [...styles, 'rhemlet/mafs-core.css', 'rhemlet/mafs.css'];
+  return [...styles, 'rhemlet/diagram.css'];
 }, [dataPack.id]);

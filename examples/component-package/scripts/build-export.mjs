@@ -1,19 +1,19 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { buildLocalStandaloneBundle } from 'reactive-md/build';
-import { compileLocal, createLocalRuntime, exportLocalState } from 'reactive-md';
-import { createLocalShareableHtml } from 'reactive-md/export';
-import { renderLocalStaticDocument } from 'reactive-md/react/server';
+import { buildLocalStandaloneBundle } from '@rhemlet/engine/build';
+import { compileLocal, createLocalRuntime, exportLocalState } from '@rhemlet/engine';
+import { createLocalShareableHtml } from '@rhemlet/engine/export';
+import { renderLocalStaticDocument } from '@rhemlet/engine/react/server';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const entry = await import(pathToFileURL(path.join(root, 'dist/node/entry.mjs')).href);
-const cssUrl = import.meta.resolve('reactive-md/styles.css');
+const cssUrl = import.meta.resolve('@rhemlet/engine/styles.css');
 const css = await readFile(fileURLToPath(cssUrl), 'utf8');
 const notices = [
   { id: 'example/package', license: 'MIT', text: (await readFile(path.join(root, 'LICENSE'), 'utf8')) + '\n' + await readFile(path.join(root, 'NOTICES.md'), 'utf8') },
-  { id: 'reactive-md/license', license: 'MIT', text: await readFile(new URL('../LICENSE', cssUrl), 'utf8') },
-  { id: 'reactive-md/dependencies', text: await readFile(new URL('../THIRD_PARTY_NOTICES.md', cssUrl), 'utf8') },
+  { id: '@rhemlet/engine/license', license: 'MIT', text: await readFile(new URL('../LICENSE', cssUrl), 'utf8') },
+  { id: '@rhemlet/engine/dependencies', text: await readFile(new URL('../THIRD_PARTY_NOTICES.md', cssUrl), 'utf8') },
   ...await Promise.all(['react', 'react-dom'].map(async name => ({ id: name, license: 'MIT',
     text: await readFile(new URL('./LICENSE', import.meta.resolve(name + '/package.json')), 'utf8') }))),
 ];

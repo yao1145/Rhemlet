@@ -7,11 +7,11 @@ import { build } from 'vite';
  * Compile `src/extension.tsx` to `dist/node/entry.mjs`.
  *
  * The Node test and the export script import that file, so they always run the
- * same manifest and React implementations the preview imports. `reactive-md`
+ * same manifest and React implementations the preview imports. `@rhemlet/engine`
  * and React stay external; the consumer installs them.
  */
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const external = [/^reactive-md(?:\/|$)/, /^react(?:\/|$)/, /^react-dom(?:\/|$)/];
+const external = [/^@rhemlet\/engine(?:\/|$)/, /^react(?:\/|$)/, /^react-dom(?:\/|$)/];
 
 await mkdir(path.join(root, 'dist', 'node'), { recursive: true });
 await build({

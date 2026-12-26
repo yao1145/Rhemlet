@@ -4,7 +4,7 @@ import { localize, type LocalLocale } from '../../localization';
 import { normalizeLanguage } from '../code/language-name';
 import type { highlightCode } from '../code/highlight';
 
-const NS_SENTINEL = '__RMD_NS__';
+const NS_SENTINEL = '__RHM_NS__';
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 const COPY_FEEDBACK_MS = 2_000;
 const SAFE_LANGUAGE_CLASS = /^[a-z0-9][a-z0-9+#._-]*$/;
@@ -16,12 +16,12 @@ const idleQueue: HTMLElement[] = [];
 let idleScheduled = false;
 
 function highlightIslandCodeElement(block: HTMLElement, highlighter: CodeHighlighter): void {
-  if (block.dataset.rmdHighlighted === '1') return;
+  if (block.dataset.rhmHighlighted === '1') return;
   const codeEl = block.querySelector('pre.md-code > code');
   if (!codeEl) return;
-  const requested = normalizeLanguage(block.dataset.rmdLang);
+  const requested = normalizeLanguage(block.dataset.rhmLang);
   const result = highlighter(codeEl.textContent ?? '', requested);
-  block.dataset.rmdHighlighted = '1';
+  block.dataset.rhmHighlighted = '1';
   if (!result.markup) return;
   codeEl.innerHTML = result.markup.__html;
   const classLang = requested ?? result.language;
@@ -89,7 +89,7 @@ export const HtmlIslandView = memo(function HtmlIslandView({
       for (const h of headings) {
         html = html.replace(
           `id="${namespace}-${h.slug}">`,
-          `id="${namespace}-${h.slug}" data-rmd-source-type="heading" data-rmd-source-node="${h.id}" data-rmd-source-start="${h.range.start}" data-rmd-source-end="${h.range.end}">`,
+          `id="${namespace}-${h.slug}" data-rhm-source-type="heading" data-rhm-source-node="${h.id}" data-rhm-source-start="${h.range.start}" data-rhm-source-end="${h.range.end}">`,
         );
       }
     }
@@ -104,9 +104,9 @@ export const HtmlIslandView = memo(function HtmlIslandView({
       const heading = byId.get(el.id);
       if (!heading) continue;
       if (includeSourceLocations) {
-        Object.assign(el.dataset, { rmdSourceType: 'heading', rmdSourceNode: heading.id, rmdSourceStart: String(heading.range.start), rmdSourceEnd: String(heading.range.end) });
-      } else if (el.dataset.rmdSourceNode !== undefined) {
-        for (const key of ['rmdSourceType', 'rmdSourceNode', 'rmdSourceStart', 'rmdSourceEnd'] as const) delete el.dataset[key];
+        Object.assign(el.dataset, { rhmSourceType: 'heading', rhmSourceNode: heading.id, rhmSourceStart: String(heading.range.start), rhmSourceEnd: String(heading.range.end) });
+      } else if (el.dataset.rhmSourceNode !== undefined) {
+        for (const key of ['rhmSourceType', 'rhmSourceNode', 'rhmSourceStart', 'rhmSourceEnd'] as const) delete el.dataset[key];
       }
     }
   }, [includeSourceLocations, headings, namespace, markup]);
@@ -120,12 +120,12 @@ export const HtmlIslandView = memo(function HtmlIslandView({
       if (cancelled) return;
       raf2 = requestAnimationFrame(() => {
         if (cancelled || !root.isConnected) return;
-        const blocks = root.querySelectorAll<HTMLElement>('[data-rmd-island-code="1"]');
+        const blocks = root.querySelectorAll<HTMLElement>('[data-rhm-island-code="1"]');
         if (!blocks.length) return;
         if (!observer) { for (const block of blocks) highlightIslandCodeElement(block, highlighter); return; }
         observed = Array.from(blocks);
         for (const block of observed) {
-          if (block.dataset.rmdHighlighted !== '1') { observedHighlighters.set(block, highlighter); observer.observe(block); }
+          if (block.dataset.rhmHighlighted !== '1') { observedHighlighters.set(block, highlighter); observer.observe(block); }
         }
       });
     });
@@ -156,7 +156,7 @@ export const HtmlIslandView = memo(function HtmlIslandView({
 
   return (
     <div
-      ref={ref} className="rmd-html-island" data-rmd-html-island="" data-rmd-island-deferred={deferred ? '' : undefined}
+      ref={ref} className="rhm-html-island" data-rhm-html-island="" data-rhm-island-deferred={deferred ? '' : undefined}
       style={deferred && meta?.estimatedHeight ? { containIntrinsicBlockSize: `auto ${meta.estimatedHeight}px` } : undefined}
       onClick={hasCode && mode === 'interactive' ? handleClick : undefined}
       dangerouslySetInnerHTML={markup}

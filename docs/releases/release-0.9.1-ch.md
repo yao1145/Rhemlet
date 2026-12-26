@@ -1,11 +1,11 @@
-# ReactiveMD 0.9.1
+# Rhemlet 0.9.1
 
 [English](release-0.9.1-en.md) · **中文**
 
-从 npm 安装 `reactive-md@0.9.1`：
+从 npm 安装 `@rhemlet/engine@0.9.1`：
 
 ```sh
-npm install reactive-md@0.9.1
+npm install @rhemlet/engine@0.9.1
 ```
 
 0.9.1 补丁版本发布说明（2026-11-22）。
@@ -26,4 +26,4 @@ npm install reactive-md@0.9.1
 
 ## 兼容性
 
-本次补丁发布不改变语法、SDK、主题、组件或状态协议版本。`local-draft-3`、`component-protocol-3`、`reactive-md-theme-1`、`reactive-md-state/v1` 和 `0.7.0` SDK 契约继续有效。升级引擎包无需迁移已有文档源码和状态文件。已发布的 `reactive-md-editor@0.2.0` 仍兼容 `0.9.x` 引擎系列；编辑器侧的对应快照优化随单独的编辑器版本发布。
+本次补丁发布不改变语法、SDK、主题、组件或状态协议版本。`local-draft-3`、`component-protocol-3`、`rhemlet-theme-1`、`rhemlet-state/v1` 和 `0.7.0` SDK 契约继续有效。升级引擎包无需迁移已有文档源码和状态文件。已发布的 `@rhemlet/editor@0.2.0` 仍兼容 `0.9.x` 引擎系列；编辑器侧的对应快照优化随单独的编辑器版本发布。

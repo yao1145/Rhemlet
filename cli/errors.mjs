@@ -1,5 +1,5 @@
 /**
- * CLI exit codes. They are also printed by `reactive-md --help`.
+ * CLI exit codes. They are also printed by `rhemlet --help`.
  *
  * 0 success
  * 2 usage or argument error

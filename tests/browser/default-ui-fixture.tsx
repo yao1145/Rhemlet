@@ -23,7 +23,7 @@ const document = result.document;
 const runtime = createLocalRuntime(document);
 declare global { interface Window { defaultUiAcceptance: { runtime: LocalRuntime } } }
 window.defaultUiAcceptance = { runtime };
-const paper = { name: 'paper', protocol: 'reactive-md-theme-1' as const, colorSchemes: ['light', 'dark'] as const };
+const paper = { name: 'paper', protocol: 'rhemlet-theme-1' as const, colorSchemes: ['light', 'dark'] as const };
 
 function Fixture() {
   const [scheme, setScheme] = useState<'light' | 'dark'>('light');

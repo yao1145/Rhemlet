@@ -27,33 +27,33 @@ interface RecordedSubmission {
  * to the repository sources in one block so the page keeps one renderer and
  * one React context. Never mix the two for a single entry.
  */
-function reactiveMdAliases(): { find: string; replacement: string }[] {
-  const built = existsSync(library('reactive-md-plugin-network.js'));
+function rhemletAliases(): { find: string; replacement: string }[] {
+  const built = existsSync(library('rhemlet-plugin-network.js'));
   if (!built) {
     return [
-      { find: 'reactive-md/styles.css', replacement: here('../../src/styles.css') },
-      { find: 'reactive-md/react/minimal', replacement: here('../../src/react/minimal.tsx') },
-      { find: 'reactive-md/react', replacement: here('../../src/react/index.ts') },
-      { find: 'reactive-md/runtime/browser', replacement: here('../../src/runtime-services/browser/index.ts') },
-      { find: 'reactive-md/runtime', replacement: here('../../src/runtime-services/index.ts') },
-      { find: 'reactive-md/plugins/network', replacement: here('../../src/components/plugins/network.ts') },
-      { find: 'reactive-md/presets/minimal/react', replacement: here('../../src/components/minimal-preset.ts') },
-      { find: 'reactive-md/presets/minimal', replacement: here('../../src/presets/minimal.ts') },
-      { find: 'reactive-md/sdk', replacement: here('../../src/sdk/index.ts') },
-      { find: 'reactive-md', replacement: here('../../src/index.ts') },
+      { find: '@rhemlet/engine/styles.css', replacement: here('../../src/styles.css') },
+      { find: '@rhemlet/engine/react/minimal', replacement: here('../../src/react/minimal.tsx') },
+      { find: '@rhemlet/engine/react', replacement: here('../../src/react/index.ts') },
+      { find: '@rhemlet/engine/runtime/browser', replacement: here('../../src/runtime-services/browser/index.ts') },
+      { find: '@rhemlet/engine/runtime', replacement: here('../../src/runtime-services/index.ts') },
+      { find: '@rhemlet/engine/plugins/network', replacement: here('../../src/components/plugins/network.ts') },
+      { find: '@rhemlet/engine/presets/minimal/react', replacement: here('../../src/components/minimal-preset.ts') },
+      { find: '@rhemlet/engine/presets/minimal', replacement: here('../../src/presets/minimal.ts') },
+      { find: '@rhemlet/engine/sdk', replacement: here('../../src/sdk/index.ts') },
+      { find: '@rhemlet/engine', replacement: here('../../src/index.ts') },
     ];
   }
   return [
-    { find: 'reactive-md/styles.css', replacement: library('reactive-md.css') },
-    { find: 'reactive-md/react/minimal', replacement: library('reactive-md-react-minimal.js') },
-    { find: 'reactive-md/react', replacement: library('reactive-md-react.js') },
-    { find: 'reactive-md/runtime/browser', replacement: library('reactive-md-runtime-browser.js') },
-    { find: 'reactive-md/runtime', replacement: library('reactive-md-runtime.js') },
-    { find: 'reactive-md/plugins/network', replacement: library('reactive-md-plugin-network.js') },
-    { find: 'reactive-md/presets/minimal/react', replacement: library('reactive-md-minimal-react-preset.js') },
-    { find: 'reactive-md/presets/minimal', replacement: library('reactive-md-minimal-preset.js') },
-    { find: 'reactive-md/sdk', replacement: library('reactive-md-sdk.js') },
-    { find: 'reactive-md', replacement: library('reactive-md.js') },
+    { find: '@rhemlet/engine/styles.css', replacement: library('rhemlet.css') },
+    { find: '@rhemlet/engine/react/minimal', replacement: library('rhemlet-react-minimal.js') },
+    { find: '@rhemlet/engine/react', replacement: library('rhemlet-react.js') },
+    { find: '@rhemlet/engine/runtime/browser', replacement: library('rhemlet-runtime-browser.js') },
+    { find: '@rhemlet/engine/runtime', replacement: library('rhemlet-runtime.js') },
+    { find: '@rhemlet/engine/plugins/network', replacement: library('rhemlet-plugin-network.js') },
+    { find: '@rhemlet/engine/presets/minimal/react', replacement: library('rhemlet-minimal-react-preset.js') },
+    { find: '@rhemlet/engine/presets/minimal', replacement: library('rhemlet-minimal-preset.js') },
+    { find: '@rhemlet/engine/sdk', replacement: library('rhemlet-sdk.js') },
+    { find: '@rhemlet/engine', replacement: library('rhemlet.js') },
   ];
 }
 /**
@@ -69,7 +69,7 @@ function reactiveMdAliases(): { find: string; replacement: string }[] {
  */
 function surveyApi(): Plugin {
   return {
-    name: 'reactive-md-survey-api',
+    name: 'rhemlet-survey-api',
     configureServer(server) {
       const counts = { yes: 3, no: 1 };
       const clients = new Set<ServerResponse>();
@@ -221,7 +221,7 @@ function surveyApi(): Plugin {
 export default defineConfig(({ mode }) => ({
   root: here('./'),
   plugins: [react(), ...(mode === 'http' ? [surveyApi()] : [])],
-  resolve: { alias: reactiveMdAliases() },
+  resolve: { alias: rhemletAliases() },
   server: { port: 4318, strictPort: true },
   build: { outDir: here('./dist'), emptyOutDir: true, target: 'es2022' },
 }));

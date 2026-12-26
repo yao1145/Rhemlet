@@ -148,7 +148,7 @@ export function CoordinateView(context: LocalComponentContext) {
         {...authorRoot(accentStyle(localColor(content)))}
         role="group"
         aria-label={label}
-        data-rmd-component="coordinate"
+        data-rhm-component="coordinate"
         data-disabled={disabled || undefined}
       >
         <span className="md-label">{label}</span>
@@ -208,7 +208,7 @@ export function CoordinateView(context: LocalComponentContext) {
       {...authorRoot(accentStyle(localColor(content)))}
       role="group"
       aria-label={label}
-      data-rmd-component="coordinate"
+      data-rhm-component="coordinate"
       aria-invalid={validation.invalid || undefined}
       aria-describedby={validation.describedBy}
     >

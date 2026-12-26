@@ -2,7 +2,7 @@
 
 **English** · [中文](compatibility-ch.md)
 
-Reactive MD is currently a 0.x preview. This page covers package versions, syntax versions, what can be persisted, the diagnostics contract and the current platform scope. See [Source revisions and migration](source-versioning-en.md) for explicit revision declarations, the migration API and `reactive-md migrate`, [Local mode integration](../integration/local-integration-en.md) for the public API and style integration, the [0.12.2 release notes](../releases/release-0.12.2-en.md) for the latest published release, the [0.12.1 release notes](../releases/release-0.12.1-en.md), the [0.12.0 release notes](../releases/release-0.12.0-en.md), the [0.11.3 release notes](../releases/release-0.11.3-en.md), the [0.11.2 release notes](../releases/release-0.11.2-en.md) and the [0.11.0 release notes](../releases/release-0.11.0-en.md) for the 0.11 series, the [0.10.0 release notes](../releases/release-0.10.0-en.md), the [0.9.3 release notes](../releases/release-0.9.3-en.md), the [0.9.2 release notes](../releases/release-0.9.2-en.md), the [0.9.1 release notes](../releases/release-0.9.1-en.md), the [0.9.0 release notes](../releases/release-0.9.0-en.md), and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for that minor series.
+Rhemlet is currently a 0.x preview. This page covers package versions, syntax versions, what can be persisted, the diagnostics contract and the current platform scope. See [Source revisions and migration](source-versioning-en.md) for explicit revision declarations, the migration API and `rhemlet migrate`, [Local mode integration](../integration/local-integration-en.md) for the public API and style integration, the [0.12.2 release notes](../releases/release-0.12.2-en.md) for the latest published release, the [0.12.1 release notes](../releases/release-0.12.1-en.md), the [0.12.0 release notes](../releases/release-0.12.0-en.md), the [0.11.3 release notes](../releases/release-0.11.3-en.md), the [0.11.2 release notes](../releases/release-0.11.2-en.md) and the [0.11.0 release notes](../releases/release-0.11.0-en.md) for the 0.11 series, the [0.10.0 release notes](../releases/release-0.10.0-en.md), the [0.9.3 release notes](../releases/release-0.9.3-en.md), the [0.9.2 release notes](../releases/release-0.9.2-en.md), the [0.9.1 release notes](../releases/release-0.9.1-en.md), the [0.9.0 release notes](../releases/release-0.9.0-en.md), and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for that minor series.
 
 0.12.2 is a patch for 0.12.1. The syntax revision, SDK contract and component and theme protocols are unchanged. It adds capability manifests and CLI support, symbol navigation, Worker-first and IR-prepared Standard browser entries, PDF support detection and print fidelity, and separate inline Base64 image budgets. Update the page, Worker assets and any precompiled documents together when changing engine versions.
 
@@ -16,19 +16,19 @@ The manifest install command applies after publication.
 | Distribution tags | `latest`: `0.12.2` | `next` is maintained independently; query npm when selecting that channel |
 | SDK contract | `0.7.0` | `LOCAL_SDK_VERSION`; independent of the package version and unchanged in `0.12.2` |
 | Syntax version | `local-draft-4` | `LOCAL_SYNTAX_VERSION`; this revision is the only one accepted. `0.10.0` introduced it and `0.12.2` keeps it; `0.9.3` remains `local-draft-3` |
-| Source revision directive | Optional `<!-- reactive-md: local-draft-4 -->` | One line in the document prologue; unversioned source keeps current-revision behavior |
+| Source revision directive | Optional `<!-- rhemlet: local-draft-4 -->` | One line in the document prologue; unversioned source keeps current-revision behavior |
 | Component protocol | `component-protocol-3` | Contribution and acceptance contract, see [Component protocol](../reference/component-protocol-en.md); not a runtime version selection parameter |
-| Theme protocol | `reactive-md-theme-1` | Document themes and host CSS integration |
-| Authoring entry | `reactive-md/authoring` | Schema, catalog and editor helpers, without React or CSS |
-| Unstyled React entry | `reactive-md/react/unstyled` | React renderer without a stylesheet dependency |
-| Core entry | `reactive-md` | Compilation, expressions and runtime, without loading React |
-| React entry | `reactive-md/react` | `LocalReactiveDocument`, `LocalDocumentView` |
-| Editor entry | `reactive-md-editor` | `ReactiveMarkdownEditor` and its types in the separate `0.5.2` package (engine peer `^0.12.2`); requires React 19. Engine 0.8 and later no longer export `reactive-md/editor` |
-| Renderer style entry | `reactive-md/styles.css` | Document and component styles, explicitly imported by the host |
-| Screen style entry | `reactive-md/screen.css` | Alias of `reactive-md/styles.css` |
-| Print style entry | `reactive-md/print.css` | Optional document print layout and page margins |
-| Editor style entry | `reactive-md-editor/styles.css` | Independent editor styles, scoped to the editor root |
-| Machine-readable manifest | [compatibility-manifest.json](https://github.com/yao1145/ReactiveMD/blob/main/docs/compatibility/compatibility-manifest.json) | Cross-package versions, protocols, Demo candidates, runtime versions and the recommended install set. See the [schema](compatibility-manifest.schema.json). Run `npm run compatibility:verify` to check the manifest. |
+| Theme protocol | `rhemlet-theme-1` | Document themes and host CSS integration |
+| Authoring entry | `@rhemlet/engine/authoring` | Schema, catalog and editor helpers, without React or CSS |
+| Unstyled React entry | `@rhemlet/engine/react/unstyled` | React renderer without a stylesheet dependency |
+| Core entry | `@rhemlet/engine` | Compilation, expressions and runtime, without loading React |
+| React entry | `@rhemlet/engine/react` | `LocalReactiveDocument`, `LocalDocumentView` |
+| Editor entry | `@rhemlet/editor` | `ReactiveMarkdownEditor` and its types in the separate `0.5.2` package (engine peer `^0.12.2`); requires React 19. Engine 0.8 and later no longer export `@rhemlet/engine/editor` |
+| Renderer style entry | `@rhemlet/engine/styles.css` | Document and component styles, explicitly imported by the host |
+| Screen style entry | `@rhemlet/engine/screen.css` | Alias of `@rhemlet/engine/styles.css` |
+| Print style entry | `@rhemlet/engine/print.css` | Optional document print layout and page margins |
+| Editor style entry | `@rhemlet/editor/styles.css` | Independent editor styles, scoped to the editor root |
+| Machine-readable manifest | [compatibility-manifest.json](https://github.com/yao1145/Rhemlet/blob/main/docs/compatibility/compatibility-manifest.json) | Cross-package versions, protocols, Demo candidates, runtime versions and the recommended install set. See the [schema](compatibility-manifest.schema.json). Run `npm run compatibility:verify` to check the manifest. |
 
 The manifest records the engine source version in `engine.checkoutVersion` when it differs from the engine version used by the editor and Demo in `engine.version`. The verifier checks the source against the engine constants and the pairing against the editor, Demo tarballs and lockfiles.
 
@@ -52,16 +52,16 @@ One package version corresponds to exactly one syntax revision. Before upgrading
 
 ## Explicit source revisions
 
-A source may declare its revision with one `<!-- reactive-md: local-draft-4 -->` line in the prologue. Unversioned source is read as the current revision, without a new warning. An explicit older (for example `local-draft-1`, `local-draft-2` or `local-draft-3`) or unknown revision is rejected with a `local.version.*` diagnostic and no runtime is created; declaring an old revision does not select an old parser. Malformed, duplicate and misplaced directives are rejected the same way.
+A source may declare its revision with one `<!-- rhemlet: local-draft-4 -->` line in the prologue. Unversioned source is read as the current revision, without a new warning. An explicit older (for example `local-draft-1`, `local-draft-2` or `local-draft-3`) or unknown revision is rejected with a `local.version.*` diagnostic and no runtime is created; declaring an old revision does not select an old parser. Malformed, duplicate and misplaced directives are rejected the same way.
 
-Readers built before this directive existed, including `0.3.1`, treat it as an ordinary comment and do not enforce the check. Migrate old documents before relying on it. `inspectLocalSourceVersion`, `checkLocalUpgrade` and `migrateLocalSource` expose the declaration outside the compiler, and `reactive-md migrate` performs the single-source metadata migration. See [Source revisions and migration](source-versioning-en.md).
+Readers built before this directive existed, including `0.3.1`, treat it as an ordinary comment and do not enforce the check. Migrate old documents before relying on it. `inspectLocalSourceVersion`, `checkLocalUpgrade` and `migrateLocalSource` expose the declaration outside the compiler, and `rhemlet migrate` performs the single-source metadata migration. See [Source revisions and migration](source-versioning-en.md).
 
 ## Compatibility rules for 0.x
 
 - A 0.x minor release can break compatibility under the deprecation policy. Patch releases preserve existing stable contracts and may add compatible capabilities and fixes.
 - The [stable public API](api-stability-en.md) defines the supported entry points, types and protocols of both packages.
 - The [deprecation and migration policy](deprecation-en.md) defines announcements, notice periods, removal releases and migration records.
-- Applications should pin the package version, keep the original `.reactive.md` sources, and rerun compile and render checks with their own documents and examples after upgrading.
+- Applications should pin the package version, keep the original `.rmd` sources, and rerun compile and render checks with their own documents and examples after upgrading.
 
 ## Core semantic compatibility
 
@@ -79,17 +79,17 @@ Regression data in [the historical corpus](../../examples/conformance/history/v0
 
 ## Breaking changes and migration
 
-`0.5.0` added the `reactive-md/editor` entry and its independent stylesheet. `0.5.1` adds editor views, theme palettes and HTML compatibility. They keep `local-draft-2`, `component-protocol-1` and `reactive-md-theme-1`. Existing `reactive-md`, `reactive-md/react` and `reactive-md/styles.css` imports keep working, and documents written for 0.4.x need no migration. The editor requires React 19; see the [editor guide](../integration/editor-en.md) for its history and rendering boundaries.
+`0.5.0` added the `@rhemlet/engine/editor` entry and its independent stylesheet. `0.5.1` adds editor views, theme palettes and HTML compatibility. They keep `local-draft-2`, `component-protocol-1` and `rhemlet-theme-1`. Existing `@rhemlet/engine`, `@rhemlet/engine/react` and `@rhemlet/engine/styles.css` imports keep working, and documents written for 0.4.x need no migration. The editor requires React 19; see the [editor guide](../integration/editor-en.md) for its history and rendering boundaries.
 
 `0.6.1` switches formula display to KaTeX with bundled WOFF2 fonts and accessible MathML. Plot evaluation and protocol revisions are unchanged. Invalid formulas fall back to bounded source text with a warning. `align` now numbers rows; use `align*` or `aligned` to omit automatic numbers. See the [0.6.1 release notes](../releases/release-0.6.1-en.md).
 
-`0.8.0` moves the source editor out of the engine package. Replace `reactive-md/editor` with `reactive-md-editor`, `reactive-md/editor/codemirror` with `reactive-md-editor/codemirror`, and the matching `styles.css` imports. Install `reactive-md-editor@0.1.0` separately; it requires React 19 and is published after the engine. Syntax `local-draft-3`, `component-protocol-3`, `reactive-md-theme-1`, `reactive-md-state/v1` and the `0.7.0` SDK contract are unchanged, so document sources and state files need no migration. The new compiler entries, runtime services and Vite directory discovery are additive. See the [0.8.0 release notes](../releases/release-0.8.0-en.md).
+`0.8.0` moves the source editor out of the engine package. Replace `@rhemlet/engine/editor` with `@rhemlet/editor`, `@rhemlet/engine/editor/codemirror` with `@rhemlet/editor/codemirror`, and the matching `styles.css` imports. Install `@rhemlet/editor@0.1.0` separately; it requires React 19 and is published after the engine. Syntax `local-draft-3`, `component-protocol-3`, `rhemlet-theme-1`, `rhemlet-state/v1` and the `0.7.0` SDK contract are unchanged, so document sources and state files need no migration. The new compiler entries, runtime services and Vite directory discovery are additive. See the [0.8.0 release notes](../releases/release-0.8.0-en.md).
 
-`0.7.0` establishes `local-draft-3` and raises the component protocol to `component-protocol-3`. `local-draft-3` adds `<external>` read-only declarations and dynamic `min`/`max`/`required` constraints; `component-protocol-3` adds host inline/container forms and scalar bindings. Explicit `local-draft-1` and `local-draft-2` declarations are rejected; use `reactive-md migrate` before upgrading, and note that migration from `local-draft-2` blocks newly active `<external>` tags. The editor uses CM6 only, removes `textareaRef` / `getTextarea`, and keeps `reactive-md/editor/codemirror` as an alias. The public extension SDK ships in this release. See the [0.7.0 release notes](../releases/release-0.7.0-en.md).
+`0.7.0` establishes `local-draft-3` and raises the component protocol to `component-protocol-3`. `local-draft-3` adds `<external>` read-only declarations and dynamic `min`/`max`/`required` constraints; `component-protocol-3` adds host inline/container forms and scalar bindings. Explicit `local-draft-1` and `local-draft-2` declarations are rejected; use `rhemlet migrate` before upgrading, and note that migration from `local-draft-2` blocks newly active `<external>` tags. The editor uses CM6 only, removes `textareaRef` / `getTextarea`, and keeps `@rhemlet/engine/editor/codemirror` as an alias. The public extension SDK ships in this release. See the [0.7.0 release notes](../releases/release-0.7.0-en.md).
 
 `0.6.0` adds native HTML tables, `align` and link `target`/`rel`, more math environments and commands, mhchem chemistry and expanded code highlighting, and switches diagrams to a layered layout. Unparseable native HTML now falls back to source. `compileLocal` returns only plain objects and arrays, and the editor adds `insertText`. Syntax, component and theme revisions remain unchanged, and existing imports keep working. See the [0.6.0 release notes](../releases/release-0.6.0-en.md).
 
-`0.5.3` adds host authoring tools, consistent compile options, math fallback diagnostics and separate screen/print stylesheets. Existing entries remain available; import `reactive-md/print.css` explicitly for document print layout. Syntax, component and theme revisions remain unchanged. See the [0.5.3 release notes](../releases/release-0.5.3-en.md).
+`0.5.3` adds host authoring tools, consistent compile options, math fallback diagnostics and separate screen/print stylesheets. Existing entries remain available; import `@rhemlet/engine/print.css` explicitly for document print layout. Syntax, component and theme revisions remain unchanged. See the [0.5.3 release notes](../releases/release-0.5.3-en.md).
 
 `0.5.2` adds the opt-in host component extension axis and raises the component protocol to `component-protocol-2`. The syntax revision and theme protocol remain unchanged, existing imports keep working, and documents written for 0.5.x need no migration. See the [0.5.2 release notes](../releases/release-0.5.2-en.md).
 
@@ -99,7 +99,7 @@ Regression data in [the historical corpus](../../examples/conformance/history/v0
 
 `0.4.0` establishes `local-draft-2`. Unversioned source that uses supported `local-draft-1` forms remains valid; an explicit `local-draft-1` declaration is rejected until migrated. The build now recognizes 15 additional tag names: the ten `local-draft-2` components plus `computed`, `const`, `validation`, `data-table` and `column`. Text that previously displayed as an unknown or literal tag now parses as a component or declaration; move literal examples into code spans or fences. The leading `<theme>` declaration is document metadata and is not counted as a component. See [0.4.0 release and migration](../releases/release-0.4.0-en.md) for the complete rename and upgrade checklist.
 
-Author-visible syntax changes establish a new syntax revision, such as `local-draft-4`, and raise the minor version and update `LOCAL_SYNTAX_VERSION`. Changes to the core or React API are also recorded in the changelog. The project does not rewrite document bodies automatically. `reactive-md migrate` moves one source's metadata declaration and blocks body-level conflicts; after upgrading, authors or hosts complete any remaining source changes according to the record.
+Author-visible syntax changes establish a new syntax revision, such as `local-draft-4`, and raise the minor version and update `LOCAL_SYNTAX_VERSION`. Changes to the core or React API are also recorded in the changelog. The project does not rewrite document bodies automatically. `rhemlet migrate` moves one source's metadata declaration and blocks body-level conflicts; after upgrading, authors or hosts complete any remaining source changes according to the record.
 
 Legacy configuration syntax is not part of `local-draft-4`. Common replacements:
 
@@ -110,11 +110,11 @@ Legacy configuration syntax is not part of `local-draft-4`. Common replacements:
 | YAML `computed:` | `{{ expression }}` in the prose |
 | `actions:`, button actions, `on-*` events | No equivalent entry point; use component built-in interactions and panel reset |
 | `data:` or external API data | Markdown tables written directly in the prose; parameters are declared by controls |
-| Persisted runtime state | The host saves the original source. Public parameters may additionally be exported as a validated `reactive-md-state/v1` file; it is tied to the source digest, syntax revision and exact public parameter set and is not a document format. |
+| Persisted runtime state | The host saves the original source. Public parameters may additionally be exported as a validated `rhemlet-state/v1` file; it is tied to the source digest, syntax revision and exact public parameter set and is not a document format. |
 
 ## What to persist
 
-Persist the original `.reactive.md` source. A `reactive-md-state/v1` file may preserve public parameter values for the same source and syntax revision; it is rejected when the digest, revision or parameter set differs. Migration changes the source digest, so export a fresh state file after migrating; migration never rewrites state files. Do not persist `LocalDocument`, `LocalNode`, `node.id`, `initialState`, `LocalSnapshot` or internal `@` runtime keys: they belong to the current runtime object and their structure and field meanings are not guaranteed across versions. `node.id` is regenerated when the source changes. Diagnostic line numbers, columns and offsets locate the current source and are not stable persistence identifiers.
+Persist the original `.rmd` source. A `rhemlet-state/v1` file may preserve public parameter values for the same source and syntax revision; it is rejected when the digest, revision or parameter set differs. Migration changes the source digest, so export a fresh state file after migrating; migration never rewrites state files. Do not persist `LocalDocument`, `LocalNode`, `node.id`, `initialState`, `LocalSnapshot` or internal `@` runtime keys: they belong to the current runtime object and their structure and field meanings are not guaranteed across versions. `node.id` is regenerated when the source changes. Diagnostic line numbers, columns and offsets locate the current source and are not stable persistence identifiers.
 
 ## Diagnostics contract
 
@@ -137,21 +137,21 @@ The [support matrix](support-matrix-en.md) is the authoritative status and verif
 | Node.js 22.x | Minimum 22.12.0 for development and Node-side consumption; verified locally on 22.17.0 |
 | Node.js 24.x | Declared; run the version check on Node 24 in the release environment |
 | ESM | The only module format; no CommonJS entry |
-| React 19 | Required by `reactive-md/react` and the separate `reactive-md-editor` package; the core entry does not depend on React |
-| Vite 8 | Optional peer of `reactive-md`, required only when using `reactive-md/vite` |
+| React 19 | Required by `@rhemlet/engine/react` and the separate `@rhemlet/editor` package; the core entry does not depend on React |
+| Vite 8 | Optional peer of `@rhemlet/engine`, required only when using `@rhemlet/engine/vite` |
 | Playwright Chromium | Bundled browser check available; outside the current verified set |
 | Google Chrome | Engine browser fixture verified locally through the installed Chrome channel |
 | Microsoft Edge (Chromium-based) | Engine browser fixture verified locally through the installed Edge channel |
 | Playwright Firefox and WebKit | Engine browser fixtures available locally; outside the current verified set |
 | Safari on Apple devices | Device testing remains separate from Playwright WebKit engine checks |
-| Shareable state format | `reactive-md-state/v1`: public parameter values with a syntax version and source digest; see [Shareable documents](../integration/shareable-export-en.md) |
-| Single-file HTML format | `reactive-md-html/v1`: interactive or static export, with an inline standalone runtime only in interactive mode |
+| Shareable state format | `rhemlet-state/v1`: public parameter values with a syntax version and source digest; see [Shareable documents](../integration/shareable-export-en.md) |
+| Single-file HTML format | `rhemlet-html/v1`: interactive or static export, with an inline standalone runtime only in interactive mode |
 | SSR static rendering | `react-dom/server` static rendering is covered by the packed check. The editor entry has no top-level DOM access and can be imported and rendered on the server; editing interactions run on the client |
-| Interactive single-file HTML boot | The exported `reactive-md-html/v1` file boots its inline runtime offline and updates content after an interaction; verified in Microsoft Edge by the Demo smoke check. General host hydration is outside the supported scope |
+| Interactive single-file HTML boot | The exported `rhemlet-html/v1` file boots its inline runtime offline and updates content after an interaction; verified in Microsoft Edge by the Demo smoke check. General host hydration is outside the supported scope |
 | Engine Worker | `LocalCompileScheduler` and `LocalCompileWorker` are covered by the engine Worker unit suite |
 | Editor analysis Worker | The packed consumer checks the emitted analysis Worker asset and imports; browser behavior follows the browser rows above |
 
-Node-side consumption means importing `reactive-md` in Node and calling `compileLocal` and `createLocalRuntime` without a DOM. React rendering requires a browser environment, or the host must handle server output itself.
+Node-side consumption means importing `@rhemlet/engine` in Node and calling `compileLocal` and `createLocalRuntime` without a DOM. React rendering requires a browser environment, or the host must handle server output itself.
 
 See the [syntax specification](../reference/local-interaction-syntax-en.md) for the language scope, and the [security policy](../../SECURITY.md) for the security boundary and host responsibilities.
 

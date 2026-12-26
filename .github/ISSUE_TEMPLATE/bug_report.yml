@@ -1,11 +1,11 @@
 name: Bug report
-description: Report a reproducible problem in the Reactive MD preview
+description: Report a reproducible problem in the Rhemlet preview
 title: "[Bug]: "
 body:
   - type: markdown
     attributes:
       value: |
-        Do not report security vulnerabilities here. Read [SECURITY.md](https://github.com/yao1145/ReactiveMD/blob/main/SECURITY.md) first and use a private channel once one is available; never include exploit details, credentials or affected deployments in a public issue.
+        Do not report security vulnerabilities here. Read [SECURITY.md](https://github.com/yao1145/Rhemlet/blob/main/SECURITY.md) first and use a private channel once one is available; never include exploit details, credentials or affected deployments in a public issue.
   - type: textarea
     id: what-happened
     attributes:
@@ -29,7 +29,7 @@ body:
     id: source
     attributes:
       label: Minimal document source
-      description: Paste the smallest `.reactive.md` source that reproduces the issue, or write "not applicable".
+      description: Paste the smallest `.rmd` source that reproduces the issue, or write "not applicable".
       render: markdown
     validations:
       required: true

@@ -13,6 +13,21 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const workspace = path.resolve(root, '..');
+function resolveSiblingRepo(name, fallbacks = []) {
+  for (const candidate of [name, ...fallbacks]) {
+    const dir = path.join(workspace, candidate);
+    if (existsSync(dir)) return dir;
+  }
+  return path.join(workspace, name);
+}
+function siblingFallbacks(name) {
+  if (name === 'Rhemlet-Editor') return ['ReactiveMD-Editor'];
+  if (name === 'Rhemlet-Demo') return ['ReactiveMD-Demo'];
+  if (name === 'Rhemlet-VSCode') return ['ReactiveMD-VSCode'];
+  if (name === 'Rhemlet-Market') return ['RMD-Market'];
+  if (name === 'Rhemlet') return ['ReactiveMD'];
+  return [];
+}
 const requireWorkspace = process.argv.includes('--require-workspace');
 const manifestPath = 'docs/compatibility/compatibility-manifest.json';
 const schemaPath = 'docs/compatibility/compatibility-manifest.schema.json';
@@ -98,7 +113,10 @@ function satisfiesCaret(version, range) {
 }
 
 function versionFromTarball(filename, packageName) {
-  const pattern = new RegExp(`^${packageName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(.+)-([0-9a-f]+)\\.tgz$`);
+  const baseName = packageName.includes('/') ? packageName.split('/').pop() : packageName;
+  const escapedFull = packageName.replace('/', '-').replace(/^@/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escapedBase = baseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^(?:${escapedFull}|${escapedBase})-(.+)-([0-9a-f]+)\\.tgz$`);
   return pattern.exec(filename)?.[1] ?? null;
 }
 
@@ -320,7 +338,7 @@ await checkInstalledRuntime(root, 'react', 'engine');
 await checkInstalledRuntime(root, 'react-dom', 'engine');
 await checkInstalledRuntime(root, 'vite', 'engine');
 
-const editorRoot = path.join(workspace, manifest.editor.repository);
+const editorRoot = resolveSiblingRepo(manifest.editor.repository, siblingFallbacks(manifest.editor.repository));
 let editorEngineDigest = null;
 let editorEngineIntegrity = null;
 if (!existsSync(editorRoot)) {
@@ -331,7 +349,7 @@ if (!existsSync(editorRoot)) {
   const editorPackage = await readJsonAt(path.join(editorRoot, 'package.json'));
   equal(editorPackage.name, manifest.editor.name, 'editor package name');
   equal(editorPackage.version, manifest.editor.version, 'editor version');
-  equal(editorPackage.peerDependencies?.['reactive-md'], manifest.editor.enginePeer, 'editor engine peer');
+  equal(editorPackage.peerDependencies?.['@rhemlet/engine'], manifest.editor.enginePeer, 'editor engine peer');
   truth(satisfiesCaret(manifest.engine.version, manifest.editor.enginePeer), 'engine version satisfies editor peer', `${manifest.engine.version} is outside ${manifest.editor.enginePeer}.`);
   equal(editorPackage.peerDependencies?.react, manifest.runtimes.react.declared, 'editor React peer');
   equal(editorPackage.peerDependencies?.['react-dom'], manifest.runtimes['react-dom'].declared, 'editor react-dom peer');
@@ -342,16 +360,16 @@ if (!existsSync(editorRoot)) {
   await checkInstalledRuntime(editorRoot, 'react-dom', 'editor');
   await checkInstalledRuntime(editorRoot, 'vite', 'editor');
 
-  const candidate = editorPackage.devDependencies?.['reactive-md'];
+  const candidate = editorPackage.devDependencies?.['@rhemlet/engine'];
   if (typeof candidate !== 'string' || !candidate.startsWith('file:')) {
-    fail('editor devDependencies.reactive-md is not a file: candidate.');
+    fail('editor devDependencies["@rhemlet/engine"] is not a file: candidate.');
   } else {
     const relative = candidate.slice('file:'.length);
     const candidatePath = path.join(editorRoot, relative);
     if (!existsSync(candidatePath)) {
       fail(`editor engine candidate is missing: ${relative}.`);
     } else {
-      const version = versionFromTarball(path.basename(candidatePath), 'reactive-md');
+      const version = versionFromTarball(path.basename(candidatePath), '@rhemlet/engine');
       truth(version !== null && satisfiesCaret(version, manifest.editor.enginePeer), 'editor engine candidate satisfies peer', `${version ?? 'unknown'} is outside ${manifest.editor.enginePeer}.`);
       const bytes = await readFile(candidatePath);
       const digest = createHash('sha256').update(bytes).digest('hex');
@@ -374,7 +392,7 @@ if (!existsSync(editorRoot)) {
       if (editorLock === null) {
         fail(`editor package-lock.json is missing at ${manifest.editor.repository}.`);
       } else {
-        checkLockEntry(editorLock, 'reactive-md', {
+        checkLockEntry(editorLock, '@rhemlet/engine', {
           version: internal?.version ?? version ?? undefined,
           resolved: candidate,
           integrity: sha512Integrity(bytes),
@@ -384,7 +402,7 @@ if (!existsSync(editorRoot)) {
   }
 }
 
-const demoRoot = path.join(workspace, manifest.demo.repository);
+const demoRoot = resolveSiblingRepo(manifest.demo.repository, siblingFallbacks(manifest.demo.repository));
 if (!existsSync(demoRoot)) {
   const message = `demo checkout is missing at ${manifest.demo.repository}.`;
   if (requireWorkspace) fail(`${message} Run from the workspace or omit --require-workspace.`);
@@ -413,7 +431,8 @@ if (!existsSync(demoRoot)) {
       // A production Demo locks the released packages, whereas the release
       // matrix runs against candidate tarballs from the committed snapshots.
       const label = `demo ${role} registry package`;
-      const resolved = `https://registry.npmjs.org/${expectedName}/-/${expectedName}-${expectedVersion}.tgz`;
+      const tarballBase = expectedName.includes('/') ? expectedName.split('/').pop() : expectedName;
+      const resolved = `https://registry.npmjs.org/${expectedName}/-/${tarballBase}-${expectedVersion}.tgz`;
       const integrity = demoLock?.packages?.[`node_modules/${expectedName}`]?.integrity;
       truth(typeof integrity === 'string' && /^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity),
         `${label} lock integrity is SHA512`, 'a full registry integrity is required');
@@ -425,8 +444,8 @@ if (!existsSync(demoRoot)) {
       equal(installed?.name, expectedName, `${label} installed name`);
       equal(installed?.version, expectedVersion, `${label} installed version`);
       if (role === 'editor') {
-        equal(installed?.peerDependencies?.['reactive-md'], manifest.editor.enginePeer, `${label} engine peer`);
-        equal(installed?.devDependencies?.['reactive-md'], `file:${manifest.demo.candidates.engine.tarball}`,
+        equal(installed?.peerDependencies?.['@rhemlet/engine'], manifest.editor.enginePeer, `${label} engine peer`);
+        equal(installed?.devDependencies?.['@rhemlet/engine'], `file:${manifest.demo.candidates.engine.tarball}`,
           `${label} analysis Worker build engine`);
       }
       continue;
@@ -456,7 +475,7 @@ if (!existsSync(demoRoot)) {
     equal(internal.name, candidate.package, `demo ${role} tarball package name`);
     equal(internal.version, candidate.version, `demo ${role} tarball package version`);
     if (role === 'editor') {
-      equal(internal.peerDependencies?.['reactive-md'], manifest.editor.enginePeer, 'demo editor tarball engine peer');
+      equal(internal.peerDependencies?.['@rhemlet/engine'], manifest.editor.enginePeer, 'demo editor tarball engine peer');
     }
     if (demoLock !== null) {
       checkLockEntry(demoLock, candidate.package, {
@@ -475,8 +494,8 @@ const expectedCommand = `npm install ${Object.entries(manifest.install.packages)
   .map(([name, range]) => `${name}@${range}`)
   .join(' ')}`;
 equal(manifest.install.command, expectedCommand, 'recommended install command');
-equal(manifest.install.packages['reactive-md'], manifest.engine.version, 'install engine version');
-equal(manifest.install.packages['reactive-md-editor'], manifest.editor.version, 'install editor version');
+equal(manifest.install.packages['@rhemlet/engine'], manifest.engine.version, 'install engine version');
+equal(manifest.install.packages['@rhemlet/editor'], manifest.editor.version, 'install editor version');
 equal(manifest.install.packages.react, manifest.runtimes.react.declared, 'install React range');
 equal(manifest.install.packages['react-dom'], manifest.runtimes['react-dom'].declared, 'install react-dom range');
 equal(manifest.install.optional.vite, manifest.runtimes.vite.declared, 'install Vite range');

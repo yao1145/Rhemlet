@@ -1454,10 +1454,10 @@ describe('official submit button', () => {
     try {
       const rendered = renderLocalStaticDocument({ document, runtime, reactConfig: host.reactConfig });
       if (!rendered.ok) throw new Error(rendered.diagnostics.map((item) => item.message).join('; '));
-      expect(rendered.markup).toContain('data-rmd-static-submit');
+      expect(rendered.markup).toContain('data-rhm-static-submit');
       expect(rendered.markup).toContain('Send');
       expect(rendered.markup).not.toContain('md-button-primary');
-      expect(rendered.markup).not.toContain('data-rmd-component="submit-button"');
+      expect(rendered.markup).not.toContain('data-rhm-component="submit-button"');
     } finally {
       runtime.dispose();
     }

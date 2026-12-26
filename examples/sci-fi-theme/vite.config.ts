@@ -9,10 +9,10 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: [
-      { find: 'reactive-md/styles.css', replacement: here('../../src/styles.css') },
-      { find: 'reactive-md/react', replacement: here('../../src/react/index.ts') },
-      { find: 'reactive-md/sdk', replacement: here('../../src/sdk/index.ts') },
-      { find: 'reactive-md', replacement: here('../../src/index.ts') },
+      { find: '@rhemlet/engine/styles.css', replacement: here('../../src/styles.css') },
+      { find: '@rhemlet/engine/react', replacement: here('../../src/react/index.ts') },
+      { find: '@rhemlet/engine/sdk', replacement: here('../../src/sdk/index.ts') },
+      { find: '@rhemlet/engine', replacement: here('../../src/index.ts') },
     ],
   },
   server: { port: 4317, strictPort: true },

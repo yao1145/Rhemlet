@@ -3,7 +3,7 @@ import { minimalServices } from '../assemblies/minimal-services';
 import { minimalViews } from '../assemblies/minimal-views';
 import { minimalReactPresetPackage } from '../components/minimal-preset';
 import { JavaScriptSession } from '../compiler/frontends/javascript/frontend';
-import { createRMD as createLiteRMD, type RMD, type RMDOptions } from '../lite';
+import { createRhemlet as createLiteRhemlet, type Rhemlet, type RhemletOptions } from '../lite';
 import {
   LocalDocumentViewCore, type LocalDocumentViewProps, type LocalReactiveDocumentProps,
 } from './rendering/document/LocalDocumentViewCore';
@@ -15,10 +15,10 @@ import type { LocalConfig } from '../sdk/types';
 export type { LocalDocumentViewProps, LocalReactiveDocumentProps, LocalUrlPolicy, LocalImageResolver } from './rendering/document/LocalDocumentViewCore';
 export { defineReactComponentPackage, defineReactPreset, type LocalReactPackage, type LocalReactPresetPackage, type LocalReactHostInput, type LocalReactHost } from './package-core';
 export { defineReactComponent, type LocalComponentContext, type LocalReactConfig } from './sdk-core';
-export type { RMD, RMDOptions, RMDPlugin, RMDSession, RMDCompileOptions, RMDDocumentProps, RMDDocumentViewProps } from '../lite';
+export type { Rhemlet, RhemletOptions, RhemletPlugin, RhemletSession, RhemletCompileOptions, RhemletDocumentProps, RhemletDocumentViewProps } from '../lite';
 
 /** Extend the Minimal preset and its built-in services with per-instance plugins. */
-export const createRMD = ({ plugins = [], ...options }: RMDOptions = {}): RMD => createLiteRMD({
+export const createRhemlet = ({ plugins = [], ...options }: RhemletOptions = {}): Rhemlet => createLiteRhemlet({
   ...options,
   plugins: [minimalReactPresetPackage, minimalServices.gfm, minimalServices.math, minimalViews.highlight, ...plugins],
 });

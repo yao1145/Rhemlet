@@ -17,11 +17,11 @@ const distLibDir = resolve(repoRoot, 'dist-library');
 const pkgJson = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'));
 
 const DOCS = [
-  { id: 'long-doc', file: 'Long doc.reactive.md', title: '星辰之链', tail: '来亲手…证明。', interactive: false },
-  { id: 'long-md', file: 'Long md.reactive.md', title: '计算概论（B）期末 Cheat Sheet', tail: '比考前突击更可靠。', interactive: false },
+  { id: 'long-doc', file: 'Long doc.rmd', title: '星辰之链', tail: '来亲手…证明。', interactive: false },
+  { id: 'long-md', file: 'Long md.rmd', title: '计算概论（B）期末 Cheat Sheet', tail: '比考前突击更可靠。', interactive: false },
   {
     id: 'multi',
-    file: 'Multi conponents.reactive.md',
+    file: 'Multi conponents.rmd',
     title: '全语法压力文档',
     tail: '填充段落 508',
     interactive: { label: '人数', value: '3', expectedText: '当前人数 3' },
@@ -61,7 +61,7 @@ if (process.argv[2] === '--__node-worker') {
   const docPath = process.argv[3];
   const editSamples = Number(process.argv[4]);
   const source = await readFile(docPath, 'utf8');
-  const libEntryUrl = pathToFileURL(resolve(distLibDir, 'reactive-md.js')).href;
+  const libEntryUrl = pathToFileURL(resolve(distLibDir, 'rhemlet.js')).href;
 
   const importStart = performance.now();
   const { compileLocal, createLocalCompileSession } = await import(libEntryUrl);
@@ -184,7 +184,7 @@ function buildExportAliases() {
     if (subpath === './package.json' || subpath === './notices') continue;
     const target = typeof spec === 'string' ? spec : spec?.import;
     if (typeof target !== 'string') continue;
-    const fullName = subpath === '.' ? 'reactive-md' : `reactive-md/${subpath.slice(2)}`;
+    const fullName = subpath === '.' ? '@rhemlet/engine' : `rhemlet/${subpath.slice(2)}`;
     if (fullName.includes('*')) {
       const pattern = `^${escapeRegExp(fullName).replace('\\*', '(.+)')}$`;
       const replacement = resolve(repoRoot, target).replace(/\\/g, '/').replace('*', '$1');
@@ -231,7 +231,7 @@ function runNodeWorker(docPath, editSamples) {
 }
 
 // Verify dist-library exists before running benchmarks.
-await readFile(resolve(distLibDir, 'reactive-md.js'), 'utf8');
+await readFile(resolve(distLibDir, 'rhemlet.js'), 'utf8');
 
 const nodeResults = {};
 if (runNode) {
@@ -272,8 +272,8 @@ if (runBrowser) {
   const entrySource = `
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 
 const rootEl = document.getElementById('root');
 const reactRoot = createRoot(rootEl);
@@ -305,12 +305,12 @@ window.__runLongDocBench = async function (docMeta) {
       const titleOk = heading?.textContent?.includes(docMeta.title);
       if (firstDomMs === null && titleOk) {
         firstDomMs = performance.now() - startMs;
-        progressiveSeen = article.getAttribute('data-rmd-progressive') === 'pending';
+        progressiveSeen = article.getAttribute('data-rhm-progressive') === 'pending';
       }
       if (fullDomMs !== null) return;
       if (!titleOk) return;
-      if (article.hasAttribute('data-rmd-progressive')) return;
-      if (article.querySelector('[data-rmd-deferred]')) return;
+      if (article.hasAttribute('data-rhm-progressive')) return;
+      if (article.querySelector('[data-rhm-deferred]')) return;
       if (!article.textContent?.includes(docMeta.tail)) return;
       fullDomMs = performance.now() - startMs;
       domNodes = article.querySelectorAll('*').length;

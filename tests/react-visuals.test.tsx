@@ -248,7 +248,7 @@ describe('core visual components', () => {
     expect(html).toContain('费用与预算');
     expect(html).toContain('实际');
     expect(html).toContain('预算');
-    expect(html).not.toContain('rmd-chart-readout');
+    expect(html).not.toContain('rhm-chart-readout');
     expect(html).toContain('aria-describedby=');
     expect(html).toContain('data-chart-mark');
     expect(html).not.toContain('View data table');
@@ -300,7 +300,7 @@ describe('core visual components', () => {
       /class="local-visual-node[^"]*is-selected"[^>]*aria-pressed="true"[^>]*aria-label="计算"/,
     );
     expect(html).toContain('aria-haspopup="dialog"');
-    expect(html).not.toContain('rmd-diagram-hint');
+    expect(html).not.toContain('rhm-diagram-hint');
     expect(html).toContain('状态变化');
     expect(html).toContain('data-diagram-node');
   });
@@ -667,7 +667,7 @@ describe('static and interactive visual modes', () => {
     const html = mountCompiled(STATIC_CHART_SOURCE, 'chart', 'interactive');
 
     expect(html).toContain('<button');
-    expect(html).toContain('rmd-chart-legend-item');
+    expect(html).toContain('rhm-chart-legend-item');
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('data-chart-selectable');
     expect(html).toContain('data-chart-mark');
@@ -721,9 +721,9 @@ describe('generated chart rows', () => {
     const html = mountCompiled(REVENUE_CHART, 'chart');
 
     expect(html).toContain('<svg');
-    expect(html).toContain('rmd-chart-legend');
+    expect(html).toContain('rhm-chart-legend');
     expect(html).toContain('Revenue');
-    expect(count(html, /data-rmd-part="bar"/g)).toBe(3);
+    expect(count(html, /data-rhm-part="bar"/g)).toBe(3);
     expect(html).toContain('aria-label="Revenue, 1: 10"');
     expect(html).toContain('aria-label="Revenue, 2: 20"');
     expect(html).toContain('aria-label="Revenue, 3: 30"');
@@ -758,8 +758,8 @@ describe('generated chart rows', () => {
     ].join('\n');
     const html = mountCompiled(source, 'chart');
 
-    expect(html).toMatch(/rmd-chart-axis-label[^>]*>1000</);
-    expect(html).not.toMatch(/rmd-chart-axis-label[^>]*>1,000</);
+    expect(html).toMatch(/rhm-chart-axis-label[^>]*>1000</);
+    expect(html).not.toMatch(/rhm-chart-axis-label[^>]*>1,000</);
   });
 
   it('formats the interactive readout values with the column format', () => {

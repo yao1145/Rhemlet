@@ -1,8 +1,8 @@
-# Reactive MD 2048 component package
+# Rhemlet 2048 component package
 
 **English** · [中文](README-ch.md)
 
-A `<game-2048>` component package built on the public Reactive MD extension
+A `<game-2048>` component package built on the public Rhemlet extension
 SDK. It is a self-contained interactive component: a seeded engine, a React
 implementation, a static/SSR preview and a local compliance suite.
 
@@ -15,7 +15,7 @@ implementation, a static/SSR preview and a local compliance suite.
 
 ## Usage
 
-Build the SDK preview and component tarballs in the ReactiveMD repository:
+Build the SDK preview and component tarballs in the Rhemlet repository:
 
 ```sh
 npm run build:lib
@@ -27,16 +27,16 @@ npm pack ./examples/game-2048-package --ignore-scripts
 Then install both tarballs in the host project:
 
 ```sh
-npm install ../ReactiveMD/reactive-md-<version>.tgz ../ReactiveMD/reactive-md-game-2048-package-0.1.1.tgz
+npm install ../Rhemlet/rhemlet-engine-<version>.tgz ../Rhemlet/rhemlet-game-2048-package-0.1.1.tgz
 ```
 
-ReactiveMD, React and React DOM are peer dependencies supplied by the host.
+Rhemlet, React and React DOM are peer dependencies supplied by the host.
 
 Assemble the host with the public entries:
 
 ```tsx
-import { createReactHost } from 'reactive-md/react';
-import { game2048Package } from 'reactive-md-game-2048-package/react';
+import { createReactHost } from '@rhemlet/engine/react';
+import { game2048Package } from 'rhemlet-game-2048-package/react';
 
 export const host = createReactHost({ packages: [game2048Package] });
 export const { config, reactConfig } = host;
@@ -66,7 +66,7 @@ position, so static rendering and hydration stay reproducible.
 The Demo site runs the local copy under `plugin/game-2048/`; the committed
 tarball in `vendor/` is an installed-package compatibility fixture. After editing
 this package, rebuild and pack it, then follow the
-[Demo candidate guide](https://github.com/yao1145/ReactiveMD-Demo/blob/main/docs/candidate-package-updates-en.md)
+[Demo candidate guide](https://github.com/yao1145/Rhemlet-Demo/blob/main/docs/candidate-package-updates-en.md)
 to replace the vendor tarball, dependency path and lockfile.
 
 ## Commands
@@ -89,7 +89,7 @@ npm run typecheck
 | `src/manifest.ts` | Bounded JSON manifest for `<game-2048>`. |
 | `src/components.tsx` | React and static implementations plus host config. |
 | `src/component.css` | Component structure and tile colors. |
-| `sample/document.reactive.md` | Sample document with visibility, lock and debug switches. |
+| `sample/document.rmd` | Sample document with visibility, lock and debug switches. |
 | `scripts/build.mjs` | Node/SSR entry, declarations, harness and offline export. |
 | `scripts/verify.mjs` | Manifest, React/SSR and browser compliance suites. |
 

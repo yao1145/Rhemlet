@@ -7,7 +7,7 @@ Compiler V3 is the default front end of the 0.11 line for the SDK, compile sessi
 ## Backend selection
 
 ```ts
-import { compileLocal, createLocalCompileSession } from 'reactive-md';
+import { compileLocal, createLocalCompileSession } from '@rhemlet/engine';
 
 const auto = compileLocal(source); // Synchronous; no Promise.
 const js = compileLocal(source, undefined, { backend: 'v2' });
@@ -26,7 +26,7 @@ try {
 }
 ```
 
-`backend` is a host policy. It stays out of syntax, the IR, component fingerprints and author configuration. An omitted value, `auto` and `v3` try Rust/Wasm first and fall back to JavaScript; `v2` starts with JavaScript. To keep Wasm bytes out of a bundle, use `createCompilerV2CompileSession` or `startCompilerV2Worker` from `reactive-md/compiler/v2`. Passing `v2` to the default entry avoids instantiation but leaves the bytes in that bundle.
+`backend` is a host policy. It stays out of syntax, the IR, component fingerprints and author configuration. An omitted value, `auto` and `v3` try Rust/Wasm first and fall back to JavaScript; `v2` starts with JavaScript. To keep Wasm bytes out of a bundle, use `createCompilerV2CompileSession` or `startCompilerV2Worker` from `@rhemlet/engine/compiler/v2`. Passing `v2` to the default entry avoids instantiation but leaves the bytes in that bundle.
 
 The shared compiler core lives in [src/compiler/README.md](../../src/compiler/README.md). The [JavaScript front end](../../src/compiler/frontends/javascript/compiler.ts) and the [Wasm front end](../../src/compiler/frontends/wasm/index.ts) provide separate document parsers; Wasm projects syntax records first and delegates unsupported constructs to the shared grammar in the same session. Both paths reuse incremental editing, semantics and snapshot publication.
 
@@ -119,7 +119,7 @@ An independent consumer called `compileLocal(source)` from the root entry. The J
 
 On long Markdown the first-call median improved 4.33× (2.29× including import); the full component set improved 2.59× (1.71× including import). Its default median import time was 135.45 ms, longer than the call itself.
 
-**Compatibility-path counterexample.** A 909-unit mixed HTML and ReactiveMD document cannot use Rust block records. In 61 fresh processes per group, first calls were 77.92 / 83.10 for JS and 83.67 / 87.69 for the default; including import, 198.57 / 205.86 → 203.18 / 210.58. On this short document the index alone does not offset initialization. Hosts that need stable short-HTML cold starts can select JS explicitly; there is no string-specific special case for this sample.
+**Compatibility-path counterexample.** A 909-unit mixed HTML and Rhemlet document cannot use Rust block records. In 61 fresh processes per group, first calls were 77.92 / 83.10 for JS and 83.67 / 87.69 for the default; including import, 198.57 / 205.86 → 203.18 / 210.58. On this short document the index alone does not offset initialization. Hosts that need stable short-HTML cold starts can select JS explicitly; there is no string-specific special case for this sample.
 
 ### Incremental sessions
 
@@ -182,7 +182,7 @@ Install the engine's Node dependencies, Rust's `wasm32-unknown-unknown` target a
 npm ci
 npm run check
 $env:RMD_V3_CONSUMER = '<Consumer directory>'
-npm run test:compiler-v3 -- examples/local/html-compat.reactive.md
+npm run test:compiler-v3 -- examples/local/html-compat.rmd
 npm run test:pdf
 npm run test:streaming:browser
 npm run test:static-embed:browser
@@ -197,7 +197,7 @@ $env:PLAYWRIGHT_ENGINE = 'chromium'
 $env:RMD_V3_RAW = '1'
 $env:RMD_V3_BROWSER_ROUNDS = '21'
 npm run test:compiler-v3:browser
-node scripts/benchmark-dispatch.mjs 21 examples/local/html-compat.reactive.md
+node scripts/benchmark-dispatch.mjs 21 examples/local/html-compat.rmd
 ```
 
 `benchmark-dispatch.mjs` accepts multiple custom documents. The edit replay expects matching headings, control labels, formulas and reference locations; with the fixtures below, run `node scripts/benchmark-compiler-v3-edits.mjs 21 macro.md mixed.md demo.md` using their paths. The local long documents and raw output are not part of the repository.
@@ -209,6 +209,6 @@ node scripts/benchmark-dispatch.mjs 21 examples/local/html-compat.reactive.md
 | `mixed.md` | `7072d91f151d98a90f12ab24af3f7bdcecaddb69b9601c8e069b8a798656b9bd` | `e5875c05ae88fc87` |
 | `demo.md` | `a2a4b9ca9ca35ff85aa2c264bccf2972a174c41b6d29211ac719a48e9f65a80d` | `9d1e577f6d0f093f` |
 | `table.md` | `075b16ef486db9708a39e1efbaf42c7471f0d7780b8d5adc91fc05b7e43f9924` | `fc141267167450c4` |
-| `html-compat.reactive.md` | `3b202dbfbeb4018ca5fe620357a43c633e0d37817ea5f5bfb7f56069ea0df61d` | `a8a15fca77e6df40` |
+| `html-compat.rmd` | `3b202dbfbeb4018ca5fe620357a43c633e0d37817ea5f5bfb7f56069ea0df61d` | `a8a15fca77e6df40` |
 
 Engine package SHA-256: `e051f43cc5173ca1f3b1caf1116d08b7fc4ba98bbb30b7bbe15f92ebf3cb9481`. Editor package SHA-256: `5262a856ba0bb12a2abec6d120ffb3f57ebd9d3fa13cd7c0d1b0228d8a6786f7`. These digests identify the packaged snapshots at the commits above.

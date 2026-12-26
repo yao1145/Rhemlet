@@ -38,11 +38,11 @@ const OTHER_FONT_SRC = 'data:font/woff2;base64,BB==';
 const rootCss = [
   {
     id: 'tokens',
-    css: '[data-rmd-theme="paper"] { --ink: #111111; }\n.card { color: var(--ink); }',
+    css: '[data-rhm-theme="paper"] { --ink: #111111; }\n.card { color: var(--ink); }',
   },
   {
     id: 'dark',
-    css: '@media (prefers-color-scheme: dark) { [data-rmd-theme="paper"] { --ink: #eeeeee; } .card { border-color: var(--ink); } }',
+    css: '@media (prefers-color-scheme: dark) { [data-rhm-theme="paper"] { --ink: #eeeeee; } .card { border-color: var(--ink); } }',
   },
 ];
 
@@ -91,7 +91,7 @@ function fontTheme(name: string, family = 'Inter'): LocalThemePackage {
 }
 
 function uniqueFamilies(css: string): string[] {
-  return [...new Set([...css.matchAll(/rmd-theme-[a-z][a-z0-9-]*-font-[0-9a-f]+/g)].map((match) => match[0]))];
+  return [...new Set([...css.matchAll(/rhm-theme-[a-z][a-z0-9-]*-font-[0-9a-f]+/g)].map((match) => match[0]))];
 }
 
 function articleTags(html: string): string[] {
@@ -119,11 +119,11 @@ describe('SDK theme definition, composition, and collection', () => {
       expect(Object.isFrozen(theme.colorSchemes)).toBe(true);
       expect(Object.isFrozen(theme.css[0])).toBe(true);
 
-      expect(theme.css[0].css).toContain('[data-rmd-theme="paper"] {');
-      expect(theme.css[0].css).toContain('[data-rmd-theme="paper"] .card {');
-      expect(theme.css[0].css).not.toContain('[data-rmd-theme="paper"] [data-rmd-theme="paper"]');
+      expect(theme.css[0].css).toContain('[data-rhm-theme="paper"] {');
+      expect(theme.css[0].css).toContain('[data-rhm-theme="paper"] .card {');
+      expect(theme.css[0].css).not.toContain('[data-rhm-theme="paper"] [data-rhm-theme="paper"]');
       expect(theme.css[1].css).toContain('@media (prefers-color-scheme: dark)');
-      expect(theme.css[1].css).toContain('[data-rmd-theme="paper"] .card {');
+      expect(theme.css[1].css).toContain('[data-rhm-theme="paper"] .card {');
     });
 
     it('keeps resource order and accepts inline data URLs', () => {
@@ -138,8 +138,8 @@ describe('SDK theme definition, composition, and collection', () => {
         ],
       });
       expect(collectLocalThemeCss(theme)).toBe(
-        `${LOCAL_STYLE_LAYER_ORDER}\n@layer rmd.themes {\n[data-rmd-theme="icons"] .icon { background: url("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="); }\n}\n`
-        + `${LOCAL_STYLE_LAYER_ORDER}\n@layer rmd.themes {\n[data-rmd-theme="icons"] .label { font-weight: 600; }\n}`,
+        `${LOCAL_STYLE_LAYER_ORDER}\n@layer rhm.themes {\n[data-rhm-theme="icons"] .icon { background: url("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="); }\n}\n`
+        + `${LOCAL_STYLE_LAYER_ORDER}\n@layer rhm.themes {\n[data-rhm-theme="icons"] .label { font-weight: 600; }\n}`,
       );
     });
 
@@ -154,7 +154,7 @@ describe('SDK theme definition, composition, and collection', () => {
         ],
       });
       expect(theme.css.map((resource) => resource.id)).toEqual(['example/files.css', 'tokens.css']);
-      expect(collectLocalThemeCss(theme)).toContain('[data-rmd-theme="files"] .a');
+      expect(collectLocalThemeCss(theme)).toContain('[data-rhm-theme="files"] .a');
     });
 
     it('rejects invalid identity, protocol, schemes and resource declarations', () => {
@@ -165,7 +165,7 @@ describe('SDK theme definition, composition, and collection', () => {
         () => defineLocalTheme({ id: 'example/paper', name: 'paper', version: 'v1', css: [] }),
         () => defineLocalTheme({
           id: 'example/paper', name: 'paper', version: '1.0.0',
-          protocol: 'reactive-md-theme-2' as never, css: [],
+          protocol: 'rhemlet-theme-2' as never, css: [],
         }),
         () => defineLocalTheme({
           id: 'example/paper', name: 'paper', version: '1.0.0',
@@ -214,9 +214,9 @@ describe('SDK theme definition, composition, and collection', () => {
         '@\\69 mport "x.css";',
         '.x { background-image: image-set("https://example.com/x.png" 1x); }',
         '.x { background-image: -webkit-image-set("x.png" 1x); }',
-        '[data-rmd-theme="paper"] + .host { color: red; }',
-        '[data-rmd-theme="paper"] ~ .host { color: red; }',
-        '[data-rmd-theme="paper"]:has(+ .host) { color: red; }',
+        '[data-rhm-theme="paper"] + .host { color: red; }',
+        '[data-rhm-theme="paper"] ~ .host { color: red; }',
+        '[data-rhm-theme="paper"]:has(+ .host) { color: red; }',
         '+ .host { color: red; }',
         '@keyframes spin { from { opacity: 0; } to { opacity: 1; } }',
         '@-webkit-keyframes spin { from { opacity: 0; } }',
@@ -239,14 +239,14 @@ describe('SDK theme definition, composition, and collection', () => {
         css: [{
           id: 'main',
           css: [
-            '[data-rmd-theme="scoped"] > .inside { color: red; }',
-            '[data-rmd-theme="scoped"] .card:has(+ .other) { color: blue; }',
+            '[data-rhm-theme="scoped"] > .inside { color: red; }',
+            '[data-rhm-theme="scoped"] .card:has(+ .other) { color: blue; }',
             '.icon { background-image: image-set("data:image/png;base64,AA==" 1x); }',
           ].join('\n'),
         }],
       });
       const css = collectLocalThemeCss(theme);
-      expect(css).toContain('[data-rmd-theme="scoped"] > .inside');
+      expect(css).toContain('[data-rhm-theme="scoped"] > .inside');
       expect(css).toContain('.card:has(+ .other)');
       expect(css).toContain('image-set("data:image/png;base64,AA==" 1x)');
     });
@@ -259,7 +259,7 @@ describe('SDK theme definition, composition, and collection', () => {
         name: 'warm-paper',
         version: '1.1.0',
         base: paperPackage(),
-        overrides: [{ id: 'warm', css: '[data-rmd-theme="paper"] { --accent: #c2410c; }\n.badge { color: var(--accent); }' }],
+        overrides: [{ id: 'warm', css: '[data-rhm-theme="paper"] { --accent: #c2410c; }\n.badge { color: var(--accent); }' }],
       });
 
       expect(composed.name).toBe('warm-paper');
@@ -269,11 +269,11 @@ describe('SDK theme definition, composition, and collection', () => {
       expect(composed.css.map((resource) => resource.id)).toEqual(['tokens', 'dark', 'warm']);
 
       const all = collectLocalThemeCss(composed);
-      expect(all).not.toContain('[data-rmd-theme="paper"]');
-      expect(all).toContain('[data-rmd-theme="warm-paper"] { --ink: #111111; }');
-      expect(all).toContain('[data-rmd-theme="warm-paper"] .card {');
-      expect(all).toContain('[data-rmd-theme="warm-paper"] { --accent: #c2410c; }');
-      expect(all).toContain('[data-rmd-theme="warm-paper"] .badge {');
+      expect(all).not.toContain('[data-rhm-theme="paper"]');
+      expect(all).toContain('[data-rhm-theme="warm-paper"] { --ink: #111111; }');
+      expect(all).toContain('[data-rhm-theme="warm-paper"] .card {');
+      expect(all).toContain('[data-rhm-theme="warm-paper"] { --accent: #c2410c; }');
+      expect(all).toContain('[data-rhm-theme="warm-paper"] .badge {');
       expect(Object.isFrozen(composed)).toBe(true);
       expect(Object.isFrozen(composed.css)).toBe(true);
     });
@@ -299,7 +299,7 @@ describe('SDK theme definition, composition, and collection', () => {
 
   describe('collectLocalThemeCss', () => {
     it('returns scoped CSS and validates the package', () => {
-      expect(collectLocalThemeCss(paperPackage())).toContain('[data-rmd-theme="paper"] .card {');
+      expect(collectLocalThemeCss(paperPackage())).toContain('[data-rhm-theme="paper"] .card {');
       expect(() => collectLocalThemeCss({ css: 'nope' } as unknown as LocalThemePackage))
         .toThrow(/Invalid local theme/);
     });
@@ -328,7 +328,7 @@ describe('SDK theme font scoping, validation, and regressions', () => {
       const family = uniqueFamilies(css);
 
       expect(family).toHaveLength(1);
-      expect(family[0]).toMatch(/^rmd-theme-typography-font-[0-9a-f]+$/);
+      expect(family[0]).toMatch(/^rhm-theme-typography-font-[0-9a-f]+$/);
       expect(css.match(new RegExp(`"${family[0]}"`, 'g'))).toHaveLength(3);
       expect(css).not.toContain('font-family: "Brand Sans"');
       expect(css).toContain('@font-face {');
@@ -343,14 +343,14 @@ describe('SDK theme font scoping, validation, and regressions', () => {
 
       const firstFamily = uniqueFamilies(first)[0];
       const secondFamily = uniqueFamilies(second)[0];
-      expect(firstFamily).toMatch(/^rmd-theme-paper-font-/);
-      expect(secondFamily).toMatch(/^rmd-theme-night-font-/);
+      expect(firstFamily).toMatch(/^rhm-theme-paper-font-/);
+      expect(secondFamily).toMatch(/^rhm-theme-night-font-/);
       expect(firstFamily).not.toBe(secondFamily);
 
       expect(first).not.toContain(secondFamily);
       expect(second).not.toContain(firstFamily);
-      expect(first).toContain('[data-rmd-theme="paper"] .card');
-      expect(second).toContain('[data-rmd-theme="night"] .card');
+      expect(first).toContain('[data-rhm-theme="paper"] .card');
+      expect(second).toContain('[data-rhm-theme="night"] .card');
     });
 
     it('resolves a reference declared in another resource and leaves comments and unrelated strings alone', () => {
@@ -427,7 +427,7 @@ describe('SDK theme font scoping, validation, and regressions', () => {
       const css = collectLocalThemeCss(theme);
 
       expect(css).toContain('url("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")');
-      expect(css).toContain('[data-rmd-theme="mixed"] .plain { color: red; font-weight: 600; }');
+      expect(css).toContain('[data-rhm-theme="mixed"] .plain { color: red; font-weight: 600; }');
       expect(css).toContain('font-family: var(--font-mono);');
     });
   });
@@ -454,9 +454,9 @@ describe('SDK theme font scoping, validation, and regressions', () => {
       const css = collectLocalThemeCss(composed);
       const families = uniqueFamilies(css);
 
-      expect(css).not.toContain('rmd-theme-paper-font-');
+      expect(css).not.toContain('rhm-theme-paper-font-');
       expect(families).toHaveLength(2);
-      expect(families.every((family) => family.startsWith('rmd-theme-warm-paper-font-'))).toBe(true);
+      expect(families.every((family) => family.startsWith('rhm-theme-warm-paper-font-'))).toBe(true);
 
       const baseReference = /\.card \{ font-family: "([^"]+)"/.exec(css)?.[1];
       const overrideReference = /\.sub \{ font-family: "([^"]+)"/.exec(css)?.[1];
@@ -592,7 +592,7 @@ describe('SDK theme font scoping, validation, and regressions', () => {
         base: theme,
         overrides: [],
       });
-      expect(collectLocalThemeCss(composed)).not.toContain('rmd-theme-references-font-');
+      expect(collectLocalThemeCss(composed)).not.toContain('rhm-theme-references-font-');
     });
 
     it('handles function sizes and line-heights after an oblique angle', () => {
@@ -828,7 +828,7 @@ describe('theme renderer attributes, wiring, and baseline', () => {
   describe('theme root attributes', () => {
     it('renders the built-in theme with a light server fallback', () => {
       const tag = articleTag(renderView('# Hello'));
-      expect(tag).toContain('data-rmd-theme="default"');
+      expect(tag).toContain('data-rhm-theme="default"');
       expect(tag).toContain('data-color-scheme="light"');
       expect(tag).toContain('color-scheme:light');
     });
@@ -837,20 +837,20 @@ describe('theme renderer attributes, wiring, and baseline', () => {
       const html = renderView('<theme name="paper" />\n\n# Paper', {
         themes: [themeManifest('paper')],
       });
-      expect(articleTag(html)).toContain('data-rmd-theme="paper"');
+      expect(articleTag(html)).toContain('data-rhm-theme="paper"');
       expect(html).toContain('Paper');
     });
 
     it('falls back to the built-in theme when no manifest is supplied', () => {
       const html = renderView('<theme name="paper" />\n\n# Paper');
-      expect(articleTag(html)).toContain('data-rmd-theme="default"');
+      expect(articleTag(html)).toContain('data-rhm-theme="default"');
     });
 
     it('does not throw on malformed host manifests', () => {
       const html = renderView('<theme name="paper" />\n\n# Paper', {
         themes: [{ name: 'paper', protocol: 'wrong', colorSchemes: [] } as unknown as LocalThemeDefinition],
       });
-      expect(articleTag(html)).toContain('data-rmd-theme="default"');
+      expect(articleTag(html)).toContain('data-rhm-theme="default"');
     });
 
     it('applies an explicit dark mode during server rendering', () => {
@@ -883,9 +883,9 @@ describe('theme renderer attributes, wiring, and baseline', () => {
         );
         const tags = articleTags(html);
         expect(tags).toHaveLength(2);
-        expect(tags[0]).toContain('data-rmd-theme="paper"');
+        expect(tags[0]).toContain('data-rhm-theme="paper"');
         expect(tags[0]).toContain('data-color-scheme="dark"');
-        expect(tags[1]).toContain('data-rmd-theme="default"');
+        expect(tags[1]).toContain('data-rhm-theme="default"');
         expect(tags[1]).toContain('data-color-scheme="light"');
       } finally {
         paperRuntime.dispose();
@@ -896,7 +896,7 @@ describe('theme renderer attributes, wiring, and baseline', () => {
     it('keeps author colors on controls alongside theme tokens', () => {
       const html = renderView('<slider bind="n" label="N" color="#123456">');
       expect(html).toContain('--local-accent:#123456');
-      expect(articleTag(html)).toContain('data-rmd-theme="default"');
+      expect(articleTag(html)).toContain('data-rhm-theme="default"');
     });
   });
 
@@ -910,7 +910,7 @@ describe('theme renderer attributes, wiring, and baseline', () => {
         />,
       );
       const tag = articleTag(html);
-      expect(tag).toContain('data-rmd-theme="paper"');
+      expect(tag).toContain('data-rhm-theme="paper"');
       expect(tag).toContain('data-color-scheme="dark"');
       expect(html).toContain('Count');
     });
@@ -967,7 +967,7 @@ describe('theme renderer attributes, wiring, and baseline', () => {
               themes={[emptyTheme]}
             />,
           );
-          expect(themed.replace('data-rmd-theme="empty-theme"', 'data-rmd-theme="default"')).toBe(base);
+          expect(themed.replace('data-rhm-theme="empty-theme"', 'data-rhm-theme="default"')).toBe(base);
         } finally {
           runtime.dispose();
         }
@@ -979,8 +979,8 @@ describe('theme renderer attributes, wiring, and baseline', () => {
       const themed = renderToStaticMarkup(
         <LocalReactiveDocument source={`<theme name="empty-theme">\n\n${content}`} themes={[emptyTheme]} />,
       );
-      expect(baseline).toContain('class="rmd-chart-svg"');
-      expect(themed).toContain('class="rmd-chart-svg"');
+      expect(baseline).toContain('class="rhm-chart-svg"');
+      expect(themed).toContain('class="rhm-chart-svg"');
       expect((themed.match(/role="slider"/g) ?? []).length).toBe(3);
     });
 
@@ -988,7 +988,7 @@ describe('theme renderer attributes, wiring, and baseline', () => {
       const html = renderToStaticMarkup(
         <LocalReactiveDocument source={`<theme name="empty-theme">\n\n${content}`} themes={[emptyTheme]} mode="static" />,
       );
-      expect(html).toContain('data-rmd-theme="empty-theme"');
+      expect(html).toContain('data-rhm-theme="empty-theme"');
       expect(html).toContain('Shared chart');
       expect(html).not.toContain('role="slider"');
       expect(html).toContain('<svg');
@@ -1011,14 +1011,14 @@ describe('theme cascade boundary', () => {
 
   it('places legacy unlayered resources in the theme layer', () => {
     const theme = defineLayered('.card { color: red; }');
-    expect(theme.css[0].css).toContain('@layer rmd.themes {');
-    expect(theme.css[0].css).toMatch(/^@layer rmd\.reset, rmd\.defaults, rmd\.components, rmd\.themes, rmd\.overrides;/);
-    expect(theme.css[0].css).toContain('[data-rmd-theme="paper"] .card');
+    expect(theme.css[0].css).toContain('@layer rhm.themes {');
+    expect(theme.css[0].css).toMatch(/^@layer rhm\.reset, rhm\.defaults, rhm\.components, rhm\.themes, rhm\.overrides;/);
+    expect(theme.css[0].css).toContain('[data-rhm-theme="paper"] .card');
   });
 
   it('normalizes an explicitly layered package without nesting the public layer', () => {
-    const theme = defineLayered('@layer rmd.themes { .card { color: red; } }');
-    expect(theme.css[0].css.match(/@layer rmd\.themes/g)).toHaveLength(1);
+    const theme = defineLayered('@layer rhm.themes { .card { color: red; } }');
+    expect(theme.css[0].css.match(/@layer rhm\.themes/g)).toHaveLength(1);
     expect(defineLocalTheme(theme).css).toEqual(theme.css);
   });
 
@@ -1033,9 +1033,9 @@ describe('theme cascade boundary', () => {
     });
     expect(composed.css).toHaveLength(2);
     for (const resource of composed.css) {
-      expect(resource.css).toContain('@layer rmd.themes {');
-      expect(resource.css).toContain('[data-rmd-theme="derived"] .card');
-      expect(resource.css).not.toContain('[data-rmd-theme="paper"]');
+      expect(resource.css).toContain('@layer rhm.themes {');
+      expect(resource.css).toContain('[data-rhm-theme="derived"] .card');
+      expect(resource.css).not.toContain('[data-rhm-theme="paper"]');
     }
     expect(composed.css[1].css).toContain('color: blue');
   });
@@ -1043,32 +1043,32 @@ describe('theme cascade boundary', () => {
   it('normalizes a serialized legacy package when collecting its CSS', () => {
     const legacy = {
       ...defineLayered('.card { color: red; }'),
-      css: [{ id: 'main', css: '[data-rmd-theme="paper"] .card { color: red; }' }],
+      css: [{ id: 'main', css: '[data-rhm-theme="paper"] .card { color: red; }' }],
     };
-    expect(collectLocalThemeCss(legacy)).toContain('@layer rmd.themes {');
+    expect(collectLocalThemeCss(legacy)).toContain('@layer rhm.themes {');
   });
 
   it('preserves an identically named sublayer inside an authored layer', () => {
-    const theme = defineLayered('@layer controls { .card { color: blue; } @layer rmd.themes { .card { color: red; } } }');
-    expect(theme.css[0].css.match(/@layer rmd\.themes\s*\{/g)).toHaveLength(2);
+    const theme = defineLayered('@layer controls { .card { color: blue; } @layer rhm.themes { .card { color: red; } } }');
+    expect(theme.css[0].css.match(/@layer rhm\.themes\s*\{/g)).toHaveLength(2);
     expect(defineLocalTheme(theme).css).toEqual(theme.css);
   });
 
   it('recognizes comments in the public layer declaration', () => {
-    const theme = defineLayered('@layer /* shared */ rmd.themes { .card { color: red; } }');
+    const theme = defineLayered('@layer /* shared */ rhm.themes { .card { color: red; } }');
     expect(theme.css[0].css).not.toContain('@layer /* shared */');
-    expect(theme.css[0].css.match(/@layer rmd\.themes\s*\{/g)).toHaveLength(1);
+    expect(theme.css[0].css.match(/@layer rhm\.themes\s*\{/g)).toHaveLength(1);
   });
 
   it('keeps authored layer identifiers case-sensitive', () => {
-    const theme = defineLayered('@LAYER RMD.THEMES { .card { color: red; } }');
-    expect(theme.css[0].css).toContain('@LAYER RMD.THEMES {');
+    const theme = defineLayered('@LAYER RHM.THEMES { .card { color: red; } }');
+    expect(theme.css[0].css).toContain('@LAYER RHM.THEMES {');
     expect(defineLocalTheme(theme).css).toEqual(theme.css);
   });
 
   it('preserves a public-named sublayer directly inside the public layer', () => {
-    const theme = defineLayered('@layer rmd.themes { .card { color: blue; } @layer rmd.themes { .card { color: red; } } }');
-    expect(theme.css[0].css.match(/@layer rmd\.themes\s*\{/g)).toHaveLength(2);
+    const theme = defineLayered('@layer rhm.themes { .card { color: blue; } @layer rhm.themes { .card { color: red; } } }');
+    expect(theme.css[0].css.match(/@layer rhm\.themes\s*\{/g)).toHaveLength(2);
     expect(defineLocalTheme(theme).css).toEqual(theme.css);
   });
 
@@ -1112,7 +1112,7 @@ describe('split stylesheet entries', () => {
 
   it('keeps inherited line height and weight when setting the chart font', () => {
     const css = readFileSync(path.join(REPO_ROOT, 'src/components/chart/chart.css'), 'utf8');
-    const rule = /\.md-document\s+\.rmd-chart\s*\{([^}]*)\}/.exec(css)?.[1];
+    const rule = /\.md-document\s+\.rhm-chart\s*\{([^}]*)\}/.exec(css)?.[1];
     expect(rule).toContain('font-family: var(--font-sans)');
     expect(rule).toContain('font-size: var(--text-xs)');
     expect(rule).not.toMatch(/\bfont(?:-weight)?\s*:|\bline-height\s*:/);
@@ -1139,9 +1139,9 @@ describe('split stylesheet entries', () => {
 
     expect(math).toEqual([
       { specifier: '../themes/layers.css', layer: undefined },
-      { specifier: 'katex/dist/katex.min.css', layer: 'rmd.reset' },
+      { specifier: 'katex/dist/katex.min.css', layer: 'rhm.reset' },
     ]);
-    expect(visuals.some((entry) => entry.specifier === 'mafs/core.css' && entry.layer === 'rmd.reset')).toBe(true);
+    expect(visuals.some((entry) => entry.specifier === 'mafs/core.css' && entry.layer === 'rhm.reset')).toBe(true);
 
     const combined = new Set([...core, ...math, ...visuals].map((entry) => `${entry.specifier}|${entry.layer ?? ''}`));
     for (const entry of full) {
@@ -1162,7 +1162,7 @@ describe('split stylesheet entries', () => {
     const markup = renderToStaticMarkup(<LocalReactiveDocumentV2Lazy source={source} />);
     expect(markup).toContain('Deferred highlight');
     expect(markup).toContain('const total = 42;');
-    expect(markup).toContain('data-rmd-component-load="loading"');
+    expect(markup).toContain('data-rhm-component-load="loading"');
   });
 });
 
@@ -1208,8 +1208,8 @@ describe('host and theme font aliases', () => {
       base: theme,
       overrides: [],
     });
-    expect(theme.fonts?.brand).toMatch(/^rmd-theme-paper-font-/);
-    expect(composed.fonts?.brand).toMatch(/^rmd-theme-variant-font-/);
+    expect(theme.fonts?.brand).toMatch(/^rhm-theme-paper-font-/);
+    expect(composed.fonts?.brand).toMatch(/^rhm-theme-variant-font-/);
     expect(composed.css[0].css).toContain(composed.fonts?.brand);
     const resource = { id: 'test/host-font.css', css: face.replace('Paper Display', 'Host Body') };
     const host = createReactHost({ fonts: { brand: 'Host Body' }, themes: [theme], resources: [resource] });

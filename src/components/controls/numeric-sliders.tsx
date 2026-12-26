@@ -47,27 +47,27 @@ function StaticSlider({
   return (
     <div
       className={[sliderStyles.root, 'local-slider-arc'].join(' ')}
-      data-rmd-component="slider"
-      data-rmd-part="root"
-      data-rmd-slider="arc"
+      data-rhm-component="slider"
+      data-rhm-part="root"
+      data-rhm-slider="arc"
       data-disabled={disabled || undefined}
       data-invalid={invalid || undefined}
     >
-      <div className={sliderStyles.header} data-rmd-part="header">
-        <span className={sliderStyles.label} data-rmd-part="label">{label}</span>
-        <span className={sliderStyles.readout} data-rmd-part="readout">
+      <div className={sliderStyles.header} data-rhm-part="header">
+        <span className={sliderStyles.label} data-rhm-part="label">{label}</span>
+        <span className={sliderStyles.readout} data-rhm-part="readout">
           <span className="md-slider-value" data-local-static-value={positions.length === 1 ? '' : undefined}>{readout}</span>
         </span>
       </div>
       <div className={sliderStyles.body}>
-        <div className={sliderStyles.control} data-rmd-part="control">
-          <div className={sliderStyles.track} data-rmd-part="track">
-            <div className={sliderStyles.fill} data-rmd-part="fill" style={{ '--from': from, '--to': to } as CSSProperties} />
+        <div className={sliderStyles.control} data-rhm-part="control">
+          <div className={sliderStyles.track} data-rhm-part="track">
+            <div className={sliderStyles.fill} data-rhm-part="fill" style={{ '--from': from, '--to': to } as CSSProperties} />
           </div>
-          <div className={sliderStyles.thumbs} data-rmd-part="thumbs">
+          <div className={sliderStyles.thumbs} data-rhm-part="thumbs">
             {positions.map((at, index) => (
-              <div key={index} className={sliderStyles.thumbLayer} data-rmd-part="thumb-layer" style={{ '--at': at } as CSSProperties}>
-                <div className={sliderStyles.thumb} data-rmd-part="thumb" />
+              <div key={index} className={sliderStyles.thumbLayer} data-rhm-part="thumb-layer" style={{ '--at': at } as CSSProperties}>
+                <div className={sliderStyles.thumb} data-rhm-part="thumb" />
               </div>
             ))}
           </div>
@@ -100,7 +100,7 @@ function NativeRangeProxy(props: {
       aria-label={props.ariaLabel}
       tabIndex={-1}
       aria-hidden="true"
-      data-rmd-native-proxy=""
+      data-rhm-native-proxy=""
       style={{ display: 'none' }}
       onChange={() => {}}
     />
@@ -131,7 +131,7 @@ export function SliderView(context: LocalComponentContext) {
       : stored > max ? t(`Must be at most ${max}`, `不能大于 ${max}`) : null
     : null;
   const invalid = Boolean(validation.invalid || storedProblem || constraintError);
-  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rmd-stock-slider': '', 'data-rmd-part': 'control' };
+  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rhm-stock-slider': '', 'data-rhm-part': 'control' };
 
   if (mode === 'static') {
     const percent = max > min ? clamp(((value - min) / (max - min)) * 100, 0, 100) : 0;
@@ -199,7 +199,7 @@ export function RangeSliderView(context: LocalComponentContext) {
       '--local-range-start': startPercent,
       '--local-range-end': endPercent,
     } as CSSProperties),
-    'data-rmd-part': 'control',
+    'data-rhm-part': 'control',
   };
 
   if (mode === 'static') {

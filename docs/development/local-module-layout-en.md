@@ -6,7 +6,7 @@ See the [local source map](../../src/local/README.md) and the [compiler source m
 
 ## Choosing a location
 
-- Put source offsets and editor tooling in `source/`. Put CommonMark and RMD scanning in `parsing/`, and native HTML grammar, sanitization, and recovery in `html/`.
+- Put source offsets and editor tooling in `source/`. Put CommonMark and Rhemlet scanning in `parsing/`, and native HTML grammar, sanitization, and recovery in `html/`.
 - Put component schema, normalization, shared rules, limits, and diagnostics in `configuration/`. Parsing, compilation, and the SDK use that component vocabulary.
 - Put local compiler APIs and backend policy in `compilation/`. The shared syntax, semantics, incremental reuse and sessions live in `src/compiler/core/`. Worker messages, serialization and patches live in `src/compiler/transport/`. The Worker pool lives in `transport/`. Live state and document updates live in `runtime/`.
 - Put expression parsing, inference, and built-ins in `evaluation/expression/`. LaTeX, sampling, and KaTeX display live in `evaluation/math/`. The minimal compiler uses LaTeX for formula dependency tracking. The standard assembly adds display and plot checks.

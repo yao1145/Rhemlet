@@ -28,7 +28,7 @@ export function localDocumentRequiresRuntime(document: LocalDocument): boolean {
     || extensions.components.length > MAX_LOCAL_SDK_COMPONENTS)) return true;
   const requirements = extensions && new Map(extensions.components.flatMap(req =>
     req && typeof req.name === 'string' ? [[req.name, req] as const] : []));
-  const builtInIf = definitions.get('if')?.id === 'reactive-md/if';
+  const builtInIf = definitions.get('if')?.id === 'rhemlet/if';
   for (const node of walkLocalNodes(document.nodes)) {
     if (staticTypes.has(node.type)) continue;
     if (builtInIf && node.type === 'component' && node.name === 'if'

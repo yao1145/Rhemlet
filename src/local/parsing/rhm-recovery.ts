@@ -3,7 +3,7 @@ import type { LocalRecovery, SourceRange } from '../types';
 import { HTML_RAW_TEXT_ELEMENTS, htmlCommentEnd } from '../html/html-policy';
 import { mathTokenEnd, scanInterpolationEnd } from './lexical';
 
-export interface RmdTagScan {
+export interface RhmTagScan {
   readonly name: string;
   readonly closing: boolean;
   readonly self: boolean;
@@ -11,7 +11,7 @@ export interface RmdTagScan {
   readonly complete: boolean;
 }
 
-export interface RmdRecoveryHooks {
+export interface RhmRecoveryHooks {
   readonly facts: SourceFacts;
   readonly definitions: readonly SourceRange[];
   isKnown(name: string): boolean;
@@ -25,12 +25,12 @@ export interface RmdRecoveryHooks {
   rawHtmlEnd(lower: string, bodyStart: number, insideContainer: boolean): number | null;
   protectedEnd(offset: number, insideContainer: boolean): number | null;
   codeEndAt(offset: number): number | null;
-  readTag(offset: number): RmdTagScan | null;
+  readTag(offset: number): RhmTagScan | null;
   beginsLine(offset: number): boolean;
   charge(units: number, start: number, end: number): void;
 }
 
-export interface RmdRecoveryPlan {
+export interface RhmRecoveryPlan {
   readonly recoveries: readonly LocalRecovery[];
   readonly ranges: readonly SourceRange[];
   readonly byStart: ReadonlyMap<number, number>;
@@ -38,7 +38,7 @@ export interface RmdRecoveryPlan {
 
 type Boundary = LocalRecovery['boundary'];
 
-const RMD_TAG_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const RHM_TAG_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const MAX_TAG_NAME = 128;
 const RECOVERY_UNCLOSED = 'local.recovery.unclosed';
 const RECOVERY_MISMATCH = 'local.recovery.mismatch';
@@ -93,7 +93,7 @@ function createDefinitionSkipper(definitions: readonly SourceRange[]): (index: n
   };
 }
 
-function skipShield(source: string, index: number, insideContainer: boolean, checkCode: boolean, hooks: RmdRecoveryHooks): number | null {
+function skipShield(source: string, index: number, insideContainer: boolean, checkCode: boolean, hooks: RhmRecoveryHooks): number | null {
   if (checkCode) {
     const codeEnd = hooks.codeEndAt(index);
     if (codeEnd !== null && codeEnd > index) return Math.min(codeEnd, source.length);
@@ -111,7 +111,7 @@ function skipShield(source: string, index: number, insideContainer: boolean, che
 }
 
 /** Single-pass structural recovery planner returning literal fallback ranges and records. */
-export function planRmdRecovery(source: string, hooks: RmdRecoveryHooks): RmdRecoveryPlan {
+export function planRhmRecovery(source: string, hooks: RhmRecoveryHooks): RhmRecoveryPlan {
   const recoveries: LocalRecovery[] = [];
   const stack: OpenTag[] = [];
   hooks.charge(source.length, 0, Math.max(1, source.length));
@@ -124,7 +124,7 @@ export function planRmdRecovery(source: string, hooks: RmdRecoveryHooks): RmdRec
   };
 
   const classify = (name: string, lower: string): 'rmd' | 'html' | 'theme' | 'ignore' =>
-    lower === 'theme' ? 'theme' : hooks.isKnown(name) ? 'rmd' : hooks.isHtmlName(lower) ? 'html' : RMD_TAG_NAME.test(name) ? 'rmd' : 'ignore';
+    lower === 'theme' ? 'theme' : hooks.isKnown(name) ? 'rmd' : hooks.isHtmlName(lower) ? 'html' : RHM_TAG_NAME.test(name) ? 'rmd' : 'ignore';
 
   const recoverBeforeClose = (matchedIndex: number, closeStart: number): void => {
     const firstInner = stack[matchedIndex + 1];
@@ -265,7 +265,7 @@ export function planRmdRecovery(source: string, hooks: RmdRecoveryHooks): RmdRec
   return finalize(recoveries);
 }
 
-function containerBoundary(source: string, from: number, openStart: number, hooks: RmdRecoveryHooks): number | null {
+function containerBoundary(source: string, from: number, openStart: number, hooks: RhmRecoveryHooks): number | null {
   const { lines } = hooks.facts;
   const openLine = lines[factLineIndex(hooks.facts, openStart)];
   if (!openLine || (openLine.quoteDepth === 0 && openLine.depth === 0)) return null;
@@ -276,7 +276,7 @@ function containerBoundary(source: string, from: number, openStart: number, hook
   return null;
 }
 
-function findHeadingSync(source: string, from: number, openStart: number, hooks: RmdRecoveryHooks): number | null {
+function findHeadingSync(source: string, from: number, openStart: number, hooks: RhmRecoveryHooks): number | null {
   const { lines } = hooks.facts;
   if (!lines.length) return null;
   const openLine = lines[factLineIndex(hooks.facts, openStart)];
@@ -318,7 +318,7 @@ function findHeadingSync(source: string, from: number, openStart: number, hooks:
   return null;
 }
 
-function finalize(records: LocalRecovery[]): RmdRecoveryPlan {
+function finalize(records: LocalRecovery[]): RhmRecoveryPlan {
   const ordered = records
     .map((record, index) => ({ record, index }))
     .sort((a, b) => a.record.affectedRange.start - b.record.affectedRange.start

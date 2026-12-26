@@ -13,11 +13,11 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = path.join(root, 'dist-library');
 const artifacts = path.join(root, 'artifacts', 'claude-task1');
 const runtimeEntries = {
-  root: path.join(dist, 'reactive-md.js'),
-  compiler: path.join(dist, 'reactive-md-compiler.js'),
-  standard: path.join(dist, 'reactive-md-compiler-standard.js'),
-  session: path.join(dist, 'reactive-md-compiler-session.js'),
-  scan: path.join(dist, 'reactive-md-scan.js'),
+  root: path.join(dist, 'rhemlet.js'),
+  compiler: path.join(dist, 'rhemlet-compiler.js'),
+  standard: path.join(dist, 'rhemlet-compiler-standard.js'),
+  session: path.join(dist, 'rhemlet-compiler-session.js'),
+  scan: path.join(dist, 'rhemlet-scan.js'),
 };
 const declarationEntries = {
   root: path.join(dist, 'types', 'index.d.ts'),
@@ -56,7 +56,7 @@ function relative(file) {
 // Source-level imports can be clean while an SDK chunk co-locates a data-only
 // helper with a compiler. Follow the actual published static ESM graph.
 async function verifyWorkerClientStartupGraph(entry = 'worker-client') {
-  const first = path.join(dist, 'reactive-md-' + entry + '.js');
+  const first = path.join(dist, 'rhemlet-' + entry + '.js');
   const seen = new Set(), pending = [first], deferred = new Set();
   while (pending.length) {
     const file = pending.pop();
@@ -111,7 +111,7 @@ async function inspectRuntimeGraph(entry, label) {
     // The entry-reachable set of these comments is the true module graph.
     for (const match of source.matchAll(/^\/\/ (src\/\S+)\s*$/gm)) modules.add(match[1]);
     if (/\bnew\s+(?:Shared)?Worker\b/.test(source)) workerConstruction += 1;
-    if (source.includes('data-rmd-theme')) themeProtocol += 1;
+    if (source.includes('data-rhm-theme')) themeProtocol += 1;
     assert.ok(!/import\s*\(\s*(?!["'`])/.test(source), `Unresolvable dynamic import in ${relative(file)}`);
     const specifiers = moduleSpecifiers(source, path.basename(file));
     for (const specifier of specifiers) {
@@ -235,12 +235,12 @@ const rootOnlyDomains = [
   [/compile worker/, 'compile worker protocol'],
   [/["']incremental["']/, 'incremental compile session'],
   [/unretainable/, 'state retention'],
-  [/reactive-md-html\/v1/, 'shareable HTML envelope'],
+  [/rhemlet-html\/v1/, 'shareable HTML envelope'],
   [/local\.extension\.contract-metadata/, 'export validation'],
   [/local\.extension\.bundle-integrity/, 'export bundle planning'],
   [/This channel operation is unavailable\./, 'named network channels'],
   [/md-document local-document/, 'React document renderer'],
-  [/reactive-md-mounted/, 'standalone host mount'],
+  [/rhemlet-mounted/, 'standalone host mount'],
 ];
 
 /** The same domains in the declaration graph, where module paths are visible. */
@@ -344,14 +344,14 @@ function residualDependencies(sources) {
 }
 
 async function verifyBrowserConsumption() {
-  const consumer = await mkdtemp(path.join(os.tmpdir(), 'reactive-md-compiler-browser-'));
+  const consumer = await mkdtemp(path.join(os.tmpdir(), 'rhemlet-compiler-browser-'));
   const entry = path.join(consumer, 'entry.js');
   await writeFile(entry, [
-    "import { createCompiler } from 'reactive-md/compiler';",
-    "import { createStandardCompiler } from 'reactive-md/compiler/standard';",
+    "import { createCompiler } from '@rhemlet/engine/compiler';",
+    "import { createStandardCompiler } from '@rhemlet/engine/compiler/standard';",
     "const minimal = createCompiler().compile('# Browser minimal\\n\\nParagraph.');",
     "const standard = createStandardCompiler().compile('<number bind=\"count\" label=\"Count\" initial=\"3\">');",
-    'globalThis.__reactiveMdCompilerEntry = { minimal, standard };',
+    'globalThis.__rhemletCompilerEntry = { minimal, standard };',
   ].join('\n'));
   const outDir = path.join(consumer, 'dist');
   await build({
@@ -367,8 +367,8 @@ async function verifyBrowserConsumption() {
     }],
     resolve: {
       alias: [
-        { find: /^reactive-md\/compiler\/standard$/, replacement: runtimeEntries.standard },
-        { find: /^reactive-md\/compiler$/, replacement: runtimeEntries.compiler },
+        { find: /^@rhemlet\/engine\/compiler\/standard$/, replacement: runtimeEntries.standard },
+        { find: /^@rhemlet\/engine\/compiler$/, replacement: runtimeEntries.compiler },
       ],
     },
     build: {
@@ -376,7 +376,7 @@ async function verifyBrowserConsumption() {
       emptyOutDir: true,
       minify: true,
       target: 'es2022',
-      lib: { entry, formats: ['iife'], name: 'ReactiveMdCompilerConsumer', fileName: () => 'consumer.js' },
+      lib: { entry, formats: ['iife'], name: 'RhemletCompilerConsumer', fileName: () => 'consumer.js' },
     },
   });
   const code = await readFile(path.join(outDir, 'consumer.js'), 'utf8');
@@ -399,14 +399,14 @@ async function verifyBrowserConsumption() {
     crypto,
   });
   vm.runInContext(code, context, { filename: 'compiler-production-browser.js', timeout: 15000 });
-  const compiled = context.__reactiveMdCompilerEntry;
+  const compiled = context.__rhemletCompilerEntry;
   assert.ok(compiled, 'Browser production bundle did not run');
   assert.equal(compiled.minimal.ok, true, JSON.stringify(compiled.minimal.diagnostics));
   assert.equal(compiled.standard.ok, true, JSON.stringify(compiled.standard.diagnostics));
   return { bytes: code.length };
 }
 
-const blockedLoader = await mkdtemp(path.join(os.tmpdir(), 'reactive-md-compiler-loader-'));
+const blockedLoader = await mkdtemp(path.join(os.tmpdir(), 'rhemlet-compiler-loader-'));
 const loaderFile = path.join(blockedLoader, 'blocked-loader.mjs');
 await writeFile(loaderFile, `
 const blocked = [
@@ -423,7 +423,7 @@ const blocked = [
   /(?:^|\\/)react\\//,
   /(?:^|\\/)editor\\//,
 ];
-const publicNarrowEntries = new Set(['reactive-md/compiler/session', 'reactive-md/scan']);
+const publicNarrowEntries = new Set(['@rhemlet/engine/compiler/session', '@rhemlet/engine/scan']);
 export async function resolve(specifier, context, nextResolve) {
   if (!publicNarrowEntries.has(specifier) && blocked.some((pattern) => pattern.test(specifier))) {
     throw new Error('Blocked module in compiler isolation check: ' + specifier);
@@ -435,23 +435,23 @@ export async function resolve(specifier, context, nextResolve) {
 const pkg = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 assert.deepEqual(pkg.exports['./compiler'], {
   types: './dist-library/types/compiler/index.d.ts',
-  import: './dist-library/reactive-md-compiler.js',
+  import: './dist-library/rhemlet-compiler.js',
 });
 assert.deepEqual(pkg.exports['./compiler/standard'], {
   types: './dist-library/types/compiler/standard.d.ts',
-  import: './dist-library/reactive-md-compiler-standard.js',
+  import: './dist-library/rhemlet-compiler-standard.js',
 });
 assert.deepEqual(pkg.exports['./compiler/session'], {
   types: './dist-library/types/compiler/session.d.ts',
-  import: './dist-library/reactive-md-compiler-session.js',
+  import: './dist-library/rhemlet-compiler-session.js',
 });
 assert.deepEqual(pkg.exports['./scan'], {
   types: './dist-library/types/scan/index.d.ts',
-  import: './dist-library/reactive-md-scan.js',
+  import: './dist-library/rhemlet-scan.js',
 });
 assert.deepEqual(pkg.exports['.'], {
   types: './dist-library/types/index.d.ts',
-  import: './dist-library/reactive-md.js',
+  import: './dist-library/rhemlet.js',
 });
 for (const [name, file] of Object.entries(runtimeEntries)) requireFile(file, `${name} runtime entry`);
 for (const [name, file] of Object.entries(declarationEntries)) requireFile(file, `${name} declaration entry`);
@@ -500,12 +500,12 @@ for (const name of narrowEntries) {
   }
 }
 /** The authoring entry proves the narrow-entry module markers detect real code. */
-const authoringEvidenceEntry = path.join(dist, 'reactive-md-authoring.js');
+const authoringEvidenceEntry = path.join(dist, 'rhemlet-authoring.js');
 requireFile(authoringEvidenceEntry, 'authoring evidence entry');
 // Explicit compatibility and host-supplied Wasm may share the parser,
 // never the default entry's inline binary.
 for (const name of ['compiler-v2', 'compiler-v3-external']) {
-  const graph = await inspectRuntimeGraph(path.join(dist, 'reactive-md-' + name + '.js'), name);
+  const graph = await inspectRuntimeGraph(path.join(dist, 'rhemlet-' + name + '.js'), name);
   for (const file of graph.files) {
     assert.ok(!(await readFile(file, 'utf8')).includes('AGFzbQEAAA'), name + ' embeds Wasm via ' + relative(file));
   }
@@ -560,7 +560,7 @@ assert.ok(
  * keeps both, proving the markers are meaningful.
  */
 const minimalPresetMarkers = [
-  ['reactive-md/${', 'default component manifest ids'],
+  ['rhemlet/${', 'default component manifest ids'],
   ['Input controls', 'default authoring copy'],
 ];
 for (const [marker, label] of minimalPresetMarkers) {
@@ -570,12 +570,12 @@ for (const [marker, label] of minimalPresetMarkers) {
   );
 }
 assert.ok(
-  runtimeSources.standard.includes('reactive-md/${') && runtimeSources.standard.includes('Input controls'),
+  runtimeSources.standard.includes('rhemlet/${') && runtimeSources.standard.includes('Input controls'),
   'The standard compiler must still carry the default preset and its authoring copy',
 );
 /**
  * Specialized abilities are installed by the full assembly only. The minimal
- * core keeps CommonMark, RMD structure, expressions, bindings and budgets.
+ * core keeps CommonMark, Rhemlet structure, expressions, bindings and budgets.
  */
 const minimalCapabilityMarkers = [
   ['@lezer', 'Lezer block planning'],
@@ -616,8 +616,8 @@ await expectBlocked('react-dom');
 await expectBlocked('@codemirror/state');
 await expectBlocked('node:fs');
 
-const compilerEntry = await import('reactive-md/compiler');
-const standardEntry = await import('reactive-md/compiler/standard');
+const compilerEntry = await import('@rhemlet/engine/compiler');
+const standardEntry = await import('@rhemlet/engine/compiler/standard');
 assert.equal(typeof compilerEntry.createCompiler, 'function');
 assert.equal(typeof compilerEntry.CompilerConfigurationError, 'function');
 assert.equal(typeof standardEntry.createStandardCompiler, 'function');
@@ -641,8 +641,8 @@ assert.ok(recovered.recoveries.length > 0);
 assert.ok(Object.isFrozen(recovered.program));
 assert.equal(standardEntry.createStandardCompiler().compile(damagedSource).status, 'failed');
 
-const sessionEntry = await import('reactive-md/compiler/session');
-const scanEntry = await import('reactive-md/scan');
+const sessionEntry = await import('@rhemlet/engine/compiler/session');
+const scanEntry = await import('@rhemlet/engine/scan');
 assert.equal(typeof sessionEntry.createLocalCompileSession, 'function');
 assert.equal(typeof sessionEntry.LocalCompileSession, 'function');
 assert.equal(typeof sessionEntry.localCompileOptionsKey, 'function');

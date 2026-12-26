@@ -1,4 +1,4 @@
-import { LocalCompileScheduler } from 'reactive-md';
+import { LocalCompileScheduler } from '@rhemlet/engine';
 
 const sourceOutput = document.getElementById('source');
 const statusOutput = document.getElementById('status');

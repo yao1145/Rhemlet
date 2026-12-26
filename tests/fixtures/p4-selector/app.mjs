@@ -3,12 +3,12 @@ import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import {
   createLocalRuntime, updateLocalRuntime, diffSourceEdit, applyLocalResultPatch, LOCAL_RESULT_PATCH_PROTOCOL,
-} from 'reactive-md';
-import { createLocalRuntimeServices } from 'reactive-md/runtime';
-import { LocalDocumentView, createReactConfig, defineReactComponent } from 'reactive-md/react';
-import { useComponentState } from 'reactive-md/react/runtime';
-import { createDiscountSelector } from 'reactive-md-discount-selector/react';
-import { discountSelector } from 'reactive-md-discount-selector';
+} from '@rhemlet/engine';
+import { createLocalRuntimeServices } from '@rhemlet/engine/runtime';
+import { LocalDocumentView, createReactConfig, defineReactComponent } from '@rhemlet/engine/react';
+import { useComponentState } from '@rhemlet/engine/react/runtime';
+import { createDiscountSelector } from 'rhemlet-discount-selector/react';
+import { discountSelector } from 'rhemlet-discount-selector';
 import { host, options } from './shared.mjs';
 
 let current, runtime, root, previousHandle, latestHandle, latestContext, hostServices;

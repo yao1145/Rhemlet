@@ -30,7 +30,7 @@ export function validateLocalExtensionRequirements(
   try {
     if (!isRecord(requirements)) { fail('Extension requirements must be a plain object.'); return diagnostics; }
     const value = requirements as unknown as LocalExtensionRequirements;
-    if (value.protocol !== 'reactive-md-extensions/v1' || !Array.isArray(value.components) || value.components.length > MAX_LOCAL_SDK_COMPONENTS) {
+    if (value.protocol !== 'rhemlet-extensions/v1' || !Array.isArray(value.components) || value.components.length > MAX_LOCAL_SDK_COMPONENTS) {
       fail('Unsupported or oversized extension requirements.');
       return diagnostics;
     }
@@ -124,7 +124,7 @@ export function validateLocalComponentContracts(check: LocalComponentContractChe
       diagnostics.push(...used.diagnostics);
       const requirements = new Map<string, { id: string; name: string; version: string; digest: string }>();
       const raw = document.extensions as unknown;
-      if (isRecord(raw) && raw.protocol === 'reactive-md-extensions/v1' && Array.isArray(raw.components) && raw.components.length <= MAX_LOCAL_SDK_COMPONENTS) {
+      if (isRecord(raw) && raw.protocol === 'rhemlet-extensions/v1' && Array.isArray(raw.components) && raw.components.length <= MAX_LOCAL_SDK_COMPONENTS) {
         for (const entry of raw.components) if (isRequirementEntry(entry)) requirements.set(entry.name, entry);
       }
       for (const name of used.names) {

@@ -53,7 +53,7 @@ export function fnv1a32(value: string): number {
   return hash >>> 0;
 }
 
-/** The same digest format used by `reactive-md-state/v1`. */
+/** The same digest format used by `rhemlet-state/v1`. */
 export function localSourceDigest(source: string): string {
   if (typeof source !== 'string') throw new TypeError('localSourceDigest requires a source string.');
   return `fnv1a32:${hex32(source)}`;

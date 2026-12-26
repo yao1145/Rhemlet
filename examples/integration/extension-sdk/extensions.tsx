@@ -1,10 +1,10 @@
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { defineLocalComponent, createLocalConfig, defineLocalTheme } from 'reactive-md/sdk';
-import { defaultPreset } from 'reactive-md/presets/default';
-import { createReactConfig, defineReactComponent, type LocalComponentContext } from 'reactive-md/react';
+import { defineLocalComponent, createLocalConfig, defineLocalTheme } from '@rhemlet/engine/sdk';
+import { defaultPreset } from '@rhemlet/engine/presets/default';
+import { createReactConfig, defineReactComponent, type LocalComponentContext } from '@rhemlet/engine/react';
 
 export const rating = defineLocalComponent({
-  id: 'example/rating', name: 'rating', version: '1.0.0', protocol: 'reactive-md-component/v1', form: 'leaf',
+  id: 'example/rating', name: 'rating', version: '1.0.0', protocol: 'rhemlet-component/v1', form: 'leaf',
   props: {
     label: { kind: 'string', required: true },
     max: { kind: 'number', default: 5, integer: true, min: 1, max: 10, dynamic: true },
@@ -23,7 +23,7 @@ export const rating = defineLocalComponent({
 });
 
 export const hint = defineLocalComponent({
-  id: 'example/hint', name: 'hint', version: '1.0.0', protocol: 'reactive-md-component/v1', form: 'container',
+  id: 'example/hint', name: 'hint', version: '1.0.0', protocol: 'rhemlet-component/v1', form: 'container',
   props: { title: { kind: 'string', default: '说明' } }, children: { kind: 'markdown' },
   styles: ['example/hint.css'],
   capabilities: { interactive: true, static: true, ssr: true, offline: true },
@@ -41,10 +41,10 @@ export const componentResources = [
 ] as const;
 
 export const paper = defineLocalTheme({
-  id: 'example/paper', name: 'paper', version: '1.0.0', protocol: 'reactive-md-theme-1', colorSchemes: ['light', 'dark'],
+  id: 'example/paper', name: 'paper', version: '1.0.0', protocol: 'rhemlet-theme-1', colorSchemes: ['light', 'dark'],
   css: [{ id: 'example/paper.css', css: `
-[data-rmd-theme="paper"] { --surface: #fffdf7; --document-bg: #fffdf7; --ink: #26302d; --accent: #216b54; }
-[data-rmd-theme="paper"][data-color-scheme="dark"] { --surface: #192522; --document-bg: #192522; --ink: #e6f1e9; --accent: #8fd1ab; }
+[data-rhm-theme="paper"] { --surface: #fffdf7; --document-bg: #fffdf7; --ink: #26302d; --accent: #216b54; }
+[data-rhm-theme="paper"][data-color-scheme="dark"] { --surface: #192522; --document-bg: #192522; --ink: #e6f1e9; --accent: #8fd1ab; }
 ` }],
 });
 

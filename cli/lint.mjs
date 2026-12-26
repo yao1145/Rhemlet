@@ -7,9 +7,9 @@ import { loadCore } from './package.mjs';
 import { resolveCliCompileOptions, validateProjectOptions } from './project-options.mjs';
 
 const HELP = {
-  en: `Usage: reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] [options] <file... | ->
+  en: `Usage: rhemlet lint [--json] [--warnings-as-errors] [--locale en|zh] [options] <file... | ->
 
-Check ReactiveMD documents with the language compiler. Use - for stdin.
+Check Rhemlet documents with the language compiler. Use - for stdin.
 Options: --json                       Print an array of file reports
          --preset <default|minimal|none>
                                       Preset assembly (default: default)
@@ -24,9 +24,9 @@ Options: --json                       Print an array of file reports
          --help, -h                   Show this help
 Exit codes: 0 clean, 1 diagnostics, 2 usage or file-read error.
 `,
-  zh: `用法：reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] [选项] <文件... | ->
+  zh: `用法：rhemlet lint [--json] [--warnings-as-errors] [--locale en|zh] [选项] <文件... | ->
 
-使用语言编译器检查 ReactiveMD 文档。用 - 读取标准输入。
+使用语言编译器检查 Rhemlet 文档。用 - 读取标准输入。
 选项：--json                       输出文件报告数组
       --preset <default|minimal|none>
                                    预设装配（默认：default）

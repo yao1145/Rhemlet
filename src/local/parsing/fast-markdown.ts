@@ -64,7 +64,7 @@ const fenceOpen = /^(`{3,}|~{3,})[ \t]*([A-Za-z0-9_+.#-]+)?[ \t]*(?:\r\n|\r|\n)/
 const fenceClose = /(?:\r\n|\r|\n)(`{3,}|~{3,})$/;
 const emptyFenceClose = /^(`{3,}|~{3,})$/;
 const noRows: ReadonlyMap<string, InlinePlan | undefined> = new Map();
-const opaquePattern = /!\[(\ue000[0-9]+\ue001)\]\(rmd-internal:placeholder\)/g;
+const opaquePattern = /!\[(\ue000[0-9]+\ue001)\]\(rhm-internal:placeholder\)/g;
 const inlineCodePattern = /(?<![`\\])`([^\s`|\0](?:[^`|\r\n\0]*[^\s`|\0])?)`(?!`)/g;
 
 /** Plan an unindented, closed fence with a plain language name. */
@@ -145,7 +145,7 @@ function scan<N>(source: string, lines: readonly Line[], build: ScanCreate<N>, i
     const plan = inlinePlan(from, to, kind);
     return plan?.map((t) => t.type === 'strong'
       ? build('strong', from + t.from, from + t.to, { children: [build('text', from + t.from + 2, from + t.to - 2, { value: t.value })] })
-      : build(t.type === 'opaque' ? 'rmdOpaque' : t.type, from + t.from, from + t.to, { value: t.value }));
+      : build(t.type === 'opaque' ? 'rhmOpaque' : t.type, from + t.from, from + t.to, { value: t.value }));
   };
   const prose = (from: number, to: number, kind?: 'row' | 'item'): N | undefined => {
     const text = source.slice(from, to);
@@ -264,7 +264,7 @@ function buildPlan(
     return plan;
   };
   let nodeCount = 0;
-  const blocks = scan<null>(source, lines, (type) => { if (type !== 'rmdOpaque') nodeCount += 1; return null; }, inlinePlan);
+  const blocks = scan<null>(source, lines, (type) => { if (type !== 'rhmOpaque') nodeCount += 1; return null; }, inlinePlan);
   if (!blocks) return;
   return {
     nodeCount, blockCount: blocks.length, source, rows: local,
@@ -275,7 +275,7 @@ function buildPlan(
       const stop = {};
       try {
         scan<null>(source, lines, (type, start, end) => {
-          if (type !== 'rmdOpaque' && ++index === target) { found = { start, end }; throw stop; }
+          if (type !== 'rhmOpaque' && ++index === target) { found = { start, end }; throw stop; }
           return null;
         }, inlinePlan);
       } catch (cause) { if (cause !== stop) throw cause; }

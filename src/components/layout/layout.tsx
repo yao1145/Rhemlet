@@ -361,7 +361,7 @@ export function DisclosureView(context: LocalComponentContext) {
   return (
     <div {...authorRoot()} className="local-disclosure">
       <h3 className="local-disclosure-heading">
-        <button id={triggerId} type="button" className="local-disclosure-trigger" data-rmd-appearance="custom" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)}>
+        <button id={triggerId} type="button" className="local-disclosure-trigger" data-rhm-appearance="custom" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((value) => !value)}>
           <span className="local-disclosure-label">{label}</span>
           <DisclosureChevron open={open} />
         </button>

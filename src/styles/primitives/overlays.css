@@ -1,7 +1,7 @@
 /* Public overlay skin: native dialog and popover, plus the md-dialog,
    md-popover, md-tooltip, md-menu, md-menu-item and md-menu-separator
    classes. Every selector is scoped to .md-document and wrapped in :where()
-   so the file carries zero specificity. data-rmd-appearance="custom"
+   so the file carries zero specificity. data-rhm-appearance="custom"
    removes the element it is set on from these rules and leaves descendants
    untouched.
 
@@ -14,10 +14,10 @@
    so menu-item properties override the shared native-button skin at equal
    zero specificity. */
 
-@layer rmd.components {
+@layer rhm.components {
 /* Native dialog ------------------------------------------------------ */
 
-:where(.md-document dialog[open]:not([data-rmd-appearance="custom"])) {
+:where(.md-document dialog[open]:not([data-rhm-appearance="custom"])) {
   max-width: min(40rem, calc(100vw - var(--space-6)));
   max-height: calc(100dvh - var(--space-6));
   padding: var(--space-5);
@@ -31,14 +31,14 @@
   line-height: var(--leading-normal);
 }
 
-:where(.md-document dialog[open]:not([data-rmd-appearance="custom"]))::backdrop {
+:where(.md-document dialog[open]:not([data-rhm-appearance="custom"]))::backdrop {
   background: var(--dialog-backdrop);
 }
 
 /* Native popover ----------------------------------------------------- */
 
 :where(
-  .md-document [popover]:popover-open:not([data-rmd-appearance="custom"])
+  .md-document [popover]:popover-open:not([data-rhm-appearance="custom"])
 ) {
   max-width: min(22rem, calc(100vw - var(--space-4)));
   max-height: calc(100dvh - var(--space-6));
@@ -55,7 +55,7 @@
 
 /* Explicit dialog class ---------------------------------------------- */
 
-:where(.md-document .md-dialog:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-dialog:not([data-rhm-appearance="custom"])) {
   max-width: min(40rem, calc(100vw - var(--space-6)));
   max-height: calc(100dvh - var(--space-6));
   padding: var(--space-5);
@@ -71,7 +71,7 @@
 
 /* Explicit popover class --------------------------------------------- */
 
-:where(.md-document .md-popover:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-popover:not([data-rhm-appearance="custom"])) {
   max-width: min(22rem, calc(100vw - var(--space-4)));
   max-height: calc(100dvh - var(--space-6));
   padding: var(--space-3) var(--space-4);
@@ -87,7 +87,7 @@
 
 /* Tooltip ------------------------------------------------------------ */
 
-:where(.md-document .md-tooltip:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-tooltip:not([data-rhm-appearance="custom"])) {
   max-width: min(18rem, calc(100vw - var(--space-4)));
   padding: var(--space-2) var(--space-3);
   background: var(--ink);
@@ -104,7 +104,7 @@
 
 /* Menu --------------------------------------------------------------- */
 
-:where(.md-document .md-menu:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-menu:not([data-rhm-appearance="custom"])) {
   max-width: min(20rem, calc(100vw - var(--space-4)));
   max-height: calc(100dvh - var(--space-6));
   padding: var(--space-1);
@@ -118,7 +118,7 @@
   list-style: none;
 }
 
-:where(.md-document .md-menu-item:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-menu-item:not([data-rhm-appearance="custom"])) {
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-2);
@@ -140,25 +140,25 @@
     color var(--motion-fast) var(--ease-standard);
 }
 
-:where(.md-document .md-menu-item:not([data-rmd-appearance="custom"])):where(
+:where(.md-document .md-menu-item:not([data-rhm-appearance="custom"])):where(
   :not([hidden])
 ) {
   display: flex;
 }
 
-:where(.md-document .md-menu-item:not([data-rmd-appearance="custom"])):where(
+:where(.md-document .md-menu-item:not([data-rhm-appearance="custom"])):where(
   :hover:not(:disabled, [aria-disabled="true"])
 ) {
   background: var(--surface-hover);
 }
 
-:where(.md-document .md-menu-item:not([data-rmd-appearance="custom"])):where(
+:where(.md-document .md-menu-item:not([data-rhm-appearance="custom"])):where(
   :active:not(:disabled, [aria-disabled="true"])
 ) {
   background: var(--surface-active);
 }
 
-:where(.md-document .md-menu-item:not([data-rmd-appearance="custom"])):where(
+:where(.md-document .md-menu-item:not([data-rhm-appearance="custom"])):where(
   :disabled,
   [aria-disabled="true"]
 ) {
@@ -167,14 +167,14 @@
   cursor: not-allowed;
 }
 
-:where(.md-document .md-menu-item:not([data-rmd-appearance="custom"])):where(
+:where(.md-document .md-menu-item:not([data-rhm-appearance="custom"])):where(
   :focus-visible
 ) {
   outline: var(--focus-outline);
   outline-offset: -2px;
 }
 
-:where(.md-document .md-menu-separator:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-menu-separator:not([data-rhm-appearance="custom"])) {
   height: 1px;
   margin: var(--space-1) 0;
   border: 0;
@@ -184,7 +184,7 @@
 /* Focus for explicit overlay containers ------------------------------ */
 
 :where(
-  .md-document :is(.md-dialog, .md-popover, .md-menu):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-dialog, .md-popover, .md-menu):not([data-rhm-appearance="custom"])
 ):where(:focus-visible) {
   outline: var(--focus-outline);
   outline-offset: 2px;
@@ -193,8 +193,8 @@
 /* Responsive --------------------------------------------------------- */
 
 @media (max-width: 480px) {
-  :where(.md-document dialog[open]:not([data-rmd-appearance="custom"])),
-  :where(.md-document .md-dialog:not([data-rmd-appearance="custom"])) {
+  :where(.md-document dialog[open]:not([data-rhm-appearance="custom"])),
+  :where(.md-document .md-dialog:not([data-rhm-appearance="custom"])) {
     max-width: calc(100vw - var(--space-2));
     max-height: calc(100dvh - var(--space-2));
     padding: var(--space-4);
@@ -202,9 +202,9 @@
   }
 
   :where(
-    .md-document [popover]:popover-open:not([data-rmd-appearance="custom"])
+    .md-document [popover]:popover-open:not([data-rhm-appearance="custom"])
   ),
-  :where(.md-document .md-popover:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-popover:not([data-rhm-appearance="custom"])) {
     max-width: calc(100vw - var(--space-2));
     max-height: calc(100dvh - var(--space-2));
   }
@@ -213,7 +213,7 @@
 /* Reduced motion ----------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  :where(.md-document .md-menu-item:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-menu-item:not([data-rhm-appearance="custom"])) {
     transition: none;
   }
 }
@@ -222,7 +222,7 @@
 
 @media (forced-colors: active) {
   :where(
-    .md-document :is(dialog[open], [popover]:popover-open, .md-dialog, .md-popover, .md-menu, .md-tooltip):not([data-rmd-appearance="custom"])
+    .md-document :is(dialog[open], [popover]:popover-open, .md-dialog, .md-popover, .md-menu, .md-tooltip):not([data-rhm-appearance="custom"])
   ) {
     background: Canvas;
     border: 1px solid CanvasText;
@@ -230,18 +230,18 @@
     color: CanvasText;
   }
 
-  :where(.md-document dialog[open]:not([data-rmd-appearance="custom"]))::backdrop {
+  :where(.md-document dialog[open]:not([data-rhm-appearance="custom"]))::backdrop {
     background: transparent;
   }
 
-  :where(.md-document .md-menu-item:not([data-rmd-appearance="custom"])):where(
+  :where(.md-document .md-menu-item:not([data-rhm-appearance="custom"])):where(
     :hover
   ) {
     background: Highlight;
     color: HighlightText;
   }
 
-  :where(.md-document .md-menu-separator:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-menu-separator:not([data-rhm-appearance="custom"])) {
     background: CanvasText;
   }
 }
@@ -250,7 +250,7 @@
 
 @media print {
   :where(
-    .md-document :is(dialog[open], [popover]:popover-open, .md-dialog, .md-popover, .md-menu):not([data-rmd-appearance="custom"])
+    .md-document :is(dialog[open], [popover]:popover-open, .md-dialog, .md-popover, .md-menu):not([data-rhm-appearance="custom"])
   ) {
     max-height: none;
     overflow: visible;
@@ -259,11 +259,11 @@
     page-break-inside: avoid;
   }
 
-  :where(.md-document dialog[open]:not([data-rmd-appearance="custom"]))::backdrop {
+  :where(.md-document dialog[open]:not([data-rhm-appearance="custom"]))::backdrop {
     background: transparent;
   }
 
-  :where(.md-document .md-tooltip:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-tooltip:not([data-rhm-appearance="custom"])) {
     background: transparent;
     color: var(--ink);
   }

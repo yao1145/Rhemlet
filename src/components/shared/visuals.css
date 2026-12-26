@@ -7,7 +7,7 @@
    shadow. Sections are separated by rhythm and by internal rules only, so a
    page of blocks reads as one document instead of a stack of boxes. */
 
-@layer rmd.components {
+@layer rhm.components {
 
 .local-visual:where(.md-document, .md-document *) {
   display: block;
@@ -205,15 +205,15 @@ table.local-visual-table:where(.md-document, .md-document *) {
 .local-visual-select-button:where(.md-document, .md-document *)::before {
   content: '';
   box-sizing: border-box;
-  width: var(--rmd-uiarc-checkbox-size, 18px);
-  height: var(--rmd-uiarc-checkbox-size, 18px);
+  width: var(--rhm-uiarc-checkbox-size, 18px);
+  height: var(--rhm-uiarc-checkbox-size, 18px);
   background-color: var(--surface);
   background-image: none;
   background-position: center;
   background-size: 0 0;
   background-repeat: no-repeat;
   border: 1px solid var(--line-strong);
-  border-radius: var(--rmd-uiarc-checkbox-radius, var(--radius-control));
+  border-radius: var(--rhm-uiarc-checkbox-radius, var(--radius-control));
   transition: background-color var(--motion-fast) var(--ease-standard),
     background-size var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard);
@@ -243,11 +243,11 @@ table.local-visual-table:where(.md-document, .md-document *) {
 .local-visual-select-button.is-selected:where(.md-document, .md-document *)::before {
   background-color: var(--local-accent, var(--control-selected, var(--accent)));
   background-image: var(
-    --rmd-uiarc-check-image,
+    --rhm-uiarc-check-image,
     url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2018%2018'%3E%3Cpath%20d='M4.25%209.25%207.25%2012.25%2013.75%205.75'%20fill='none'%20stroke='%23ffffff'%20stroke-width='1.75'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E")
   );
   background-position: center;
-  background-size: var(--rmd-uiarc-checkbox-size, 18px) var(--rmd-uiarc-checkbox-size, 18px);
+  background-size: var(--rhm-uiarc-checkbox-size, 18px) var(--rhm-uiarc-checkbox-size, 18px);
   background-repeat: no-repeat;
   border-color: transparent;
 }
@@ -262,7 +262,7 @@ table.local-visual-table:where(.md-document, .md-document *) {
 }
 
 .local-visual-table tbody tr.is-selected td:first-child:where(.md-document, .md-document *) {
-  box-shadow: var(--rmd-accent-edge-shadow-geometry) var(--accent);
+  box-shadow: var(--rhm-accent-edge-shadow-geometry) var(--accent);
 }
 .local-visual-table th.is-numeric:where(.md-document, .md-document *),
 .local-visual-table td.is-numeric:where(.md-document, .md-document *) {
@@ -413,7 +413,7 @@ table.local-visual-table:where(.md-document, .md-document *) {
 .local-visual-bar.is-selected:where(.md-document, .md-document *),
 .local-visual-point.is-selected:where(.md-document, .md-document *),
 .local-visual-donut-slice.is-selected:where(.md-document, .md-document *) {
-  filter: drop-shadow(var(--rmd-visual-selected-shadow, var(--rmd-visual-selected-shadow-geometry) color-mix(in srgb, var(--focus) var(--rmd-visual-selected-shadow-opacity), transparent)));
+  filter: drop-shadow(var(--rhm-visual-selected-shadow, var(--rhm-visual-selected-shadow-geometry) color-mix(in srgb, var(--focus) var(--rhm-visual-selected-shadow-opacity), transparent)));
 }
 
 .local-visual-bar.is-selected:where(.md-document, .md-document *),
@@ -435,7 +435,7 @@ table.local-visual-table:where(.md-document, .md-document *) {
 }
 
 .md-document [data-chart-mark]:focus-visible {
-  filter: drop-shadow(var(--rmd-visual-focus-shadow, var(--rmd-visual-focus-shadow-geometry) color-mix(in srgb, var(--focus) var(--rmd-visual-focus-shadow-opacity), transparent)));
+  filter: drop-shadow(var(--rhm-visual-focus-shadow, var(--rhm-visual-focus-shadow-geometry) color-mix(in srgb, var(--focus) var(--rhm-visual-focus-shadow-opacity), transparent)));
 }
 .local-visual-chart-donut .local-visual-svg-wrap:where(.md-document, .md-document *),
 .local-visual-chart-pie .local-visual-svg-wrap:where(.md-document, .md-document *) {
@@ -758,7 +758,7 @@ table.local-visual-table:where(.md-document, .md-document *) {
 .local-visual-node:focus-visible .local-visual-node-shape:where(.md-document, .md-document *) {
   stroke: var(--focus);
   stroke-width: 2.4;
-  filter: drop-shadow(var(--rmd-diagram-selection-shadow, var(--rmd-diagram-selection-shadow-geometry) color-mix(in srgb, var(--focus) var(--rmd-diagram-selection-shadow-opacity), transparent)));
+  filter: drop-shadow(var(--rhm-diagram-selection-shadow, var(--rhm-diagram-selection-shadow-geometry) color-mix(in srgb, var(--focus) var(--rhm-diagram-selection-shadow-opacity), transparent)));
 }
 
 .local-visual-node-text:where(.md-document, .md-document *) {
@@ -899,7 +899,7 @@ table.local-visual-table:where(.md-document, .md-document *) {
 }
 
 .local-static-table tbody tr.is-selected td:first-child:where(.md-document, .md-document *) {
-  box-shadow: var(--rmd-accent-edge-shadow-geometry) var(--accent);
+  box-shadow: var(--rhm-accent-edge-shadow-geometry) var(--accent);
 }
 
 .local-static-legend-item:where(.md-document, .md-document *) {

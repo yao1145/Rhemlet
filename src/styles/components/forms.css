@@ -10,7 +10,7 @@
 
 /* ------------------------------------------------------------- 1. fields */
 
-@layer rmd.components {
+@layer rhm.components {
 
 .md-document :is(
   input:not(
@@ -166,7 +166,7 @@
   .md-select-input
 ):is([aria-invalid="true"], :user-invalid):focus-visible {
   border-color: var(--danger);
-  box-shadow: var(--rmd-field-invalid-shadow, var(--rmd-field-invalid-shadow-geometry) color-mix(in srgb, var(--danger) var(--rmd-field-invalid-shadow-opacity), transparent));
+  box-shadow: var(--rhm-field-invalid-shadow, var(--rhm-field-invalid-shadow-geometry) color-mix(in srgb, var(--danger) var(--rhm-field-invalid-shadow-opacity), transparent));
 }
 
 .md-document :is(
@@ -233,7 +233,7 @@
   background-repeat: no-repeat;
   background-size: 20px 20px;
   background-position: left 2px center;
-  box-shadow: var(--rmd-switch-shadow, var(--rmd-switch-shadow-geometry) color-mix(in srgb, var(--ink) var(--rmd-switch-shadow-opacity), transparent));
+  box-shadow: var(--rhm-switch-shadow, var(--rhm-switch-shadow-geometry) color-mix(in srgb, var(--ink) var(--rhm-switch-shadow-opacity), transparent));
   cursor: pointer;
   transition:
     background-color var(--motion-fast) var(--ease-standard),
@@ -271,7 +271,7 @@
   .md-toggle-label input.md-switch
 ):hover:not(:disabled):not(:checked) {
   border-color: var(--line-strong);
-  background-color: var(--rmd-uiarc-track-hover, var(--surface-hover));
+  background-color: var(--rhm-uiarc-track-hover, var(--surface-hover));
 }
 
 .md-document :is(
@@ -295,7 +295,7 @@
 ):active:not(:disabled) {
   /* The thumb widens toward the far edge, as if it carried the press. */
   background-size: 26px 20px;
-  box-shadow: var(--rmd-switch-press-shadow, var(--rmd-switch-press-shadow-geometry) color-mix(in srgb, var(--ink) var(--rmd-switch-press-shadow-opacity), transparent));
+  box-shadow: var(--rhm-switch-press-shadow, var(--rhm-switch-press-shadow-geometry) color-mix(in srgb, var(--ink) var(--rhm-switch-press-shadow-opacity), transparent));
 }
 .md-document .local-toggle .md-toggle-label:active input[type="checkbox"]:not(:disabled) {
   background-size: 26px 20px;
@@ -343,11 +343,11 @@
 ) {
   box-sizing: border-box;
   flex: 0 0 auto;
-  inline-size: var(--rmd-uiarc-checkbox-size, 18px);
-  block-size: var(--rmd-uiarc-checkbox-size, 18px);
+  inline-size: var(--rhm-uiarc-checkbox-size, 18px);
+  block-size: var(--rhm-uiarc-checkbox-size, 18px);
   margin: 0;
   border: 1px solid var(--line-strong);
-  border-radius: var(--rmd-uiarc-checkbox-radius);
+  border-radius: var(--rhm-uiarc-checkbox-radius);
   background-color: var(--surface);
   background-image: none;
   background-position: center;
@@ -364,11 +364,11 @@
 
 .md-document .md-task-checkbox {
   box-sizing: border-box;
-  inline-size: var(--rmd-uiarc-checkbox-size, 18px);
-  block-size: var(--rmd-uiarc-checkbox-size, 18px);
+  inline-size: var(--rhm-uiarc-checkbox-size, 18px);
+  block-size: var(--rhm-uiarc-checkbox-size, 18px);
   margin: 0 var(--space-2) 0 0;
   border: 1px solid var(--line-strong);
-  border-radius: var(--rmd-uiarc-checkbox-radius);
+  border-radius: var(--rhm-uiarc-checkbox-radius);
   background-color: var(--surface);
   background-image: none;
   background-position: center;
@@ -393,11 +393,11 @@
   border-color: transparent;
   background-color: var(--local-accent, var(--control-selected, var(--accent)));
   background-image: var(
-    --rmd-uiarc-check-image,
+    --rhm-uiarc-check-image,
     url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2018%2018'%3E%3Cpath%20d='M4.25%209.25%207.25%2012.25%2013.75%205.75'%20fill='none'%20stroke='%23ffffff'%20stroke-width='1.75'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E")
   );
   background-position: center;
-  background-size: var(--rmd-uiarc-checkbox-size, 18px) var(--rmd-uiarc-checkbox-size, 18px);
+  background-size: var(--rhm-uiarc-checkbox-size, 18px) var(--rhm-uiarc-checkbox-size, 18px);
   background-repeat: no-repeat;
   -webkit-mask-image: none;
   mask-image: none;
@@ -558,7 +558,7 @@
   border: 1px solid var(--accent-line);
   border-radius: var(--radius-control);
   background: var(--pu-segmented-thumb, var(--surface));
-  box-shadow: var(--rmd-choice-thumb-shadow, var(--rmd-choice-thumb-shadow-geometry) color-mix(in srgb, var(--ink) var(--rmd-choice-thumb-shadow-opacity), transparent));
+  box-shadow: var(--rhm-choice-thumb-shadow, var(--rhm-choice-thumb-shadow-geometry) color-mix(in srgb, var(--ink) var(--rhm-choice-thumb-shadow-opacity), transparent));
   transform: translateX(calc(var(--pu-choice-index) * 100%));
   transition:
     transform 220ms var(--ease-standard),
@@ -567,7 +567,7 @@
   pointer-events: none;
 }
 .md-document
-  .local-choice-list[data-rmd-choices="uiarc"]:is(
+  .local-choice-list[data-rhm-choices="uiarc"]:is(
     :has(> .local-choice:nth-child(2):last-child),
     :has(> .local-choice:nth-child(3):last-child),
     :has(> .local-choice:nth-child(4):last-child)
@@ -579,7 +579,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .md-document
-    .local-choice-list[data-rmd-choices="uiarc"]:is(
+    .local-choice-list[data-rhm-choices="uiarc"]:is(
       :has(> .local-choice:nth-child(2):last-child),
       :has(> .local-choice:nth-child(3):last-child),
       :has(> .local-choice:nth-child(4):last-child)
@@ -719,7 +719,7 @@
 }
 .md-document
   .local-choice:active:not(:disabled) {
-  scale: var(--rmd-uiarc-press-scale, .97);
+  scale: var(--rhm-uiarc-press-scale, .97);
 }
 
 .md-document .local-progress-value {
@@ -822,26 +822,26 @@
   }
 }
 .md-document
-  :is(.md-button, .md-button-secondary):not([data-rmd-appearance="custom"]) {
+  :is(.md-button, .md-button-secondary):not([data-rhm-appearance="custom"]) {
   color: var(--ink);
 }
 
 .md-document
-  .md-button-quiet:not([data-rmd-appearance="custom"]) {
+  .md-button-quiet:not([data-rhm-appearance="custom"]) {
   color: var(--accent-text, var(--accent));
 }
 .md-document
-  .md-button-primary:not([data-rmd-appearance="custom"]) {
+  .md-button-primary:not([data-rhm-appearance="custom"]) {
   color: var(--accent-ink);
 }
 .md-document
-  :is(.md-button, .md-button-primary, .md-button-secondary, .md-button-quiet):not([data-rmd-appearance="custom"])
+  :is(.md-button, .md-button-primary, .md-button-secondary, .md-button-quiet):not([data-rhm-appearance="custom"])
   :where(span, a, strong, em, b, i, small, code, svg) {
   color: inherit;
 }
 
 .md-document
-  :is(.md-button, .md-button-primary, .md-button-secondary, .md-button-quiet):not([data-rmd-appearance="custom"])
+  :is(.md-button, .md-button-primary, .md-button-secondary, .md-button-quiet):not([data-rhm-appearance="custom"])
   :where(a) {
   text-decoration: none;
 }
@@ -855,7 +855,7 @@
   .md-button-secondary,
   .md-button-quiet
 ):not(
-  [data-rmd-appearance="custom"],
+  [data-rhm-appearance="custom"],
   .md-control button,
   .local-tab,
   .local-choice,
@@ -865,7 +865,7 @@
 ) {
   border-radius: var(--pu-radius-md);
   font-weight: var(--weight-medium, 500);
-  letter-spacing: var(--rmd-uiarc-tracking, 0);
+  letter-spacing: var(--rhm-uiarc-tracking, 0);
   -webkit-tap-highlight-color: transparent;
   scale: 1;
   transition:
@@ -884,7 +884,7 @@
   .md-button,
   .md-button-secondary
 ):not(
-  [data-rmd-appearance="custom"],
+  [data-rhm-appearance="custom"],
   .md-control button,
   .md-button-primary,
   .md-button-quiet,
@@ -906,7 +906,7 @@
   .md-button-secondary,
   .md-button-quiet
 ):not(
-  [data-rmd-appearance="custom"],
+  [data-rhm-appearance="custom"],
   .md-control button,
   .local-tab,
   .local-choice,
@@ -931,7 +931,7 @@
   .md-button-secondary,
   .md-button-quiet
 ):not(
-  [data-rmd-appearance="custom"],
+  [data-rhm-appearance="custom"],
   .md-control button,
   .local-tab,
   .local-choice,
@@ -939,7 +939,7 @@
   .md-page,
   .md-step
 ):active:not(:disabled) {
-  scale: var(--rmd-uiarc-press-scale, .97);
+  scale: var(--rhm-uiarc-press-scale, .97);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -951,7 +951,7 @@
     .md-button,
     .md-button-secondary
   ):not(
-    [data-rmd-appearance="custom"],
+    [data-rhm-appearance="custom"],
     .md-control button,
     .md-button-primary,
     .md-button-quiet,
@@ -992,7 +992,7 @@
   .md-button,
   .md-button-secondary
 ):not(
-  [data-rmd-appearance="custom"],
+  [data-rhm-appearance="custom"],
   .md-control button,
   .md-button-primary,
   .md-button-quiet,
@@ -1122,7 +1122,7 @@
    can still win over that, and a filled primary then shows body ink on the
    accent: black on the light blue, near-white on the dark one. The default
    theme therefore restates the inks one step higher. A component can still
-   opt out with data-rmd-appearance="custom", and a component rule with
+   opt out with data-rhm-appearance="custom", and a component rule with
    matching specificity wins by load order because components load last. */
 
 /* Later than the two rules above: primary also carries md-button. */

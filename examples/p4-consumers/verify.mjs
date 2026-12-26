@@ -98,7 +98,7 @@ async function browserESM(browser, scenario, expected) {
       assert.equal(workers[0].type, 'module');
       assert.ok(workers[0].path.startsWith(base + 'assets/') && requests.includes(workers[0].path));
       assert.deepEqual(readFileSync(resolve(root, binaries[0].slice(base.length))),
-        readFileSync(new URL(import.meta.resolve('reactive-md/compiler/v3.wasm'))));
+        readFileSync(new URL(import.meta.resolve('@rhemlet/engine/compiler/v3.wasm'))));
     }
     return { expected, workers, binaries };
   });
@@ -198,7 +198,7 @@ async function exports(browser) {
   for (const run of [1, 2]) {
     await checkPage(browser, 'offline open ' + run, { offline: true }, async page => {
       await page.goto(file);
-      await expect(page.locator('[data-reactive-md-compile]')).toHaveAttribute('data-reactive-md-compile', 'precompiled');
+      await expect(page.locator('[data-rhemlet-compile]')).toHaveAttribute('data-rhemlet-compile', 'precompiled');
       await checkQuote(page);
       await moveRate(page);
       await checkQuote(page, 160);

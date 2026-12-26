@@ -1,5 +1,5 @@
 /**
- * Public, DOM-free authoring entry for Reactive MD.
+ * Public, DOM-free authoring entry for Rhemlet.
  *
  * This module is the stable surface for non-React hosts (for example a
  * CodeMirror 6 extension). It re-exports the pure authoring services, the

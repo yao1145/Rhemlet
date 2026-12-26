@@ -70,7 +70,7 @@ async function writeNewFile(inputPath, outputPath, content) {
   }
 }
 
-/** `reactive-md migrate <file|->` */
+/** `rhemlet migrate <file|->` */
 export async function runMigrate(args, { packageRoot, stdout, stderr }) {
   const { locale, invalid, args: rest } = extractLocale(args);
   const help = migrateHelp(locale);
@@ -162,7 +162,7 @@ export async function runMigrate(args, { packageRoot, stdout, stderr }) {
 
   if (!ok) {
     for (const d of diagnostics) stderr.write(`${formatDiagnostic(label, d)}\n`);
-    if (diagnostics.length === 0) stderr.write(`reactive-md: ${message('notApplied', locale, label)}\n`);
+    if (diagnostics.length === 0) stderr.write(`rhemlet: ${message('notApplied', locale, label)}\n`);
     return 1;
   }
   for (const d of diagnostics) {

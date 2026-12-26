@@ -16,7 +16,7 @@ Move to the [component package template](../../examples/component-package/README
 | Offline export | yes | `npm run export` | Bundle, seal, strict SSR and notices assemble into one file |
 | Component CSS resource | optional | manifest `styles` + export `resources` | Styles ship to preview, SSR and export |
 | Standalone theme | optional | `defineLocalTheme` + `<theme>` | Document-level visual switching |
-| Playwright browser suite | optional | `reactive-md/testing/browser` | Real browser evidence for mount, hydration, zero network |
+| Playwright browser suite | optional | `@rhemlet/engine/testing/browser` | Real browser evidence for mount, hydration, zero network |
 | npm publishing | optional | `npm pack --ignore-scripts` | A second project consumes the public entries |
 
 The base flow covers the first four rows. The template ships no theme, no CSS resource and no browser suite; section 8 states which evidence each capability still needs.
@@ -32,10 +32,10 @@ npm install
 npm run preview
 ```
 
-The template declares `reactive-md@^0.8.0`; raise the range to the release you target before installing. To test an unreleased candidate, install the tarball packed from the current source instead of the registry version:
+The template declares `@rhemlet/engine@^0.8.0`; raise the range to the release you target before installing. To test an unreleased candidate, install the tarball packed from the current source instead of the registry version:
 
 ```sh
-npm install ../reactive-md-<version>.tgz
+npm install ../rhemlet-engine-<version>.tgz
 ```
 
 That command also installs `react`, `react-dom` and the dev dependencies. Open the Vite URL (default `http://localhost:5173`) and confirm the sample document, the rating card and the built-in number field all appear.
@@ -44,7 +44,7 @@ That command also installs `react`, `react-dom` and the dev dependencies. Open t
 | --- | --- |
 | `src/extension.tsx` | Manifest, both render functions, `config`, `reactConfig` |
 | `src/preview.tsx`, `index.html` | Vite preview page |
-| `src/source.ts`, `sample/document.reactive.md` | Sample document and its `?raw` import |
+| `src/source.ts`, `sample/document.rmd` | Sample document and its `?raw` import |
 | `scripts/build.mjs` | Compiles `dist/node/entry.mjs` |
 | `scripts/test-node.mjs` | Node/SSR compliance |
 | `scripts/export.mjs` | Offline export |
@@ -58,7 +58,7 @@ export const ratingCard = defineLocalComponent({
   id: 'example/rating-card',
   name: 'rating-card',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'leaf',
   props: {
     label: { kind: 'string', required: true },
@@ -156,8 +156,8 @@ The preview page is two files. `src/preview.tsx`:
 
 ```tsx
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 import { reactConfig } from './extension';
 import { source } from './source';
 
@@ -178,9 +178,9 @@ Reload the page after editing `src/extension.tsx` or the sample document. The bu
 
 In an existing product host, the host owns assembly:
 
-- A Vite project using `reactiveMd()` places the package in `plugin/<name>/index.ts` with a default-exported `LocalReactPackage`, and themes in `theme/<name>/`.
+- A Vite project using `rhemlet()` places the package in `plugin/<name>/index.ts` with a default-exported `LocalReactPackage`, and themes in `theme/<name>/`.
 - Manual mode uses `extensions.ts` and exports `host = createReactHost(...)`.
-- The Demo repository steps are in [Demo extension authoring](https://github.com/yao1145/ReactiveMD-Demo/blob/main/docs/extension-authoring-en.md); directory rules are in [directory discovery](../integration/directory-discovery-en.md).
+- The Demo repository steps are in [Demo extension authoring](https://github.com/yao1145/Rhemlet-Demo/blob/main/docs/extension-authoring-en.md); directory rules are in [directory discovery](../integration/directory-discovery-en.md).
 
 ## 6. SSR check
 
@@ -191,7 +191,7 @@ npm run build
 node scripts/test-node.mjs
 ```
 
-`scripts/build.mjs` uses the Vite SSR build to compile `src/extension.tsx` into `dist/node/entry.mjs` and keeps `reactive-md` and React external. The test and export scripts import that file, so all three use one manifest and one implementation.
+`scripts/build.mjs` uses the Vite SSR build to compile `src/extension.tsx` into `dist/node/entry.mjs` and keeps `@rhemlet/engine` and React external. The test and export scripts import that file, so all three use one manifest and one implementation.
 
 `scripts/test-node.mjs` calls four public tools:
 
@@ -258,7 +258,7 @@ CSS resources are optional. To enable them, declare `styles: ['example/rating-ca
 - Not verified: browser mounting and hydration, zero network requests in an offline context, and whether the exported HTML restores interactivity in a browser.
 - `complete` in `dist/compliance.json` is therefore `false`, and the script prints the same statement.
 
-To add that evidence, install `@playwright/test` and import `reactive-md/testing/browser`. Follow `scripts/verify.mjs` in the component package template, write a `reactive-md-browser-spec/v1` scenario, load the `file:` URL of `dist/interactive.html`, and run it in `newContext({ offline: true })`. Extend the report's capability list to four entries only after those checks pass.
+To add that evidence, install `@playwright/test` and import `@rhemlet/engine/testing/browser`. Follow `scripts/verify.mjs` in the component package template, write a `rhemlet-browser-spec/v1` scenario, load the `file:` URL of `dist/interactive.html`, and run it in `newContext({ offline: true })`. Extend the report's capability list to four entries only after those checks pass.
 
 Other checks:
 
@@ -284,15 +284,15 @@ npm test
 npm pack --ignore-scripts
 ```
 
-Install the tarball into a fresh project and verify that `.`, `./react` (plus optional `./theme` and `./styles.css`) import, and that SSR and offline export run. Declare `peerDependencies` or version ranges in `package.json`. Raise the plugin's own version with migration notes when its contract or SDK range changes. The template's `reactive-md` range is `^0.8.0`; raise it when targeting a newer engine. The SDK contract version follows the published package.
+Install the tarball into a fresh project and verify that `.`, `./react` (plus optional `./theme` and `./styles.css`) import, and that SSR and offline export run. Declare `peerDependencies` or version ranges in `package.json`. Raise the plugin's own version with migration notes when its contract or SDK range changes. The template's `@rhemlet/engine` range is `^0.8.0`; raise it when targeting a newer engine. The SDK contract version follows the published package.
 
-The Demo repository consumes candidate packages as content-addressed vendor tarballs with lockfile integrity, never `file:..` or source aliases. The update procedure is [Updating candidate packages](https://github.com/yao1145/ReactiveMD-Demo/blob/main/docs/candidate-package-updates-en.md); the fixture list is in the [Demo vendor README](https://github.com/yao1145/ReactiveMD-Demo/blob/main/vendor/README.md).
+The Demo repository consumes candidate packages as content-addressed vendor tarballs with lockfile integrity, never `file:..` or source aliases. The update procedure is [Updating candidate packages](https://github.com/yao1145/Rhemlet-Demo/blob/main/docs/candidate-package-updates-en.md); the fixture list is in the [Demo vendor README](https://github.com/yao1145/Rhemlet-Demo/blob/main/vendor/README.md).
 
 ## 10. Troubleshooting and limits
 
 | Symptom | Cause | Action |
 | --- | --- | --- |
-| `Cannot find package 'reactive-md'` | Dependencies are not installed, or the template runs inside the engine repository | Copy it outside the repository and `npm install`, or install the engine tarball |
+| `Cannot find package '@rhemlet/engine'` | Dependencies are not installed, or the template runs inside the engine repository | Copy it outside the repository and `npm install`, or install the engine tarball |
 | `npm test` cannot find `dist/node/entry.mjs` | The build was skipped | Run `npm test` or `npm run build` first |
 | Port 5173 is in use | Another Vite server is running | `npm run preview -- --port 5174` |
 | `tsc` reports no types for `?raw` | Vite client types are missing | Keep `types: ["vite/client"]` |

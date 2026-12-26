@@ -266,8 +266,8 @@ async function verifyExportPaths() {
   const tsconfig = JSON.parse(await readFile(path.join(root, 'tsconfig.json'), 'utf8'));
   const paths = tsconfig.compilerOptions?.paths ?? {};
   const toPosix = (value) => value.replaceAll('\\', '/');
-  const exportToAlias = (subpath) => subpath === '.' ? 'reactive-md' : `reactive-md${subpath.slice(1)}`;
-  const aliasToExport = (alias) => alias === 'reactive-md' ? '.' : `.${alias.slice('reactive-md'.length)}`;
+  const exportToAlias = (subpath) => subpath === '.' ? '@rhemlet/engine' : `@rhemlet/engine${subpath.slice(1)}`;
+  const aliasToExport = (alias) => alias === '@rhemlet/engine' ? '.' : `.${alias.slice('@rhemlet/engine'.length)}`;
 
   const viteEntryByOutput = new Map();
   for (const configFile of ['vite.lib.config.ts', 'vite.build.config.ts']) {
@@ -343,7 +343,7 @@ async function verifyExportPaths() {
   }
 
   for (const alias of Object.keys(paths)) {
-    assert.ok(alias === 'reactive-md' || alias.startsWith('reactive-md/'),
+    assert.ok(alias === '@rhemlet/engine' || alias.startsWith('@rhemlet/engine/'),
       `Unexpected tsconfig.json path alias outside package scope: ${alias}`);
     const subpath = aliasToExport(alias);
     assert.ok(expectedAliases.has(alias),

@@ -1,4 +1,4 @@
-/** @deprecated Use createRMDCompiler from reactive-md/lite/compiler for new consumers. */
+/** @deprecated Use createRhemletCompiler from @rhemlet/engine/lite/compiler for new consumers. */
 import type { LocalCompileOptions } from '../local/types';
 import type { CompilerInvocation } from '../local/compilation/backend';
 import { createCompilerAssembly } from '../assemblies/single-pass';
@@ -24,7 +24,7 @@ export type { LocalEmbeddingOptions, LocalFallbackInfo } from '../local/types';
 
 const assembly = createCompilerAssembly({});
 
-/** @deprecated Use createRMDCompiler from reactive-md/lite/compiler. This adapter retains the frozen CompileResult contract. */
+/** @deprecated Use createRhemletCompiler from @rhemlet/engine/lite/compiler. This adapter retains the frozen CompileResult contract. */
 export function createCompiler(options?: LocalCompileOptions, selection?: CompilerInvocation): Compiler {
   return singlePassCompiler(assembly, options, selection, MINIMAL_CHECKS);
 }

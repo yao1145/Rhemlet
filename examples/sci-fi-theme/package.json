@@ -1,9 +1,9 @@
 {
-  "name": "reactive-md-sci-fi-theme",
+  "name": "rhemlet-sci-fi-theme",
   "version": "1.0.1",
   "private": true,
   "type": "module",
-  "description": "SCI-FI / SF-01 — a hard-sci-fi design system theme for Reactive MD.",
+  "description": "SCI-FI / SF-01 — a hard-sci-fi design system theme for Rhemlet.",
   "license": "MIT",
   "files": [
     "src",
@@ -28,6 +28,6 @@
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "reactive-md": "^0.12.0"
+    "@rhemlet/engine": "^0.12.0"
   }
 }

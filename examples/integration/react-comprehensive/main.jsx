@@ -1,9 +1,9 @@
 import { StrictMode, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 
-const SOURCE = `<!-- reactive-md: local-draft-3 -->
+const SOURCE = `<!-- rhemlet: local-draft-3 -->
 
 <external name="exchangeRate" type="number">
 <external name="inventory" type="number">
@@ -35,7 +35,7 @@ const HOST_COMPONENTS = [
   },
 ];
 
-const STORAGE_KEY = 'reactive-md-comprehensive-parameters';
+const STORAGE_KEY = 'rhemlet-comprehensive-parameters';
 
 function readSavedParameters() {
   try {
@@ -75,7 +75,7 @@ function App() {
 
   return (
     <main style={{ fontFamily: 'system-ui, sans-serif', margin: '0 auto', maxWidth: 900, padding: 24 }}>
-      <h1>Reactive MD host example</h1>
+      <h1>Rhemlet host example</h1>
       <p>
         The host supplies the exchange rate and inventory, saves reader parameters, and receives
         preview-to-source navigation targets.

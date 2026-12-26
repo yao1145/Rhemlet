@@ -6,19 +6,19 @@ Local interaction mode uses HTML-style tags, in-place parameters and `{{ express
 
 ## Runtime and entries
 
-ReactiveMD mixes P0 HTML with Markdown and components. Hosts grant author styles, scripts and extended HTML fragments independently. See [HTML compatibility](../reference/html-compatibility-en.md).
+Rhemlet mixes P0 HTML with Markdown and components. Hosts grant author styles, scripts and extended HTML fragments independently. See [HTML compatibility](../reference/html-compatibility-en.md).
 
 | Entry | Contents | Dependency |
 | --- | --- | --- |
-| `reactive-md` | `compileLocal`, `createLocalRuntime`, expression and math utilities | No React dependency |
-| `reactive-md/react` | `LocalReactiveDocument`, `LocalDocumentView` | React 19 |
-| `reactive-md/styles.css` | Component, theme and document styles | Explicitly imported by the host |
+| `@rhemlet/engine` | `compileLocal`, `createLocalRuntime`, expression and math utilities | No React dependency |
+| `@rhemlet/engine/react` | `LocalReactiveDocument`, `LocalDocumentView` | React 19 |
+| `@rhemlet/engine/styles.css` | Component, theme and document styles | Explicitly imported by the host |
 
 The package ships ESM only. Node.js 22.12+ can be used for development and Node-side compilation and runtime. Local browser checks use Edge; static SSR is covered by the packed check; see [Versions and compatibility](../compatibility/compatibility-en.md) for the full matrix. Copyable projects are in [Standalone integration examples](../../examples/integration/README.md). For single-file HTML, state files and the standalone browser runtime, see [Shareable documents and static export](shareable-export-en.md).
 
 ## React
 
-Install React in a host that already has Reactive MD; when using TypeScript, also install the matching type packages:
+Install React in a host that already has Rhemlet; when using TypeScript, also install the matching type packages:
 
 ```sh
 npm install react@19 react-dom@19
@@ -26,8 +26,8 @@ npm install --save-dev @types/react@19 @types/react-dom@19
 ```
 
 ```tsx
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 
 const source = `# Cost estimate
 
@@ -48,7 +48,7 @@ export function Article() {
 | `source` | `string` | `LocalReactiveDocument` | Recompiles on source changes and adopts the new document in the existing runtime, migrating parameter values that still satisfy their contracts. Host option changes that affect compilation semantics or a document the runtime cannot adopt create a new runtime and drop the old instance state. See [Keeping values when source changes](#keeping-values-when-source-changes) |
 | `sourcePhase` | `'streaming' \| 'final'` | `LocalReactiveDocument` | Marks whether the source is still being generated; defaults to `final`. While `streaming`, the document renders read-only in static mode and defers side effects; independent of `strict`. A host may also set `compileOptions.sourcePhase`; the prop wins. See [Streaming source compilation](#streaming-source-compilation) |
 | `onTransientDiagnostics` | `(diagnostics: Diagnostic[]) => void` | `LocalReactiveDocument` | Receives fixable issues from streaming snapshots; they never enter `onDiagnostics`. When generation finishes, hosts that received them get one final empty array. Omit to ignore provisional issues |
-| `compileOptions` | `LocalCompileOptions` | `LocalReactiveDocument` | Per-compilation limits, HTML capability flags and host component schemas; omitted options use the default ReactiveMD path |
+| `compileOptions` | `LocalCompileOptions` | `LocalReactiveDocument` | Per-compilation limits, HTML capability flags and host component schemas; omitted options use the default Rhemlet path |
 | `document` | `LocalDocument` | `LocalDocumentView` | Compiled document; compiled once by the host |
 | `runtime` | `LocalRuntime` | `LocalDocumentView` | Created by the host, which is responsible for disposal |
 | `onDiagnostics` | `(diagnostics: Diagnostic[]) => void` | Both | Receives compile diagnostics and runtime diagnostics when control writes are rejected |
@@ -95,7 +95,7 @@ Anchors for dynamic headings are computed from source initial values, and parame
 Keep one `createLocalCompileSession()` for repeated edits of the same document:
 
 ```ts
-import { createLocalCompileSession } from 'reactive-md';
+import { createLocalCompileSession } from '@rhemlet/engine';
 
 const session = createLocalCompileSession();
 session.compile('First **paragraph**.\n\nSecond paragraph.');
@@ -153,7 +153,7 @@ Transient diagnostics keep their original `code`, `message` and source range and
 ### Sessions, schedulers and Workers
 
 ```ts
-import { LocalCompileScheduler, createLocalCompileSession } from 'reactive-md';
+import { LocalCompileScheduler, createLocalCompileSession } from '@rhemlet/engine';
 
 const session = createLocalCompileSession();
 const partial = session.compile(snapshot, options, 'streaming');
@@ -196,8 +196,8 @@ Streaming snapshots never read or populate the final block, deferred-index or sh
 
 ```tsx
 import { useState } from 'react';
-import type { Diagnostic, LocalSourcePhase } from 'reactive-md';
-import { LocalReactiveDocument } from 'reactive-md/react';
+import type { Diagnostic, LocalSourcePhase } from '@rhemlet/engine';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
 
 export function StreamedArticle({ source, phase }: {
   source: string;
@@ -231,7 +231,7 @@ The host must write each new snapshot to `source` and switch `sourcePhase` back 
 
 Streaming compilation does not change the document security model:
 
-- The host owns model transport, credentials, retries and cancellation. ReactiveMD receives text snapshots only; it does not connect to model services or add network requests or code execution for streaming.
+- The host owns model transport, credentials, retries and cancellation. Rhemlet receives text snapshots only; it does not connect to model services or add network requests or code execution for streaming.
 - `streaming` does not enable author HTML, scripts, CSS or other language capabilities; the host still grants them through explicit compile options. Deterministic security, configuration, version and budget errors remain final failures.
 - During streaming, side-effecting components are deferred by static mode so incomplete content cannot submit, subscribe or perform other external actions; full interaction returns on `final`. Hosts still enforce their own permissions, CSP and untrusted-content policies.
 
@@ -244,7 +244,7 @@ Every accepted streaming snapshot compiles the complete source. Regions that can
 The `strict` option controls structural recovery in compiler factories, `compileLocal`, editing sessions and Workers. It defaults to `true`; omission and explicit `undefined` use the same default. Other non-boolean values are configuration errors.
 
 ```ts
-import { createStandardCompiler } from 'reactive-md/compiler/standard';
+import { createStandardCompiler } from '@rhemlet/engine/compiler/standard';
 
 const compiler = createStandardCompiler({ strict: false });
 const result = compiler.compile(`<alert>
@@ -272,7 +272,7 @@ Binding errors, computation cycles, invalid initial values, required component a
 
 ### HTML and details
 
-Loose mode repairs omitted or mismatched HTML tags within an isolated fragment using parse5. The existing element, attribute and URL policies still apply; loose mode grants no script, CSS or extended HTML capability. A repaired fragment yields one `local.html.repair` warning. A mixed RMD fragment becomes literal text with one `local.html.literal` warning when ownership and source ranges cannot be preserved. Synthetic nodes carry `synthetic` and `syntheticBoundary` metadata.
+Loose mode repairs omitted or mismatched HTML tags within an isolated fragment using parse5. The existing element, attribute and URL policies still apply; loose mode grants no script, CSS or extended HTML capability. A repaired fragment yields one `local.html.repair` warning. A mixed Rhemlet fragment becomes literal text with one `local.html.literal` warning when ownership and source ranges cannot be preserved. Synthetic nodes carry `synthetic` and `syntheticBoundary` metadata.
 
 Both modes support a details element without blank lines:
 
@@ -296,7 +296,7 @@ Loose editing sessions use the full reference path to avoid reusing blocks acros
 ## Core API
 
 ```ts
-import { compileLocal, createLocalRuntime } from 'reactive-md';
+import { compileLocal, createLocalRuntime } from '@rhemlet/engine';
 
 const result = compileLocal(source);
 if (result.ok) {
@@ -320,7 +320,7 @@ if (result.ok) {
 
 ### `compileLocal(source: string, options?: LocalCompileOptions)`
 
-`source` is the `.reactive.md` source. The return value is a union:
+`source` is the `.rmd` source. The return value is a union:
 
 - Success: `{ ok: true; document: LocalDocument; diagnostics: Diagnostic[] }`
 - Failure: `{ ok: false; diagnostics: Diagnostic[] }`
@@ -330,7 +330,7 @@ Syntax problems are returned through diagnostics; the current build accepts only
 Hosts can set the syntax node budget for a single compilation:
 
 ```ts
-import { compileLocal, type LocalCompileOptions } from 'reactive-md';
+import { compileLocal, type LocalCompileOptions } from '@rhemlet/engine';
 
 const options: LocalCompileOptions = {
   limits: { maxSyntaxNodes: 50_000 },
@@ -352,7 +352,7 @@ Compile on the server, check `result.ok`, then pass `result.document` directly t
 
 ```tsx
 // Server Component; ClientDocument is the host's 'use client' wrapper.
-import { compileLocal } from 'reactive-md';
+import { compileLocal } from '@rhemlet/engine';
 import ClientDocument from './ClientDocument';
 
 export default function Page() {
@@ -367,7 +367,7 @@ export default function Page() {
 A host can register components for one compilation without changing the author syntax revision. A schema declares a `form` and may declare a scalar binding:
 
 ```ts
-import { compileLocal, type LocalHostComponentSchema } from 'reactive-md';
+import { compileLocal, type LocalHostComponentSchema } from '@rhemlet/engine';
 
 const hostComponents: LocalHostComponentSchema[] = [
   {
@@ -390,7 +390,7 @@ const result = compileLocal(source, { hostComponents });
 
 Without `hostComponents`, those tags remain unknown and fall back to source. Names must be unique lowercase kebab-case and cannot reuse one of the 49 author tag names, a P0 HTML tag name or `theme`; at most 32 schemas are accepted. `pattern` accepts only a linear-time-safe regex subset (no backreferences, lookarounds, named groups, nested quantifiers or quantified alternation). An invalid schema returns `local.options.invalid`, and an invalid authored attribute returns `local.host.attribute`; a valid host node counts as one syntax node.
 
-`form` is `leaf`, `inline` or `container`. Inline and container tags are paired; their body is compiled as normal Markdown and ReactiveMD content, and the renderer receives `ctx.render()` for children. `binding` is optional and accepts `string`, `number` or `boolean`, with static `min`, `max`, `step`, `options`, `initialRule` and `exclusive`. A bound host component implicitly accepts `bind`, `initial` and dynamic `disabled`, and shares the built-in binding families. For example, this rating control and the built-in number share one value:
+`form` is `leaf`, `inline` or `container`. Inline and container tags are paired; their body is compiled as normal Markdown and Rhemlet content, and the renderer receives `ctx.render()` for children. `binding` is optional and accepts `string`, `number` or `boolean`, with static `min`, `max`, `step`, `options`, `initialRule` and `exclusive`. A bound host component implicitly accepts `bind`, `initial` and dynamic `disabled`, and shares the built-in binding families. For example, this rating control and the built-in number share one value:
 
 ```markdown
 <host-rating bind="rating" label="Course rating">
@@ -411,14 +411,14 @@ A missing external makes only expressions that read it fail locally; other conte
 
 ### Version inspection and migration
 
-Three pure functions inspect and migrate source without creating a runtime. They are exported from `reactive-md`:
+Three pure functions inspect and migrate source without creating a runtime. They are exported from `@rhemlet/engine`:
 
 ```ts
 import {
   checkLocalUpgrade,
   inspectLocalSourceVersion,
   migrateLocalSource,
-} from 'reactive-md';
+} from '@rhemlet/engine';
 
 const info = inspectLocalSourceVersion(source);
 const check = checkLocalUpgrade(source, { fromVersion: 'local-draft-1' });
@@ -485,12 +485,12 @@ if (diagnostics.length) {
 
 ### State export and import
 
-`exportLocalState(runtime, generator?)` writes the public parameters to a `reactive-md-state/v1` file. The file carries the document identity in `sourceDigest`, the language revision in `syntax`, and an optional generator name and version. Anonymous `@` bindings from `snapshot().state` are excluded, so a raw snapshot should not be stored as a long-term protocol. The [shareable export guide](shareable-export-en.md#starting-values-and-state-files) documents the format used by the CLI and standalone runtime.
+`exportLocalState(runtime, generator?)` writes the public parameters to a `rhemlet-state/v1` file. The file carries the document identity in `sourceDigest`, the language revision in `syntax`, and an optional generator name and version. Anonymous `@` bindings from `snapshot().state` are excluded, so a raw snapshot should not be stored as a long-term protocol. The [shareable export guide](shareable-export-en.md#starting-values-and-state-files) documents the format used by the CLI and standalone runtime.
 
 `importLocalState(runtime, input, options?)` accepts serialized JSON or an already parsed file. It parses the payload, checks the source digest, syntax revision and exact public parameter set, validates every value, and applies the result; a failed import returns diagnostics and leaves the runtime unchanged. `options.maxLength` limits the serialized payload in bytes and defaults to 1 MiB.
 
 ```ts
-import { exportLocalState, importLocalState } from 'reactive-md';
+import { exportLocalState, importLocalState } from '@rhemlet/engine';
 
 const file = exportLocalState(runtime, { name: 'my-host', version: '1.0.0' });
 const saved = JSON.stringify(file);
@@ -510,7 +510,7 @@ import {
   compileLocal,
   createLocalRuntime,
   planLocalStateRetention,
-} from 'reactive-md';
+} from '@rhemlet/engine';
 
 const next = compileLocal(nextSource);
 if (!next.ok) throw new Error('Fix the compile diagnostics first');
@@ -540,7 +540,7 @@ Worker support is host-provided: create the worker entry with your bundler and k
 
 ```ts
 // compile.worker.ts
-import { startLocalCompileWorker } from 'reactive-md';
+import { startLocalCompileWorker } from '@rhemlet/engine';
 
 startLocalCompileWorker();
 ```
@@ -549,7 +549,7 @@ startLocalCompileWorker();
 
 ```ts
 // main.ts
-import { LocalCompileScheduler } from 'reactive-md';
+import { LocalCompileScheduler } from '@rhemlet/engine';
 
 const scheduler = new LocalCompileScheduler({
   createWorker: () => new Worker(new URL('./compile.worker.ts', import.meta.url), { type: 'module' }),
@@ -576,7 +576,7 @@ Use the fifth argument of `schedule(source, options, hint, phase, dispatch)` to 
 - `LocalExpressionError`: contains `code` and `offset`.
 - `compileLatex(source: string)`: returns an object with `source`, `dependencies` and `evaluate(x, env, budget?)`; throws an error with `code` and `offset` on failure.
 - `samplePlot(expression, env, min, max, samples = 200, sharedBudget?)`: returns `{ points: { x: number; y: number | null }[]; endpoint: number | null }`; throws when the range, sample count or budget is invalid.
-- State files: `exportLocalState`, `importLocalState`, `createLocalStateFile`, `parseLocalState`, `resolveLocalState`, `applyLocalState` and `serializeLocalState`; `LOCAL_STATE_FORMAT` is `'reactive-md-state/v1'`.
+- State files: `exportLocalState`, `importLocalState`, `createLocalStateFile`, `parseLocalState`, `resolveLocalState`, `applyLocalState` and `serializeLocalState`; `LOCAL_STATE_FORMAT` is `'rhemlet-state/v1'`.
 - Source revisions: `inspectLocalSourceVersion`, `checkLocalUpgrade` and `migrateLocalSource`; `LocalUpgradeOptions` configures the source revision and semantic-change allowance.
 - Retention: `planLocalStateRetention` and `applyLocalStateRetention`.
 - Background compilation: `LocalCompileScheduler`, `LOCAL_COMPILE_DELAY_MS` and `startLocalCompileWorker`.
@@ -605,7 +605,7 @@ The fields and stability levels of `Diagnostic` are described in the diagnostics
 Images are not loaded by default, including relative-path images, so documents do not automatically request host APIs or external sites. Hosts can explicitly allow image sources through `urlPolicy`; both `LocalReactiveDocument` and `LocalDocumentView` accept this prop. Links keep safe protocol checks by default.
 
 ```tsx
-import type { LocalUrlPolicy } from 'reactive-md/react';
+import type { LocalUrlPolicy } from '@rhemlet/engine/react';
 
 const urlPolicy: LocalUrlPolicy = (raw, kind) => {
   if (kind === 'link') return true;
@@ -631,12 +631,12 @@ The policy receives the raw URL with leading and trailing whitespace removed, an
 
 ## Theme and style scoping
 
-`reactive-md/styles.css` is a global stylesheet, not isolated through Shadow DOM or CSS Modules. Hosts should import it explicitly once; the `reactive-md/react` library build extracts styles into this file and does not inject them automatically when importing JavaScript.
+`@rhemlet/engine/styles.css` is a global stylesheet, not isolated through Shadow DOM or CSS Modules. Hosts should import it explicitly once; the `@rhemlet/engine/react` library build extracts styles into this file and does not inject them automatically when importing JavaScript.
 
 - Style selectors are mainly `.md-document`, `.local-document` and `.md-*`, `.local-*` class names. The document root rendered by components is `.md-document.local-document`.
-- Theme variables are declared on `.md-document` and `.reactive-md-theme`, including `--ink`, `--surface`, `--line`, `--blue`, `--teal`, `--danger`, `--radius-*` and font variables. Override them after the library styles with rules such as `.my-article .md-document { --blue: #245c98; }`; the document root carries default values, so setting variables only on an ancestor container will not override same-name values on the root.
+- Theme variables are declared on `.md-document` and `.rhemlet-theme`, including `--ink`, `--surface`, `--line`, `--blue`, `--teal`, `--danger`, `--radius-*` and font variables. Override them after the library styles with rules such as `.my-article .md-document { --blue: #245c98; }`; the document root carries default values, so setting variables only on an ancestor container will not override same-name values on the root.
 - Documents may start with `<theme name="default">`; omission selects `default`. Register custom themes through `themes`; see the [theme protocol](../reference/theme-protocol-en.md).
-- `colorScheme` forces light or dark mode. The default `auto` reads the nearest ancestor's `data-color-scheme` or legacy `data-theme`, then the system preference. Each document exposes independent `data-rmd-theme` and resolved `data-color-scheme` attributes.
+- `colorScheme` forces light or dark mode. The default `auto` reads the nearest ancestor's `data-color-scheme` or legacy `data-theme`, then the system preference. Each document exposes independent `data-rhm-theme` and resolved `data-color-scheme` attributes.
 - Documents default to `max-width: 720px` and are horizontally centered. To fill the host container, override the width and margins of `.md-document` within your own scope.
 - Prefer public variables for theme styling. Component outer `.md-*` and `.local-*` classes and semantic state attributes are theme hooks; internal node ordering is not an extension API. See the theme protocol for compatibility requirements.
 - Neither React component accepts `className` or `style`. For local overrides, scope them with the host's own wrapper element.
@@ -656,15 +656,15 @@ These limits bound the work for a single document; they do not replace host cont
 ## Version pinning and upgrades
 
 - During 0.x, pin the exact package version and commit the lockfile. `^0.3.0` allows only patch versions, but production integrations should still pin the version or the tarball SHA256.
-- Use one package version for both the core and React entries; do not mix different versions of `reactive-md` and `reactive-md/react`.
-- Record `LOCAL_SYNTAX_VERSION` in application configuration or document metadata, alongside the persisted `.reactive.md` source. Migrate according to [Versions and compatibility](../compatibility/compatibility-en.md) when the syntax revision changes.
+- Use one package version for both the core and React entries; do not mix different versions of `@rhemlet/engine` and `@rhemlet/engine/react`.
+- Record `LOCAL_SYNTAX_VERSION` in application configuration or document metadata, alongside the persisted `.rmd` source. Migrate according to [Versions and compatibility](../compatibility/compatibility-en.md) when the syntax revision changes.
 - After upgrading, recompile your own documents and check `result.diagnostics`, rendered output and browser interactions. Do not depend on the text of diagnostic `message`.
 
 ## Features not provided
 
-ReactiveMD supports P0 HTML and independent author capabilities. See [HTML compatibility](../reference/html-compatibility-en.md). Automatic state persistence, unrestricted network/storage calls, Vue, React 18 and CommonJS remain outside the current API. Hosts declare read-only values and invoke state export/import explicitly.
+Rhemlet supports P0 HTML and independent author capabilities. See [HTML compatibility](../reference/html-compatibility-en.md). Automatic state persistence, unrestricted network/storage calls, Vue, React 18 and CommonJS remain outside the current API. Hosts declare read-only values and invoke state export/import explicitly.
 
-The source [extension SDK](extension-sdk-en.md) provides custom component and theme package registration since `reactive-md@0.8.0`; follow the [component plugin development guide](../integration/component-development-en.md). On ordinary source edits, `LocalReactiveDocument` tries to adopt the new document and retain compatible bindings. Use a new React `key` for independent documents, or manage documents and runtimes in the host.
+The source [extension SDK](extension-sdk-en.md) provides custom component and theme package registration since `@rhemlet/engine@0.8.0`; follow the [component plugin development guide](../integration/component-development-en.md). On ordinary source edits, `LocalReactiveDocument` tries to adopt the new document and retain compatible bindings. Use a new React `key` for independent documents, or manage documents and runtimes in the host.
 
 
 See the [syntax specification](../reference/local-interaction-syntax-en.md) for the component tags, color options and slot state, and [0.4.0 release and migration](../releases/release-0.4.0-en.md) for the upgrade checklist.

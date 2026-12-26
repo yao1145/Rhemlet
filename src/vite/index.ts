@@ -15,7 +15,7 @@ import {
 } from './registration';
 
 /** Directory mode: discover `theme/` and `plugin/` entries relative to the Vite root. */
-export interface ReactiveMdDirectoryOptions {
+export interface RhemletDirectoryOptions {
   readonly themeDir?: string;
   readonly pluginDir?: string;
   readonly defaultPreset?: boolean | 'minimal';
@@ -24,19 +24,19 @@ export interface ReactiveMdDirectoryOptions {
 }
 
 /** Manual mode: one local module exporting `host = createReactHost(...)`. */
-export interface ReactiveMdExtensionsOptions {
+export interface RhemletExtensionsOptions {
   readonly extensions: string;
 }
 
-export type ReactiveMdViteOptions = ReactiveMdDirectoryOptions | ReactiveMdExtensionsOptions;
+export type RhemletViteOptions = RhemletDirectoryOptions | RhemletExtensionsOptions;
 
-const HOST = 'virtual:reactive-md/host';
-const PREPARED_HOST = 'virtual:reactive-md/prepared-host';
-const BUNDLE = 'virtual:reactive-md/bundle';
-const REGISTRATION = 'virtual:reactive-md/registration';
-const MINIMAL_HOST = 'virtual:reactive-md-minimal-host';
-const MINIMAL_BUNDLE = 'virtual:reactive-md-minimal-bundle';
-const MINIMAL_REGISTRATION = 'virtual:reactive-md/registration-minimal';
+const HOST = 'virtual:rhemlet/host';
+const PREPARED_HOST = 'virtual:rhemlet/prepared-host';
+const BUNDLE = 'virtual:rhemlet/bundle';
+const REGISTRATION = 'virtual:rhemlet/registration';
+const MINIMAL_HOST = 'virtual:rhemlet-minimal-host';
+const MINIMAL_BUNDLE = 'virtual:rhemlet-minimal-bundle';
+const MINIMAL_REGISTRATION = 'virtual:rhemlet/registration-minimal';
 const RESOLVED = (id: string): string => `\0${id}`;
 const VIRTUAL_MODULES: readonly string[] = [
   HOST, PREPARED_HOST, BUNDLE, REGISTRATION, MINIMAL_HOST, MINIMAL_BUNDLE, MINIMAL_REGISTRATION,
@@ -60,42 +60,42 @@ const insidePath = (file: string, directory: string): boolean => file === direct
 
 function readLocalModule(value: unknown): string {
   if (typeof value !== 'string' || !value.trim() || /^[a-z]+:\/\//i.test(value)) {
-    throw new TypeError('reactiveMd requires a local extensions module.');
+    throw new TypeError('rhemlet requires a local extensions module.');
   }
   return value.trim();
 }
 
 function readRelativeDirectory(value: unknown, key: string): string {
   if (typeof value !== 'string' || !value.trim()) {
-    throw new TypeError(`reactiveMd ${key} must be a non-empty directory path.`);
+    throw new TypeError(`rhemlet ${key} must be a non-empty directory path.`);
   }
   const path = value.trim();
   const normalized = normalizePath(path);
   if (/^[a-z]+:\/\//i.test(path) || isAbsolute(path) || normalized.startsWith('/')
     || /^[A-Za-z]:\//.test(normalized) || normalized.split('/').includes('..')) {
-    throw new TypeError(`reactiveMd ${key} must be a relative directory inside the Vite root.`);
+    throw new TypeError(`rhemlet ${key} must be a relative directory inside the Vite root.`);
   }
   return path;
 }
 
 function readOptions(value: unknown): RegistrationMode {
   if (value === undefined) return { kind: 'directories' };
-  if (!isRecord(value)) throw new TypeError('reactiveMd options must be an object.');
+  if (!isRecord(value)) throw new TypeError('rhemlet options must be an object.');
   for (const key of Object.keys(value)) {
-    if (!OPTION_KEYS.has(key)) throw new TypeError(`reactiveMd does not accept the "${key}" option.`);
+    if (!OPTION_KEYS.has(key)) throw new TypeError(`rhemlet does not accept the "${key}" option.`);
   }
   const has = (key: string) => Object.hasOwn(value, key);
   if (has('extensions') && ['themeDir', 'pluginDir', 'defaultPreset', 'includeMinimal', 'fonts'].some(has)) {
-    throw new TypeError('reactiveMd options cannot mix "extensions" with "themeDir", "pluginDir", "defaultPreset", "includeMinimal" or "fonts".');
+    throw new TypeError('rhemlet options cannot mix "extensions" with "themeDir", "pluginDir", "defaultPreset", "includeMinimal" or "fonts".');
   }
   if (has('defaultPreset') && typeof value.defaultPreset !== 'boolean' && value.defaultPreset !== 'minimal') {
-    throw new TypeError('reactiveMd defaultPreset must be a boolean or "minimal".');
+    throw new TypeError('rhemlet defaultPreset must be a boolean or "minimal".');
   }
   if (has('includeMinimal') && typeof value.includeMinimal !== 'boolean') {
-    throw new TypeError('reactiveMd includeMinimal must be a boolean.');
+    throw new TypeError('rhemlet includeMinimal must be a boolean.');
   }
   if (has('extensions')) return { kind: 'manual', entry: readLocalModule(value.extensions) };
-  const fonts = readLocalFontAliases(value.fonts, 'reactiveMd fonts');
+  const fonts = readLocalFontAliases(value.fonts, 'rhemlet fonts');
   return {
     kind: 'directories',
     ...(has('themeDir') ? { themeDir: readRelativeDirectory(value.themeDir, 'themeDir') } : {}),
@@ -107,7 +107,7 @@ function readOptions(value: unknown): RegistrationMode {
 }
 
 function useAliasedReactHost(aliases: ResolvedConfig['resolve']['alias']): boolean {
-  const facade = 'reactive-md/react', narrow = 'reactive-md/react/worker-render';
+  const facade = '@rhemlet/engine/react', narrow = '@rhemlet/engine/react/worker-render';
   const matches = (find: string | RegExp, id: string) =>
     typeof find === 'string' ? id === find || id.startsWith(`${find}/`) : id.search(find) !== -1;
   const old = aliases.find((alias) => matches(alias.find, facade));
@@ -121,15 +121,15 @@ function packageEntries(): string[] {
   for (let depth = 0; depth < 5; depth += 1) {
     try {
       const metadata = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
-      if (metadata.name === 'reactive-md') {
+      if (metadata.name === '@rhemlet/engine') {
         return Object.entries(metadata.exports as Record<string, unknown>)
           .filter(([, value]) => isRecord(value) && 'import' in value)
-          .map(([name]) => (name === '.' ? 'reactive-md' : `reactive-md/${name.slice(2)}`));
+          .map(([name]) => (name === '.' ? '@rhemlet/engine' : `@rhemlet/engine/${name.slice(2)}`));
       }
     } catch { /* Continue to the installed package root. */ }
     directory = dirname(directory);
   }
-  throw new Error('Cannot locate the installed reactive-md package exports.');
+  throw new Error('Cannot locate the installed rhemlet package exports.');
 }
 
 interface HostBuildSource {
@@ -143,15 +143,15 @@ async function buildNodeHost(root: string, source: HostBuildSource, watch?: (fil
     root, configFile: false, logLevel: 'warn', publicDir: false,
     ssr: { noExternal: true }, oxc: { jsx: { development: false } },
     plugins: [{
-      name: 'reactive-md-node-host',
+      name: 'rhemlet-node-host',
       resolveId(id) {
-        if (id === 'virtual:rmd-node-host') return '\0rmd-node-host';
+        if (id === 'virtual:rhm-node-host') return '\0rhm-node-host';
         if (registration && id === REGISTRATION) return RESOLVED(REGISTRATION);
         return null;
       },
       load(id) {
         if (registration && id === RESOLVED(REGISTRATION)) return registration.forExport();
-        if (id !== '\0rmd-node-host') return null;
+        if (id !== '\0rhm-node-host') return null;
         const entry = registration ? REGISTRATION : normalizePath(source.entry ?? '');
         return `import {host} from ${JSON.stringify(entry)};\nexport {host};\nexport const {config,reactConfig,resources,notices}=host;\nexport const root=${JSON.stringify(root)};\nexport const allowlist=[root];`;
       },
@@ -160,13 +160,13 @@ async function buildNodeHost(root: string, source: HostBuildSource, watch?: (fil
     build: {
       write: false, ssr: true, minify: false,
       rolldownOptions: {
-        input: 'virtual:rmd-node-host',
-        external: [/^reactive-md(?:\/|$)/, /^react(?:\/|$)/, /^react-dom(?:\/|$)/],
+        input: 'virtual:rhm-node-host',
+        external: [/^@rhemlet\/engine(?:\/|$)/, /^react(?:\/|$)/, /^react-dom(?:\/|$)/],
         output: { format: 'es', codeSplitting: false },
       },
     },
   });
-  if (Array.isArray(nodeBuild) || !('output' in nodeBuild)) throw new Error('Unexpected ReactiveMD host build output.');
+  if (Array.isArray(nodeBuild) || !('output' in nodeBuild)) throw new Error('Unexpected Rhemlet host build output.');
   const chunks = nodeBuild.output.filter((item) => item.type === 'chunk');
   if (chunks.length !== 1 || nodeBuild.output.length !== 1) throw new Error('The host must build to one ESM module with inline resources.');
   return chunks[0].code;
@@ -174,7 +174,7 @@ async function buildNodeHost(root: string, source: HostBuildSource, watch?: (fil
 
 async function buildHost(config: ResolvedConfig, source: HostBuildSource, watch: (file: string) => void) {
   const code = await buildNodeHost(config.root, source, watch);
-  const directory = join(config.root, '.reactive-md');
+  const directory = join(config.root, '.rhemlet');
   await mkdir(directory, { recursive: true });
   const hostEntry = join(directory, `host-${createHash('sha256').update(code).digest('hex')}.mjs`);
   await writeFile(hostEntry, code);
@@ -192,7 +192,7 @@ async function buildHost(config: ResolvedConfig, source: HostBuildSource, watch:
 /** Load the same directory registration in a trusted Node project for CLI export. */
 export async function loadLocalDirectoryHost(
   projectRoot: string,
-  options: ReactiveMdDirectoryOptions & { readonly interactive?: boolean } = {},
+  options: RhemletDirectoryOptions & { readonly interactive?: boolean } = {},
 ) {
   const { interactive, ...directoryOptions } = options;
   const mode = readOptions(directoryOptions);
@@ -201,7 +201,7 @@ export async function loadLocalDirectoryHost(
   const discovery = await discoverDirectories(root, mode);
   const registration = createDirectoryRegistration(discovery, 'export', { defaultPreset: mode.defaultPreset, fonts: mode.fonts });
   const code = await buildNodeHost(root, { registration });
-  const directory = await mkdtemp(join(root, '.reactive-md-host-'));
+  const directory = await mkdtemp(join(root, '.rhemlet-host-'));
   const entry = join(directory, 'index.mjs');
   try {
     await writeFile(entry, code);
@@ -228,7 +228,7 @@ const HOST_REEXPORT = (target: string) =>
   `export { host, config, reactConfig, resources, css, notices, discovery, extensions } from ${JSON.stringify(target)};`;
 
 /** Optional Node-only Vite adapter supporting directory and manual registration modes. */
-export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
+export function rhemlet(options: RhemletViteOptions = {}): Plugin {
   const mode = readOptions(options);
   let config: ResolvedConfig;
   let manualEntry: string | undefined;
@@ -319,11 +319,11 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
     invalidateAll();
     let current: DirectoryState;
     try { current = await snapshot(); }
-    catch (error) { server.config.logger.error(`[reactive-md] ${messageOf(error)}`); return; }
+    catch (error) { server.config.logger.error(`[rhemlet] ${messageOf(error)}`); return; }
     server.watcher.add([...current.discovery.files]);
     invalidateVirtualModules(server, VIRTUAL_MODULES);
     server.ws.send({
-      type: 'custom', event: 'reactive-md:themes',
+      type: 'custom', event: 'rhemlet:themes',
       data: { themes: discoveredThemes(current.discovery), discovery: discoveryMetadata(current.discovery) },
     });
     for (const id of [BUNDLE, MINIMAL_BUNDLE]) {
@@ -340,7 +340,7 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
       }
       const current = await snapshot();
       const registration = slot === 'minimal' ? current.minimalRegistration : current.registration;
-      if (!registration) throw new Error('reactiveMd includeMinimal is required for the minimal bundle.');
+      if (!registration) throw new Error('rhemlet includeMinimal is required for the minimal bundle.');
       for (const file of current.discovery.files) watched.add(normalizePath(file));
       const built = await buildHost(config, { registration }, (file) => watched.add(file));
       return 'error' in built ? built : mergeDiscoveredAssets(built, current.discovery.assets);
@@ -355,7 +355,7 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
   };
 
   return {
-    name: 'reactive-md',
+    name: 'rhemlet',
     config: () => ({
       optimizeDeps: { exclude: packageEntries(), include: ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client'] },
       resolve: { dedupe: ['react', 'react-dom'] },
@@ -413,7 +413,7 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
       if (id === RESOLVED(HOST) && mode.kind === 'manual') {
         const entry = manualEntry as string;
         this.addWatchFile(entry);
-        return `import * as extensions from ${JSON.stringify(normalizePath(entry))};\nconst {host}=extensions;\nexport {host,extensions}; export const {config,reactConfig,resources,css,notices}=host;\nexport const discovery=undefined;\nlet style;\nif(typeof document!=='undefined'){\n style=document.createElement('style');style.dataset.reactiveMdHost=${JSON.stringify(shortHash(entry))};\n style.textContent=host.css;document.head.append(style);\n}\nif(import.meta.hot)import.meta.hot.dispose(()=>style?.remove());`;
+        return `import * as extensions from ${JSON.stringify(normalizePath(entry))};\nconst {host}=extensions;\nexport {host,extensions}; export const {config,reactConfig,resources,css,notices}=host;\nexport const discovery=undefined;\nlet style;\nif(typeof document!=='undefined'){\n style=document.createElement('style');style.dataset.rhemletHost=${JSON.stringify(shortHash(entry))};\n style.textContent=host.css;document.head.append(style);\n}\nif(import.meta.hot)import.meta.hot.dispose(()=>style?.remove());`;
       }
       if (mode.kind === 'directories' && (
         id === RESOLVED(HOST) || id === RESOLVED(REGISTRATION)
@@ -421,7 +421,7 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
       )) {
         const current = await snapshot();
         if (id === RESOLVED(MINIMAL_REGISTRATION) && current.minimalRegistration === undefined) {
-          return 'throw new Error("reactiveMd includeMinimal is not enabled; the minimal host is unavailable.");';
+          return 'throw new Error("rhemlet includeMinimal is not enabled; the minimal host is unavailable.");';
         }
         addExistingWatchFiles(this, current.discovery.files);
         if (id === RESOLVED(HOST)) return HOST_REEXPORT(REGISTRATION);
@@ -437,11 +437,11 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
     async generateBundle() {
       const built = await buildBundle('full');
       if ('error' in built) {
-        this.emitFile({ type: 'asset', fileName: 'reactive-md-export.json', source: JSON.stringify(built, null, 2) });
+        this.emitFile({ type: 'asset', fileName: 'rhemlet-export.json', source: JSON.stringify(built, null, 2) });
       } else {
         const { script, ...metadata } = built;
-        this.emitFile({ type: 'asset', fileName: 'reactive-md-standalone.js', source: script });
-        this.emitFile({ type: 'asset', fileName: 'reactive-md-export.json', source: JSON.stringify({ ...metadata, scriptFile: 'reactive-md-standalone.js' }, null, 2) });
+        this.emitFile({ type: 'asset', fileName: 'rhemlet-standalone.js', source: script });
+        this.emitFile({ type: 'asset', fileName: 'rhemlet-export.json', source: JSON.stringify({ ...metadata, scriptFile: 'rhemlet-standalone.js' }, null, 2) });
       }
     },
     watchChange(id) {
@@ -465,4 +465,4 @@ export function reactiveMd(options: ReactiveMdViteOptions = {}): Plugin {
   };
 }
 
-export default reactiveMd;
+export default rhemlet;

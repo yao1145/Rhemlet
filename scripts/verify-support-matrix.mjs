@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
  */
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const schema = 'reactive-md-support-evidence/v2';
+const schema = 'rhemlet-support-evidence/v2';
 const defaultEvidencePath = path.join(root, 'artifacts', 'support', 'latest.json');
 const matrixDocs = ['docs/compatibility/support-matrix-en.md', 'docs/compatibility/support-matrix-ch.md'];
 const profileNames = ['fast', 'release', 'optional', 'all'];
@@ -292,7 +292,7 @@ const manifest = [
     profile: 'release',
     kind: 'command',
     command: 'npm run test:browser:smoke',
-    cwd: '../ReactiveMD-Demo',
+    cwd: '../Rhemlet-Demo',
     env: { PLAYWRIGHT_CHANNEL: 'msedge' },
   },
   {
@@ -302,7 +302,7 @@ const manifest = [
     profile: 'release',
     kind: 'command',
     command: 'npm run check',
-    cwd: '../ReactiveMD-Editor',
+    cwd: '../Rhemlet-Editor',
   },
 ];
 
@@ -522,15 +522,15 @@ for (const check of selection) results.push(await runCheck(check, context, optio
 
 const sources = {
   engine: await sourceAt(root),
-  editor: await sourceAt(path.resolve(root, '..', 'ReactiveMD-Editor')),
-  demo: await sourceAt(path.resolve(root, '..', 'ReactiveMD-Demo')),
+  editor: await sourceAt(existsSync(path.resolve(root, '..', 'Rhemlet-Editor')) ? path.resolve(root, '..', 'Rhemlet-Editor') : path.resolve(root, '..', 'ReactiveMD-Editor')),
+  demo: await sourceAt(existsSync(path.resolve(root, '..', 'Rhemlet-Demo')) ? path.resolve(root, '..', 'Rhemlet-Demo') : path.resolve(root, '..', 'ReactiveMD-Demo')),
 };
 const nodeLine = process.versions.node.split('.')[0];
 const evidence = {
   schema,
   schemaVersion: 2,
   generatedAt: new Date().toISOString(),
-  repository: 'reactive-md',
+  repository: 'Rhemlet',
   commit: sources.engine?.commit ?? null,
   sources,
   manifest: await readManifestInfo(),

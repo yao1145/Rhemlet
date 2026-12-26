@@ -87,9 +87,9 @@ function StaticProjection({
   return (
     <LocalLocaleProvider locale={locale}>
       <article ref={rootRef} className="md-document local-document local-static" lang={locale === 'zh' ? 'zh-CN' : 'en'}
-        data-rmd-document="" data-rmd-theme={theme.name} data-rmd-snapshot-css={authorCss ? '' : undefined}
+        data-rhm-document="" data-rhm-theme={theme.name} data-rhm-snapshot-css={authorCss ? '' : undefined}
         data-render-mode="static" data-color-scheme={scheme} style={{ colorScheme: scheme }} aria-label={t('Static document', '静态文档')}>
-        {authorCss && <style data-rmd-author-css="" dangerouslySetInnerHTML={{ __html: authorCss }} />}
+        {authorCss && <style data-rhm-author-css="" dangerouslySetInnerHTML={{ __html: authorCss }} />}
         {trace?.observer?.onTrace && <RenderLifecycle trace={trace} />}
         <LocalFontAliasesContext.Provider value={fontAliases}>
           {renderNodes(env, document.nodes, true)}

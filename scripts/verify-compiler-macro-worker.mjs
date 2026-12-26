@@ -7,9 +7,9 @@ import { setImmediate as turn } from 'node:timers/promises';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { exported, identify } from './compiler-soak-package.mjs';
 
-const { startLocalCompileWorker, LocalCompileScheduler } = await import(exported('reactive-md'));
-const { createCompilerV2CompileSession } = await import(exported('reactive-md/compiler/v2'));
-const { analyzeLocalSource } = await import(exported('reactive-md/authoring'));
+const { startLocalCompileWorker, LocalCompileScheduler } = await import(exported('@rhemlet/engine'));
+const { createCompilerV2CompileSession } = await import(exported('@rhemlet/engine/compiler/v2'));
+const { analyzeLocalSource } = await import(exported('@rhemlet/engine/authoring'));
 
 async function heap() {
   await turn();
@@ -33,7 +33,7 @@ if (!isMainThread) {
 
 function* revisions(edits) {
   const intro = [
-    '<!-- reactive-md: local-draft-4 + macros -->',
+    '<!-- rhemlet: local-draft-4 + macros -->',
     '<theme name="default">',
     '# 标题',
     'Before **details**',

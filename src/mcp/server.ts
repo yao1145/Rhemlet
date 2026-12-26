@@ -20,7 +20,7 @@ import {
   type LocalMcpToolDefinition,
 } from './types';
 
-const CAPABILITIES_RESOURCE_URI = 'reactivemd://capabilities/manifest';
+const CAPABILITIES_RESOURCE_URI = 'rhemlet://capabilities/manifest';
 
 const JSON_RPC_ERRORS = {
   PARSE_ERROR: -32700,
@@ -45,8 +45,8 @@ const PROJECT_SCHEMA_PROPERTIES = {
 
 const TOOL_DEFINITIONS: readonly LocalMcpToolDefinition[] = Object.freeze([
   {
-    name: 'reactivemd_capabilities',
-    description: 'Return the active ReactiveMD capability manifest, optionally filtered by component name, function name, category, or summaryOnly.',
+    name: 'rhemlet_capabilities',
+    description: 'Return the active Rhemlet capability manifest, optionally filtered by component name, function name, category, or summaryOnly.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -62,8 +62,8 @@ const TOOL_DEFINITIONS: readonly LocalMcpToolDefinition[] = Object.freeze([
     },
   },
   {
-    name: 'reactivemd_check_document',
-    description: 'Compile and validate a .reactive.md document (source or filePath), returning diagnostics with optional quick fixes and symbols.',
+    name: 'rhemlet_check_document',
+    description: 'Compile and validate a .rmd document (source or filePath), returning diagnostics with optional quick fixes and symbols.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -80,8 +80,8 @@ const TOOL_DEFINITIONS: readonly LocalMcpToolDefinition[] = Object.freeze([
     },
   },
   {
-    name: 'reactivemd_evaluate_document',
-    description: 'Strictly compile a .reactive.md document and evaluate expressions/templates across a single state or ordered multi-step parameter sequence.',
+    name: 'rhemlet_evaluate_document',
+    description: 'Strictly compile a .rmd document and evaluate expressions/templates across a single state or ordered multi-step parameter sequence.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -113,7 +113,7 @@ const TOOL_DEFINITIONS: readonly LocalMcpToolDefinition[] = Object.freeze([
     },
   },
   {
-    name: 'reactivemd_preflight_export',
+    name: 'rhemlet_preflight_export',
     description: 'Preflight a document for static, offline, or SSR export, optionally checking state baselines, relative raster images, and PDF support.',
     inputSchema: {
       type: 'object',
@@ -134,8 +134,8 @@ const TOOL_DEFINITIONS: readonly LocalMcpToolDefinition[] = Object.freeze([
     },
   },
   {
-    name: 'reactivemd_import_dataset',
-    description: 'Convert bounded CSV or JSON data into editable ReactiveMD dataset and data-table source, then compile it strictly.',
+    name: 'rhemlet_import_dataset',
+    description: 'Convert bounded CSV or JSON data into editable Rhemlet dataset and data-table source, then compile it strictly.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -152,7 +152,7 @@ const TOOL_DEFINITIONS: readonly LocalMcpToolDefinition[] = Object.freeze([
     },
   },
   {
-    name: 'reactivemd_apply_edits',
+    name: 'rhemlet_apply_edits',
     description: 'Apply explicit non-overlapping text edits or a diagnostic quick fix guarded by expectedSourceDigest, and re-check strictly.',
     inputSchema: {
       type: 'object',
@@ -195,7 +195,7 @@ const RESOURCE_DEFINITIONS: readonly LocalMcpResourceDefinition[] = Object.freez
   {
     uri: CAPABILITIES_RESOURCE_URI,
     name: 'capability-manifest',
-    description: 'Active ReactiveMD capability manifest (reactive-md-capabilities/v1).',
+    description: 'Active Rhemlet capability manifest (rhemlet-capabilities/v1).',
     mimeType: 'application/json',
   },
 ]);
@@ -236,23 +236,23 @@ function toolResultPayload(data: unknown, isError = false) {
  * Create an in-process MCP JSON-RPC 2.0 server backed by `createLocalAgentToolkit`.
  */
 export function createLocalMcpServer(options: LocalMcpServerOptions = {}): LocalMcpServer {
-  const serverName = options.name ?? 'reactive-md';
+  const serverName = options.name ?? '@rhemlet/engine';
   const serverVersion = options.version ?? LOCAL_ENGINE_VERSION;
   const toolkit = createLocalAgentToolkit(options);
 
   const invokeTool = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
     switch (name) {
-      case 'reactivemd_capabilities':
+      case 'rhemlet_capabilities':
         return toolkit.capabilities(args as unknown as LocalAgentCapabilitiesInput);
-      case 'reactivemd_check_document':
+      case 'rhemlet_check_document':
         return toolkit.checkDocument(args as unknown as LocalAgentCheckInput);
-      case 'reactivemd_evaluate_document':
+      case 'rhemlet_evaluate_document':
         return toolkit.evaluateDocument(args as unknown as LocalAgentEvaluateInput);
-      case 'reactivemd_preflight_export':
+      case 'rhemlet_preflight_export':
         return toolkit.preflightExport(args as unknown as LocalAgentPreflightExportInput);
-      case 'reactivemd_import_dataset':
+      case 'rhemlet_import_dataset':
         return toolkit.importDataset(args as unknown as LocalAgentImportDatasetInput);
-      case 'reactivemd_apply_edits':
+      case 'rhemlet_apply_edits':
         return toolkit.applyEdits(args as unknown as LocalAgentApplyEditsInput);
       default:
         return undefined;
@@ -398,7 +398,7 @@ export function startLocalMcpStdioServer(options: LocalMcpStdioServerOptions = {
         if (response !== null) sendResponse(response);
       })
       .catch((error) => {
-        options.stderr?.write(`reactive-md mcp error: ${errorMessage(error)}\n`);
+        options.stderr?.write(`rhemlet mcp error: ${errorMessage(error)}\n`);
       });
   };
 
@@ -474,7 +474,7 @@ export function startLocalMcpStdioServer(options: LocalMcpStdioServerOptions = {
   };
 
   const onError = (error: unknown) => {
-    options.stderr?.write(`reactive-md mcp stdin error: ${errorMessage(error)}\n`);
+    options.stderr?.write(`rhemlet mcp stdin error: ${errorMessage(error)}\n`);
     finish(true);
   };
 

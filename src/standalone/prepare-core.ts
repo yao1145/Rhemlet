@@ -3,7 +3,7 @@ import { createLocalStateFile, parseLocalState, type LocalStateFile } from '../l
 import { LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalCompileOptions, type LocalDocument, type LocalValue } from '../local/types';
 import { resolveStateBaseline } from '../local/runtime/state-baseline';
 import { compileLegacyHtmlLocal } from '../compiler/core/semantics/compiler-core';
-import { ReactiveMDMountError, standaloneDiagnostic } from './diagnostics';
+import { RhemletMountError, standaloneDiagnostic } from './diagnostics';
 
 export interface PreparedStandaloneDocument {
   document: LocalDocument;
@@ -15,12 +15,12 @@ export interface PreparedStandaloneDocument {
 }
 
 function mountError(detail: string, diagnostics: Diagnostic[]): never {
-  throw new ReactiveMDMountError(`Cannot mount a Reactive MD document: ${detail}`, diagnostics);
+  throw new RhemletMountError(`Cannot mount a Rhemlet document: ${detail}`, diagnostics);
 }
 
 /**
  * Compile the source once and rebase any exported state through
- * `resolveLocalStateBaseline`. Invalid ReactiveMD source, host options or state
+ * `resolveLocalStateBaseline`. Invalid Rhemlet source, host options or state
  * throw before mounting; native HTML compile failures become literal fallbacks.
  */
 export function prepareWithServices(

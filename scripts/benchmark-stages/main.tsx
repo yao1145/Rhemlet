@@ -5,10 +5,10 @@ import {
   compileLocal,
   createLocalRuntime,
   samplePlot,
-} from 'reactive-md';
-import type { LocalDocument, LocalNode, LocalRuntime } from 'reactive-md';
-import { LocalDocumentView } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+} from '@rhemlet/engine';
+import type { LocalDocument, LocalNode, LocalRuntime } from '@rhemlet/engine';
+import { LocalDocumentView } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 
 const SECTIONS = 100;
 const PLOT_MIN = -10;

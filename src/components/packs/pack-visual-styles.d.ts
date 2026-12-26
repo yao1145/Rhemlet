@@ -1,4 +1,4 @@
-declare module 'virtual:rmd-visual-styles/*' {
+declare module 'virtual:rhm-visual-styles/*' {
   const css: string;
   export default css;
 }

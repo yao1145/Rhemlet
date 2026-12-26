@@ -2,23 +2,23 @@
 
 **中文** · [English](author-tools-en.md)
 
-`reactive-md` 提供 CLI 和不依赖 React 的 `reactive-md/authoring` 入口。下文的函数接口需要 reactive-md 0.11.1。从本仓库开发时，先构建语言包：
+`@rhemlet/engine` 提供 CLI 和不依赖 React 的 `@rhemlet/engine/authoring` 入口。下文的函数接口需要 @rhemlet/engine 0.11.1。从本仓库开发时，先构建语言包：
 
 ```sh
 npm ci
 npm run build
-npm run lint -- examples/local/planning.reactive.md
+npm run lint -- examples/local/planning.rmd
 ```
 
 ## 命令行检查
 
-语言包提供 `reactive-md lint`。可以传入多个文件，或用 `-` 读取标准输入：
+语言包提供 `rhemlet lint`。可以传入多个文件，或用 `-` 读取标准输入：
 
 ```sh
-reactive-md lint "my document.reactive.md" other.reactive.md
-reactive-md lint --json --warnings-as-errors document.reactive.md
-reactive-md lint --locale zh document.reactive.md
-cat document.reactive.md | reactive-md lint -
+rhemlet lint "my document.rmd" other.rmd
+rhemlet lint --json --warnings-as-errors document.rmd
+rhemlet lint --locale zh document.rmd
+cat document.rmd | rhemlet lint -
 ```
 
 文本输出包含文件、行、列、严重程度和诊断代码。JSON 输出为 `{ file, ok, diagnostics }` 报告数组。诊断沿用编译器的 UTF-16 源码范围，行列从 1 开始。检查过程保留原文件。
@@ -39,7 +39,7 @@ cat document.reactive.md | reactive-md lint -
 import {
   analyzeLocalSource, completeLocalSource,
   renameLocalBinding, formatLocalSource,
-} from 'reactive-md/authoring';
+} from '@rhemlet/engine/authoring';
 
 const analysis = analyzeLocalSource(source, compileOptions);
 const suggestions = completeLocalSource(source, cursorOffset, compileOptions);
@@ -62,10 +62,10 @@ raw 正文容器（`structure.rule: 'raw-body'`，或声明 `body: 'raw'` 的宿
 ```js
 import {
   negotiateLocalDocumentExpressions, LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2,
-} from 'reactive-md/sdk';
+} from '@rhemlet/engine/sdk';
 import {
   analyzeLocalSource, localSignatureAt, localQuickFixForDiagnostic,
-} from 'reactive-md/authoring';
+} from '@rhemlet/engine/authoring';
 
 const documentExpressions = negotiateLocalDocumentExpressions({
   target: 'document', protocols: [LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2],
@@ -97,6 +97,6 @@ v1 协议仅支持行内调用，v2 还支持 `computed` 和 `const` 的值。�
 
 ## 宿主编辑器配置
 
-`reactive-md/authoring` 还导出 `LOCAL_COMPONENTS`、`getLocalComponent`、`getNativeComponentCatalog`、`renderNativeSnippet`、`insertTemplate` 及其类型，无需 React 或 CSS。将预览使用的 `LocalCompileOptions` 传给这些函数的编译配置参数；省略时保持原有默认值。配置包括宿主 schema、HTML 模式、资源预算和 `markdownBreaks`。
+`@rhemlet/engine/authoring` 还导出 `LOCAL_COMPONENTS`、`getLocalComponent`、`getNativeComponentCatalog`、`renderNativeSnippet`、`insertTemplate` 及其类型，无需 React 或 CSS。将预览使用的 `LocalCompileOptions` 传给这些函数的编译配置参数；省略时保持原有默认值。配置包括宿主 schema、HTML 模式、资源预算和 `markdownBreaks`。
 
 作者工具入口与样式表接入见[公开接口参考](../reference/public-api-ch.md)的作者工具与样式表两节。

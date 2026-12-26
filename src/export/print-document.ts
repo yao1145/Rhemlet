@@ -4,9 +4,9 @@ type PElement = DefaultTreeAdapterTypes.Element;
 type PParent = DefaultTreeAdapterTypes.ParentNode;
 type PChild = DefaultTreeAdapterTypes.ChildNode;
 
-const NATIVE_WRAPPER_CLASS = 'reactive-md-native-document';
-const NATIVE_FRAME_CLASS = 'reactive-md-native-frame';
-const EXPORT_ROOT_CLASS = 'reactive-md-export-root';
+const NATIVE_WRAPPER_CLASS = 'rhemlet-native-document';
+const NATIVE_FRAME_CLASS = 'rhemlet-native-frame';
+const EXPORT_ROOT_CLASS = 'rhemlet-export-root';
 const FRAGMENT_FRAME_CLASS = 'local-extended-fragment-frame';
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
 const PRINT_FRAGMENT_TAGS = new Set([
@@ -17,17 +17,17 @@ const PRINT_FRAGMENT_TAGS = new Set([
 ]);
 const PRINT_FRAGMENT_ATTRIBUTES = new Set(['alt', 'title', 'dir', 'lang', 'start', 'colspan', 'rowspan', 'scope']);
 const INLINE_IMAGE = /^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/]+=*$/i;
-const ENGINE_FORMAT = /^reactive-md-html\/v[0-9]+$/;
+const ENGINE_FORMAT = /^rhemlet-html\/v[0-9]+$/;
 const ENGINE_DOCTYPE = /^\s*<!doctype html>/i;
 const FORBIDDEN_ELEMENTS = new Set(['script', 'base', 'link']);
 const FETCHING_ATTRIBUTES = new Set(['src', 'srcset', 'poster', 'data', 'xlink:href', 'background']);
 const PRINT_DIAGNOSTIC_CLASSES = new Set([
   'local-extension-error', 'local-error', 'component-error', 'local-host-unavailable',
-  'local-component-loading', 'field-error', 'local-validation-hint', 'reactive-md-standalone-error',
+  'local-component-loading', 'field-error', 'local-validation-hint', 'rhemlet-standalone-error',
 ]);
 const PRINT_DIAGNOSTIC_ATTRIBUTES = [
-  'data-local-extension-error', 'data-rmd-extension-error', 'data-local-fallback',
-  'data-rmd-component-load', 'data-reactive-md-error', 'data-rmd-external-slot',
+  'data-local-extension-error', 'data-rhm-extension-error', 'data-local-fallback',
+  'data-rhm-component-load', 'data-rhemlet-error', 'data-rhm-external-slot',
 ];
 const PRINT_DIAGNOSTIC_HINT = new RegExp([...PRINT_DIAGNOSTIC_CLASSES, ...PRINT_DIAGNOSTIC_ATTRIBUTES, 'local-inactive'].join('|'), 'i');
 const PRINT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src about: data: blob:; base-uri 'none'; form-action 'none'";
@@ -50,9 +50,9 @@ const metaContent = (head: PElement, name: string) => {
   return meta ? attribute(meta, 'content') : undefined;
 };
 const isStaticEngineShell = (head: PElement): boolean => {
-  const format = metaContent(head, 'reactive-md-html-format');
+  const format = metaContent(head, 'rhemlet-html-format');
   return format !== undefined && ENGINE_FORMAT.test(format.trim())
-    && metaContent(head, 'reactive-md-output')?.trim().toLowerCase() === 'static';
+    && metaContent(head, 'rhemlet-output')?.trim().toLowerCase() === 'static';
 };
 const hasContentSecurityPolicy = (head: PElement): boolean =>
   head.childNodes.some((node) => isElement(node) && node.tagName === 'meta'

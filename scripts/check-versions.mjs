@@ -72,12 +72,12 @@ const protocols = {
   LOCAL_ASSEMBLY_PROTOCOL: constant(versionSource, 'LOCAL_ASSEMBLY_PROTOCOL', 'src/sdk/version.ts'),
 };
 const expectedProtocols = {
-  LOCAL_COMPONENT_PROTOCOL: 'reactive-md-component/v1',
-  LOCAL_CONFIG_PROTOCOL: 'reactive-md-config/v1',
-  LOCAL_CONFIG_PROTOCOL_V2: 'reactive-md-config/v2',
-  LOCAL_PRESET_PROTOCOL: 'reactive-md-preset/v1',
-  LOCAL_REACT_PRESET_PROTOCOL: 'reactive-md-react-preset/v1',
-  LOCAL_ASSEMBLY_PROTOCOL: 'reactive-md-assembly/v1',
+  LOCAL_COMPONENT_PROTOCOL: 'rhemlet-component/v1',
+  LOCAL_CONFIG_PROTOCOL: 'rhemlet-config/v1',
+  LOCAL_CONFIG_PROTOCOL_V2: 'rhemlet-config/v2',
+  LOCAL_PRESET_PROTOCOL: 'rhemlet-preset/v1',
+  LOCAL_REACT_PRESET_PROTOCOL: 'rhemlet-react-preset/v1',
+  LOCAL_ASSEMBLY_PROTOCOL: 'rhemlet-assembly/v1',
 };
 for (const [name, expected] of Object.entries(expectedProtocols)) {
   if (protocols[name] !== expected) fail(`${name} is "${protocols[name]}", expected "${expected}".`);
@@ -99,13 +99,13 @@ if (sdkVersion !== undefined && packageInfo.version !== undefined) {
 const initSource = await read('cli/init.mjs');
 const scaffoldEngineVersion = cliConstant(initSource, 'SCAFFOLD_ENGINE_VERSION');
 if (scaffoldEngineVersion !== packageInfo.version) {
-  fail(`cli/init.mjs scaffolds reactive-md@${scaffoldEngineVersion}, but package.json is ${packageInfo.version}.`);
+  fail(`cli/init.mjs scaffolds @rhemlet/engine@${scaffoldEngineVersion}, but package.json is ${packageInfo.version}.`);
 } else if (scaffoldEngineVersion !== undefined) {
   pass(`scaffold engine reference ${scaffoldEngineVersion} matches the package version.`);
 }
 const scaffoldSdkVersion = cliConstant(initSource, 'SCAFFOLD_SDK_VERSION');
 if (scaffoldSdkVersion !== sdkVersion) {
-  fail(`cli/init.mjs scaffolds reactive-md@${scaffoldSdkVersion}, but LOCAL_SDK_VERSION is ${sdkVersion}.`);
+  fail(`cli/init.mjs scaffolds @rhemlet/engine@${scaffoldSdkVersion}, but LOCAL_SDK_VERSION is ${sdkVersion}.`);
 } else if (scaffoldSdkVersion !== undefined) {
   pass(`scaffold SDK reference ${scaffoldSdkVersion} matches LOCAL_SDK_VERSION.`);
 }
@@ -141,11 +141,11 @@ if (changelogEn.length === 0 || changelogZh.length === 0) {
 
 for (const readme of ['README.md', 'README-en.md', 'README-ch.md']) {
   const text = await read(readme);
-  const installs = text.match(/^npm install reactive-md\b.*$/gm) ?? [];
-  if (installs.length === 0 || installs.some((line) => line !== 'npm install reactive-md')) {
-    fail(`${readme} must use "npm install reactive-md" without a version suffix.`);
+  const installs = text.match(/^npm install @rhemlet\/engine\b.*$/gm) ?? [];
+  if (installs.length === 0 || installs.some((line) => line !== 'npm install @rhemlet/engine')) {
+    fail(`${readme} must use "npm install @rhemlet/engine" without a version suffix.`);
   } else {
-    pass(`${readme} installs the default npm version of reactive-md.`);
+    pass(`${readme} installs the default npm version of @rhemlet/engine.`);
   }
 }
 
@@ -167,24 +167,24 @@ for (const [file, pattern] of compatibilityPages) {
 const currentVersion = versionCore(packageInfo.version);
 for (const file of ['docs/compatibility/support-matrix-en.md', 'docs/compatibility/support-matrix-ch.md']) {
   const document = await read(file);
-  const candidate = /`reactive-md@([^`]+)`/.exec(document)?.[1];
+  const candidate = /`@rhemlet\/engine@([^`]+)`/.exec(document)?.[1];
   if (candidate !== undefined) {
     if (candidate === packageInfo.version) {
-      pass(`${file} declares the reactive-md@${candidate} candidate.`);
+      pass(`${file} declares the @rhemlet/engine@${candidate} candidate.`);
     } else {
-      fail(`${file} declares reactive-md@${candidate}, but package.json is ${packageInfo.version}.`);
+      fail(`${file} declares @rhemlet/engine@${candidate}, but package.json is ${packageInfo.version}.`);
     }
     continue;
   }
-  const match = /`reactive-md`\s+(\d+)\.(\d+)\.x/.exec(document);
+  const match = /`@rhemlet\/engine`\s+(\d+)\.(\d+)\.x/.exec(document);
   if (!match) {
-    fail(`${file} does not declare the reactive-md release line.`);
+    fail(`${file} does not declare the rhemlet release line.`);
   } else if (currentVersion === null) {
     fail(`${file} release line cannot be compared with an invalid package version.`);
   } else if (Number(match[1]) !== currentVersion.parts[0] || Number(match[2]) !== currentVersion.parts[1]) {
-    fail(`${file} declares reactive-md ${match[1]}.${match[2]}.x, but package.json is ${packageInfo.version}.`);
+    fail(`${file} declares rhemlet ${match[1]}.${match[2]}.x, but package.json is ${packageInfo.version}.`);
   } else {
-    pass(`${file} declares the active reactive-md ${match[1]}.${match[2]}.x release line.`);
+    pass(`${file} declares the active rhemlet ${match[1]}.${match[2]}.x release line.`);
   }
 }
 

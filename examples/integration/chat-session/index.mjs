@@ -2,13 +2,13 @@
  * Chat-document worker core.
  *
  * This module is the whole host-side dependency set for a chat compile worker:
- * one incremental session per document from `reactive-md/compiler/session`, and
- * host markers from `reactive-md/scan`. It imports no React, no
- * `reactive-md/authoring`, no template or catalog code, and touches no DOM, so
+ * one incremental session per document from `@rhemlet/engine/compiler/session`, and
+ * host markers from `@rhemlet/engine/scan`. It imports no React, no
+ * `@rhemlet/engine/authoring`, no template or catalog code, and touches no DOM, so
  * the same file runs inside a Worker, a server process or this Node demo.
  */
-import { createLocalCompileSession, localCompileOptionsKey } from 'reactive-md/compiler/session';
-import { analyzeLocalSource } from 'reactive-md/scan';
+import { createLocalCompileSession, localCompileOptionsKey } from '@rhemlet/engine/compiler/session';
+import { analyzeLocalSource } from '@rhemlet/engine/scan';
 
 /**
  * Keep one session per chat document. `update` compiles the latest source and

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /**
- * Last-resort resolution for `reactive-md/*` imports in a package that is
+ * Last-resort resolution for `@rhemlet/engine/*` imports in a package that is
  * being checked from a source checkout without a local node_modules. Normal
  * resolution always runs first, so an installed copy keeps winning.
  */
@@ -17,12 +17,12 @@ export function initialize(data) {
 
 async function fallbackUrl(specifier) {
   if (packageRoot === undefined) return null;
-  if (specifier !== 'reactive-md' && !specifier.startsWith('reactive-md/')) return null;
+  if (specifier !== '@rhemlet/engine' && !specifier.startsWith('@rhemlet/engine/')) return null;
   if (exportsMap === undefined) {
     const metadata = JSON.parse(await readFile(path.join(packageRoot, 'package.json'), 'utf8'));
     exportsMap = metadata.exports ?? {};
   }
-  const key = specifier === 'reactive-md' ? '.' : `./${specifier.slice('reactive-md/'.length)}`;
+  const key = specifier === '@rhemlet/engine' ? '.' : `./${specifier.slice('@rhemlet/engine/'.length)}`;
   const entry = exportsMap[key];
   if (entry === undefined) return null;
   const target = typeof entry === 'string' ? entry : entry.import ?? entry.default;

@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { compileLocal } from '../src/local/compilation/compiler';
 
 const rootDir = fileURLToPath(new URL('..', import.meta.url));
-const cli = fileURLToPath(new URL('../bin/reactive-md.mjs', import.meta.url));
+const cli = fileURLToPath(new URL('../bin/rhemlet.mjs', import.meta.url));
 
 const run = (args: string[], input?: string) => spawnSync(process.execPath, [cli, ...args], {
   encoding: 'utf8', input, windowsHide: true,
@@ -34,7 +34,7 @@ async function loadCli(name: string): Promise<any> {
 let tempRoot: string;
 
 beforeAll(() => {
-  tempRoot = mkdtempSync(join(tmpdir(), 'rmd-cli-'));
+  tempRoot = mkdtempSync(join(tmpdir(), 'rhm-cli-'));
   for (const sub of ['lint', 'check', 'init', 'migrate']) {
     mkdirSync(join(tempRoot, sub), { recursive: true });
   }
@@ -52,8 +52,8 @@ describe('published author lint command', () => {
   const lintDir = () => join(tempRoot, 'lint');
 
   it('lints multiple paths including spaces without changing their source', () => {
-    const good = join(lintDir(), 'good document.reactive.md');
-    const bad = join(lintDir(), 'bad.reactive.md');
+    const good = join(lintDir(), 'good document.rmd');
+    const bad = join(lintDir(), 'bad.rmd');
     writeFileSync(good, '<slider bind="count" label="Count">\n\n{{ count }}');
     writeFileSync(bad, '{{ missing }}');
     const result = run(['lint', '--json', good, bad]);
@@ -147,7 +147,7 @@ describe('published author lint command', () => {
 /* Package check command & version sync                               */
 /* ------------------------------------------------------------------ */
 
-describe('reactive-md check', () => {
+describe('rhemlet check', () => {
   const checkDir = () => join(tempRoot, 'check');
 
   function createPreset(name: string): string {
@@ -161,7 +161,7 @@ describe('reactive-md check', () => {
     const target = createPreset('working-preset');
     const result = run(['check', target]);
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('Checked preset package "reactive-md-working-preset-preset@0.1.0"');
+    expect(result.stdout).toContain('Checked preset package "rhemlet-working-preset-preset@0.1.0"');
     expect(result.stdout).toContain('exports: ., ./react');
     expect(result.stdout).toContain('roundtrip: structuredClone ok, JSON ok, registry rebuilt');
     expect(result.stdout).toContain('implementations: 0/0');
@@ -205,15 +205,15 @@ describe('reactive-md check', () => {
         './react': { import: './src/react.js' },
       },
     }, null, 2));
-    writeFileSync(join(target, 'src/manifest.js'), `import { defineLocalComponent } from 'reactive-md/sdk';
+    writeFileSync(join(target, 'src/manifest.js'), `import { defineLocalComponent } from '@rhemlet/engine/sdk';
 export const manifest = defineLocalComponent({
-  id: 'test/note', name: 'note', version: '1.0.0', protocol: 'reactive-md-component/v1',
+  id: 'test/note', name: 'note', version: '1.0.0', protocol: 'rhemlet-component/v1',
   form: 'leaf', props: {}, styles: ['test/note.css'],
   capabilities: { interactive: true, static: true, ssr: true, offline: true },
 });
 export default manifest;
 `);
-    writeFileSync(join(target, 'src/react.js'), `import { defineReactComponentPackage } from 'reactive-md/react';
+    writeFileSync(join(target, 'src/react.js'), `import { defineReactComponentPackage } from '@rhemlet/engine/react';
 import { manifest } from './manifest.js';
 export const componentPackage = defineReactComponentPackage({
   ...manifest, css: '.note { color: red; }', render: () => null,
@@ -229,8 +229,8 @@ export default componentPackage;
 
   it('fails when the React pairing is missing', () => {
     const target = createPreset('broken-pairing');
-    writeFileSync(join(target, 'src/react.js'), "import preset from './preset.js';\nexport default { protocol: 'reactive-md-react-preset/v1', preset, components: [], resources: [] };\n");
-    writeFileSync(join(target, 'src/preset.js'), "import { defineLocalPreset } from 'reactive-md/sdk';\nconst component = { id: 'test/note', name: 'note', version: '1.0.0', protocol: 'reactive-md-component/v1', form: 'leaf', props: {}, capabilities: { interactive: true, static: true, ssr: true, offline: true } };\nexport const preset = defineLocalPreset({ protocol: 'reactive-md-preset/v1', id: 'test/broken-pairing', version: '0.1.0', components: [component] });\nexport default preset;\n");
+    writeFileSync(join(target, 'src/react.js'), "import preset from './preset.js';\nexport default { protocol: 'rhemlet-react-preset/v1', preset, components: [], resources: [] };\n");
+    writeFileSync(join(target, 'src/preset.js'), "import { defineLocalPreset } from '@rhemlet/engine/sdk';\nconst component = { id: 'test/note', name: 'note', version: '1.0.0', protocol: 'rhemlet-component/v1', form: 'leaf', props: {}, capabilities: { interactive: true, static: true, ssr: true, offline: true } };\nexport const preset = defineLocalPreset({ protocol: 'rhemlet-preset/v1', id: 'test/broken-pairing', version: '0.1.0', components: [component] });\nexport default preset;\n");
     const result = run(['check', target]);
     expect(result.status).toBe(3);
     expect(result.stderr).toContain('local.config.implementation-missing');
@@ -247,12 +247,12 @@ export default componentPackage;
 
     const english = run(['check', '--help']);
     expect(english.status).toBe(0);
-    expect(english.stdout).toContain('reactive-md check <package>');
+    expect(english.stdout).toContain('rhemlet check <package>');
     expect(english.stdout).toContain('structuredClone');
 
     const chinese = run(['check', '--help', '--locale', 'zh']);
     expect(chinese.status).toBe(0);
-    expect(chinese.stdout).toContain('reactive-md check <包>');
+    expect(chinese.stdout).toContain('rhemlet check <包>');
     expect(chinese.stdout).toContain('退出码');
   });
 });
@@ -274,7 +274,7 @@ describe('version sync check', () => {
 const initTarget = (name: string) => join(tempRoot, 'init', name);
 const readFile = (root: string, relative: string) => readFileSync(join(root, relative), 'utf8');
 
-describe('reactive-md init component', () => {
+describe('rhemlet init component', () => {
   it('rejects a name owned by the default preset before creating files', () => {
     const root = initTarget('reserved-name');
     const result = run(['init', 'component', root, '--name', 'slider', '--yes']);
@@ -286,7 +286,7 @@ describe('reactive-md init component', () => {
   it('prints help for both init forms and rejects an unknown target', () => {
     const help = run(['init', '--help']);
     expect(help.status).toBe(0);
-    expect(help.stdout).toContain('reactive-md init component <directory>');
+    expect(help.stdout).toContain('rhemlet init component <directory>');
     expect(help.stdout).toContain('--capabilities');
     expect(help.stdout).toContain('--props');
 
@@ -316,7 +316,7 @@ describe('reactive-md init component', () => {
       '--yes',
     ]);
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stderr).not.toContain('reactive-md:');
+    expect(result.stderr).not.toContain('rhemlet:');
     expect(result.stdout).toContain('Created component scaffold "example-counter"');
 
     const expectedTop = [
@@ -326,7 +326,7 @@ describe('reactive-md init component', () => {
     expect(readdirSync(root).sort()).toEqual(expectedTop.sort());
     for (const relative of [
       'src/manifest.ts', 'src/example-counter.tsx', 'src/example-counter.css', 'src/env.d.ts',
-      'extensions.ts', 'main/index.html', 'main/main.tsx', 'main/sample.reactive.md',
+      'extensions.ts', 'main/index.html', 'main/main.tsx', 'main/sample.rmd',
       'scripts/build.mjs', 'scripts/verify.mjs', 'scripts/build-export.mjs', 'tsconfig.json',
       'tsconfig.build.json', 'vite.config.ts', 'README.md',
     ]) {
@@ -337,7 +337,7 @@ describe('reactive-md init component', () => {
     expect(manifest).toContain('const id = "acme/example-counter"');
     expect(manifest).toContain('name: "example-counter"');
     expect(manifest).toContain('form: "container"');
-    expect(manifest).toContain("protocol: 'reactive-md-component/v1'");
+    expect(manifest).toContain("protocol: 'rhemlet-component/v1'");
     expect(manifest).toContain('"label"');
     expect(manifest).toContain('"limit"');
     expect(manifest).toContain("structure: { rule: 'any', label: 'optional' }");
@@ -349,7 +349,7 @@ describe('reactive-md init component', () => {
     expect(manifest).not.toContain('defineReactComponentPackage');
 
     const component = readFile(root, 'src/example-counter.tsx');
-    expect(component).toContain("from 'reactive-md/react'");
+    expect(component).toContain("from '@rhemlet/engine/react'");
     expect(component).toContain("from './manifest.js'");
     expect(component).toContain("from './example-counter.css?inline'");
     expect(component).toContain('export function ExampleCounterView(ctx: LocalComponentContext)');
@@ -374,19 +374,19 @@ describe('reactive-md init component', () => {
     expect(actionRule).not.toContain('cursor');
 
     const extensions = readFile(root, 'extensions.ts');
-    expect(extensions).toContain("import { createReactHost } from 'reactive-md/react';");
+    expect(extensions).toContain("import { createReactHost } from '@rhemlet/engine/react';");
     expect(extensions).toContain("import { componentPackage } from './src/example-counter.js';");
     expect(extensions).toContain('export const host = createReactHost({ packages: [componentPackage] });');
 
     const vite = readFile(root, 'vite.config.ts');
-    expect(vite).toContain("import { reactiveMd } from 'reactive-md/vite';");
-    expect(vite).toContain('reactiveMd()');
+    expect(vite).toContain("import { rhemlet } from '@rhemlet/engine/vite';");
+    expect(vite).toContain('rhemlet()');
     expect(vite).not.toContain('./extensions.ts');
     expect(readFile(root, 'main/plugin/example-counter/index.ts'))
       .toContain("export { componentPackage as default } from '../../../src/example-counter.js'");
 
     const main = readFile(root, 'main/main.tsx');
-    expect(main).toContain("from 'virtual:reactive-md/host'");
+    expect(main).toContain("from 'virtual:rhemlet/host'");
     expect(main).toContain('host.reactConfig');
     expect(main).toContain('LocalReactiveDocument');
     expect(main).toContain("const mode: 'interactive' | 'static' = 'interactive';");
@@ -405,17 +405,17 @@ describe('reactive-md init component', () => {
 
     const exportScript = readFile(root, 'scripts/build-export.mjs');
     expect(exportScript).toContain("from 'vite'");
-    expect(exportScript).toContain("from 'reactive-md/vite'");
-    expect(exportScript).toContain('reactiveMd()');
+    expect(exportScript).toContain("from '@rhemlet/engine/vite'");
+    expect(exportScript).toContain('rhemlet()');
 
-    const sample = readFile(root, 'main/sample.reactive.md');
+    const sample = readFile(root, 'main/sample.rmd');
     expect(sample).toContain('<example-counter limit="1">');
     expect(sample).toContain('**Markdown** children render here.');
     expect(sample).toContain('</example-counter>');
 
     const packageInfo = JSON.parse(readFile(root, 'package.json'));
     expect(packageInfo).toMatchObject({
-      name: 'reactive-md-example-counter-component',
+      name: 'rhemlet-example-counter-component',
       type: 'module',
       private: true,
     });
@@ -425,14 +425,14 @@ describe('reactive-md init component', () => {
       './host': { types: './dist/types/extensions.d.ts', import: './dist/node/host.js' },
       './styles.css': './src/example-counter.css',
     });
-    expect(Object.keys(packageInfo.peerDependencies).sort()).toEqual(['react', 'react-dom', 'reactive-md']);
+    expect(Object.keys(packageInfo.peerDependencies).sort()).toEqual(['@rhemlet/engine', 'react', 'react-dom']);
     expect(packageInfo.scripts.test).toContain('scripts/verify.mjs');
     expect(packageInfo.scripts.build).toContain('scripts/build.mjs');
     expect(packageInfo.scripts.export).toBe('node scripts/build-export.mjs');
-    expect(packageInfo.scripts.check).toBe('reactive-md check .');
+    expect(packageInfo.scripts.check).toBe('rhemlet check .');
 
     const readme = readFile(root, 'README.md');
-    expect(readme).toContain('reactive-md@' + packageInfo.peerDependencies['reactive-md'].slice(1));
+    expect(readme).toContain('@rhemlet/engine@' + packageInfo.peerDependencies['@rhemlet/engine'].slice(1));
     expect(readme).toContain('npm run dev');
     expect(readme).toContain('src/example-counter.tsx');
     expect(readme).toContain('## Edit these files');
@@ -441,7 +441,7 @@ describe('reactive-md init component', () => {
     expect(readme).toContain('secondary variant');
     expect(readme).toContain('md-button-primary');
     expect(readme).toContain('md-button-quiet');
-    expect(readme).toContain('data-rmd-appearance="custom"');
+    expect(readme).toContain('data-rhm-appearance="custom"');
     expect(readme).toContain('stylesheet order');
     expect(readme).toContain('outside `.md-document` are not styled');
     expect(readme).toContain('## Native controls');
@@ -451,7 +451,7 @@ describe('reactive-md init component', () => {
     expect(readme).toContain('readonly');
     expect(readme).toContain('md-card-body');
     expect(readme).toContain('md-badge-success');
-    expect(readme).toContain('data-rmd-density');
+    expect(readme).toContain('data-rhm-density');
     expect(readme).toContain('### Inline components');
     expect(readme).toMatch(/phrasing\s+content/);
   });
@@ -474,7 +474,7 @@ describe('reactive-md init component', () => {
     expect(existsSync(join(root, 'src/default-widget.tsx'))).toBe(true);
     expect(readFile(root, 'src/default-widget.tsx')).not.toContain('-children');
     expect(readFile(root, 'main/main.tsx')).toContain("= 'interactive';");
-    expect(JSON.parse(readFile(root, 'package.json')).name).toBe('reactive-md-default-widget-component');
+    expect(JSON.parse(readFile(root, 'package.json')).name).toBe('rhemlet-default-widget-component');
   });
 
   it('generates inline form in an inline element and container form in a block element', () => {
@@ -484,7 +484,7 @@ describe('reactive-md init component', () => {
     const inlineComponent = readFile(inlineRoot, 'src/note.tsx');
     expect(inlineComponent).toContain('<span className="note" data-note role="group">');
     expect(inlineComponent).toContain('<span className="note-children">{ctx.children.render()}</span>');
-    expect(readFile(inlineRoot, 'main/sample.reactive.md'))
+    expect(readFile(inlineRoot, 'main/sample.rmd'))
       .toContain('Preview text before <note>inline content</note> and after.');
 
     const staticRoot = initTarget('static-note');
@@ -507,7 +507,7 @@ describe('reactive-md init component', () => {
       }),
     ]);
     expect(result.status, result.stderr).toBe(0);
-    const sample = readFile(root, 'main/sample.reactive.md');
+    const sample = readFile(root, 'main/sample.rmd');
     expect(sample).toContain('label="example"');
     expect(sample).toContain('count="2"');
     expect(sample).toContain('active="true"');
@@ -592,7 +592,7 @@ describe('reactive-md init component', () => {
   });
 });
 
-describe('reactive-md init preset', () => {
+describe('rhemlet init preset', () => {
   it('creates a semantic preset and its React pairing', () => {
     const root = initTarget('example-preset');
     const result = run([
@@ -615,18 +615,18 @@ describe('reactive-md init preset', () => {
     }
 
     const preset = readFile(root, 'src/preset.js');
-    expect(preset).toContain("from 'reactive-md/sdk'");
+    expect(preset).toContain("from '@rhemlet/engine/sdk'");
     expect(preset).toContain('defineLocalPreset({');
-    expect(preset).toContain("protocol: 'reactive-md-preset/v1'");
+    expect(preset).toContain("protocol: 'rhemlet-preset/v1'");
     expect(preset).toContain('id: "acme/example-preset"');
     expect(preset).toContain('version: "1.2.3"');
     expect(preset).toContain('components: []');
     expect(preset).not.toContain("from 'react'");
 
     const react = readFile(root, 'src/react.js');
-    expect(react).toContain("from 'reactive-md/react'");
+    expect(react).toContain("from '@rhemlet/engine/react'");
     expect(react).toContain('defineReactPreset({');
-    expect(react).toContain("protocol: 'reactive-md-react-preset/v1'");
+    expect(react).toContain("protocol: 'rhemlet-react-preset/v1'");
     expect(react).toContain("import preset from './preset.js'");
 
     expect(readFile(root, 'src/preset.d.ts')).toContain('LocalPresetPackage');
@@ -634,7 +634,7 @@ describe('reactive-md init preset', () => {
 
     const packageInfo = JSON.parse(readFile(root, 'package.json'));
     expect(packageInfo).toMatchObject({
-      name: 'reactive-md-example-preset-preset',
+      name: 'rhemlet-example-preset-preset',
       version: '1.2.3',
       type: 'module',
       private: true,
@@ -645,13 +645,13 @@ describe('reactive-md init preset', () => {
     });
     expect(packageInfo.scripts).toMatchObject({
       typecheck: 'tsc --noEmit',
-      check: 'reactive-md check .',
+      check: 'rhemlet check .',
       export: 'node scripts/build-export.mjs',
     });
 
     const exportScript = readFile(root, 'scripts/build-export.mjs');
-    expect(exportScript).toContain("from 'reactive-md/sdk'");
-    expect(exportScript).toContain("from 'reactive-md/react'");
+    expect(exportScript).toContain("from '@rhemlet/engine/sdk'");
+    expect(exportScript).toContain("from '@rhemlet/engine/react'");
     expect(exportScript).toContain('createReactHost({ presets: [reactPreset] })');
     expect(exportScript).toContain('readLocalConfig');
 
@@ -662,22 +662,22 @@ describe('reactive-md init preset', () => {
   it('prints preset help in both languages and rejects unsupported options', () => {
     const english = run(['init', 'preset', '--help']);
     expect(english.status).toBe(0);
-    expect(english.stdout).toContain('reactive-md init preset <directory>');
+    expect(english.stdout).toContain('rhemlet init preset <directory>');
     expect(english.stdout).toContain('defineLocalPreset');
     expect(english.stdout).toContain('--version <semver>');
 
     const chinese = run(['init', '--help', '--locale', 'zh']);
     expect(chinese.status).toBe(0);
-    expect(chinese.stdout).toContain('reactive-md init preset');
+    expect(chinese.stdout).toContain('rhemlet init preset');
     expect(chinese.stdout).toContain('预设');
 
     const unsupported = run(['init', 'preset', initTarget('preset-props'), '--props', '{}']);
     expect(unsupported.status).toBe(2);
-    expect(unsupported.stderr).toContain('only supported by "reactive-md init component"');
+    expect(unsupported.stderr).toContain('only supported by "rhemlet init component"');
 
     const componentVersion = run(['init', 'component', initTarget('component-version'), '--version', '1.0.0']);
     expect(componentVersion.status).toBe(2);
-    expect(componentVersion.stderr).toContain('only supported by "reactive-md init preset"');
+    expect(componentVersion.stderr).toContain('only supported by "rhemlet init preset"');
   });
 
   it('refuses an existing preset target and invalid versions before writing', () => {
@@ -714,7 +714,7 @@ describe('published migrate command usage', () => {
 
     const help = run(['migrate', '--help']);
     expect(help.status).toBe(0);
-    expect(help.stdout).toContain('Usage: reactive-md migrate');
+    expect(help.stdout).toContain('Usage: rhemlet migrate');
     expect(help.stdout).toContain('--accept-semantic-changes');
     expect(help.stdout).toContain('--check');
     expect(help.stdout).not.toContain('--write');
@@ -723,7 +723,7 @@ describe('published migrate command usage', () => {
   it('localizes help, usage and read errors', () => {
     const help = run(['migrate', '--locale', 'zh', '--help']);
     expect(help.status).toBe(0);
-    expect(help.stdout).toContain('用法：reactive-md migrate');
+    expect(help.stdout).toContain('用法：rhemlet migrate');
 
     const missing = run(['migrate', '--locale', 'zh']);
     expect(missing.status).toBe(2);
@@ -738,14 +738,14 @@ describe('published migrate command usage', () => {
 
   it('rejects missing, multiple and empty inputs with exit 2', () => {
     expect(run(['migrate']).status).toBe(2);
-    const one = migrateFile('one.reactive.md', '# One\n');
-    const two = migrateFile('two.reactive.md', '# Two\n');
+    const one = migrateFile('one.rmd', '# One\n');
+    const two = migrateFile('two.rmd', '# Two\n');
     expect(run(['migrate', one, two]).status).toBe(2);
     expect(run(['migrate', '']).status).toBe(2);
   });
 
   it('rejects unknown options, invalid revisions, and check with output', () => {
-    const input = migrateFile('options.reactive.md', '# Options\n');
+    const input = migrateFile('options.rmd', '# Options\n');
     expect(run(['migrate', '--bogus', input]).status).toBe(2);
     expect(run(['migrate', '--from', 'local-draft-9', input]).status).toBe(2);
     expect(run(['migrate', '--from', input]).status).toBe(2);
@@ -759,11 +759,11 @@ describe('published migrate command usage', () => {
 describe('published migrate command migration', () => {
   it('writes the migrated source to stdout and preserves BOM, line endings and body', () => {
     const bom = String.fromCharCode(0xfeff);
-    const source = `${bom}<!-- reactive-md: local-draft-1 -->\r\n\r\n# Title\r\n\r\nBody text\r\n`;
+    const source = `${bom}<!-- rhemlet: local-draft-1 -->\r\n\r\n# Title\r\n\r\nBody text\r\n`;
     const result = run(['migrate', '-'], source);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout.startsWith(bom)).toBe(true);
-    expect(result.stdout).toContain('<!-- reactive-md: local-draft-4 -->');
+    expect(result.stdout).toContain('<!-- rhemlet: local-draft-4 -->');
     expect(result.stdout).toContain('# Title\r\n\r\nBody text\r\n');
     expect(result.stdout).not.toContain('local-draft-1');
     expect(result.stderr).toBe('');
@@ -772,22 +772,22 @@ describe('published migrate command migration', () => {
   it('stamps the directive for an unversioned document with an explicit --from', () => {
     const result = run(['migrate', '--from', 'local-draft-1', '-'], '# Legacy\r\n');
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('<!-- reactive-md: local-draft-4 -->');
+    expect(result.stdout).toContain('<!-- rhemlet: local-draft-4 -->');
     expect(result.stdout).toContain('# Legacy\r\n');
   });
 
   it('migrates local-draft-3 metadata and blocks activating else tags', () => {
-    const draft3 = migrateFile('draft3.reactive.md', '<!-- reactive-md: local-draft-3 -->\n\n# Draft three\n');
+    const draft3 = migrateFile('draft3.rmd', '<!-- rhemlet: local-draft-3 -->\n\n# Draft three\n');
     const check = run(['migrate', '--check', draft3]);
     expect(check.status).toBe(1);
     expect(check.stdout).toMatch(/local-draft-3 -> local-draft-4/);
 
     const migrated = run(['migrate', draft3]);
     expect(migrated.status, migrated.stderr).toBe(0);
-    expect(migrated.stdout).toContain('<!-- reactive-md: local-draft-4 -->');
+    expect(migrated.stdout).toContain('<!-- rhemlet: local-draft-4 -->');
     expect(migrated.stdout).toContain('# Draft three');
 
-    const withElse = migrateFile('draft3-else.reactive.md', '<!-- reactive-md: local-draft-3 -->\n\n<else>Old literal</else>\n');
+    const withElse = migrateFile('draft3-else.rmd', '<!-- rhemlet: local-draft-3 -->\n\n<else>Old literal</else>\n');
     const blocked = run(['migrate', withElse]);
     expect(blocked.status).toBe(1);
     expect(blocked.stderr).toContain('becomes active');
@@ -796,9 +796,9 @@ describe('published migrate command migration', () => {
   });
 
   it('never overwrites the input and creates a new output exclusively', () => {
-    const source = '<!-- reactive-md: local-draft-1 -->\n\n# Kept\n';
-    const input = migrateFile('input.reactive.md', source);
-    const output = join(migrateDir(), 'migrated.reactive.md');
+    const source = '<!-- rhemlet: local-draft-1 -->\n\n# Kept\n';
+    const input = migrateFile('input.rmd', source);
+    const output = join(migrateDir(), 'migrated.rmd');
     const result = run(['migrate', input, '-o', output]);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe('');
@@ -817,9 +817,9 @@ describe('published migrate command migration', () => {
 
 describe('published migrate --check and --json reports', () => {
   it('reports needed changes with exit 1 and current documents with exit 0', () => {
-    const old = migrateFile('old.reactive.md', '<!-- reactive-md: local-draft-1 -->\n\n# Old\n');
-    const current = migrateFile('current.reactive.md', '<!-- reactive-md: local-draft-4 -->\n\n# Current\n');
-    const unversioned = migrateFile('unversioned.reactive.md', '# Unversioned\n');
+    const old = migrateFile('old.rmd', '<!-- rhemlet: local-draft-1 -->\n\n# Old\n');
+    const current = migrateFile('current.rmd', '<!-- rhemlet: local-draft-4 -->\n\n# Current\n');
+    const unversioned = migrateFile('unversioned.rmd', '# Unversioned\n');
 
     const needs = run(['migrate', '--check', old]);
     expect(needs.status, needs.stderr).toBe(1);
@@ -836,7 +836,7 @@ describe('published migrate --check and --json reports', () => {
   });
 
   it('returns a structured check report without mixing source into JSON', () => {
-    const old = migrateFile('json-check.reactive.md', '<!-- reactive-md: local-draft-1 -->\n\n# Json\n');
+    const old = migrateFile('json-check.rmd', '<!-- rhemlet: local-draft-1 -->\n\n# Json\n');
     const result = run(['migrate', '--check', '--json', old]);
     expect(result.status).toBe(1);
     expect(result.stdout.trimStart().startsWith('{')).toBe(true);
@@ -854,7 +854,7 @@ describe('published migrate --check and --json reports', () => {
   });
 
   it('returns the migrated source as a JSON field in migration mode', () => {
-    const result = run(['migrate', '--json', '-'], '<!-- reactive-md: local-draft-1 -->\n\n# Json\n');
+    const result = run(['migrate', '--json', '-'], '<!-- rhemlet: local-draft-1 -->\n\n# Json\n');
     expect(result.status, result.stderr).toBe(0);
     const report = JSON.parse(result.stdout);
     expect(report).toMatchObject({
@@ -865,12 +865,12 @@ describe('published migrate --check and --json reports', () => {
       toVersion: 'local-draft-4',
     });
     expect(Array.isArray(report.edits)).toBe(true);
-    expect(report.source).toContain('<!-- reactive-md: local-draft-4 -->');
+    expect(report.source).toContain('<!-- rhemlet: local-draft-4 -->');
     expect(report.source).toContain('# Json');
   });
 
   it('reports an output path instead of source when writing a file', () => {
-    const input = migrateFile('json-output.reactive.md', '<!-- reactive-md: local-draft-1 -->\n\n# Out\n');
+    const input = migrateFile('json-output.rmd', '<!-- rhemlet: local-draft-1 -->\n\n# Out\n');
     const output = join(migrateDir(), 'json-output.migrated.md');
     const result = run(['migrate', '--json', input, '-o', output]);
     expect(result.status, result.stderr).toBe(0);
@@ -922,7 +922,7 @@ describe('CLI asset URL policy', () => {
 describe('CLI PDF arguments', () => {
   it('selects static output and validates print options', async () => {
     const { parseBuildArgs } = await loadCli('args.mjs');
-    const args = ['budget.reactive.md', '-o', 'budget.pdf'];
+    const args = ['budget.rmd', '-o', 'budget.pdf'];
     expect(parseBuildArgs([...args, '--format', 'pdf', '--pdf-landscape', '--pdf-margin', '12mm'])).toMatchObject({
       mode: 'static', format: 'pdf', pdf: { landscape: true, margin: { top: '12mm' } },
     });
@@ -932,7 +932,7 @@ describe('CLI PDF arguments', () => {
 
   it('accepts paper names in any case and passes the canonical spelling to Playwright', async () => {
     const { parseBuildArgs } = await loadCli('args.mjs');
-    const args = ['budget.reactive.md', '-o', 'budget.pdf', '--format', 'pdf'];
+    const args = ['budget.rmd', '-o', 'budget.pdf', '--format', 'pdf'];
     const expected: Record<string, string> = { a4: 'A4', letter: 'Letter', legal: 'Legal', a5: 'A5' };
     for (const value of ['A4', 'a4', 'A4 ', 'Letter', 'letter', 'LETTER', 'legal', 'a5']) {
       expect(parseBuildArgs([...args, '--pdf-paper', value]).pdf.format, value)
@@ -943,11 +943,11 @@ describe('CLI PDF arguments', () => {
 
   it('rejects unknown and empty paper names', async () => {
     const { parseBuildArgs } = await loadCli('args.mjs');
-    const args = ['budget.reactive.md', '-o', 'budget.pdf', '--format', 'pdf'];
+    const args = ['budget.rmd', '-o', 'budget.pdf', '--format', 'pdf'];
     for (const bad of ['A9', 'A4x', '', '   ']) {
       expect(() => parseBuildArgs([...args, '--pdf-paper', bad])).toThrow(/"--pdf-paper"/);
     }
-    expect(() => parseBuildArgs(['budget.reactive.md', '-o', 'budget.html', '--pdf-paper', 'A4']))
+    expect(() => parseBuildArgs(['budget.rmd', '-o', 'budget.html', '--pdf-paper', 'A4']))
       .toThrow('--format pdf');
   });
 });
@@ -956,21 +956,21 @@ describe('CLI PDF diagnostics', () => {
   it('prints adapter diagnostics as warnings by default', async () => {
     const { reportPdfDiagnostics } = await loadCli('build.mjs');
     const lines: string[] = [];
-    reportPdfDiagnostics({ write: (line: string) => lines.push(line) }, 'doc.reactive.md', [
+    reportPdfDiagnostics({ write: (line: string) => lines.push(line) }, 'doc.rmd', [
       { code: 'local.pdf.image-decode', message: 'broken.png could not be decoded.' },
     ], 'warning');
     expect(lines).toEqual([
-      'reactive-md: warning: doc.reactive.md: local.pdf.image-decode: broken.png could not be decoded.\n',
+      'rhemlet: warning: doc.rmd: local.pdf.image-decode: broken.png could not be decoded.\n',
     ]);
   });
 
   it('keeps the strict severity so the same diagnostic reads as an error', async () => {
     const { reportPdfDiagnostics } = await loadCli('build.mjs');
     const lines: string[] = [];
-    reportPdfDiagnostics({ write: (line: string) => lines.push(line) }, 'doc.reactive.md', [
+    reportPdfDiagnostics({ write: (line: string) => lines.push(line) }, 'doc.rmd', [
       { code: 'local.pdf.image-decode', message: 'broken.png could not be decoded.' },
     ], 'error');
-    expect(lines[0]).toMatch(/^reactive-md: error: .*local\.pdf\.image-decode/);
+    expect(lines[0]).toMatch(/^rhemlet: error: .*local\.pdf\.image-decode/);
   });
 
   it('normalizes adapter diagnostics and bounds missing fields', async () => {
@@ -1010,9 +1010,9 @@ describe('CLI image magic detection', () => {
 describe('CLI glob matching', () => {
   it('supports *, ? and ** without crossing separators for single-star', async () => {
     const { globToRegExp } = await loadCli('glob.mjs');
-    const recursive = globToRegExp('**/*.reactive.md');
-    expect(recursive.test('a.reactive.md')).toBe(true);
-    expect(recursive.test('x/y/a.reactive.md')).toBe(true);
+    const recursive = globToRegExp('**/*.rmd');
+    expect(recursive.test('a.rmd')).toBe(true);
+    expect(recursive.test('x/y/a.rmd')).toBe(true);
     expect(recursive.test('x/y/a.md')).toBe(false);
 
     const single = globToRegExp('*.md');
@@ -1036,7 +1036,7 @@ describe('CLI title extraction', () => {
     const compiled = compileLocal('# Hello *World* and `code`\n\n# Second');
     expect(compiled.ok).toBe(true);
     if (!compiled.ok) return;
-    expect(extractDocumentTitle(compiled.document, 'fallback.reactive.md')).toBe('Hello World and code');
+    expect(extractDocumentTitle(compiled.document, 'fallback.rmd')).toBe('Hello World and code');
   });
 
   it('falls back to the file name when no heading exists', async () => {
@@ -1044,16 +1044,16 @@ describe('CLI title extraction', () => {
     const compiled = compileLocal('Just a paragraph.');
     expect(compiled.ok).toBe(true);
     if (!compiled.ok) return;
-    expect(extractDocumentTitle(compiled.document, 'fallback.reactive.md')).toBe('fallback.reactive.md');
+    expect(extractDocumentTitle(compiled.document, 'fallback.rmd')).toBe('fallback.rmd');
   });
 });
 
 describe('CLI build arguments', () => {
   it('parses options and defaults deterministically', async () => {
     const { parseBuildArgs } = await loadCli('args.mjs');
-    expect(parseBuildArgs(['doc.reactive.md', '-o', 'doc.html'])).toMatchObject({
+    expect(parseBuildArgs(['doc.rmd', '-o', 'doc.html'])).toMatchObject({
       help: false,
-      input: 'doc.reactive.md',
+      input: 'doc.rmd',
       output: 'doc.html',
       mode: 'interactive',
       assets: 'inline',
@@ -1063,7 +1063,7 @@ describe('CLI build arguments', () => {
     });
 
     expect(parseBuildArgs([
-      'doc.reactive.md', '--output=doc.html', '--mode', 'static', '--assets', 'omit',
+      'doc.rmd', '--output=doc.html', '--mode', 'static', '--assets', 'omit',
       '--locale', 'zh', '--color-scheme=dark', '--title', 'My title', '--strict',
     ])).toMatchObject({
       mode: 'static', assets: 'omit', locale: 'zh', colorScheme: 'dark', title: 'My title', strict: true,
@@ -1073,7 +1073,7 @@ describe('CLI build arguments', () => {
   it('accepts component state options for interactive output', async () => {
     const { parseBuildArgs } = await loadCli('args.mjs');
     expect(parseBuildArgs([
-      'doc.reactive.md', '-o', 'doc.html', '--component-state-file', 'game.state.json',
+      'doc.rmd', '-o', 'doc.html', '--component-state-file', 'game.state.json',
       '--document-id', 'stable-doc', '--random-seed', '4294967295',
     ])).toMatchObject({
       mode: 'interactive',
@@ -1086,20 +1086,20 @@ describe('CLI build arguments', () => {
   it('rejects component state with static output and invalid identity values', async () => {
     const { parseBuildArgs } = await loadCli('args.mjs');
     expect(() => parseBuildArgs([
-      'doc.reactive.md', '-o', 'doc.html', '--mode', 'static', '--component-state-file', 'game.state.json',
+      'doc.rmd', '-o', 'doc.html', '--mode', 'static', '--component-state-file', 'game.state.json',
     ])).toThrow(/requires "--mode interactive"/);
-    expect(() => parseBuildArgs(['doc.reactive.md', '-o', 'doc.html', '--document-id', ''])).toThrow(/--document-id/);
-    expect(() => parseBuildArgs(['doc.reactive.md', '-o', 'doc.html', '--random-seed', '4294967296']))
+    expect(() => parseBuildArgs(['doc.rmd', '-o', 'doc.html', '--document-id', ''])).toThrow(/--document-id/);
+    expect(() => parseBuildArgs(['doc.rmd', '-o', 'doc.html', '--random-seed', '4294967296']))
       .toThrow(/32-bit unsigned integer/);
-    expect(() => parseBuildArgs(['doc.reactive.md', '-o', 'doc.html', '--random-seed', '-1']))
+    expect(() => parseBuildArgs(['doc.rmd', '-o', 'doc.html', '--random-seed', '-1']))
       .toThrow(/32-bit unsigned integer/);
   });
 
   it('rejects invalid modes and URL asset roots with usage errors', async () => {
     const { parseBuildArgs } = await loadCli('args.mjs');
-    expect(() => parseBuildArgs(['doc.reactive.md', '-o', 'doc.html', '--mode', 'print'])).toThrow(/Invalid value/);
-    expect(() => parseBuildArgs(['doc.reactive.md', '-o', 'doc.html', '--asset-root', 'https://example.com/assets']))
+    expect(() => parseBuildArgs(['doc.rmd', '-o', 'doc.html', '--mode', 'print'])).toThrow(/Invalid value/);
+    expect(() => parseBuildArgs(['doc.rmd', '-o', 'doc.html', '--asset-root', 'https://example.com/assets']))
       .toThrow(/URLs are not supported/);
-    expect(() => parseBuildArgs(['doc.reactive.md'])).toThrow(/Missing required option "--output"/);
+    expect(() => parseBuildArgs(['doc.rmd'])).toThrow(/Missing required option "--output"/);
   });
 });

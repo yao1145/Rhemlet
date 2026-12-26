@@ -126,10 +126,10 @@ function verifyImplementations(definitions, implementations, resources, sdk, lab
 }
 
 export async function runCheck(argv, context) {
-  const { positionals, options } = parseOptions(argv, CHECK_SPEC, 'Run "reactive-md check --help" for usage.');
+  const { positionals, options } = parseOptions(argv, CHECK_SPEC, 'Run "rhemlet check --help" for usage.');
   const locale = parseLocale(options.locale);
   if (options.help) { context.stdout.write(checkHelp(locale)); return EXIT.OK; }
-  if (positionals.length === 0) throw usageError('Missing package path. Usage: reactive-md check <package>.');
+  if (positionals.length === 0) throw usageError('Missing package path. Usage: rhemlet check <package>.');
   if (positionals.length > 1) throw usageError(`Expected one package path, received ${positionals.length}.`);
 
   const sdk = await loadSdk(context.packageRoot, [

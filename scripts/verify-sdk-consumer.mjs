@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url);
 const artifacts = path.join(root, 'artifacts/sdk-consumer');
 await mkdir(artifacts, { recursive: true });
 const report = { status: 'running', startedAt: new Date().toISOString(), checks: [] };
-const consumer = await mkdtemp(path.join(os.tmpdir(), 'reactive-md-sdk-'));
+const consumer = await mkdtemp(path.join(os.tmpdir(), 'rhemlet-sdk-'));
 report.consumer = consumer;
 const npmCandidates = [process.env.npm_execpath,
   path.join(path.dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js'),
@@ -50,14 +50,14 @@ try {
   // Install actual tarballs, including peers/types, without a repository alias or junction.
   const tarball = await pack(root);
   const typescriptRoot = path.dirname(require.resolve('typescript/package.json'));
-  const coreConsumer = await mkdtemp(path.join(os.tmpdir(), 'reactive-md-sdk-core-'));
+  const coreConsumer = await mkdtemp(path.join(os.tmpdir(), 'rhemlet-sdk-core-'));
   report.coreConsumer = coreConsumer;
   await writeFile(path.join(coreConsumer,'package.json'),JSON.stringify({name:'sdk-core-consumer',private:true,type:'module'}));
   await npm(['install',tarball,'--ignore-scripts','--no-package-lock','--no-audit','--no-fund','--loglevel=error'],coreConsumer);
   assert.equal(existsSync(path.join(coreConsumer,'node_modules/react')),false);
-  await writeFile(path.join(coreConsumer,'core.mjs'), `import assert from 'node:assert/strict';import {createLocalConfig} from 'reactive-md/sdk';import {runLocalManifestCompliance} from 'reactive-md/testing';import {createPlaywrightBrowserDriver} from 'reactive-md/testing/browser';assert.ok(createLocalConfig().key);assert.equal(typeof runLocalManifestCompliance,'function');assert.equal(typeof createPlaywrightBrowserDriver,'function');assert.throws(()=>import.meta.resolve('react'));console.log('PASS DOM-free SDK and compliance tools without React');`);
+  await writeFile(path.join(coreConsumer,'core.mjs'), `import assert from 'node:assert/strict';import {createLocalConfig} from '@rhemlet/engine/sdk';import {runLocalManifestCompliance} from '@rhemlet/engine/testing';import {createPlaywrightBrowserDriver} from '@rhemlet/engine/testing/browser';assert.ok(createLocalConfig().key);assert.equal(typeof runLocalManifestCompliance,'function');assert.equal(typeof createPlaywrightBrowserDriver,'function');assert.throws(()=>import.meta.resolve('react'));console.log('PASS DOM-free SDK and compliance tools without React');`);
   await run(process.execPath,['core.mjs'],coreConsumer);
-  await writeFile(path.join(coreConsumer,'core.ts'), `import {createLocalConfig,type LocalConfig} from 'reactive-md/sdk';import {runLocalManifestCompliance,type LocalComplianceReport} from 'reactive-md/testing';import {createPlaywrightBrowserDriver,type LocalBrowserSpec} from 'reactive-md/testing/browser';const config:LocalConfig=createLocalConfig();void [config.key,runLocalManifestCompliance,createPlaywrightBrowserDriver];type Evidence=LocalComplianceReport|LocalBrowserSpec;`);
+  await writeFile(path.join(coreConsumer,'core.ts'), `import {createLocalConfig,type LocalConfig} from '@rhemlet/engine/sdk';import {runLocalManifestCompliance,type LocalComplianceReport} from '@rhemlet/engine/testing';import {createPlaywrightBrowserDriver,type LocalBrowserSpec} from '@rhemlet/engine/testing/browser';const config:LocalConfig=createLocalConfig();void [config.key,runLocalManifestCompliance,createPlaywrightBrowserDriver];type Evidence=LocalComplianceReport|LocalBrowserSpec;`);
   await writeFile(path.join(coreConsumer,'tsconfig.json'),JSON.stringify({compilerOptions:{target:'ES2022',module:'NodeNext',moduleResolution:'NodeNext',strict:true,noEmit:true,lib:['ES2022'],types:[]},include:['core.ts']}));
   await run(process.execPath,[path.join(typescriptRoot,'bin/tsc'),'--project',path.join(coreConsumer,'tsconfig.json')],coreConsumer);
   report.checks.push('SDK and public compliance runtime and NodeNext types without React or DOM libraries');
@@ -76,7 +76,7 @@ try {
   report.checks.push('public TypeScript consumption');
   await build({ root: consumer, configFile: false, logLevel: 'warn', build: {
     ssr: path.join(consumer, 'extensions.tsx'), outDir: 'ssr', emptyOutDir: true,
-    rollupOptions: { external: [/^reactive-md(?:\/|$)/, /^react(?:\/|$)/], output: { entryFileNames: 'extensions.mjs' } },
+    rollupOptions: { external: [/^@rhemlet\/engine(?:\/|$)/, /^react(?:\/|$)/], output: { entryFileNames: 'extensions.mjs' } },
   } });
   await build({ root: consumer, configFile: false, logLevel: 'warn', define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     build: { outDir: 'standalone-dist', emptyOutDir: true, minify: true,
@@ -87,12 +87,12 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { compileLocal, createLocalRuntime, exportLocalState, completeLocalSource } from 'reactive-md';
-import { createLocalConfig, localComponentDigest, resolveLocalComponentProps } from 'reactive-md/sdk';
-import { createLocalComponentCatalog, insertLocalComponent, validateLocalComponentInsertTemplates } from 'reactive-md/authoring';
-import { LocalDocumentView } from 'reactive-md/react';
-import { renderLocalStaticDocument } from 'reactive-md/react/server';
-import { createLocalShareableHtml, createLocalExportPlan, defineLocalStandaloneBundle, validateLocalExtensionRequirements } from 'reactive-md/export';
+import { compileLocal, createLocalRuntime, exportLocalState, completeLocalSource } from '@rhemlet/engine';
+import { createLocalConfig, localComponentDigest, resolveLocalComponentProps } from '@rhemlet/engine/sdk';
+import { createLocalComponentCatalog, insertLocalComponent, validateLocalComponentInsertTemplates } from '@rhemlet/engine/authoring';
+import { LocalDocumentView } from '@rhemlet/engine/react';
+import { renderLocalStaticDocument } from '@rhemlet/engine/react/server';
+import { createLocalShareableHtml, createLocalExportPlan, defineLocalStandaloneBundle, validateLocalExtensionRequirements } from '@rhemlet/engine/export';
 import { config, reactConfig, source, rating, componentResources } from './ssr/extensions.mjs';
 const result = compileLocal(source, {config});
 assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
@@ -126,7 +126,7 @@ assert.ok(markup.replace(/<[^>]*>/g,'').includes('4 / 5'));
 assert.ok(markup.includes('example-hint'));
 assert.equal(markup.match(/<strong\\b[^>]*>([\\s\\S]*?)<\\/strong>/)?.[1].replace(/<[^>]*>/g,''),'4');
 assert.ok(!markup.includes('unavailable'));
-const css = await readFile('./node_modules/reactive-md/dist-library/reactive-md.css', 'utf8');
+const css = await readFile('./node_modules/@rhemlet/engine/dist-library/rhemlet.css', 'utf8');
 const script = await readFile('./standalone-dist/consumer.js', 'utf8');
 const bundle = defineLocalStandaloneBundle(script, config);
 const state = exportLocalState(runtime);
@@ -145,13 +145,13 @@ console.log('PASS SDK public imports, shared constraints, typed props, templates
   await writeFile(path.join(consumer, 'behavior.tsx'), `
 import {useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {compileLocal,createLocalRuntime} from 'reactive-md';
-import {defineLocalComponent,createLocalConfig} from 'reactive-md/sdk';
-import {LocalDocumentView,createReactConfig,defineReactComponent} from 'reactive-md/react';
+import {compileLocal,createLocalRuntime} from '@rhemlet/engine';
+import {defineLocalComponent,createLocalConfig} from '@rhemlet/engine/sdk';
+import {LocalDocumentView,createReactConfig,defineReactComponent} from '@rhemlet/engine/react';
 import {rating,hint,paper,RatingControl,RatingText,Hint} from './extensions';
 let active=0; const diagnostics=[];
 function TrackedRating(ctx){useEffect(()=>{active++;return()=>{active--;};},[]);return <RatingControl {...ctx}/>;}
-const boom=defineLocalComponent({id:'test/boom',name:'test-boom',version:'1.0.0',protocol:'reactive-md-component/v1',form:'leaf',props:{fail:{kind:'boolean',dynamic:true}},capabilities:{interactive:true,static:true,ssr:true,offline:true}});
+const boom=defineLocalComponent({id:'test/boom',name:'test-boom',version:'1.0.0',protocol:'rhemlet-component/v1',form:'leaf',props:{fail:{kind:'boolean',dynamic:true}},capabilities:{interactive:true,static:true,ssr:true,offline:true}});
 function Boom(ctx){if(ctx.props.fail)throw new Error('expected test component failure');return <span data-boom="healthy">Healthy</span>;}
 const config=createLocalConfig({components:[rating,hint,boom],themes:[paper]});
 const reactConfig=createReactConfig(config,{components:[defineReactComponent(rating,{render:TrackedRating,renderStatic:RatingText}),defineReactComponent(hint,{render:Hint,renderStatic:Hint}),defineReactComponent(boom,{render:Boom,renderStatic:Boom})]});
@@ -164,7 +164,7 @@ window.sdkTest={config,source,requirements:compiled.document.extensions,set:(nam
 `);
   await build({root:consumer,configFile:false,logLevel:'warn',define:{'process.env.NODE_ENV':JSON.stringify('production')},
     build:{outDir:'behavior-dist',emptyOutDir:true,minify:true,lib:{entry:path.join(consumer,'behavior.tsx'),name:'SDKBehavior',formats:['iife'],fileName:()=>'behavior.js'}}});
-  await writeFile(path.join(consumer,'compile-worker.ts'), "import {startLocalCompileWorker} from 'reactive-md'; startLocalCompileWorker(self);");
+  await writeFile(path.join(consumer,'compile-worker.ts'), "import {startLocalCompileWorker} from '@rhemlet/engine'; startLocalCompileWorker(self);");
   await build({root:consumer,configFile:false,logLevel:'warn',define:{'process.env.NODE_ENV':JSON.stringify('production')},
     build:{outDir:'worker-dist',emptyOutDir:true,minify:true,lib:{entry:path.join(consumer,'compile-worker.ts'),name:'SDKWorker',formats:['iife'],fileName:()=>'worker.js'}}});
   await writeFile(path.join(consumer, 'verify.mjs'), assertionSource);
@@ -175,7 +175,7 @@ window.sdkTest={config,source,requirements:compiled.document.extensions,set:(nam
   await cp(path.join(consumer, 'static.html'), path.join(artifacts, 'static.html'));
   const behaviorScript=await readFile(path.join(consumer,'behavior-dist/behavior.js'),'utf8');
   const workerScript=await readFile(path.join(consumer,'worker-dist/worker.js'),'utf8');
-  const baseCss=await readFile(path.join(consumer,'node_modules/reactive-md/dist-library/reactive-md.css'),'utf8');
+  const baseCss=await readFile(path.join(consumer,'node_modules/@rhemlet/engine/dist-library/rhemlet.css'),'utf8');
   await writeFile(path.join(consumer,'behavior.html'), '<!doctype html><html><head><meta charset="utf-8"><style>'+baseCss+'</style></head><body><div id="root"></div><script>'+behaviorScript.replace(/<\/script/gi,'<\\/script')+'</script></body></html>');
   const browser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
   try {
@@ -200,7 +200,7 @@ window.sdkTest={config,source,requirements:compiled.document.extensions,set:(nam
       // Standalone rebases Reset to the exported state, preserving its v1 contract.
       await expect(page.getByRole('radio', {name:'评分 4',exact:true})).toHaveAttribute('aria-checked','true');
       await expect(page.locator('.example-rating')).not.toHaveAttribute('data-reset-token','0');
-      await expect(page.locator('article.local-document')).toHaveAttribute('data-rmd-theme','paper');
+      await expect(page.locator('article.local-document')).toHaveAttribute('data-rhm-theme','paper');
       await expect(page.locator('article.local-document')).toHaveAttribute('data-color-scheme','dark');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
       assert.deepEqual(errors, []);

@@ -4,12 +4,12 @@
 
 A plugin is an npm component or theme package that a host installs, imports and composes explicitly. Its contract consists of data manifests, React implementations, authoring information and resources. Hosts assemble it with `createLocalConfig` and `createReactConfig`.
 
-The SDK has shipped since `reactive-md@0.8.0`. Install the current published package for this workflow; use a tarball built from the current source only when testing unreleased SDK changes. See the [SDK reference](../integration/extension-sdk-en.md) for types and limits. Historical delivery evidence is archived outside the published documentation.
+The SDK has shipped since `@rhemlet/engine@0.8.0`. Install the current published package for this workflow; use a tarball built from the current source only when testing unreleased SDK changes. See the [SDK reference](../integration/extension-sdk-en.md) for types and limits. Historical delivery evidence is archived outside the published documentation.
 
 
 ## Convenience packages and host composition
 
-Use `defineReactComponentPackage` from `reactive-md/react` for simple components. It accepts an inline manifest, `render`, optional `renderStatic`, inline `css` and explicit `resources`. Defaults are protocol `reactive-md-component/v1`, form `leaf` and empty props. CSS defaults its resource ID to `id + '.css'`; components without CSS acquire no style requirement. Capabilities stay explicit and require compliance evidence.
+Use `defineReactComponentPackage` from `@rhemlet/engine/react` for simple components. It accepts an inline manifest, `render`, optional `renderStatic`, inline `css` and explicit `resources`. Defaults are protocol `rhemlet-component/v1`, form `leaf` and empty props. CSS defaults its resource ID to `id + '.css'`; components without CSS acquire no style requirement. Capabilities stay explicit and require compliance evidence.
 
 ```tsx
 const componentPackage = defineReactComponentPackage({
@@ -31,15 +31,15 @@ Distributable packages retain a pure manifest entry. A separate manifest can be 
 ## Vite integration and configuration diagnostics
 
 ```ts
-import { reactiveMd } from 'reactive-md/vite';
-export default { plugins: [reactiveMd()] };
+import { rhemlet } from '@rhemlet/engine/vite';
+export default { plugins: [rhemlet()] };
 ```
 
-The plugin discovers the host project's `theme/` and `plugin/` directories. See [directory integration](../integration/directory-discovery-en.md). Manual mode, `reactiveMd({ extensions: './extensions.ts' })`, still accepts a module exporting `host = createReactHost(...)`. Applications import it from `virtual:reactive-md/host`, which supplies styles without a private alias or manual injection. It also exposes configuration/resource fields and an `extensions` namespace for host-owned metadata such as examples. Metadata never enters the Worker. Reference `reactive-md/vite/client` for virtual-module types.
+The plugin discovers the host project's `theme/` and `plugin/` directories. See [directory integration](../integration/directory-discovery-en.md). Manual mode, `rhemlet({ extensions: './extensions.ts' })`, still accepts a module exporting `host = createReactHost(...)`. Applications import it from `virtual:rhemlet/host`, which supplies styles without a private alias or manual injection. It also exposes configuration/resource fields and an `extensions` namespace for host-owned metadata such as examples. Metadata never enters the Worker. Reference `@rhemlet/engine/vite/client` for virtual-module types.
 
-The adapter merges Vite settings, excludes ReactiveMD JS entries from prebundling and deduplicates React. Component defaults precede theme CSS; configuration changes reload the host and dispose old styles. Applications explicitly pass `host.reactConfig` to views and `host.compileOptions` to compilers, editors and Workers. Import the core stylesheet `reactive-md/styles.css`; the scaffold includes it.
+The adapter merges Vite settings, excludes Rhemlet JS entries from prebundling and deduplicates React. Component defaults precede theme CSS; configuration changes reload the host and dispose old styles. Applications explicitly pass `host.reactConfig` to views and `host.compileOptions` to compilers, editors and Workers. Import the core stylesheet `@rhemlet/engine/styles.css`; the scaffold includes it.
 
-Production builds emit `reactive-md-standalone.js` and `reactive-md-export.json`. Browser exporters can lazily import the complete bundle through `virtual:reactive-md/bundle`. The adapter reuses public build capability, resource, budget and offline checks. Preview-only packages remain usable, with missing export capabilities recorded in the error manifest and export diagnostics. An offline bundle covers every registered component, and registration modules must be loadable by the Node build entry. Style declarations identify resources; packages or explicit resource records provide their CSS.
+Production builds emit `rhemlet-standalone.js` and `rhemlet-export.json`. Browser exporters can lazily import the complete bundle through `virtual:rhemlet/bundle`. The adapter reuses public build capability, resource, budget and offline checks. Preview-only packages remain usable, with missing export capabilities recorded in the error manifest and export diagnostics. An offline bundle covers every registered component, and registration modules must be loadable by the Node build entry. Style declarations identify resources; packages or explicit resource records provide their CSS.
 
 New documents carry `componentConfigKey` through Worker transport and incremental patches. Views, strict SSR and export compare it with the installed host and report `local.extension.config-mismatch` when compilation used another registry. Existing version/implementation validation remains in place. Documents without the new field retain contract-based checks.
 
@@ -47,7 +47,7 @@ New documents carry `componentConfigKey` through Worker transport and incrementa
 
 Use Node 22.12 or later and React 19 for the React adapter. The template's `package.json` declares its build and browser test dependencies.
 
-Copy [examples/component-package](../../examples/component-package/README.md) into a new sibling directory named `my-reactivemd-plugin`. The template's `package.json` declares `reactive-md@^0.8.0`; raise the range to the release you target when starting a new package. From that directory run:
+Copy [examples/component-package](../../examples/component-package/README.md) into a new sibling directory named `my-rhemlet-plugin`. The template's `package.json` declares `@rhemlet/engine@^0.8.0`; raise the range to the release you target when starting a new package. From that directory run:
 
 ```sh
 npm install
@@ -80,11 +80,11 @@ The following `manifests.ts`, `components.tsx` and `host.tsx` form a standalone 
 Save this rating contract as `src/manifests.ts`:
 
 ```ts
-import { defineLocalComponent } from 'reactive-md/sdk';
+import { defineLocalComponent } from '@rhemlet/engine/sdk';
 
 export const rating = defineLocalComponent({
   id: 'example/rating', name: 'rating', version: '1.0.0',
-  protocol: 'reactive-md-component/v1', form: 'leaf',
+  protocol: 'rhemlet-component/v1', form: 'leaf',
   props: {
     label: { kind: 'string', required: true },
     max: { kind: 'number', dynamic: true, default: 5, min: 1, max: 10, integer: true },
@@ -118,7 +118,7 @@ Provide a raw body when the content is DSL source rather than Markdown:
 ```ts
 const script = defineLocalComponent({
   id: 'example/script', name: 'script-box', version: '1.0.0',
-  protocol: 'reactive-md-component/v1', form: 'container',
+  protocol: 'rhemlet-component/v1', form: 'container',
   props: {},
   structure: { rule: 'raw-body' },
   capabilities: { interactive: true, static: true, ssr: true, offline: true },
@@ -134,13 +134,13 @@ Render `node.value` as text. `ctx.children.render()` emits one escaped text node
 A standalone `src/components.tsx` implementation can be:
 
 ```tsx
-import { defineReactComponent, type LocalComponentContext } from 'reactive-md/react';
+import { defineReactComponent, type LocalComponentContext } from '@rhemlet/engine/react';
 import { rating } from './manifests';
 
 export function RatingControl(ctx: LocalComponentContext) {
   const value = ctx.bindings.value.get() as number;
   const maximum = ctx.props.max as number;
-  return <button className="rmd-example-rating"
+  return <button className="rhm-example-rating"
     disabled={ctx.disabled || !ctx.visible || value >= maximum}
     aria-label={String(ctx.props.label)}
     onClick={() => ctx.bindings.value.set(value + 1)}>{value}</button>;
@@ -165,13 +165,13 @@ Pass the same configuration to compilation, rendering, authoring and export. A s
 
 ```tsx
 import { useState } from 'react';
-import { createLocalConfig } from 'reactive-md/sdk';
-import { createReactConfig, LocalReactiveDocument } from 'reactive-md/react';
-import { ReactiveMarkdownEditor } from 'reactive-md-editor';
+import { createLocalConfig } from '@rhemlet/engine/sdk';
+import { createReactConfig, LocalReactiveDocument } from '@rhemlet/engine/react';
+import { ReactiveMarkdownEditor } from '@rhemlet/editor';
 import { rating } from './manifests';
 import { ratingImplementation } from './components';
-import 'reactive-md/styles.css';
-import 'reactive-md-editor/styles.css';
+import '@rhemlet/engine/styles.css';
+import '@rhemlet/editor/styles.css';
 import './component.css';
 
 export const config = createLocalConfig({ components: [rating] });
@@ -198,14 +198,14 @@ Forward the package's public React entry from the host project's `plugin/<name>/
 
 Resource IDs match manifest `styles`. Supply inline CSS with data URLs, either exported by the package or imported from a CSS file with Vite's `?inline`. Example source can come directly from the package; bilingual metadata registers it in the catalog. The host maintains Vite deduplication and compiler options for every package.
 
-In the `ReactiveMD-Demo` repository, run `npm run build`, then `npm run test:runtime-extensions`; add `-- --dev` to exercise development mode. The script checks the real Worker, catalog, controls and exports opened offline. This assembly layer belongs to the Demo; packages retain the public manifest, React, theme and resource contracts. Independent hosts use the assembly example above. See the [Demo guide](https://github.com/yao1145/ReactiveMD-Demo/blob/main/README.md) for fields and limits.
+In the `Rhemlet-Demo` repository, run `npm run build`, then `npm run test:runtime-extensions`; add `-- --dev` to exercise development mode. The script checks the real Worker, catalog, controls and exports opened offline. This assembly layer belongs to the Demo; packages retain the public manifest, React, theme and resource contracts. Independent hosts use the assembly example above. See the [Demo guide](https://github.com/yao1145/Rhemlet-Demo/blob/main/README.md) for fields and limits.
 
 ## 6. Styles and independent themes
 
 Default component CSS supplies structure and readable basics. Scope selectors to the document and use a package prefix:
 
 ```css
-.local-document .rmd-example-rating {
+.local-document .rhm-example-rating {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--accent);
@@ -213,7 +213,7 @@ Default component CSS supplies structure and readable basics. Scope selectors to
 }
 ```
 
-Use `--rmd-<package-or-component>-<purpose>` for component variables. Themes override shared semantic variables without needing to know every component. Define a theme with `defineLocalTheme`, compose ordered overrides with `composeLocalTheme`, and include the result in configuration `themes`. Documents select it with `<theme name="paper">`.
+Use `--rhm-<package-or-component>-<purpose>` for component variables. Themes override shared semantic variables without needing to know every component. Define a theme with `defineLocalTheme`, compose ordered overrides with `composeLocalTheme`, and include the result in configuration `themes`. Documents select it with `<theme name="paper">`.
 
 The template's `paper` demonstrates light/dark modes and scope; see the [theme protocol](../reference/theme-protocol-en.md). Theme definitions accept scoped inline CSS/data resources. Font-face names and matching literal references are scoped to the theme; keyframes remain unsupported. The build adapter resolves local files referenced by component CSS; normalize theme resources into the accepted form before distributing a theme package.
 
@@ -226,7 +226,7 @@ Preview uses implementations explicitly imported by the host. Offline sharing us
 | `config`, `reactConfig` | Matching declarations and implementations |
 | `root`, `allowlist` | Resource root and allowed directories inside it; the host entry is also inside root |
 | `resources` | CSS identities matching manifest styles, supplied as inline CSS or root-relative file paths |
-| `notices` | License/attribution for the package, ReactiveMD and distributed dependencies |
+| `notices` | License/attribution for the package, Rhemlet and distributed dependencies |
 
 Use `preflightLocalStandaloneBuild` for diagnostics, then `buildLocalStandaloneBundle` for one IIFE, inline resources, notices and a manifest. Vite 8 is the optional peer needed for actual builds. Missing/remote resources, directory escapes, cycles, conflicts, exceeded budgets and unsupported offline implementations reject the build.
 
@@ -250,9 +250,9 @@ Replace template scenarios with the plugin's actual interactions. Preserve disti
 
 ## 9. Pack and consume in a second project
 
-Run `npm run typecheck` and `npm test`, then `npm pack --ignore-scripts`. Install that plugin tarball and the ReactiveMD SDK tarball in another fresh project. Exercise the plugin's `.`, `./react`, `./theme` and `./styles.css` exports, NodeNext types, SSR, preview and offline HTML.
+Run `npm run typecheck` and `npm test`, then `npm pack --ignore-scripts`. Install that plugin tarball and the Rhemlet SDK tarball in another fresh project. Exercise the plugin's `.`, `./react`, `./theme` and `./styles.css` exports, NodeNext types, SSR, preview and offline HTML.
 
-Before publishing, update name, version, LICENSE, NOTICES and exports. Inspect built JS/types, CSS and referenced assets. Replace local `file:` SDK dependencies with an actually published version containing these SDK entries, then remove template `private`. Declare the ReactiveMD range the package supports; version changed plugin contracts and document migrations.
+Before publishing, update name, version, LICENSE, NOTICES and exports. Inspect built JS/types, CSS and referenced assets. Replace local `file:` SDK dependencies with an actually published version containing these SDK entries, then remove template `private`. Declare the Rhemlet range the package supports; version changed plugin contracts and document migrations.
 
 Migrate `hostComponents`, `hostRenderer` and `hostData` through the [SDK migration guide](../integration/extension-sdk-en.md), then recompile and rebuild the bundle.
 

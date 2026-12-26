@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { createLocalConfig, collectLocalThemeCss } from 'reactive-md/sdk';
-import { createReactConfig, defineReactComponent, type LocalComponentContext } from 'reactive-md/react';
-import { defaultPreset } from 'reactive-md/presets/default';
+import { createLocalConfig, collectLocalThemeCss } from '@rhemlet/engine/sdk';
+import { createReactConfig, defineReactComponent, type LocalComponentContext } from '@rhemlet/engine/react';
+import { defaultPreset } from '@rhemlet/engine/presets/default';
 import noticeSvg from './assets/notice.svg?raw';
 import componentCssText from './component.css?raw';
 import { note, rating } from './manifests';
@@ -31,7 +31,7 @@ export function RatingControl(context: LocalComponentContext) {
     context.bindings.value.set(Math.max(0, Math.min(maximum, Math.round(next))));
   };
   return (
-    <div className="rmd-example-rating" data-rating data-value={String(value)} role="group" aria-label={label}>
+    <div className="rhm-example-rating" data-rating data-value={String(value)} role="group" aria-label={label}>
       <output data-rating-value>{String(value)}</output>
       <button type="button" data-rating-up disabled={locked} onClick={() => set(value + 1)}>+</button>
       <button type="button" data-rating-invalid disabled={locked} onClick={() => context.bindings.value.set(maximum + 5)}>
@@ -45,7 +45,7 @@ export function RatingControl(context: LocalComponentContext) {
 
 export function RatingStatic(context: LocalComponentContext) {
   return (
-    <span className="rmd-example-rating-static" data-rating-static>
+    <span className="rhm-example-rating-static" data-rating-static>
       {String(context.props.label ?? 'Rating')}: {String(valueOf(context))}
     </span>
   );
@@ -54,7 +54,7 @@ export function RatingStatic(context: LocalComponentContext) {
 export function Note(context: LocalComponentContext) {
   return (
     <aside
-      className="rmd-example-note"
+      className="rhm-example-note"
       data-note
       data-tone={String(context.props.tone ?? 'info')}
       data-note-disabled={context.disabled ? 'true' : 'false'}

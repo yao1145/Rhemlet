@@ -4,7 +4,7 @@
 
 ## 0.12.2
 
-新增能力清单 API 与 `reactive-md capabilities` 命令、支持项目配置的 `lint`、符号导航、Worker 优先与 IR 预准备 Standard 浏览器入口、PDF 支持检测与高保真打印输出，并将内嵌 Base64 图片拆分为独立预算。配套编辑器为 `reactive-md-editor@0.5.2`（引擎 peer `^0.12.2`，分析 Worker 使用引擎 0.12.2 构建）。详见[发布说明](docs/releases/release-0.12.2-ch.md)。
+新增能力清单 API 与 `rhemlet capabilities` 命令、支持项目配置的 `lint`、符号导航、Worker 优先与 IR 预准备 Standard 浏览器入口、PDF 支持检测与高保真打印输出，并将内嵌 Base64 图片拆分为独立预算。配套编辑器为 `@rhemlet/editor@0.5.2`（引擎 peer `^0.12.2`，分析 Worker 使用引擎 0.12.2 构建）。详见[发布说明](docs/releases/release-0.12.2-ch.md)。
 
 ## 0.12.1
 
@@ -34,10 +34,10 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ### 新增
 
-- 默认优先使用编译器 V3。`compileLocal`、`createLocalCompileSession`、`startLocalCompileWorker`、线程池与 `LocalReactiveDocument` 在可用时选择 Rust/Wasm 前端，否则保留同步 JavaScript 路径；两条路径返回相同的 `LocalCompileResult`，节点、范围、诊断与恢复记录一致。`backend: 'v2'`、`compilerBackend="v2"`、`reactive-md/compiler/v2`（`createCompilerV2CompileSession`、`startCompilerV2Worker`）以及 Demo 的 `?compiler=v2` 可显式保留 JavaScript 路径。V3 的实时编辑在完整重新解析时回到 Rust，展示性编辑只重排展示结果而不重复文档语义，并保留插件感知编辑、Markdown 列表上下文，隔离文末 Markdown 追加。
-- 恢复封存离线 IR。`serializeLocalPrecompiled` 写出 `reactive-md-ir/v1` 文件，头部固定引擎与语法版本，源码、选项、注册表与正文各有 SHA-256 摘要；`readLocalPrecompiled` 校验后恢复，`startLocalCompileWorker(undefined, { loadPrecompiled })` 在首次完整请求时读取受信文件，未命中时编译源码。命中时单独报告 `metrics.precompiledMs`，`compileMs` 为 0。交互式 HTML 导出把编译结果及其摘要封存在受信脚本中，校验失败时重新编译源码。
+- 默认优先使用编译器 V3。`compileLocal`、`createLocalCompileSession`、`startLocalCompileWorker`、线程池与 `LocalReactiveDocument` 在可用时选择 Rust/Wasm 前端，否则保留同步 JavaScript 路径；两条路径返回相同的 `LocalCompileResult`，节点、范围、诊断与恢复记录一致。`backend: 'v2'`、`compilerBackend="v2"`、`@rhemlet/engine/compiler/v2`（`createCompilerV2CompileSession`、`startCompilerV2Worker`）以及 Demo 的 `?compiler=v2` 可显式保留 JavaScript 路径。V3 的实时编辑在完整重新解析时回到 Rust，展示性编辑只重排展示结果而不重复文档语义，并保留插件感知编辑、Markdown 列表上下文，隔离文末 Markdown 追加。
+- 恢复封存离线 IR。`serializeLocalPrecompiled` 写出 `rhemlet-ir/v1` 文件，头部固定引擎与语法版本，源码、选项、注册表与正文各有 SHA-256 摘要；`readLocalPrecompiled` 校验后恢复，`startLocalCompileWorker(undefined, { loadPrecompiled })` 在首次完整请求时读取受信文件，未命中时编译源码。命中时单独报告 `metrics.precompiledMs`，`compileMs` 为 0。交互式 HTML 导出把编译结果及其摘要封存在受信脚本中，校验失败时重新编译源码。
 - 首屏渐进渲染。`LocalDocumentView` 与 `LocalReactiveDocument` 的可选 `progressive` 根块先准备可见区及其依赖闭包，其余内容在可中断的后台更新中挂载；文内锚点、Tab、打印和源码编辑会先展开全文。
-- 新增表达式扩展。`negotiateLocalExpressionExtensions` 与 `createLocalExpressionHost` 在宿主中运行经过校验的数值签名和声明的依赖；`negotiateLocalDocumentExpressions` 向共享 V2/V3 编译器注册数值函数，例如正文中的 `{{ subtotal(price + 1) }}`，编译器在语法树副本上展开调用，发布协议与契约键而不是处理函数。函数体与实参限制在数值表达式和固定预算内，`reactive-md lint --document-expressions` 可在使用前检查契约。
+- 新增表达式扩展。`negotiateLocalExpressionExtensions` 与 `createLocalExpressionHost` 在宿主中运行经过校验的数值签名和声明的依赖；`negotiateLocalDocumentExpressions` 向共享 V2/V3 编译器注册数值函数，例如正文中的 `{{ subtotal(price + 1) }}`，编译器在语法树副本上展开调用，发布协议与契约键而不是处理函数。函数体与实参限制在数值表达式和固定预算内，`rhemlet lint --document-expressions` 可在使用前检查契约。
 
 ### 变更
 
@@ -78,7 +78,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ### 新增
 
-- 发布 `local-draft-4`。源码在文首声明修订，`reactive-md migrate` 迁移 draft-3 源码并报告新激活的 `<else>` 与 `<dataset>` 标签。draft-4 的辅助函数与变换名称仍可作为绑定和声明名使用。
+- 发布 `local-draft-4`。源码在文首声明修订，`rhemlet migrate` 迁移 draft-3 源码并报告新激活的 `<else>` 与 `<dataset>` 标签。draft-4 的辅助函数与变换名称仍可作为绑定和声明名使用。
 - 新增 `<if>` 的同级 `<else>` 分支，包含配对校验、交互与静态渲染及迁移检查。
 - 新增顶层键控 Markdown `<dataset>` 声明与 `lookup(dataset, rowKey, columnName)`，供正文、命名值和生成列共享表格行。
 - 新增 `??` 空值合并；`ifBlank`、`number`、`string`、`join`、`split`、`range`、`dateAdd` 与 `formatDate` 辅助函数；`round` 的可选小数位；以及有界的 `filter`、`map` 与 `sortBy` 变换：数组上限 10,000 项，单表达式条件、投影或键求值上限 50,000 次，嵌套三层，字符串数组预算 100,000 个 UTF-16 单元。
@@ -90,7 +90,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ### 变更
 
-- 强制 `local-draft-4`（破坏性变更）。声明 `local-draft-3` 的源码必须先运行 `reactive-md migrate`，该引擎才接受。
+- 强制 `local-draft-4`（破坏性变更）。声明 `local-draft-3` 的源码必须先运行 `rhemlet migrate`，该引擎才接受。
 - 生成的 `data-table` 列与 `chart` 读数使用列格式化。静态 Markdown 表格单元格和图表坐标轴保持纯文本显示。
 
 ### 修复
@@ -100,7 +100,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 - 作者服务反映必填的源码属性。
 - 通过 npm override 去除重复的 KaTeX 核心，并移除重复的许可声明。
 - 修复 draft-4 复核问题：辅助函数名与保留名称、range 的 represented-value 上限、亚毫秒 `dateAdd` 输入、`<else>` 插入成对输出，以及按配对 else 节点选择分支。
-- 无运行时文档的 `<text>` 应用宿主与主题字体别名，`reactive-md/react/static` 与 `reactive-md/react/static/server` 的输出与交互视图一致。
+- 无运行时文档的 `<text>` 应用宿主与主题字体别名，`@rhemlet/engine/react/static` 与 `@rhemlet/engine/react/static/server` 的输出与交互视图一致。
 - 交互式导出的重置保持有序宏槽位一致：与私有宏绑定相关的槽位（如区间滑块的另一端点）随其一起恢复到源码默认值，公开绑定仍恢复导出值。
 - 生成的 `data-table` 单元格与 `chart` 行解析 `lookup()` 数据集，不再作为未知依赖报告。
 - 未知数据集诊断在属性、插值与命名值中指向作者书写的名称。
@@ -113,14 +113,14 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 ### 新增
 
 - 新增 `embedding` 编译档位。`expressions: 'literal'` 把插值定界符保留为文本；`onUnsupported: 'fallback'` 将受限节点以及属性、结构、绘图、表格、导航等节点级错误替换为转义原文，同时保留有效兄弟节点。`node.fallback` 记录诊断码与 UTF-16 范围；依赖和运行时元数据按存留节点重建，资源预算超限仍使编译失败。成功编译会报告 `document.requiresRuntime`。
-- 新增无运行时渲染：`reactive-md/react/static`（`LocalStaticDocumentView`）与 `reactive-md/react/static/server`（`renderLocalStaticMarkup`）；新增 `createLocalRuntimePool` 与 `LocalPooledDocumentView`，按兼容选项复用运行时租约。静态组件由宿主 pack 实现直接渲染；宿主槽位支持同步渲染函数或浏览器中的延迟 resolver，单个槽位渲染失败不影响同级节点。属性为字面值的旧式 `hostComponents` 可通过 `hostData`/`hostRenderer` 渲染，缺失的键控数据由 `resolveHostData` 在水合后解析。
-- 新增 `reactive-md/compiler/session`（`createLocalCompileSession`、`LocalCompileSession`、`localCompileOptionsKey`、`localCompileCacheKey`）与 `reactive-md/scan`（`analyzeLocalSource`）。`localCompileCacheKey` 组合精确源码、已验证选项、组件配置、有效阶段、编译器入口和策略版本。两个精简依赖图均不引入 React、CSS、DOM、Worker 调度或作者服务。
+- 新增无运行时渲染：`@rhemlet/engine/react/static`（`LocalStaticDocumentView`）与 `@rhemlet/engine/react/static/server`（`renderLocalStaticMarkup`）；新增 `createLocalRuntimePool` 与 `LocalPooledDocumentView`，按兼容选项复用运行时租约。静态组件由宿主 pack 实现直接渲染；宿主槽位支持同步渲染函数或浏览器中的延迟 resolver，单个槽位渲染失败不影响同级节点。属性为字面值的旧式 `hostComponents` 可通过 `hostData`/`hostRenderer` 渲染，缺失的键控数据由 `resolveHostData` 在水合后解析。
+- 新增 `@rhemlet/engine/compiler/session`（`createLocalCompileSession`、`LocalCompileSession`、`localCompileOptionsKey`、`localCompileCacheKey`）与 `@rhemlet/engine/scan`（`analyzeLocalSource`）。`localCompileCacheKey` 组合精确源码、已验证选项、组件配置、有效阶段、编译器入口和策略版本。两个精简依赖图均不引入 React、CSS、DOM、Worker 调度或作者服务。
 - 新增 `document.usedComponents`：按首次出现顺序去重列出内置、SDK 和已声明的旧式宿主组件，单次编译入口的 `program` 也提供该字段，用于预加载实现和选择 CSS。
-- 新增 `reactive-md/worker-pool`。`createLocalCompilePool` 在有界 Worker 队列上按文档调度 revision，支持 `latest` 与 `all` 交付、优先级老化、`backpressure`、`release(documentId)`、预热、空闲回收，以及暂停文档派发、重试和回退的 `hold()`/`resume()`。超过文档长度上限的源码在入队或复制前以 `source-too-large` 拒绝。
-- 新增 `createLocalPerformanceReport`，schema 为 `reactive-md-performance/v1`，覆盖池就绪、Worker 启动与预热、编译阶段、组件装载等待，以及文档与组件的挂载、存活和卸载耗时。
-- 新增按需组件装载。`reactive-md/react/packed` 提供 `createReactHost`、`deriveLocalReactPreset` 与 `createDeferredReactConfig`；`reactive-md/presets/default/packs/react/component/*` 的逐组件入口把未选视图排除在 bundle 之外；`packStyleManifest` 与 pack CSS 入口提供组件到样式的映射。异步 resolver 按定义共享请求，最后一个订阅者离开时中止；同步 `resolveSync` 服务 SSR 与水合。
+- 新增 `@rhemlet/engine/worker-pool`。`createLocalCompilePool` 在有界 Worker 队列上按文档调度 revision，支持 `latest` 与 `all` 交付、优先级老化、`backpressure`、`release(documentId)`、预热、空闲回收，以及暂停文档派发、重试和回退的 `hold()`/`resume()`。超过文档长度上限的源码在入队或复制前以 `source-too-large` 拒绝。
+- 新增 `createLocalPerformanceReport`，schema 为 `rhemlet-performance/v1`，覆盖池就绪、Worker 启动与预热、编译阶段、组件装载等待，以及文档与组件的挂载、存活和卸载耗时。
+- 新增按需组件装载。`@rhemlet/engine/react/packed` 提供 `createReactHost`、`deriveLocalReactPreset` 与 `createDeferredReactConfig`；`@rhemlet/engine/presets/default/packs/react/component/*` 的逐组件入口把未选视图排除在 bundle 之外；`packStyleManifest` 与 pack CSS 入口提供组件到样式的映射。异步 resolver 按定义共享请求，最后一个订阅者离开时中止；同步 `resolveSync` 服务 SSR 与水合。
 - 新增 raw-body 容器语义。manifest 的 `structure: { rule: 'raw-body' }` 或宿主 schema 的 `body: 'raw'` 交付一个惰性、不解析的 `rawBody` 子节点，受 `limits.maxRawBodyChars` 约束，并在交互、SSR 与静态输出中转义为文本。
-- 发布 `reactive-md/contracts`，提供 SDK、语言核心与组件包共用的纯跨阶段类型和辅助函数。
+- 发布 `@rhemlet/engine/contracts`，提供 SDK、语言核心与组件包共用的纯跨阶段类型和辅助函数。
 
 ### 变更
 
@@ -170,12 +170,12 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 ### 新增
 
 - 新增由宿主管理的具名网络通道，支持经过校验的提交与订阅、有界 JSON 负载、取消、幂等键、共享通道生命周期、外部变量映射，以及 HTTP、SSE、WebSocket 和 WebRTC 适配器。
-- 通过 `reactive-md/pdf` 和 CLI 新增静态 PDF 导出，使用 Chromium 将静态 HTML 排版为 PDF。
+- 通过 `@rhemlet/engine/pdf` 和 CLI 新增静态 PDF 导出，使用 Chromium 将静态 HTML 排版为 PDF。
 - `<alert tone="error">` 使用红色危险色调并带有 `role="alert"`；动态 tone 表达式也接受 `error`。
-- 新增 `reactive-md/presets/minimal` 与 `reactive-md/react/minimal`，提供包含 18 个组件的精简预设。可通过扩展 SDK 按需增加组件。
+- 新增 `@rhemlet/engine/presets/minimal` 与 `@rhemlet/engine/react/minimal`，提供包含 18 个组件的精简预设。可通过扩展 SDK 按需增加组件。
 - 新增语义主题 token 和层叠层，使宿主与扩展样式可和默认主题组合，并增加 h5、h6 标题级别。
 - `<plot>` 新增极坐标方程和可配置采样点数，并提供有界采样与公式诊断。
-- 新增精简扩展作者教程和 `reactive-md/export-assets`，用于稳定定位 HTML 导出所需文件。
+- 新增精简扩展作者教程和 `@rhemlet/engine/export-assets`，用于稳定定位 HTML 导出所需文件。
 
 ### 修复
 
@@ -198,25 +198,25 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ### 兼容性
 
-- 本版本沿用 `local-draft-3`、`component-protocol-3`、`reactive-md-theme-1`、`reactive-md-state/v1` 和 `0.7.0` SDK 契约。
+- 本版本沿用 `local-draft-3`、`component-protocol-3`、`rhemlet-theme-1`、`rhemlet-state/v1` 和 `0.7.0` SDK 契约。
 
 ## 0.8.0（2026-11-12，latest 渠道）
 
-编辑器拆为 `reactive-md-editor`，Demo 独立维护；旧 `reactive-md/editor` 导入迁移至 `reactive-md-editor`，这是 0.8 的包 API 破坏性变更。新增单次编译入口、严格模式与局部恢复、HTML details 映射；包、语法和数据协议分别管理版本。
+编辑器拆为 `@rhemlet/editor`，Demo 独立维护；旧 `@rhemlet/engine/editor` 导入迁移至 `@rhemlet/editor`，这是 0.8 的包 API 破坏性变更。新增单次编译入口、严格模式与局部恢复、HTML details 映射；包、语法和数据协议分别管理版本。
 
 ### 新增
 
-- 新增 `reactive-md/compiler` 与 `reactive-md/compiler/standard`。最小入口默认不注册组件；标准入口安装默认预设与 KaTeX 展示检查。两者只返回普通数据，执行源码、表达式、结构和预算限制，结果使用 `status: 'valid' | 'recovered' | 'failed'`，并保留原有 `ok`、`document` 读取方式。
+- 新增 `@rhemlet/engine/compiler` 与 `@rhemlet/engine/compiler/standard`。最小入口默认不注册组件；标准入口安装默认预设与 KaTeX 展示检查。两者只返回普通数据，执行源码、表达式、结构和预算限制，结果使用 `status: 'valid' | 'recovered' | 'failed'`，并保留原有 `ok`、`document` 读取方式。
 - 编译工厂、`compileLocal`、编辑会话和 Worker 新增 `strict` 与局部恢复。严格模式仍是默认值。设置 `strict: false` 后，损坏区域保留为原始文本，每个最终恢复产生一条稳定 warning，编译在下一个可靠边界继续。两种模式都把无空行的 `<details>` / `<summary>` 片段映射为单个 disclosure。
-- 当 `reactiveMd()` 未传入 `extensions` 模块时，Vite 适配器扫描 Vite 根目录下的 `theme/<folder>/theme.css`（可选 `theme.json`）和 `plugin/<folder>/index.*`（可选 `component.css`）。发现的本地 CSS 与资源通过有界构建资源收集器解析并内联。
+- 当 `rhemlet()` 未传入 `extensions` 模块时，Vite 适配器扫描 Vite 根目录下的 `theme/<folder>/theme.css`（可选 `theme.json`）和 `plugin/<folder>/index.*`（可选 `component.css`）。发现的本地 CSS 与资源通过有界构建资源收集器解析并内联。
 - 默认图表为每个柱子提供独立的悬浮与聚焦目标，在环形图图例中显示每个可见扇区的占比，并允许图例开关系列或扇区。柱、线、点和弧的几何变化带有动画，并遵循减少动态效果偏好。
 - 默认主题 UI 修订：函数图按各轴范围适配并保持屏幕网格正方形；tooltip 浮层避开嵌套容器裁剪；修复主按钮文字对比度，统一 Jump 按钮样式，并为可交互选项增加短促的选中反馈。
 - 默认预设新增 `<gallery>` 与 `<gallery-item>`，支持图片、卡片和 Markdown 混排、原生强制停靠、滚轮/键盘/拖动浏览、h3 切片标题及完整静态输出，布局包与编辑器插入目录同步支持。
 - 默认主题图解改为悬浮或聚焦节点时显示说明浮层，增加缩放与适应宽度、关联路径高亮、整框状态配色和长标题适配；静态输出保留全部节点说明。
-- 新增 `reactive-md/runtime`：文档与组件身份、可序列化种子随机、注入式时钟/调度器、组件状态协议与预算。
-- 新增 `reactive-md/react/runtime`：`useTicker`、`useFrame`、`useSwipe`、`useKeys`、`useComponentState`。
-- 新增 `reactive-md/runtime/browser`：基于 Web Storage 的持久化后端；组件状态注册表接受任意 `LocalComponentStateStorage`，并在保存或清除后写入。传入 `componentStateWriteDelayMs` 可合并高频保存；`state.flush()` 立即写入待处理的 sidecar，`flushComponentStateOnPageHide` 在 `pagehide` 和 `visibilitychange` 时补写。运行时销毁时也会补写；后端写入失败时最新状态保持待写，下一次保存、flush 或销毁会重试。
-- `reactive-md build` 新增 `--component-state-file`、`--document-id` 与 `--random-seed`。交互式导出把经过校验的组件状态 sidecar 写入自动挂载载荷；静态导出拒绝该选项。
+- 新增 `@rhemlet/engine/runtime`：文档与组件身份、可序列化种子随机、注入式时钟/调度器、组件状态协议与预算。
+- 新增 `@rhemlet/engine/react/runtime`：`useTicker`、`useFrame`、`useSwipe`、`useKeys`、`useComponentState`。
+- 新增 `@rhemlet/engine/runtime/browser`：基于 Web Storage 的持久化后端；组件状态注册表接受任意 `LocalComponentStateStorage`，并在保存或清除后写入。传入 `componentStateWriteDelayMs` 可合并高频保存；`state.flush()` 立即写入待处理的 sidecar，`flushComponentStateOnPageHide` 在 `pagehide` 和 `visibilitychange` 时补写。运行时销毁时也会补写；后端写入失败时最新状态保持待写，下一次保存、flush 或销毁会重试。
+- `rhemlet build` 新增 `--component-state-file`、`--document-id` 与 `--random-seed`。交互式导出把经过校验的组件状态 sidecar 写入自动挂载载荷；静态导出拒绝该选项。
 - `LocalRuntimeOptions` 支持 `documentId`、`randomSeed`、`componentState` 与注入的 `services`；`LocalReactiveDocument` 对应新增同名属性和 `onComponentStateChange`。
 - 组件上下文新增 `services.random`、`services.clock`、`services.scheduler` 和 `services.state`。随机状态保持可保存、可重放；调度器处理页面可见性。
 - Tetris 示例改用 `useTicker`，2048 示例改用 `useSwipe`。
@@ -225,31 +225,31 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ### 移除
 
-- 移除 `reactive-md/editor`、`reactive-md/editor/codemirror` 及其样式表导出。安装 `reactive-md-editor@0.1.0`，改用 `reactive-md-editor`、`reactive-md-editor/codemirror` 和对应样式表。已发布的 0.7 包仍保留旧入口。见[仓库拆分与导入迁移](docs/releases/release-0.8.0-ch.md#仓库拆分与导入迁移)。
+- 移除 `@rhemlet/engine/editor`、`@rhemlet/engine/editor/codemirror` 及其样式表导出。安装 `@rhemlet/editor@0.1.0`，改用 `@rhemlet/editor`、`@rhemlet/editor/codemirror` 和对应样式表。已发布的 0.7 包仍保留旧入口。见[仓库拆分与导入迁移](docs/releases/release-0.8.0-ch.md#仓库拆分与导入迁移)。
 
 ### 兼容性
 
-- 引擎与编辑器分别发布：先发布 `reactive-md@0.8.0`，再发布 `reactive-md-editor@0.1.0`。
-- `0.8.0` 保持语法 `local-draft-3`、`component-protocol-3`、`reactive-md-theme-1`、`reactive-md-state/v1` 以及 `0.7.0` SDK 契约。文档源码和状态文件无需因本次包升级而迁移。
-- 新服务为增量字段，旧组件可忽略。组件状态使用独立的 `reactive-md-component-state/v1` sidecar，不改变 `reactive-md-state/v1`。
+- 引擎与编辑器分别发布：先发布 `@rhemlet/engine@0.8.0`，再发布 `@rhemlet/editor@0.1.0`。
+- `0.8.0` 保持语法 `local-draft-3`、`component-protocol-3`、`rhemlet-theme-1`、`rhemlet-state/v1` 以及 `0.7.0` SDK 契约。文档源码和状态文件无需因本次包升级而迁移。
+- 新服务为增量字段，旧组件可忽略。组件状态使用独立的 `rhemlet-component-state/v1` sidecar，不改变 `rhemlet-state/v1`。
 - 跨编辑恢复需要显式 `state-key`；没有该属性时只保证同一源码和同一会话内可恢复。
 
 ## 0.7.0（2026-10-31，latest 与 next 渠道）
 
-参见 [0.7.0 发布说明](docs/releases/release-0.7.0-ch.md)。语法修订升级为 `local-draft-3`，组块协议升级为 `component-protocol-3`；主题协议 `reactive-md-theme-1` 保持不变。
+参见 [0.7.0 发布说明](docs/releases/release-0.7.0-ch.md)。语法修订升级为 `local-draft-3`，组块协议升级为 `component-protocol-3`；主题协议 `rhemlet-theme-1` 保持不变。
 
 ### 新增
 
 - 新增 `<external>` 只读声明。宿主通过 `LocalReactiveDocument` 的 `externalValues` 或 `runtime.setExternalValues()` 提供值；缺失值只让依赖它的表达式失败，不会被转换为 `0`、`false` 或空字符串。
 - `number`、`slider`、`date`、`input` 和 `textarea` 支持动态 `min`、`max` 与 `required`。约束在写入和显示时检查；已存值失效时报告错误，不会静默截断。
-- 正式发布扩展 SDK 入口：`reactive-md/sdk`、`/vite`、`/build`、`/testing`、`/testing/react`、`/testing/browser`、`/authoring`、`/export`、`/standalone` 与 `/react/server`。
-- 新增 `defineLocalComponent`、`defineReactComponentPackage`、`createLocalConfig`、`createReactConfig`、`createReactHost`、`defineLocalTheme`、`composeLocalTheme` 以及 `reactiveMd({ extensions })` Vite 适配器。
+- 正式发布扩展 SDK 入口：`@rhemlet/engine/sdk`、`/vite`、`/build`、`/testing`、`/testing/react`、`/testing/browser`、`/authoring`、`/export`、`/standalone` 与 `/react/server`。
+- 新增 `defineLocalComponent`、`defineReactComponentPackage`、`createLocalConfig`、`createReactConfig`、`createReactHost`、`defineLocalTheme`、`composeLocalTheme` 以及 `rhemlet({ extensions })` Vite 适配器。
 - 新增从 manifest 派生的作者目录、组件与主题包、离线构建与恢复、合规工具和配置不匹配诊断。
 - 新增 `<tetris>` 与 `<game-2048>` 组件包示例，并以随仓库提交的 npm tarball 安装到 Demo。
 
 ### 调整
 
-- `reactive-md/editor` 统一使用 CM6，`/editor/codemirror` 保留为共用运行时和样式的别名。删除 `textareaRef`、`getTextarea`，通过编辑器 ref 访问源码、选区和 DOM；文档中的 textarea 表单组件继续受支持。新增预览到源码的定位。
+- `@rhemlet/engine/editor` 统一使用 CM6，`/editor/codemirror` 保留为共用运行时和样式的别名。删除 `textareaRef`、`getTextarea`，通过编辑器 ref 访问源码、选区和 DOM；文档中的 textarea 表单组件继续受支持。新增预览到源码的定位。
 - 46 个默认组件迁移到公开扩展契约；外部组件与默认组件共用同一校验器、编译器和渲染器。
 - `component-protocol-3` 新增宿主 inline/container 形态与标量绑定。旧版 `hostComponents`、`hostRenderer` 和 `hostData` 仍可用于迁移。
 - 连续编辑时复用扁平列表、表格的行解析计划及未修改行的节点身份，支持整篇只有一个巨大列表或表格；正确更新移位后的 UTF-16 范围，并分别统计计划和节点复用。
@@ -257,11 +257,11 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ### 兼容性
 
-- 显式声明 `local-draft-1` 或 `local-draft-2` 的文档会被拒绝。使用 `reactive-md migrate` 迁移，或继续用旧包版本渲染。
+- 显式声明 `local-draft-1` 或 `local-draft-2` 的文档会被拒绝。使用 `rhemlet migrate` 迁移，或继续用旧包版本渲染。
 - 从 `local-draft-2` 迁移时，新激活的 `<external>` 标签会被阻止；先把字面示例移入代码块。
 - `LOCAL_SDK_VERSION` 改变配置键。携带旧 `componentConfigKey` 的文档会报告 `local.extension.config-mismatch`，需要重新编译。
 - 编辑器 textarea ref 字段已移除，请改用 `getSource()`、`getSelection()`、`selectRange()` 和 `getEditorElement()`。
-- 迁移会改变源码摘要；迁移后应重新导出 `reactive-md-state/v1` 文件。
+- 迁移会改变源码摘要；迁移后应重新导出 `rhemlet-state/v1` 文件。
 
 ## 0.6.1（2026-10-27，latest 与 next 渠道）
 
@@ -274,7 +274,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ## 0.6.0（2026-10-27，latest 与 next 渠道）
 
-参见 [0.6.0 发布说明](docs/releases/release-0.6.0-ch.md)。语法修订 `local-draft-2`、组块协议 `component-protocol-2` 和主题协议 `reactive-md-theme-1` 保持不变。
+参见 [0.6.0 发布说明](docs/releases/release-0.6.0-ch.md)。语法修订 `local-draft-2`、组块协议 `component-protocol-2` 和主题协议 `rhemlet-theme-1` 保持不变。
 
 ### 新增
 
@@ -299,7 +299,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 - 新增可选 `markdownBreaks`，贯通编译、渲染、worker 和缓存键，保留源码范围。
 - 拆出无样式 React 入口、屏幕 CSS 和可选打印 CSS，屏幕样式移除全局 `@page`。
-- 导出 `localCompileOptionsKey`、`LocalRenderContext`，新增无需 React 的 `reactive-md/authoring` 入口。
+- 导出 `localCompileOptionsKey`、`LocalRenderContext`，新增无需 React 的 `@rhemlet/engine/authoring` 入口。
 - 分析、补全、重命名和格式化接受与预览一致的编译配置。
 - 数学显示因不支持的命令、环境或预算降级时，报告带源码范围的诊断。
 
@@ -308,7 +308,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ## 0.5.2（2026-10-26，next 渠道）
 
-兼容 0.5.1。语法仍为 `local-draft-2`，组块协议为 `component-protocol-2`，主题协议为 `reactive-md-theme-1`。见[0.5.2 发布说明](docs/releases/release-0.5.2-ch.md)。
+兼容 0.5.1。语法仍为 `local-draft-2`，组块协议为 `component-protocol-2`，主题协议为 `rhemlet-theme-1`。见[0.5.2 发布说明](docs/releases/release-0.5.2-ch.md)。
 
 ### 新增
 
@@ -326,12 +326,12 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ## 0.5.1（2026-10-25，next 渠道）
 
-兼容 0.5.0。语法仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `reactive-md-theme-1`。见[0.5.1 发布说明](docs/releases/release-0.5.1-ch.md)。
+兼容 0.5.0。语法仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `rhemlet-theme-1`。见[0.5.1 发布说明](docs/releases/release-0.5.1-ch.md)。
 
 ### 新增
 
-- 默认 ReactiveMD 渲染路径新增 P0 HTML 兼容，包含富文本折叠、容器、标题、代码、列表、链接和图片。
-- 新增宿主选项 `enableCss`、`enableJavaScript` 和 `enableExtendedHtml`，默认全部关闭。任意开启一个，整篇文档分流到隔离的原生 HTML 路径；该路径停止解析 Markdown 和 ReactiveMD。见 [HTML 部分兼容与暂时性分流政策](docs/reference/html-compatibility-ch.md)。
+- 默认 Rhemlet 渲染路径新增 P0 HTML 兼容，包含富文本折叠、容器、标题、代码、列表、链接和图片。
+- 新增宿主选项 `enableCss`、`enableJavaScript` 和 `enableExtendedHtml`，默认全部关闭。任意开启一个，整篇文档分流到隔离的原生 HTML 路径；该路径停止解析 Markdown 和 Rhemlet。见 [HTML 部分兼容与暂时性分流政策](docs/reference/html-compatibility-ch.md)。
 - Demo 新增中英文能力开关，导出保留 HTML 模式；静态导出禁用作者 JavaScript。
 - 编辑器内置底栏，显示 Unicode 字数、键盘提示，并提供编辑、并排和预览三种视图。预览内容由宿主提供。切换视图会保留源码选区、撤销记录和预览状态。
 - 窄屏只提供编辑和预览；仅编辑源码时保留字数与键盘提示。
@@ -342,11 +342,11 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ## 0.5.0（2026-10-25，next 渠道）
 
-兼容 0.4.1。语法仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `reactive-md-theme-1`。现有 `reactive-md`、`reactive-md/react` 和 `reactive-md/styles.css` 导入保持不变，渲染器入口 API 不变。见[0.5.0 发布说明](docs/releases/release-0.5.0-ch.md)。
+兼容 0.4.1。语法仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `rhemlet-theme-1`。现有 `@rhemlet/engine`、`@rhemlet/engine/react` 和 `@rhemlet/engine/styles.css` 导入保持不变，渲染器入口 API 不变。见[0.5.0 发布说明](docs/releases/release-0.5.0-ch.md)。
 
 ### 新增
 
-- 新增 `reactive-md/editor`，这是从 Playground 抽出的受控 React 19 源码编辑器，并提供独立样式入口 `reactive-md/editor/styles.css`。它包含高亮、格式与插入工具、补全、绑定导航、重命名、格式化、撤销重做、行号和滚动同步。语言与主题按实例设置；`diagnostics` 和 `document` 用于行号标记与绑定值类型。预览、持久化和导出由宿主负责。
+- 新增 `@rhemlet/engine/editor`，这是从 Playground 抽出的受控 React 19 源码编辑器，并提供独立样式入口 `@rhemlet/engine/editor/styles.css`。它包含高亮、格式与插入工具、补全、绑定导航、重命名、格式化、撤销重做、行号和滚动同步。语言与主题按实例设置；`diagnostics` 和 `document` 用于行号标记与绑定值类型。预览、持久化和导出由宿主负责。
 - 支持无属性的 `<b>`、`<i>`、`<u>`、`<s>`、`<mark>` 和 `<br>` 基础格式。
 - 脚注支持 Markdown 正文排版、编号、重复引用及返回链接。
 - 代码围栏支持常见语言高亮和原文复制，并提供中英文结果反馈。获准加载的图片可点击放大，支持键盘操作与关闭后焦点恢复。
@@ -357,7 +357,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ## 0.4.1（2026-10-25）
 
-兼容 0.4.0；语法仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `reactive-md-theme-1`。见[0.4.1 发布说明](docs/releases/release-0.4.1-ch.md)。
+兼容 0.4.0；语法仍为 `local-draft-2`，组块协议为 `component-protocol-1`，主题协议为 `rhemlet-theme-1`。见[0.4.1 发布说明](docs/releases/release-0.4.1-ch.md)。
 
 ### 调整
 
@@ -374,7 +374,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ## 0.4.0（2026-10-24，next 渠道）
 
-`0.4.0` 是同时提供于 `latest` 和 `next` 渠道的 0.x 预览版，语法修订为 `local-draft-2`，从 `0.3.1` / `local-draft-1` 升级；包版本、语法修订、`component-protocol-1` 组块协议和 `reactive-md-theme-1` 主题协议是彼此独立的版本轴。完整升级清单见[0.4.0 发布与迁移](docs/releases/release-0.4.0-ch.md)。
+`0.4.0` 是同时提供于 `latest` 和 `next` 渠道的 0.x 预览版，语法修订为 `local-draft-2`，从 `0.3.1` / `local-draft-1` 升级；包版本、语法修订、`component-protocol-1` 组块协议和 `rhemlet-theme-1` 主题协议是彼此独立的版本轴。完整升级清单见[0.4.0 发布与迁移](docs/releases/release-0.4.0-ch.md)。
 
 ### 修复
 
@@ -392,15 +392,15 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 - 新增不可见、只读的 `<computed>` 与 `<const>` 声明，支持依赖排序、类型推断、循环检测和各运行时独立的计算缓存。正文、条件、公式与图表可共享中间结果。
 - 新增数字、百分比、科学计数法与货币格式化，常用字符串函数及 UTC 日期比较、日期差。默认值、舍入、空值和地区规则见[本地交互语法规范](docs/reference/local-interaction-syntax-ch.md)。新函数名成为保留字；升级到本版本前需重命名同名旧绑定。
 
-- 新增可选的 `<!-- reactive-md: local-draft-2 -->` 源码修订指令。显式旧修订、未知、格式错误、重复或位置错误的声明会以 `local.version.*` 诊断拒绝，不创建运行时；无指令源码保持当前修订行为。早于该指令的读者会忽略它。见[源码修订与迁移](docs/compatibility/source-versioning-ch.md)。
-- 新增 `inspectLocalSourceVersion`、`checkLocalUpgrade`、`migrateLocalSource`，以及带 `--from`、`--check`、`--json`、`-o/--output`、`--accept-semantic-changes` 和 `--locale` 的 `reactive-md migrate`。迁移只改指令，保留正文原始字节、BOM 和 CRLF，幂等；阻止保留绑定、新增可识别标签、编译错误和文本长度语义变化，且从不改写状态文件。
+- 新增可选的 `<!-- rhemlet: local-draft-2 -->` 源码修订指令。显式旧修订、未知、格式错误、重复或位置错误的声明会以 `local.version.*` 诊断拒绝，不创建运行时；无指令源码保持当前修订行为。早于该指令的读者会忽略它。见[源码修订与迁移](docs/compatibility/source-versioning-ch.md)。
+- 新增 `inspectLocalSourceVersion`、`checkLocalUpgrade`、`migrateLocalSource`，以及带 `--from`、`--check`、`--json`、`-o/--output`、`--accept-semantic-changes` 和 `--locale` 的 `rhemlet migrate`。迁移只改指令，保留正文原始字节、BOM 和 CRLF，幂等；阻止保留绑定、新增可识别标签、编译错误和文本长度语义变化，且从不改写状态文件。
 
 - 增加统一的中英文诊断模板，同一 minor 系列内保持现有诊断码含义稳定。Playground、React 渲染器与 `lint --locale en|zh` 按语言显示诊断，保留机器字段。
 - 文本控件长度约束改为按 Unicode 码点计数，与字符串 `len()` 一致；源码定位和资源预算继续使用 UTF-16。原先因 emoji 占用两个代码单元而被拒绝的值，现在可满足对应码点上限。详见[诊断与计数规则](docs/reference/diagnostics-counting-ch.md)。
 
-- 增加文档开头的 `<theme name="…">` 声明、宿主主题登记和 `reactive-md-theme-1` 主题协议。两个 React 组件支持独立深浅模式和系统偏好；现有外观保留为 `default`。见[主题协议](docs/reference/theme-protocol-ch.md)。
-- 新增可分享单文件 HTML 导出：`reactive-md build`/`lint` CLI、交互与静态模式、静态首屏水合、可打印的当前值、版本化 `reactive-md-state/v1` 状态文件、经过校验的本地位图内联、standalone `ReactiveMD.mount`/`mountAll` IIFE 和 `<reactive-md-doc>`。见[可分享文档与静态导出](docs/integration/shareable-export-ch.md)。
-- 新增宿主状态 API：`LocalRuntime` 可按名称访问公开参数（`parameterNames`、`getParameter`、`getParameters`、`setParameter`、`setParameters`），并提供 `exportLocalState`/`importLocalState` 读写 `reactive-md-state/v1` 状态文件。写入先统一校验再一次性提交，失败时不改变状态。
+- 增加文档开头的 `<theme name="…">` 声明、宿主主题登记和 `rhemlet-theme-1` 主题协议。两个 React 组件支持独立深浅模式和系统偏好；现有外观保留为 `default`。见[主题协议](docs/reference/theme-protocol-ch.md)。
+- 新增可分享单文件 HTML 导出：`rhemlet build`/`lint` CLI、交互与静态模式、静态首屏水合、可打印的当前值、版本化 `rhemlet-state/v1` 状态文件、经过校验的本地位图内联、standalone `Rhemlet.mount`/`mountAll` IIFE 和 `<rhemlet-doc>`。见[可分享文档与静态导出](docs/integration/shareable-export-ch.md)。
+- 新增宿主状态 API：`LocalRuntime` 可按名称访问公开参数（`parameterNames`、`getParameter`、`getParameters`、`setParameter`、`setParameters`），并提供 `exportLocalState`/`importLocalState` 读写 `rhemlet-state/v1` 状态文件。写入先统一校验再一次性提交，失败时不改变状态。
 - 新增源码变更时的参数保留工具：`planLocalStateRetention` 和 `applyLocalStateRetention` 仅保留类型与初始定义未变、绑定可安全保留的公开参数；匿名 `@` 绑定、计时器和位置清单会被丢弃，被拒绝的值会记录原因。
 - 新增可选的后台编译适配器：`LocalCompileScheduler` 提供 150 ms 防抖、一个进行中任务加最新源码、永久回退到主线程 `compileLocal`，并新增 `startLocalCompileWorker`；回退失败使用 `local.worker.compile` 诊断码。
 
@@ -430,16 +430,16 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 ## 0.3.0（2026-10-22）
 
-首个公开预览版，语法修订为 `local-draft-1`。安装：`npm install reactive-md@0.3.0`。集成步骤见 [README](README-ch.md)。
+首个公开预览版，语法修订为 `local-draft-1`。安装：`npm install @rhemlet/engine@0.3.0`。集成步骤见 [README](README-ch.md)。
 
 ### 新增
 
 - `local-draft-1` 本地交互语法：Markdown 正文、33 个组件名、`bind` 参数和 `{{ 表达式 }}` 插值。
 - 参数控件、面板重置、条件内容、标签页、折叠、提示、清单、进度和计时器。
 - 增强表格、五类统计图、LaTeX 函数曲线、时间轴和交互图解。
-- 核心入口 `reactive-md`：`compileLocal`、`createLocalRuntime`、`compileExpression`、`compileLatex`、`samplePlot` 和 `LOCAL_SYNTAX_VERSION`。
-- React 入口 `reactive-md/react`：`LocalReactiveDocument`、`LocalDocumentView`，支持宿主 URL 策略。
-- 全局样式入口 `reactive-md/styles.css`，包含浅色与 `data-theme="dark"` 主题变量。
+- 核心入口 `@rhemlet/engine`：`compileLocal`、`createLocalRuntime`、`compileExpression`、`compileLatex`、`samplePlot` 和 `LOCAL_SYNTAX_VERSION`。
+- React 入口 `@rhemlet/engine/react`：`LocalReactiveDocument`、`LocalDocumentView`，支持宿主 URL 策略。
+- 全局样式入口 `@rhemlet/engine/styles.css`，包含浅色与 `data-theme="dark"` 主题变量。
 - 中文新用户指南、完整语法规范、集成说明、版本与兼容性说明，以及 12 份本地示例（其中 1 份是故意报错的诊断示例）。
 - 文档、示例、打包入口、浏览器交互和资源上限的检查；仓库外离线安装、纯核心与 React 的严格类型检查、静态 SSR 验证。
 - 可复制的独立 Node/React 接入示例、机器可读的语言验收数据、性能基准和第三方许可证清单。
@@ -449,7 +449,7 @@ Rust/Wasm 编译器 V3 成为 SDK、编译会话和 Worker 的默认前端。同
 
 - 首次预览，没有已发布的 npm 版本可供升级。
 - 旧版 directive、YAML `state`/`data`/`computed`/`actions` 和事件属性不属于 `local-draft-1`；迁移方式见[版本与兼容性](docs/compatibility/compatibility-ch.md)。
-- 持久化原始 `.reactive.md` 源码，不持久化 `LocalDocument`、节点 ID 或运行时状态。
+- 持久化原始 `.rmd` 源码，不持久化 `LocalDocument`、节点 ID 或运行时状态。
 - 诊断的 `line`、`column` 和 `range` 可用于程序定位；`code` 在 0.x 中不承诺跨版本稳定；`message` 是显示文本，不保证稳定。
 
 ### 已知限制

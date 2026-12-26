@@ -2,12 +2,12 @@
 
 **中文** · [English](release-0.5.2-en.md)
 
-`reactive-md@0.5.2` 是面向 `next` 渠道的 0.x 预览版。语法修订仍为 `local-draft-2`，主题协议仍为 `reactive-md-theme-1`；因新增宿主组件扩展轴，组块协议提升到 `component-protocol-2`。现有 0.5.x 导入和文档无需迁移。`latest` 仍为 `0.4.0`。
+`@rhemlet/engine@0.5.2` 是面向 `next` 渠道的 0.x 预览版。语法修订仍为 `local-draft-2`，主题协议仍为 `rhemlet-theme-1`；因新增宿主组件扩展轴，组块协议提升到 `component-protocol-2`。现有 0.5.x 导入和文档无需迁移。`latest` 仍为 `0.4.0`。
 
 ```sh
-npm install reactive-md@next
+npm install @rhemlet/engine@next
 # 或固定预览版
-npm install reactive-md@0.5.2
+npm install @rhemlet/engine@0.5.2
 ```
 
 离线安装可使用 [npm tarball](https://registry.npmjs.org/reactive-md/-/reactive-md-0.5.2.tgz)。
@@ -28,7 +28,7 @@ npm install reactive-md@0.5.2
 
 ## 兼容性
 
-现有 `reactive-md`、`reactive-md/react`、`reactive-md/editor`、`reactive-md/styles.css` 和 `reactive-md/editor/styles.css` 导入继续有效。为 `0.5.x` 编写的文档无需修改；宿主扩展为可选能力。核心入口仍不依赖 React。详见[变更日志](../../CHANGELOG-ch.md)与[版本与兼容性](../compatibility/compatibility-ch.md)。
+现有 `@rhemlet/engine`、`@rhemlet/engine/react`、`@rhemlet/engine/editor`、`@rhemlet/engine/styles.css` 和 `@rhemlet/engine/editor/styles.css` 导入继续有效。为 `0.5.x` 编写的文档无需修改；宿主扩展为可选能力。核心入口仍不依赖 React。详见[变更日志](../../CHANGELOG-ch.md)与[版本与兼容性](../compatibility/compatibility-ch.md)。
 
 ## 验证与限制
 

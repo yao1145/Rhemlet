@@ -3,21 +3,21 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import {
   applyLocalResultPatch, createLocalRuntime, diffSourceEdit, LOCAL_RESULT_PATCH_PROTOCOL, updateLocalRuntime,
-} from 'reactive-md';
-import { createCompilerV2CompileSession } from 'reactive-md/compiler/session';
-import { LocalDocumentView, createReactConfig, defineReactComponent } from 'reactive-md/react';
-import { useComponentState } from 'reactive-md/react/runtime';
-import { createLocalConfig, defineLocalComponent } from 'reactive-md/sdk';
-import { defaultPreset } from 'reactive-md/presets/default';
+} from '@rhemlet/engine';
+import { createCompilerV2CompileSession } from '@rhemlet/engine/compiler/session';
+import { LocalDocumentView, createReactConfig, defineReactComponent } from '@rhemlet/engine/react';
+import { useComponentState } from '@rhemlet/engine/react/runtime';
+import { createLocalConfig, defineLocalComponent } from '@rhemlet/engine/sdk';
+import { defaultPreset } from '@rhemlet/engine/presets/default';
 import { Note, RatingControl, RatingStatic } from '../../examples/component-package/src/components';
 import { note, rating } from '../../examples/component-package/src/manifests';
 import { paper } from '../../examples/component-package/src/theme';
-import sample from '../../examples/component-package/sample/document.reactive.md?raw';
+import sample from '../../examples/component-package/sample/document.rmd?raw';
 
 // Exercise persistent state and ephemeral React identity independently of bindings.
 const probe = defineLocalComponent({
   id: 'example/state-probe', name: 'state-probe', version: '1.0.0', form: 'leaf',
-  protocol: 'reactive-md-component/v1', props: { 'state-key': { kind: 'string' } },
+  protocol: 'rhemlet-component/v1', props: { 'state-key': { kind: 'string' } },
   capabilities: { interactive: true, static: true, ssr: true, offline: true },
 });
 const lifecycle = { mounts: 0, timers: 0, subscriptions: 0, events: 0 };

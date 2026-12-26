@@ -115,7 +115,7 @@ function renderInteractive(document: LocalDocument, runtime: ReturnType<typeof c
 // ---------------------------------------------------------------------------
 
 describe('interaction macros', () => {
-  const header = '<!-- reactive-md: local-draft-4 + macros -->';
+  const header = '<!-- rhemlet: local-draft-4 + macros -->';
 
   it('reads and preserves the optional declaration', () => {
     const source = `\uFEFF<!-- note -->\r\n${header}\r\n\r\nBody`;
@@ -135,7 +135,7 @@ describe('interaction macros', () => {
     });
   });
 
-  it.each(['', '<!-- reactive-md: local-draft-4 -->', header])('expands forward references with prologue %j', (prologue) => {
+  it.each(['', '<!-- rhemlet: local-draft-4 -->', header])('expands forward references with prologue %j', (prologue) => {
     const document = compileLines(...(prologue ? [prologue] : []), '<use macro="greeting">', '<macro name="greeting">', '**Hi**', '</macro>');
     expect(document.macroConfigKey).toBeTruthy();
     if (!prologue) expect(document.versionDeclaration).toBeUndefined();
@@ -903,7 +903,7 @@ describe('array transforms', () => {
       expect(emptyRuntime.evaluate('none')).toEqual([]);
       const html = renderInteractive(emptyDoc, emptyRuntime);
       expect(html).toContain('No options');
-      expect(html).toContain('data-rmd-empty-options=""');
+      expect(html).toContain('data-rhm-empty-options=""');
     } finally { emptyRuntime.dispose(); }
   });
 
@@ -1469,7 +1469,7 @@ describe('Markdown datasets', () => {
 });
 
 describe('structured data import, typing and rendering', () => {
-  const sampleSource = readFileSync('examples/local/structured-samples.reactive.md', 'utf8');
+  const sampleSource = readFileSync('examples/local/structured-samples.rmd', 'utf8');
 
   it('imports literal CSV and JSON snapshots and completes row fields', () => {
     const imported = importLocalDataset('id,value\r\n"A,1",10\r\n"{{bad}}",20', { format: 'csv' });
@@ -1524,7 +1524,7 @@ describe('structured data import, typing and rendering', () => {
 describe('generated data and dynamic option schemas', () => {
   it('leaves a host chart with a plain rows prop to its own manifest', () => {
     const chart = defineLocalComponent({
-      id: 'example/chart', name: 'chart', version: '1.0.0', protocol: 'reactive-md-component/v1',
+      id: 'example/chart', name: 'chart', version: '1.0.0', protocol: 'rhemlet-component/v1',
       form: 'leaf', props: { rows: { kind: 'number', required: true } },
       capabilities: { interactive: false, static: true, ssr: true, offline: true },
     });

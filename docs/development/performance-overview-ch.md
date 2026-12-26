@@ -2,7 +2,7 @@
 
 **中文** · [English](performance-overview-en.md)
 
-本文记录 ReactiveMD 当前的性能基线，重点展示 2026-12-22 在统一 Linux 服务器上测得的最新完整矩阵，包括跨装配浏览器冷启动、三份真实超长文档（Compiler V3）、45 项编译压力场景、24 种块编辑、Worker 传输、运行时更新与持续编辑内存。历史 Windows 轮次的原始摘要保留在 `benchmarks/` 目录中，文末仅保留演进脉络。
+本文记录 Rhemlet 当前的性能基线，重点展示 2026-12-22 在统一 Linux 服务器上测得的最新完整矩阵，包括跨装配浏览器冷启动、三份真实超长文档（Compiler V3）、45 项编译压力场景、24 种块编辑、Worker 传输、运行时更新与持续编辑内存。历史 Windows 轮次的原始摘要保留在 `benchmarks/` 目录中，文末仅保留演进脉络。
 
 ## 本机对比
 
@@ -14,7 +14,7 @@ Node.js 在模块加载和初始化完成后，使用各工具的默认配置同
 
 | AST 与组件编译 | 输出 | 长篇小说 | 课程笔记 |
 | --- | --- | ---: | ---: |
-| ReactiveMD 0.12.1 · `compileLocal` | 交互文档 | 4.79 / 8.32 | 20.61 / 30.73 |
+| Rhemlet 0.12.1 · `compileLocal` | 交互文档 | 4.79 / 8.32 | 20.61 / 30.73 |
 | remark-parse 11.0.0 · unified 11.0.5 `parse` | mdast 语法树 | 80.41 / 108.03 | 124.90 / 168.16 |
 | @mdx-js/mdx 3.1.1 · `compileSync` | JavaScript 模块源码 | 88.36 / 122.85 | 语法不兼容 |
 
@@ -31,8 +31,8 @@ MDX 在课程笔记首个测试版本的第 3684 行、第 158 列报语法错�
 
 | AST 与组件编译 | 总计（ms） | 单次 P50（ms） | 单次 P95（ms） |
 | --- | ---: | ---: | ---: |
-| ReactiveMD · 增量编译 | 56.77 | 1.08 | 1.47 |
-| ReactiveMD · 完整编译 | 256.18 | 4.71 | 8.51 |
+| Rhemlet · 增量编译 | 56.77 | 1.08 | 1.47 |
+| Rhemlet · 完整编译 | 256.18 | 4.71 | 8.51 |
 | remark-parse | 4,551.42 | 89.79 | 118.58 |
 | @mdx-js/mdx | 4,927.42 | 94.10 | 126.85 |
 
@@ -47,14 +47,14 @@ MDX 在课程笔记首个测试版本的第 3684 行、第 158 列报语法错�
 
 | 执行路径 | 结果延迟 P95（ms） | 帧间隔 P95（ms） |
 | --- | ---: | ---: |
-| ReactiveMD · 主线程增量编译 | 1.3 | 16.8 |
-| ReactiveMD · LocalCompileScheduler，Worker，零调度延时 | 3.3 | 16.8 |
-| ReactiveMD · 主线程完整编译 | 5.5 | 16.8 |
+| Rhemlet · 主线程增量编译 | 1.3 | 16.8 |
+| Rhemlet · LocalCompileScheduler，Worker，零调度延时 | 3.3 | 16.8 |
+| Rhemlet · 主线程完整编译 | 5.5 | 16.8 |
 | remark-parse · 主线程 | 38.0 | 33.4 |
 | HTML 基线 · markdown-it 主线程 | 5.1 | 16.8 |
 | HTML 基线 · Marked 主线程 | 8.7 | 16.8 |
 
-[React 编辑测试页](https://github.com/yao1145/ReactiveMD/blob/a75a02899a56e9b5f8fb6c367233fc86675e6547/scripts/fixtures/editing-pipeline/browser.tsx)包含受控文本框、20 ms 调度延时、Worker、React 预览、性能分析与消息采集。视口为 1440 × 1000。每次用 `setRangeText` 替换一个字符并派发输入事件，派发后等待 100 ms。首末两次输入的开始时间相隔 9.52 秒。91 个连续帧间隔的 P95 为 **216.7 ms**，从输入处理函数到下一次帧回调的 P95 为 **198.2 ms**。调度器只交付了一次最终结果，内容与最后一次输入一致。一次更新无法估算逐次预览延迟 P95。该结果覆盖整个测试页，无法据此确定各组件的耗时，也不能推断 CodeMirror 编辑器的帧率。
+[React 编辑测试页](https://github.com/yao1145/Rhemlet/blob/a75a02899a56e9b5f8fb6c367233fc86675e6547/scripts/fixtures/editing-pipeline/browser.tsx)包含受控文本框、20 ms 调度延时、Worker、React 预览、性能分析与消息采集。视口为 1440 × 1000。每次用 `setRangeText` 替换一个字符并派发输入事件，派发后等待 100 ms。首末两次输入的开始时间相隔 9.52 秒。91 个连续帧间隔的 P95 为 **216.7 ms**，从输入处理函数到下一次帧回调的 P95 为 **198.2 ms**。调度器只交付了一次最终结果，内容与最后一次输入一致。一次更新无法估算逐次预览延迟 P95。该结果覆盖整个测试页，无法据此确定各组件的耗时，也不能推断 CodeMirror 编辑器的帧率。
 
 ### 多组件版本对比
 
@@ -66,20 +66,20 @@ MDX 在课程笔记首个测试版本的第 3684 行、第 158 列报语法错�
 | 0.11.3 | 12.06 / 20.60 | 1.54 / 6.32 |
 | 0.12.1 | 10.39 / 19.08 | 1.29 / 2.92 |
 
-**Node.js 采样方法**　原文与[基准文件中的 SHA-256](../../benchmarks/performance-real-long-docs-2026-12-22.json) 一致。全文测试在长篇小说、课程笔记和多组件文档的 UTF-16 偏移量 136906、84018、24972 处分别插入 `\n\nRevision NN.`，编号从 00 递增至 59。单字符测试依次替换为 U+4E00 至 U+4E3B。各工具串行运行，每轮轮换起始工具，每完成一轮完整轮换后反转顺序。多组件版本对比在独立进程中预热 12 次后测量 48 次。其他 Node.js 测试预热 10 次后测量 50 次，MDX 还对两份全文输入各做一次兼容性检查。分位数采用最近秩法。测试检查输出非空，并核对 RMD 编译结果中的源码与当前输入一致且无诊断。
+**Node.js 采样方法**　原文与[基准文件中的 SHA-256](../../benchmarks/performance-real-long-docs-2026-12-22.json) 一致。全文测试在长篇小说、课程笔记和多组件文档的 UTF-16 偏移量 136906、84018、24972 处分别插入 `\n\nRevision NN.`，编号从 00 递增至 59。单字符测试依次替换为 U+4E00 至 U+4E3B。各工具串行运行，每轮轮换起始工具，每完成一轮完整轮换后反转顺序。多组件版本对比在独立进程中预热 12 次后测量 48 次。其他 Node.js 测试预热 10 次后测量 50 次，MDX 还对两份全文输入各做一次兼容性检查。分位数采用最近秩法。测试检查输出非空，并核对 Rhemlet 编译结果中的源码与当前输入一致且无诊断。
 
 ## 一、测量环境与口径
 
 自 2026-12-20 起，性能矩阵固定在同一台独立 Linux 服务器 `rocky` 上串行运行，避免开发机后台进程造成的波动。
 
 - **测试环境**：Rocky Linux x64，Intel Xeon Processor (Skylake, IBRS)，4 vCPU，3.6 GiB RAM，Node v22.23.5，无头 Chromium 156.0.8078.4，视口 1440×1000。
-- **被测版本**：`reactive-md 0.12.2`（提交 `dc67f3d`，在 2026-12-22 基线之上加入 LCP 与 Worker/预备渲染解耦、内嵌 Base64 图片预算隔离与源码复用、PDF/打印对齐，以及能力清单与 CLI 接口）。
+- **被测版本**：`@rhemlet/engine 0.12.2`（提交 `dc67f3d`，在 2026-12-22 基线之上加入 LCP 与 Worker/预备渲染解耦、内嵌 Base64 图片预算隔离与源码复用、PDF/打印对齐，以及能力清单与 CLI 接口）。
 - **精简摘要**：[跨装配冷启动](../../benchmarks/performance-assemblies-2026-12-25.json)、[真实超长文档 V3](../../benchmarks/performance-real-long-docs-2026-12-25.json)、[10 阶段完整矩阵](../../benchmarks/performance-overview-2026-12-25.json)、[LCP 与内嵌 Base64](../../benchmarks/performance-lcp-base64-2026-12-25.json)。
 - **统计口径**：Node 压力场景使用独立子进程（1 GiB 老生代上限）；通常预热 3 次、测量 15 次，浏览器 Worker 为 2 次预热、5 次测量，跨装配冷启动为 1 次预热、9 次交错新上下文，真实长文档为 1 次预热、7 次新上下文。P95 使用最近秩。默认 `compileLocal(source)` 对重复源码复用默认装配快照并返回独立普通数据副本，因此编译压力表的“首次 ms”为新进程冷编译，“稳态中位”反映重复编译路径；带 `-raised` 的场景传入显式预算，每次重新编译。RSS 为进程峰值高水位，GC 后堆为保留量。该服务器单核吞吐低于此前 Windows 开发机，不与历史 Windows 绝对毫秒数直接混比。
 
 ## 二、跨装配浏览器冷启动
 
-库侧独立打包体积（`npm run test:lite-size`，React 外部化，Vite 压缩）：`reactive-md/lite` 为 **266.65 KiB** gzip、`reactive-md/lite/compiler` 为 **202.80 KiB** gzip、`reactive-md/react/minimal` 为 **522.64 KiB** gzip。
+库侧独立打包体积（`npm run test:lite-size`，React 外部化，Vite 压缩）：`@rhemlet/engine/lite` 为 **266.65 KiB** gzip、`@rhemlet/engine/lite/compiler` 为 **202.80 KiB** gzip、`@rhemlet/engine/react/minimal` 为 **522.64 KiB** gzip。
 
 下表为五种完整应用级 Vite 生产构建（包含应用侧 React/ReactDOM）在全新浏览器上下文中的冷启动与首次交互中位数（60 节文章，9 轮交错采样；`lite-empty` 使用不含组件标签的纯正文表达式文档，其余四组使用同一份含 `<panel>` / `<slider>` / `<number>` / `<toggle>`、GFM 表格、KaTeX 公式与代码块的文档）：
 
@@ -99,9 +99,9 @@ MDX 在课程笔记首个测试版本的第 3684 行、第 158 列报语法错�
 
 | 文档 | 体积 / UTF-16 字符 | Node 冷编译 / 会话首编 (ms) | Node 稳态编辑 P50 / P95 (ms) | 路由 / 编辑路由 | Node 峰值 RSS (MiB) | 浏览器首屏 DOM P50 (ms) | 浏览器完整 DOM P50 / P95 (ms) | 浏览器双帧 P50 / P95 (ms) | 首次交互 P50 (ms) |
 | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `Long doc.reactive.md` | 803 KB / 273,631 | 30.2 / 18.2 | 3.0 / 4.2 | `rust-blocks` / `shared-edit` | 193.0 | 104.8 | 182.1 / 193.4 | 193.8 / 216.3 | — |
-| `Long md.reactive.md` | 238 KB / 164,774 | 116.0 / 118.7 | 13.8 / 26.3 | `rust-blocks` / `presentation` | 212.2 | 112.6 | 248.9 / 267.2 | 289.0 / 306.0 | — |
-| `Multi conponents.reactive.md` | 108 KB / 49,840 | 185.6 / 102.1 | 3.5 / 4.7 | `rust-blocks` / `presentation` | 195.3 | 254.6 | 505.4 / 563.1 | 642.7 / 728.6 | 24.4 |
+| `Long doc.rmd` | 803 KB / 273,631 | 30.2 / 18.2 | 3.0 / 4.2 | `rust-blocks` / `shared-edit` | 193.0 | 104.8 | 182.1 / 193.4 | 193.8 / 216.3 | — |
+| `Long md.rmd` | 238 KB / 164,774 | 116.0 / 118.7 | 13.8 / 26.3 | `rust-blocks` / `presentation` | 212.2 | 112.6 | 248.9 / 267.2 | 289.0 / 306.0 | — |
+| `Multi conponents.rmd` | 108 KB / 49,840 | 185.6 / 102.1 | 3.5 / 4.7 | `rust-blocks` / `presentation` | 195.3 | 254.6 | 505.4 / 563.1 | 642.7 / 728.6 | 24.4 |
 
 ## 四、全量编译与极限输入（45 场景）
 
@@ -182,7 +182,7 @@ MDX 在课程笔记首个测试版本的第 3684 行、第 158 列报语法错�
 | 表达式段落，20 个插值 | 1.66 | 10.73 | 10.92 / 23.04 | incremental | 2000 |
 | 滑块初值修改 | 0.44 | 8.13 | 11.96 / 23.79 | incremental | 1998 |
 | Panel 内部，50 段 | 2.24 | 10.05 | 3.56 / 14.34 | incremental | 2000 |
-| ReactiveMD 表格，20×4 | 2.15 | 11.10 | 3.64 / 4.35 | incremental | 2000 |
+| Rhemlet 表格，20×4 | 2.15 | 11.10 | 3.64 / 4.35 | incremental | 2000 |
 | 柱状图数据，20 行 | 2.52 | 10.66 | 9.97 / 17.75 | incremental | 2000 |
 | Plot 公式，1 条曲线 | 2.30 | 9.48 | 9.66 / 16.66 | incremental | 2000 |
 | Diagram 节点正文，20 节点 | 1.42 | 8.16 | 11.87 / 20.85 | incremental | 1998 |

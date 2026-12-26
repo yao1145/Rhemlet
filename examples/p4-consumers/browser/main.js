@@ -1,4 +1,4 @@
-import { LocalCompileScheduler, createLocalRuntime } from 'reactive-md';
+import { LocalCompileScheduler, createLocalRuntime } from '@rhemlet/engine';
 import { options, source } from '../quote.mjs';
 
 const status = document.querySelector('#status');

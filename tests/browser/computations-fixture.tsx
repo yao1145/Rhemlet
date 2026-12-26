@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { LocalReactiveDocument } from '../../src/react/rendering/document/LocalDocumentView';
 import '../../src/styles.css';
-import recipe from '../../examples/local/recipes/invoice.reactive.md?raw';
+import recipe from '../../examples/local/recipes/invoice.rmd?raw';
 
 const source = `${recipe}
 

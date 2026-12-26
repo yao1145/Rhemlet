@@ -3,13 +3,13 @@
    out of its document tree, so theme tokens, density, colour scheme, author
    rules and print stay intact. Only the user-agent popover box needs resetting
    so the component keeps owning its own offsets. */
-@layer rmd.components {
+@layer rhm.components {
 .md-document [popover].local-tooltip-bubble,
-.md-document [popover].rmd-overflow-tooltip {
+.md-document [popover].rhm-overflow-tooltip {
   inset: auto;
   margin: 0;
 }
-.md-document .rmd-overflow-tooltip {
+.md-document .rhm-overflow-tooltip {
   position: fixed;
   z-index: 1001;
   display: block;
@@ -34,7 +34,7 @@
   .md-document :is(
     button, input[type="button"], input[type="submit"], input[type="reset"],
     .md-button, .md-button-primary, .md-button-secondary, .md-button-quiet
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ) {
   box-sizing: border-box;
   min-inline-size: 0;
@@ -48,12 +48,12 @@
   .md-document :is(
     button, input[type="button"], input[type="submit"], input[type="reset"],
     .md-button, .md-button-primary, .md-button-secondary, .md-button-quiet
-  ):not([data-rmd-appearance="custom"]):not([hidden])
+  ):not([data-rhm-appearance="custom"]):not([hidden])
 ) {
   display: inline-block;
 }
 
-.md-document :is(.local-tab, .md-tab, .local-choice):not([data-rmd-appearance="custom"]), .md-document .local-choice {
+.md-document :is(.local-tab, .md-tab, .local-choice):not([data-rhm-appearance="custom"]), .md-document .local-choice {
   box-sizing: border-box;
   display: block;
   min-inline-size: 0;
@@ -65,7 +65,7 @@
   text-overflow: ellipsis;
 }
 
-.md-document :is(.local-tab, .md-tab):not([data-rmd-appearance="custom"]) {
+.md-document :is(.local-tab, .md-tab):not([data-rhm-appearance="custom"]) {
   text-align: center;
 }
 .md-document .local-panel-head {
@@ -104,7 +104,7 @@
   inline-size: min(12rem, 75vw);
 }
 
-.md-document :is(.md-badge, .md-status):not([data-rmd-appearance="custom"]) {
+.md-document :is(.md-badge, .md-status):not([data-rhm-appearance="custom"]) {
   box-sizing: border-box;
   display: inline-block;
   max-inline-size: 100%;
@@ -122,7 +122,7 @@
   text-overflow: ellipsis;
 }
 
-.md-document .md-status:not([data-rmd-appearance="custom"])::before {
+.md-document .md-status:not([data-rhm-appearance="custom"])::before {
   display: inline-block;
   margin-inline-end: var(--space-1, 4px);
   vertical-align: middle;
@@ -150,7 +150,7 @@
 }
 
 @media print {
-  .md-document .rmd-overflow-tooltip { display: none; }
+  .md-document .rhm-overflow-tooltip { display: none; }
   .md-document :is(.md-badge, .md-status, .md-badge-label) {
     overflow: visible;
     white-space: normal;

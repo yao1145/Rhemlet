@@ -192,7 +192,7 @@ describe('compiler V2 worker session', () => {
 
   it('moves validation diagnostics after whitespace edits at a macro boundary', () => {
     const session = createCompilerV2CompileSession();
-    const initial = ['<!-- reactive-md: local-draft-4 + macros -->', '',
+    const initial = ['<!-- rhemlet: local-draft-4 + macros -->', '',
       '<macro name="greeting">', 'Hello', '</macro>', '', '<use macro="greeting">', '',
       '<number bind="n" label="N" initial="1">', '',
       '<validation when="{{ n > 2 }}" message="Too low" fields="n">'].join('\r\n');
@@ -797,7 +797,7 @@ describe('V2 compiler syntax and IR parity', () => {
 
   it('invalidates expanded instances when a macro argument changes', () => {
     let source = [
-      '<!-- reactive-md: local-draft-4 + macros -->',
+      '<!-- rhemlet: local-draft-4 + macros -->',
       '<use macro="message" value="{{ 3 }}">',
       '<use macro="message" value="{{ 4 }}">',
       '<macro name="message" params="value">',
@@ -877,7 +877,7 @@ describe('V2 compiler syntax and IR parity', () => {
     ['inline component in a list continuation', '- [x] Task\n<badge>Ready</badge>'],
     ['inline component in a table continuation', '| A | B |\n| - | - |\n| 1 | 2 |\n<badge>Ready</badge>'],
     ['author styles', '<style>p { color: red; }</style>\n\nAn authored paragraph.'],
-    ['macro expansion', '<!-- reactive-md: local-draft-4 + macros -->\n<use macro="greeting">\n<macro name="greeting">\n**Hi**\n</macro>'],
+    ['macro expansion', '<!-- rhemlet: local-draft-4 + macros -->\n<use macro="greeting">\n<macro name="greeting">\n**Hi**\n</macro>'],
     ['named and numeric character references in attributes', '<number bind="n" label="Caf&#233; &copy; &amp; tea" initial="2">'],
     ['component source alias', '<slider label="Label" initial="2">\n\nNext'],
     ['malformed attribute', '<slider label="broken" label="duplicate" initial="2">'],
@@ -1225,10 +1225,10 @@ describe('experimental V2 source-to-render entry', () => {
       expect(markup).toContain('SSR-ready');
       expect(markup).toContain('Alice');
       expect(markup).toContain('Paper');
-      expect(markup).not.toContain('data-rmd-component-load');
+      expect(markup).not.toContain('data-rhm-component-load');
     }
     const lazyMarkup = renderToStaticMarkup(<LocalReactiveDocumentV2Lazy source={source} />);
-    expect(lazyMarkup).toContain('data-rmd-component-load="loading"');
+    expect(lazyMarkup).toContain('data-rhm-component-load="loading"');
   });
 
   it('uses only the stock views present in the supplied configuration', () => {
@@ -1236,11 +1236,11 @@ describe('experimental V2 source-to-render entry', () => {
     const config = createLocalConfig({ presets: [], components: [slider] });
     const sliderMarkup = renderToStaticMarkup(<LocalReactiveDocumentV2 config={config}
       source={'<slider bind="n" label="Custom assembly" initial="2">'} />);
-    expect(sliderMarkup).toContain('data-rmd-slider="arc"');
+    expect(sliderMarkup).toContain('data-rhm-slider="arc"');
     expect(sliderMarkup).toContain('Custom assembly');
     const numberMarkup = renderToStaticMarkup(<LocalReactiveDocumentV2 config={config}
       source={'<number bind="n" label="Removed control" initial="2">'} />);
-    expect(numberMarkup).not.toContain('data-rmd-component="number"');
+    expect(numberMarkup).not.toContain('data-rhm-component="number"');
   });
 
   it('publishes one reusable deeply frozen plain manifest per actual component', () => {

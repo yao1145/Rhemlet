@@ -326,7 +326,7 @@ describe('validation hints', () => {
   it('keeps validation hints and fields separate for macro instances sharing a source range', () => {
     const { document, runtime } = compileMounted(
       [
-        '<!-- reactive-md: local-draft-4 + macros -->',
+        '<!-- rhemlet: local-draft-4 + macros -->',
         '<macro name="counter" params="start">',
         '<number bind="count" initial="{{ start }}" label="Count">',
         '<validation fields="count" when="{{ count > 3 }}" message="Count is too low">',
@@ -687,7 +687,7 @@ describe('dynamic option empty state', () => {
       expect(interactive).not.toContain('Missing options');
       expect(interactive).not.toContain('local-error');
       expect(interactive.match(/aria-disabled="true"/g)).toHaveLength(2);
-      expect(interactive.match(/data-rmd-empty-options=""/g)).toHaveLength(2);
+      expect(interactive.match(/data-rhm-empty-options=""/g)).toHaveLength(2);
 
       const staticHtml = renderDocument(mounted.document, mounted.runtime, { mode: 'static' });
       expect(staticHtml).toContain('No options');
@@ -706,7 +706,7 @@ describe('dynamic option empty state', () => {
       ].join('\n'),
       { externalValues: { subjects: [] } },
     );
-    expect(html.match(/data-rmd-empty-options=""/g)).toHaveLength(2);
+    expect(html.match(/data-rhm-empty-options=""/g)).toHaveLength(2);
     expect(html).toContain('No options');
     expect(html).not.toContain('Missing options');
   });
@@ -872,7 +872,7 @@ describe('static option children', () => {
       expect(html).toContain('Red');
       expect(html).toContain('Alpha');
       expect(html).toContain('Beta');
-      expect(html).not.toContain('data-rmd-empty-options');
+      expect(html).not.toContain('data-rhm-empty-options');
       expect(html).not.toContain('No options');
 
       const staticHtml = renderDocument(mounted.document, mounted.runtime, { mode: 'static' });
@@ -1033,10 +1033,10 @@ describe('static rendering mode', () => {
         const html = renderDocument(mounted.document, mounted.runtime, { mode });
         for (const [name, label] of [['counter', 'Rounds'], ['timer', 'Timer'], ['quiz', 'Capital']]) {
           const suffix = mode === 'interactive' ? '' : name === 'quiz' ? ' local-static-quiz local-static-control' : ' local-static-control';
-          expect(html).toContain(`class="local-${name}${suffix}" role="group" aria-label="${label}" data-rmd-component="${name}"`);
+          expect(html).toContain(`class="local-${name}${suffix}" role="group" aria-label="${label}" data-rhm-component="${name}"`);
         }
         if (mode === 'static') {
-          expect(html).toContain('class="local-multi-select local-static-control" role="group" aria-label="Picked" data-rmd-component="multi-select"');
+          expect(html).toContain('class="local-multi-select local-static-control" role="group" aria-label="Picked" data-rhm-component="multi-select"');
         }
       }
     } finally {
@@ -1077,13 +1077,13 @@ describe('static rendering mode', () => {
       expect(html).toContain('Step 2 of 2');
       expect(html).toContain('Step two body.');
 
-      expect(html).toContain('data-rmd-slider="arc"');
-      expect(html).toContain('data-rmd-part="track"');
+      expect(html).toContain('data-rhm-slider="arc"');
+      expect(html).toContain('data-rhm-part="track"');
       expect(html).toContain('local-static-input');
       expect(html).toContain('local-static-textarea');
       expect(html).toContain('local-static-switch');
       expect(html).toContain('local-static-checkbox');
-      expect(html).toContain('data-rmd-part="trigger"');
+      expect(html).toContain('data-rhm-part="trigger"');
       expect(html).toContain('local-choice-list');
       expect(html).toMatch(
         /<span[^>]*class="local-choice"[^>]*><span class="local-choice-text">(?:<span>)*Small(?:<\/span>)*<\/span><\/span>/,
@@ -1138,7 +1138,7 @@ describe('static rendering mode', () => {
       expect(html).toContain('local-panel-reset');
       expect(html).toContain('>Reset<');
       expect(html).toContain('data-render-mode="interactive"');
-      expect(html).toContain('<article class="md-document local-document" lang="en" data-rmd-theme');
+      expect(html).toContain('<article class="md-document local-document" lang="en" data-rhm-theme');
       expect(html).not.toContain('class="md-document local-document local-static"');
 
       expect(html).toContain('local-print-value');
@@ -1271,7 +1271,7 @@ describe('UIArc numeric controls and sliders', () => {
 
   it('renders the adapted slider with its accessibility state and legacy readout', () => {
     const html = renderSource('<slider bind="n" label="Level" initial="8" min="0" max="10" step="2">');
-    expect(html).toContain('data-rmd-slider="arc"');
+    expect(html).toContain('data-rhm-slider="arc"');
     expect(html).toContain('role="slider"');
     expect(html).toContain('aria-valuenow="8"');
     expect(html).toContain('aria-valuemin="0"');
@@ -1280,7 +1280,7 @@ describe('UIArc numeric controls and sliders', () => {
     expect(html).toContain('aria-labelledby=');
     expect(html).toContain('class="md-slider-value" aria-hidden="true">8');
     expect(html).toContain('data-local-print-value="">8');
-    expect(html).toContain('data-rmd-native-proxy=""');
+    expect(html).toContain('data-rhm-native-proxy=""');
     expect(html).toContain('tabindex="-1"');
   });
 
@@ -1326,10 +1326,10 @@ describe('UIArc numeric controls and sliders', () => {
 
   it('renders non-interactive UIArc slider visuals in static mode', () => {
     const html = renderSource('<slider bind="n" label="Level" initial="3">', { mode: 'static' });
-    expect(html).toContain('data-rmd-slider="arc"');
-    expect(html).toContain('data-rmd-part="track"');
-    expect(html).toContain('data-rmd-part="fill"');
-    expect(html).toContain('data-rmd-part="thumb"');
+    expect(html).toContain('data-rhm-slider="arc"');
+    expect(html).toContain('data-rhm-part="track"');
+    expect(html).toContain('data-rhm-part="fill"');
+    expect(html).toContain('data-rhm-part="thumb"');
     expect(html).toContain('data-local-static-value="">3');
     expect(html).not.toContain('role="slider"');
     expect(html).not.toMatch(/<input\b/);
@@ -1338,10 +1338,10 @@ describe('UIArc numeric controls and sliders', () => {
       '<range-slider label="Span" bind-start="lo" bind-end="hi" initial-start="20" initial-end="60">',
       { mode: 'static' },
     );
-    expect(range).toContain('data-rmd-slider="arc"');
+    expect(range).toContain('data-rhm-slider="arc"');
     expect(range).toContain('data-local-static-value="">Start: 20 · End: 60');
     expect(range).toContain('20 – 60');
-    expect(range.match(/data-rmd-part="thumb"/g)).toHaveLength(2);
+    expect(range.match(/data-rhm-part="thumb"/g)).toHaveLength(2);
     expect(range).not.toContain('role="slider"');
     expect(range).not.toMatch(/<input\b/);
   });
@@ -1350,9 +1350,9 @@ describe('UIArc numeric controls and sliders', () => {
     const html = renderSource('<theme name="paper" />\n\n<slider bind="n" label="Level" initial="4">', {
       themes: [themeManifest('paper')],
     });
-    expect(html).toContain('data-rmd-theme="paper"');
-    expect(html).toContain('data-rmd-slider="arc"');
-    expect(html).toContain('data-rmd-native-proxy=""');
+    expect(html).toContain('data-rhm-theme="paper"');
+    expect(html).toContain('data-rhm-slider="arc"');
+    expect(html).toContain('data-rhm-native-proxy=""');
     expect(html).toContain('role="slider"');
     expect(html).toContain('class="md-control md-slider local-slider"');
     expect(html).toContain('type="range"');
@@ -1363,8 +1363,8 @@ describe('UIArc numeric controls and sliders', () => {
       '<theme name="paper" />\n\n<range-slider label="Span" bind-start="lo" bind-end="hi" initial-start="20" initial-end="60">',
       { themes: [themeManifest('paper')] },
     );
-    expect(html).toContain('data-rmd-theme="paper"');
-    expect(html).toContain('data-rmd-slider="arc"');
+    expect(html).toContain('data-rhm-theme="paper"');
+    expect(html).toContain('data-rhm-slider="arc"');
     expect(html.match(/role="slider"/g)).toHaveLength(2);
     expect(html.match(/class="local-range-input /g)).toHaveLength(2);
   });

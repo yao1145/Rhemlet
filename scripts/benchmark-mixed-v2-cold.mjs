@@ -22,7 +22,7 @@ const cases = {
 // budget. Keep it out of A/B timing unless both entries accept the same input.
 const picked = (arg('cases') ?? Object.keys(cases).filter(name => !name.endsWith('-40')).join(',')).split(',');
 assert(picked.length > 0 && picked.every(name => Object.hasOwn(cases, name)), 'Unknown fixture');
-const entry = moduleRoot => resolve(moduleRoot, 'reactive-md-compiler-session.js');
+const entry = moduleRoot => resolve(moduleRoot, 'rhemlet-compiler-session.js');
 const fingerprint = result => createHash('sha256').update(JSON.stringify(result, (key, value) => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
   return Object.fromEntries(Object.keys(value).sort().map(name => [name, value[name]]));

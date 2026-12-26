@@ -3,10 +3,10 @@ import { createRoot } from 'react-dom/client';
 import {
   compileLocal,
   createLocalRuntime,
-} from 'reactive-md';
-import type { LocalDocument, LocalNode, LocalRuntime, LocalValue } from 'reactive-md';
-import { LocalDocumentView } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+} from '@rhemlet/engine';
+import type { LocalDocument, LocalNode, LocalRuntime, LocalValue } from '@rhemlet/engine';
+import { LocalDocumentView } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 
 const SECTIONS = 40;
 const STEPS = 350;

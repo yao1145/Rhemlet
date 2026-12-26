@@ -90,7 +90,7 @@ import { controlsPack, dataPack, layoutPack, visualsPack } from '../src/presets/
 import { defineReactComponent } from '../src/react/component-api';
 import {
   LocalReactiveDocument as MinimalLocalReactiveDocument,
-  createRMD as createMinimalRMD,
+  createRhemlet as createMinimalRhemlet,
   createReactHost as createMinimalReactHost,
 } from '../src/react/minimal';
 import { createReactHost, defineReactComponentPackage } from '../src/react/package';
@@ -326,7 +326,7 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
 
     it('rejects unknown fields and unsafe keys', () => {
       expect(() => readLocalComponentManifest({ ...ratingDefinition(), extra: true })).toThrow(/unknown field/);
-      const polluted = JSON.parse('{"id":"example/x","name":"x","version":"1.0.0","protocol":"reactive-md-component/v1","form":"leaf","props":{},"capabilities":{},"__proto__":{"polluted":true}}');
+      const polluted = JSON.parse('{"id":"example/x","name":"x","version":"1.0.0","protocol":"rhemlet-component/v1","form":"leaf","props":{},"capabilities":{},"__proto__":{"polluted":true}}');
       expect(() => readLocalComponentManifest(polluted)).toThrow(/not allowed/);
     });
 
@@ -422,7 +422,7 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
       const variants = [
         defineLocalComponent({ ...base, props: { ...base.props, max: { ...base.props.max, default: 4 } } }),
         defineLocalComponent({ ...base, capabilities: { ...base.capabilities, offline: false } }),
-        defineLocalComponent({ ...base, dependencies: [{ id: 'reactive-md/number', version: '>=0.6.0' }] }),
+        defineLocalComponent({ ...base, dependencies: [{ id: 'rhemlet/number', version: '>=0.6.0' }] }),
         defineLocalComponent({
           ...base,
           bindings: {
@@ -524,7 +524,7 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
         ...base,
         id: 'example/builtin-dependency',
         name: 'builtin-dependency',
-        dependencies: [{ id: 'reactive-md/number', version: '>=0.6.0' }],
+        dependencies: [{ id: 'rhemlet/number', version: '>=0.6.0' }],
       });
       expect(createLocalConfig({ components: [builtinDependency] })).toBeTruthy();
 
@@ -534,7 +534,7 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
         name: 'kernel',
         requires: { kernel: '>=0.6.0 <1.0.0' },
       });
-      expect(createLocalConfig({ components: [compatibleKernel] }).key).toMatch(/^rmd-/);
+      expect(createLocalConfig({ components: [compatibleKernel] }).key).toMatch(/^rhm-/);
 
       const futureKernel = defineLocalComponent({
         ...base,
@@ -547,7 +547,7 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
     });
 
     it('exposes the frozen default preset descriptor', () => {
-      expect(defaultPreset).toMatchObject({ id: 'reactive-md/default', version: '0.7.0' });
+      expect(defaultPreset).toMatchObject({ id: 'rhemlet/default', version: '0.7.0' });
       expect(defaultPreset.components).toHaveLength(49);
       expect(Object.isFrozen(defaultPreset.components)).toBe(true);
       expect(Object.isFrozen(defaultPreset)).toBe(true);
@@ -557,11 +557,11 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
   describe('SDK configuration', () => {
     it('defaults to the default preset and freezes the snapshot', () => {
       const config = createLocalConfig({ components: [ratingDefinition()] });
-      expect(config.protocol).toBe('reactive-md-config/v2');
-      expect(config.presets).toMatchObject([{ id: 'reactive-md/default', version: '0.7.0' }]);
-      expect(config.presets[0].digest).toMatch(/^rmd-/);
+      expect(config.protocol).toBe('rhemlet-config/v2');
+      expect(config.presets).toMatchObject([{ id: 'rhemlet/default', version: '0.7.0' }]);
+      expect(config.presets[0].digest).toMatch(/^rhm-/);
       expect(config.themes).toEqual([]);
-      expect(config.key).toMatch(/^rmd-[0-9a-f]{16}$/);
+      expect(config.key).toMatch(/^rhm-[0-9a-f]{16}$/);
       expect(Object.isFrozen(config)).toBe(true);
       expect(Object.isFrozen(config.components)).toBe(true);
       expect(Object.isFrozen(config.components[0])).toBe(true);
@@ -578,8 +578,8 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
 
     it('rejects unsupported preset selections', () => {
       expect(() => createLocalConfig({ presets: ['example/custom'] })).toThrow(/unsupported preset/);
-      expect(() => createLocalConfig({ presets: [{ id: 'reactive-md/default', version: '9.9.9' }] })).toThrow(/version/);
-      expect(createLocalConfig({ presets: ['default'] }).presets[0].id).toBe('reactive-md/default');
+      expect(() => createLocalConfig({ presets: [{ id: 'rhemlet/default', version: '9.9.9' }] })).toThrow(/version/);
+      expect(createLocalConfig({ presets: ['default'] }).presets[0].id).toBe('rhemlet/default');
     });
 
     it('rejects missing component dependencies and cycles', () => {
@@ -614,7 +614,7 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
     });
 
     it('rejects an invalid worker snapshot', () => {
-      expect(() => readLocalConfig({ protocol: 'reactive-md-config/v1', presets: ['default'], components: 'nope', themes: [] }))
+      expect(() => readLocalConfig({ protocol: 'rhemlet-config/v1', presets: ['default'], components: 'nope', themes: [] }))
         .toThrow(/components/);
       expect(() => readLocalConfig({ protocol: 'nope', presets: ['default'], components: [], themes: [] }))
         .toThrow(/protocol/);
@@ -625,9 +625,9 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
         id: 'example/paper',
         name: 'paper',
         version: '1.0.0',
-        protocol: 'reactive-md-theme-1',
+        protocol: 'rhemlet-theme-1',
         colorSchemes: ['light', 'dark'],
-        css: [{ id: 'tokens', css: '[data-rmd-theme="paper"] { --accent: green; }' }],
+        css: [{ id: 'tokens', css: '[data-rhm-theme="paper"] { --accent: green; }' }],
       };
       const config = createLocalConfig({ themes: [theme as never] });
       expect(config.themes).toHaveLength(1);
@@ -641,12 +641,12 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
         id: 'example/paper',
         name: 'paper',
         version: '1.0.0',
-        protocol: 'reactive-md-theme-1',
+        protocol: 'rhemlet-theme-1',
         colorSchemes: ['light', 'dark'],
         css: [{ id: 'paper.css', css: '.card { color: red; }' }],
       };
       const config = createLocalConfig({ themes: [raw as never] });
-      expect(config.themes[0].css[0].css).toContain('[data-rmd-theme="paper"] .card');
+      expect(config.themes[0].css[0].css).toContain('[data-rhm-theme="paper"] .card');
       expect(() => createLocalConfig({
         themes: [{ ...raw, css: [{ id: 'paper.css', css: ':root { --ink: black; }' }] } as never],
       })).toThrow(/host document/);
@@ -661,13 +661,13 @@ describe('SDK manifest, configuration, props, and contract edges', () => {
         id: 'example/paper',
         name: 'paper',
         version: '1.0.0',
-        css: [{ id: 'paper.css', css: '[data-rmd-theme="paper"] { --accent: green; }' }],
+        css: [{ id: 'paper.css', css: '[data-rhm-theme="paper"] { --accent: green; }' }],
       });
       const second = defineLocalTheme({
         id: 'example/paper',
         name: 'paper',
         version: '1.0.0',
-        css: [{ id: 'paper.css', css: '[data-rmd-theme="paper"] { --accent: blue; }' }],
+        css: [{ id: 'paper.css', css: '[data-rhm-theme="paper"] { --accent: blue; }' }],
       });
       const plain = createLocalConfig({ components: [rating] });
       const themed = createLocalConfig({ components: [rating], themes: [first] });
@@ -930,7 +930,7 @@ describe('SDK compile integration, worker, and scheduler', () => {
       expect(node?.hostForm).toBe('leaf');
       expect(result.document.bindings.score).toMatchObject({ type: 'number', initial: 3, min: 0, max: 5, step: 1 });
       expect(result.document.extensions).toEqual({
-        protocol: 'reactive-md-extensions/v1',
+        protocol: 'rhemlet-extensions/v1',
         components: [{
           id: 'example/rating',
           name: 'rating',
@@ -970,7 +970,7 @@ describe('SDK compile integration, worker, and scheduler', () => {
     it('rejects a tampered config with a descriptive option diagnostic', () => {
       const config = {
         ...configFor(ratingDefinition()),
-        protocol: 'reactive-md-config/v2',
+        protocol: 'rhemlet-config/v2',
         assembly: undefined,
       } as unknown as LocalConfig;
       const result = compileLocal('x', { config });
@@ -1156,9 +1156,9 @@ describe('SDK portable exports', () => {
     id: 'test/paper',
     name: 'paper',
     version: '1.0.0',
-    protocol: 'reactive-md-theme-1',
+    protocol: 'rhemlet-theme-1',
     colorSchemes: ['light', 'dark'],
-    css: [{ id: 'paper.css', css: '[data-rmd-theme="paper"] { --accent: green; }' }],
+    css: [{ id: 'paper.css', css: '[data-rhm-theme="paper"] { --accent: green; }' }],
   });
   const config = createLocalConfig({ components: [component], themes: [theme] });
   const source = '<theme name="paper">\n\n<sdk-note>**Hello**</sdk-note>';
@@ -1254,9 +1254,9 @@ describe('SDK portable exports', () => {
       expect(htmlOut).toContain('test/note');
       expect(htmlOut).toContain('--accent: green');
       const staticHtml = createLocalShareableHtml({ ...options, mode: 'static' });
-      expect(staticHtml).toContain('reactive-md-extensions');
+      expect(staticHtml).toContain('rhemlet-extensions');
       expect(staticHtml).not.toContain('window.sdkReady');
-      expect(() => createLocalShareableHtml({ ...options, mode: 'static', staticMarkup: '<span data-rmd-extension-error="true">broken</span>' })).toThrow();
+      expect(() => createLocalShareableHtml({ ...options, mode: 'static', staticMarkup: '<span data-rhm-extension-error="true">broken</span>' })).toThrow();
     } finally {
       runtime.dispose();
     }
@@ -1264,7 +1264,7 @@ describe('SDK portable exports', () => {
 
   it('validates public and private values together in the default interactive mode', () => {
     const macroSource = [
-      '<!-- reactive-md: local-draft-4 + macros -->',
+      '<!-- rhemlet: local-draft-4 + macros -->',
       '<use macro="entry" bind-value="amount">',
       '<macro name="entry" outputs="value">',
       '<number label="Limit" bind="cap" initial="4">',
@@ -1984,10 +1984,10 @@ describe('default preset registry, schema projection, and forms', () => {
     });
 
     it('builds every default manifest through defineLocalComponent with shared ids', () => {
-      expect(defaultPreset.id).toBe('reactive-md/default');
+      expect(defaultPreset.id).toBe('rhemlet/default');
       expect(defaultPreset.components).toBe(DEFAULT_COMPONENT_DEFINITIONS);
       for (const definition of DEFAULT_COMPONENT_DEFINITIONS) {
-        expect(definition.id).toBe(`reactive-md/${definition.name}`);
+        expect(definition.id).toBe(`rhemlet/${definition.name}`);
         expect(definition.protocol).toBe(PROTOCOL);
         expect(Object.isFrozen(definition)).toBe(true);
         expect(definition.capabilities.static).toBe(true);
@@ -2237,7 +2237,7 @@ describe('default preset registry, schema projection, and forms', () => {
       expect(options.schemaByName.get('computed')?.form).toBe('leaf');
       expect(options.defaultComponentNames.has('slider')).toBe(true);
       expect(options.externalComponentNames.size).toBe(0);
-      expect(options.preset).toEqual({ id: 'reactive-md/default', version: '0.7.0' });
+      expect(options.preset).toEqual({ id: 'rhemlet/default', version: '0.7.0' });
     });
 
     it('adapts legacy host input into the same schema map', () => {
@@ -2414,7 +2414,7 @@ describe('SDK testing compliance suite', () => {
   });
 
   const ratingSpec: LocalBehaviorSpec = {
-    protocol: 'reactive-md-behavior-spec/v1',
+    protocol: 'rhemlet-behavior-spec/v1',
     component: 'rating',
     source: '<rating label="Rating" bind="score" max="5">',
     writes: [
@@ -2519,7 +2519,7 @@ describe('SDK testing compliance suite', () => {
     });
     const config = createLocalConfig({ components: [range] });
     const spec: LocalBehaviorSpec = {
-      protocol: 'reactive-md-behavior-spec/v1',
+      protocol: 'rhemlet-behavior-spec/v1',
       component: 'range',
       source: '<range label="Range">',
       writes: [
@@ -2556,7 +2556,7 @@ describe('SDK testing compliance suite', () => {
     });
     const config = createLocalConfig({ components: [basket] });
     const spec: LocalBehaviorSpec = {
-      protocol: 'reactive-md-behavior-spec/v1',
+      protocol: 'rhemlet-behavior-spec/v1',
       component: 'basket',
       source: `<basket label="Basket" bind="items" initial='["a","b"]'>`,
       writes: [
@@ -2590,7 +2590,7 @@ describe('SDK testing compliance suite', () => {
     const aliasConfig = createLocalConfig({ components: [alias] });
 
     const baseSpec: LocalBehaviorSpec = {
-      protocol: 'reactive-md-behavior-spec/v1',
+      protocol: 'rhemlet-behavior-spec/v1',
       component: 'number',
       source: '<number label="Count" bind="count" min="0" max="5">',
       writes: [
@@ -2652,7 +2652,7 @@ describe('minimal and optional official presets', () => {
   ].map((plugins) => ({ plugins, names: plugins.map((plugin) => plugin.engine).join('+') || 'defaults' })))(
     'extends Minimal with $names',
     ({ plugins }) => {
-      const app = createMinimalRMD({ plugins });
+      const app = createMinimalRhemlet({ plugins });
       expect(app.config.key).toBe(createMinimalReactHost().config.key);
       expect(app.views).toMatchObject({ gfm: { engine: 'gfm' }, math: { engine: 'math' }, highlight: { engine: 'highlight' } });
       expect(app.views.planner?.scan).toBe(plugins.includes(planner) ? planner.scan : undefined);
@@ -2674,10 +2674,10 @@ describe('minimal and optional official presets', () => {
   );
 
   it('isolates extensions and applies Lite plugin validation and Wasm fallback', () => {
-    const extended = createMinimalRMD({ plugins: [navigation, compilerV3WithModule(null)] });
+    const extended = createMinimalRhemlet({ plugins: [navigation, compilerV3WithModule(null)] });
     expect(extended.config.registry.some((item) => item.name === 'tabs')).toBe(true);
-    expect(createMinimalRMD().config.registry).toHaveLength(19);
-    expect(() => createMinimalRMD({ plugins: [gfm] })).toThrow(/Duplicate/);
+    expect(createMinimalRhemlet().config.registry).toHaveLength(19);
+    expect(() => createMinimalRhemlet({ plugins: [gfm] })).toThrow(/Duplicate/);
     const session = extended.createSession();
     try {
       expect(session.compile('Hello').ok).toBe(true);
@@ -2733,7 +2733,7 @@ describe('minimal and optional official presets', () => {
       source: '<number bind="count" label="Count" initial="2">\n\nValue: {{ count }}',
       themes: [],
     }));
-    expect(htmlOut).toContain('data-rmd-theme="default"');
+    expect(htmlOut).toContain('data-rhm-theme="default"');
     expect(htmlOut).toContain('Value:');
     expect(htmlOut).not.toContain('local-extension-error');
   });
@@ -2757,7 +2757,7 @@ describe('minimal and optional official presets', () => {
   });
 
   it('preserves the default preset manifests, order and config key', () => {
-    expect(localComponentConfigKey()).toBe('rmd-f3aa0bd287bdbdfe');
+    expect(localComponentConfigKey()).toBe('rhm-bfadf2e38a965daf');
     expect(DEFAULT_COMPONENT_DEFINITIONS).toHaveLength(49);
     expect(DEFAULT_COMPONENT_NAMES).toHaveLength(49);
     const minimalNames = new Set(minimalPreset.components.map((component) => component.name));
@@ -3061,15 +3061,15 @@ describe('preset assembly and pack ownership', () => {
     it('reads a v1 configuration through the compatibility profile', () => {
       const probe = probeComponent();
       const legacy = {
-        protocol: 'reactive-md-config/v1',
+        protocol: 'rhemlet-config/v1',
         presets: [{ id: DEFAULT_PRESET_ID, version: DEFAULT_PRESET_VERSION }],
         components: [probe],
         themes: [],
       };
       const config = readLocalConfig(legacy);
-      expect(config.protocol).toBe('reactive-md-config/v2');
+      expect(config.protocol).toBe('rhemlet-config/v2');
       expect(config.legacyKeys.length).toBeGreaterThan(0);
-      expect(config.legacyKeys[0].profile).toBe('reactive-md-config/v1');
+      expect(config.legacyKeys[0].profile).toBe('rhemlet-config/v1');
       const document = { componentConfigKey: config.legacyKeys[0].key } as LocalDocument;
       expect(validateLocalDocumentConfig(document, config)).toEqual([]);
       expect(() => readLocalConfig({
@@ -3081,33 +3081,33 @@ describe('preset assembly and pack ownership', () => {
     it('reads a non-default legacy identity only through an exact profile hit', () => {
       const profile: LocalCompatProfile = {
         name: 'test/legacy-default@0.6.9',
-        protocol: 'reactive-md-config/v1',
+        protocol: 'rhemlet-config/v1',
         sdkRange: '0.6.9',
-        targetProtocol: 'reactive-md-config/v2',
+        targetProtocol: 'rhemlet-config/v2',
         targetSdkRange: '0.7.0',
-        preset: { id: 'reactive-md/legacy-default', version: '0.6.9' },
-        legacyKeys: [{ profile: 'reactive-md-config/v1', algorithm: 'external-components/v1' }],
+        preset: { id: 'rhemlet/legacy-default', version: '0.6.9' },
+        legacyKeys: [{ profile: 'rhemlet-config/v1', algorithm: 'external-components/v1' }],
         source: 'test-only profile; no released SDK is claimed',
       };
       const legacy = {
-        protocol: 'reactive-md-config/v1',
-        presets: [{ id: 'reactive-md/legacy-default', version: '0.6.9' }],
+        protocol: 'rhemlet-config/v1',
+        presets: [{ id: 'rhemlet/legacy-default', version: '0.6.9' }],
         components: [],
         themes: [],
       };
       expect(() => readLocalConfig(legacy)).toThrow(/local\.config\.migration-unsupported/);
       const config = readLocalConfig(legacy, [profile]);
-      expect(config.protocol).toBe('reactive-md-config/v2');
-      expect(config.presets).toMatchObject([{ id: 'reactive-md/legacy-default', version: '0.6.9' }]);
-      const alias = config.legacyKeys.find((entry) => entry.profile === 'reactive-md-config/v1');
+      expect(config.protocol).toBe('rhemlet-config/v2');
+      expect(config.presets).toMatchObject([{ id: 'rhemlet/legacy-default', version: '0.6.9' }]);
+      const alias = config.legacyKeys.find((entry) => entry.profile === 'rhemlet-config/v1');
       expect(alias).toBeDefined();
       expect(alias?.key).not.toBe(config.key);
     });
 
     it('reports an unsupported legacy identity as a migration diagnostic', () => {
       expect(() => readLocalConfig({
-        protocol: 'reactive-md-config/v1',
-        presets: [{ id: 'reactive-md/unknown-default', version: '1.0.0' }],
+        protocol: 'rhemlet-config/v1',
+        presets: [{ id: 'rhemlet/unknown-default', version: '1.0.0' }],
         components: [],
         themes: [],
       })).toThrow(/local\.config\.migration-unsupported/);
@@ -3121,7 +3121,7 @@ describe('preset assembly and pack ownership', () => {
       const manifest = createLocalBundleManifest('window.ready = true;', config);
       expect(manifest.assembly?.configKey).toBe(config.key);
       expect(manifest.assembly?.components.length).toBe(config.registry.length);
-      expect(manifest.seal).toMatch(/^rmd-/);
+      expect(manifest.seal).toMatch(/^rhm-/);
 
       const requirements = createLocalRestorationRequirements(compiled.document, config, 'offline');
       expect(requirements.assembly?.configKey).toBe(config.key);
@@ -4018,8 +4018,8 @@ describe('public entry contract', () => {
     try {
       const core = await import('../src/index');
       expect(core.LOCAL_SYNTAX_VERSION).toBe('local-draft-4');
-      expect(core.LOCAL_STATE_FORMAT).toBe('reactive-md-state/v1');
-      expect(core.SHAREABLE_HTML_FORMAT).toBe('reactive-md-html/v1');
+      expect(core.LOCAL_STATE_FORMAT).toBe('rhemlet-state/v1');
+      expect(core.SHAREABLE_HTML_FORMAT).toBe('rhemlet-html/v1');
       expect(typeof core.compileLocal).toBe('function');
       expect(typeof core.createLocalCompileSession).toBe('function');
       expect(typeof core.createLocalRuntime).toBe('function');

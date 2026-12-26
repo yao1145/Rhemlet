@@ -1,5 +1,5 @@
 [package]
-name = "reactive-md-compiler-v3"
+name = "rhemlet-compiler-v3"
 version = "0.1.0"
 edition = "2021"
 publish = false

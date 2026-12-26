@@ -69,11 +69,11 @@ try {
     await page.close();
     console.log(`PASS ${width}px ${colorScheme}: shared table appearance, merged cells, math, live controls, static rendering and overflow`);
   }
-  const sourceFile = path.resolve('artifacts/html-tables/offline.reactive.md');
+  const sourceFile = path.resolve('artifacts/html-tables/offline.rmd');
   await writeFile(sourceFile, '<table label="Markdown" searchable="false" sortable="false">\n| Name | Value |\n| --- | ---: |\n| A | 1 |\n</table>\n\n<table><caption>HTML</caption><tr><th colspan="2">Header</th></tr><tr><td>A</td><td>1</td></tr><tr><td colspan="2">\n<counter bind="count" label="Count" initial="2">\n\nValue: {{ count }}\n</td></tr></table>');
   for (const mode of ['interactive', 'static']) {
     const output = path.resolve(`artifacts/html-tables/export-${mode}.html`);
-    execFileSync(process.execPath, ['bin/reactive-md.mjs', 'build', sourceFile, '-o', output, '--mode', mode, '--strict'], { encoding: 'utf8', stdio: 'pipe' });
+    execFileSync(process.execPath, ['bin/rhemlet.mjs', 'build', sourceFile, '-o', output, '--mode', mode, '--strict'], { encoding: 'utf8', stdio: 'pipe' });
     if (mode === 'static') assert.equal(/<script\b/.test(await readFile(output, 'utf8')), false);
     const page = await browser.newPage();
     const errors = [], requests = [];

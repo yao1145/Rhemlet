@@ -42,9 +42,9 @@ function renderGalleryItem(context: LocalComponentContext, item: LocalComponentC
   const caption = itemCaption(item);
   return (
     <li key={item.id} className={className}>
-      <figure className="rmd-gallery-figure">
-        {caption ? <figcaption><h3 className="rmd-gallery-caption" title={caption}>{caption}</h3></figcaption> : null}
-        <div className="rmd-gallery-body">{context.children.renderItems(item.children, item.visible)}</div>
+      <figure className="rhm-gallery-figure">
+        {caption ? <figcaption><h3 className="rhm-gallery-caption" title={caption}>{caption}</h3></figcaption> : null}
+        <div className="rhm-gallery-body">{context.children.renderItems(item.children, item.visible)}</div>
       </figure>
     </li>
   );
@@ -80,10 +80,10 @@ export function Gallery(context: LocalComponentContext) {
     const next = max - left > 0.5;
     const overflowing = max > 0.5;
 
-    root.setAttribute('data-rmd-gallery-ready', '');
-    root.setAttribute('data-rmd-gallery-overflow', overflowing ? 'true' : 'false');
-    viewport.style.setProperty('--rmd-gallery-fade-left', `${prev ? Math.min(FADE_SIZE, left) : 0}px`);
-    viewport.style.setProperty('--rmd-gallery-fade-right', `${next ? Math.min(FADE_SIZE, max - left) : 0}px`);
+    root.setAttribute('data-rhm-gallery-ready', '');
+    root.setAttribute('data-rhm-gallery-overflow', overflowing ? 'true' : 'false');
+    viewport.style.setProperty('--rhm-gallery-fade-left', `${prev ? Math.min(FADE_SIZE, left) : 0}px`);
+    viewport.style.setProperty('--rhm-gallery-fade-right', `${next ? Math.min(FADE_SIZE, max - left) : 0}px`);
 
     const viewportRect = viewport.getBoundingClientRect();
     const style = window.getComputedStyle(viewport);
@@ -93,7 +93,7 @@ export function Gallery(context: LocalComponentContext) {
     let last = 0;
     let ordinal = 0;
     for (const child of Array.from(viewport.children)) {
-      if (!child.classList.contains('rmd-gallery-item')) continue;
+      if (!child.classList.contains('rhm-gallery-item')) continue;
       ordinal += 1;
       const rect = child.getBoundingClientRect();
       if (rect.right > contentLeft + 0.5 && rect.left < contentRight - 0.5) {
@@ -125,11 +125,11 @@ export function Gallery(context: LocalComponentContext) {
   const wake = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
-    root.setAttribute('data-rmd-gallery-scrolling', '');
+    root.setAttribute('data-rhm-gallery-scrolling', '');
     if (hideTimer.current !== undefined) window.clearTimeout(hideTimer.current);
     hideTimer.current = window.setTimeout(() => {
       hideTimer.current = undefined;
-      root.removeAttribute('data-rmd-gallery-scrolling');
+      root.removeAttribute('data-rhm-gallery-scrolling');
     }, HIDE_DELAY);
   }, []);
 
@@ -251,7 +251,7 @@ export function Gallery(context: LocalComponentContext) {
       scroll: viewport.scrollLeft,
       ratio: (viewport.scrollWidth - viewport.clientWidth) / Math.max(1, track.clientWidth - thumb.offsetWidth),
     };
-    rootRef.current?.setAttribute('data-rmd-gallery-dragging', '');
+    rootRef.current?.setAttribute('data-rhm-gallery-dragging', '');
     viewport.style.scrollSnapType = 'none';
   };
 
@@ -267,7 +267,7 @@ export function Gallery(context: LocalComponentContext) {
     if (!drag.current) return;
     drag.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    rootRef.current?.removeAttribute('data-rmd-gallery-dragging');
+    rootRef.current?.removeAttribute('data-rhm-gallery-dragging');
     if (viewportRef.current) viewportRef.current.style.scrollSnapType = '';
     wake();
   };
@@ -286,9 +286,9 @@ export function Gallery(context: LocalComponentContext) {
   const navButton = (direction: 'previous' | 'next', ariaLabel: string, path: string, enabled: boolean, step: -1 | 1) => (
     <button
       type="button"
-      className="rmd-gallery-button"
+      className="rhm-gallery-button"
       data-direction={direction}
-      data-rmd-appearance="custom"
+      data-rhm-appearance="custom"
       aria-label={ariaLabel}
       aria-controls={viewportId}
       disabled={context.disabled || !enabled}
@@ -302,14 +302,14 @@ export function Gallery(context: LocalComponentContext) {
 
   const displayStart = total === 0 ? 0 : Math.min(total, Math.max(1, range.start || 1));
   const displayEnd = total === 0 ? 0 : Math.min(total, Math.max(displayStart, range.end || total));
-  const rootProps = authorRoot({ '--rmd-gallery-item-width': `${width}px` } as CSSProperties);
+  const rootProps = authorRoot({ '--rhm-gallery-item-width': `${width}px` } as CSSProperties);
 
   return (
-    <section className="rmd-gallery" style={rootProps.style} aria-label={label || undefined} ref={el => { rootRef.current = el; rootProps.ref?.(el); }}>
-      <div className="rmd-gallery-head">
-        <h3 className="rmd-gallery-title" title={label || undefined}>{label}</h3>
-        <div className="rmd-gallery-controls">
-          {total > 0 ? <span className="rmd-gallery-count" aria-live="polite" aria-atomic="true">{displayStart}–{displayEnd} / {total}</span> : null}
+    <section className="rhm-gallery" style={rootProps.style} aria-label={label || undefined} ref={el => { rootRef.current = el; rootProps.ref?.(el); }}>
+      <div className="rhm-gallery-head">
+        <h3 className="rhm-gallery-title" title={label || undefined}>{label}</h3>
+        <div className="rhm-gallery-controls">
+          {total > 0 ? <span className="rhm-gallery-count" aria-live="polite" aria-atomic="true">{displayStart}–{displayEnd} / {total}</span> : null}
           {navButton('previous', context.locale.t('Previous items', '上一组'), 'm14.5 5.5-6.5 6.5 6.5 6.5', range.prev, -1)}
           {navButton('next', context.locale.t('Next items', '下一组'), 'm9.5 5.5 6.5 6.5-6.5 6.5', range.next, 1)}
         </div>
@@ -317,16 +317,16 @@ export function Gallery(context: LocalComponentContext) {
       <ul
         id={viewportId}
         ref={viewportRef}
-        className="rmd-gallery-viewport"
+        className="rhm-gallery-viewport"
         role="list"
         tabIndex={0}
         aria-label={label ? context.locale.t(`Browse ${label}`, `浏览${label}`) : context.locale.t('Gallery items', '画廊项目')}
         onKeyDown={onKeyDown}
       >
-        {items.map(item => renderGalleryItem(context, item, 'rmd-gallery-item'))}
+        {items.map(item => renderGalleryItem(context, item, 'rhm-gallery-item'))}
       </ul>
-      <div className="rmd-gallery-track" ref={trackRef} aria-hidden="true" onPointerDown={onTrackPointerDown}>
-        <div className="rmd-gallery-thumb" ref={thumbRef} onPointerDown={onThumbPointerDown} onPointerMove={onThumbPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} />
+      <div className="rhm-gallery-track" ref={trackRef} aria-hidden="true" onPointerDown={onTrackPointerDown}>
+        <div className="rhm-gallery-thumb" ref={thumbRef} onPointerDown={onThumbPointerDown} onPointerMove={onThumbPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} />
       </div>
     </section>
   );
@@ -340,12 +340,12 @@ export function GalleryStatic(context: LocalComponentContext) {
   const width = clampItemWidth(context.props['item-width']);
   const label = typeof context.props.label === 'string' ? context.props.label.trim() : '';
   return (
-    <section className="rmd-gallery rmd-gallery-static" {...authorRoot({ '--rmd-gallery-item-width': `${width}px` } as CSSProperties)} aria-label={label || undefined}>
-      <div className="rmd-gallery-head">
-        <h3 className="rmd-gallery-title" title={label || undefined}>{label}</h3>
+    <section className="rhm-gallery rhm-gallery-static" {...authorRoot({ '--rhm-gallery-item-width': `${width}px` } as CSSProperties)} aria-label={label || undefined}>
+      <div className="rhm-gallery-head">
+        <h3 className="rhm-gallery-title" title={label || undefined}>{label}</h3>
       </div>
-      <ul className="rmd-gallery-static-grid" role="list">
-        {items.map(item => renderGalleryItem(context, item, 'rmd-gallery-static-item'))}
+      <ul className="rhm-gallery-static-grid" role="list">
+        {items.map(item => renderGalleryItem(context, item, 'rhm-gallery-static-item'))}
       </ul>
     </section>
   );
@@ -357,9 +357,9 @@ export function GalleryItemView(context: LocalComponentContext) {
   const authorRoot = useAuthorComponentRoot(context);
   const caption = typeof context.props.label === 'string' ? context.props.label.trim() : '';
   return (
-    <section {...authorRoot()} className="rmd-gallery-item-standalone" aria-label={caption || undefined}>
-      {caption ? <h3 className="rmd-gallery-caption" title={caption}>{caption}</h3> : null}
-      <div className="rmd-gallery-body">{context.children.render()}</div>
+    <section {...authorRoot()} className="rhm-gallery-item-standalone" aria-label={caption || undefined}>
+      {caption ? <h3 className="rhm-gallery-caption" title={caption}>{caption}</h3> : null}
+      <div className="rhm-gallery-body">{context.children.render()}</div>
     </section>
   );
 }

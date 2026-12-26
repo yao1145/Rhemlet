@@ -22,7 +22,7 @@ import {
   type LocalProjectHostBuild,
 } from '../src/build';
 import { LOCAL_STYLE_LAYER_ORDER } from '../src/themes/contract';
-import { reactiveMd } from '../src/vite';
+import { rhemlet } from '../src/vite';
 import { discoverDirectories } from '../src/vite/discovery';
 import {
   assertUniqueRegistration,
@@ -36,12 +36,15 @@ import {
 
 const REPO_ROOT = resolve(import.meta.dirname, '..');
 const DISCOUNT_EXAMPLE = join(REPO_ROOT, 'examples', 'p4-discount-selector');
-const SCI_FI_THEME = resolve(REPO_ROOT, '..', 'RMD-Market', 'theme', 'sci-fi');
+const SCI_FI_THEME = [
+  resolve(REPO_ROOT, '..', 'Rhemlet-Market', 'theme', 'sci-fi'),
+  resolve(REPO_ROOT, '..', 'RMD-Market', 'theme', 'sci-fi'),
+].find((candidate) => existsSync(candidate)) ?? resolve(REPO_ROOT, '..', 'Rhemlet-Market', 'theme', 'sci-fi');
 
 let tempRoot: string;
 
 beforeAll(async () => {
-  tempRoot = await realpath(await mkdtemp(join(tmpdir(), 'rmd-vite-build-test-')));
+  tempRoot = await realpath(await mkdtemp(join(tmpdir(), 'rhm-vite-build-test-')));
 });
 
 afterAll(async () => {
@@ -71,11 +74,11 @@ function createWebviewModules() {
     'react/jsx-runtime': reactJsxRuntime,
     'react-dom': reactDom,
     'react-dom/client': reactDomClient,
-    'reactive-md': rmdCore,
-    'reactive-md/react': rmdReact,
-    'reactive-md/react/runtime': rmdReactRuntime,
-    'reactive-md/sdk': rmdSdk,
-    'reactive-md/contracts': rmdContracts,
+    '@rhemlet/engine': rmdCore,
+    '@rhemlet/engine/react': rmdReact,
+    '@rhemlet/engine/react/runtime': rmdReactRuntime,
+    '@rhemlet/engine/sdk': rmdSdk,
+    '@rhemlet/engine/contracts': rmdContracts,
   };
 }
 
@@ -85,24 +88,24 @@ function executeWebviewBundle(script: string): {
 } {
   const received: unknown[] = [];
   const globals = globalThis as Record<string, unknown>;
-  const previousModules = globals.__RMD_WEBVIEW_MODULES__;
-  const previousCallback = globals.__RMD_ON_PROJECT_HOST__;
-  const previousHost = globals.__RMD_PROJECT_HOST__;
-  globals.__RMD_WEBVIEW_MODULES__ = createWebviewModules();
-  globals.__RMD_ON_PROJECT_HOST__ = (payload: unknown) => received.push(payload);
-  delete globals.__RMD_PROJECT_HOST__;
+  const previousModules = globals.__RHM_WEBVIEW_MODULES__;
+  const previousCallback = globals.__RHM_ON_PROJECT_HOST__;
+  const previousHost = globals.__RHM_PROJECT_HOST__;
+  globals.__RHM_WEBVIEW_MODULES__ = createWebviewModules();
+  globals.__RHM_ON_PROJECT_HOST__ = (payload: unknown) => received.push(payload);
+  delete globals.__RHM_PROJECT_HOST__;
   try {
     vm.runInThisContext(script, { filename: 'webview-host.js' });
     expect(received).toHaveLength(1);
-    expect(globals.__RMD_PROJECT_HOST__).toBe(received[0]);
+    expect(globals.__RHM_PROJECT_HOST__).toBe(received[0]);
     return received[0] as ReturnType<typeof executeWebviewBundle>;
   } finally {
-    if (previousModules === undefined) delete globals.__RMD_WEBVIEW_MODULES__;
-    else globals.__RMD_WEBVIEW_MODULES__ = previousModules;
-    if (previousCallback === undefined) delete globals.__RMD_ON_PROJECT_HOST__;
-    else globals.__RMD_ON_PROJECT_HOST__ = previousCallback;
-    if (previousHost === undefined) delete globals.__RMD_PROJECT_HOST__;
-    else globals.__RMD_PROJECT_HOST__ = previousHost;
+    if (previousModules === undefined) delete globals.__RHM_WEBVIEW_MODULES__;
+    else globals.__RHM_WEBVIEW_MODULES__ = previousModules;
+    if (previousCallback === undefined) delete globals.__RHM_ON_PROJECT_HOST__;
+    else globals.__RHM_ON_PROJECT_HOST__ = previousCallback;
+    if (previousHost === undefined) delete globals.__RHM_PROJECT_HOST__;
+    else globals.__RHM_PROJECT_HOST__ = previousHost;
   }
 }
 
@@ -127,7 +130,7 @@ describe('discoverLocalProjectExtensions & buildLocalProjectHost', () => {
       await mkdir(join(root, 'theme', 'sci-fi'), { recursive: true });
       await cp(SCI_FI_THEME, join(root, 'theme', 'sci-fi'), { recursive: true });
     } else {
-      await writeProjectFile(root, 'theme/paper/theme.css', '[data-rmd-theme="paper"]{--rmd-ink:#111}');
+      await writeProjectFile(root, 'theme/paper/theme.css', '[data-rhm-theme="paper"]{--rhm-ink:#111}');
     }
 
     const beforeEntries = (await readdir(root)).sort();
@@ -154,7 +157,7 @@ describe('discoverLocalProjectExtensions & buildLocalProjectHost', () => {
     expect(built.standaloneBundle || built.standaloneDiagnostics?.length).toBeTruthy();
 
     expect(built.webviewBundle).toBeDefined();
-    expect(built.webviewBundle).toContain('__RMD_WEBVIEW_MODULES__');
+    expect(built.webviewBundle).toContain('__RHM_WEBVIEW_MODULES__');
     const webviewPayload = executeWebviewBundle(built.webviewBundle!);
     expect(webviewPayload.host.config.registry.some((item) => item.name === 'discount-selector')).toBe(true);
     expect(webviewPayload.host.config.themes.some((item) => item.name === (hasSciFi ? 'sci-fi' : 'paper'))).toBe(true);
@@ -165,7 +168,7 @@ describe('discoverLocalProjectExtensions & buildLocalProjectHost', () => {
     await mkdir(join(root, 'src'), { recursive: true });
     await cp(join(DISCOUNT_EXAMPLE, 'src'), join(root, 'src'), { recursive: true });
     await writeProjectFile(root, 'extensions.ts', [
-      "import { createReactHost } from 'reactive-md/react';",
+      "import { createReactHost } from '@rhemlet/engine/react';",
       "import { reactPreset } from './src/react';",
       "export const host = createReactHost({ presets: ['default', reactPreset] });",
       '',
@@ -192,7 +195,7 @@ describe('discoverLocalProjectExtensions & buildLocalProjectHost', () => {
   it('forwards the resolved vite facade to standaloneBundle and honors resolveExternal', async () => {
     const root = await tempProject('injected-project');
     await writeProjectFile(root, 'extensions.ts', [
-      "import { createReactHost } from 'reactive-md/react';",
+      "import { createReactHost } from '@rhemlet/engine/react';",
       "export const host = createReactHost({ presets: ['default'] });",
       '',
     ].join('\n'));
@@ -211,8 +214,8 @@ describe('discoverLocalProjectExtensions & buildLocalProjectHost', () => {
       },
       resolveExternal: (specifier) => {
         resolvedSpecifiers.push(specifier);
-        if (specifier === 'reactive-md/react') {
-          return join(REPO_ROOT, 'dist-library', 'reactive-md-react.js');
+        if (specifier === '@rhemlet/engine/react') {
+          return join(REPO_ROOT, 'dist-library', 'rhemlet-react.js');
         }
         if (specifier === 'react' || specifier.startsWith('react/')) {
           return req.resolve(specifier);
@@ -222,7 +225,7 @@ describe('discoverLocalProjectExtensions & buildLocalProjectHost', () => {
     });
 
     expect(viteFactoryCalls).toBe(1);
-    expect(resolvedSpecifiers).toContain('reactive-md/react');
+    expect(resolvedSpecifiers).toContain('@rhemlet/engine/react');
     expect(built.host).toBeDefined();
     expect(built.standaloneBundle || built.standaloneDiagnostics?.length).toBeTruthy();
   }, 60_000);
@@ -240,25 +243,25 @@ describe('directory stylesheet ownership', () => {
     await writeProjectFile(root, 'package.json', '{"type":"module"}');
     await writeProjectFile(root, 'plugin/board/index.ts', kind === 'package'
       ? 'export default { components: [] };'
-      : `import { defineReactPreset } from 'reactive-md/react';
-import { defineLocalPreset } from 'reactive-md/sdk';
+      : `import { defineReactPreset } from '@rhemlet/engine/react';
+import { defineLocalPreset } from '@rhemlet/engine/sdk';
 export default defineReactPreset({
-  protocol: 'reactive-md-react-preset/v1',
-  preset: defineLocalPreset({ protocol: 'reactive-md-preset/v1', id: 'fixture/board', version: '1.0.0', components: [] }),
+  protocol: 'rhemlet-react-preset/v1',
+  preset: defineLocalPreset({ protocol: 'rhemlet-preset/v1', id: 'fixture/board', version: '1.0.0', components: [] }),
   components: [],
 });`);
     await writeProjectFile(root, 'plugin/board/component.css', '.local-document .board { display: grid; }');
     const server = await createViteServer({
       root, configFile: false, logLevel: 'silent',
-      plugins: [reactiveMd({ defaultPreset: false })],
+      plugins: [rhemlet({ defaultPreset: false })],
       resolve: { alias: [
-        { find: /^reactive-md\/react$/, replacement: resolve('src/react/index.ts') },
-        { find: /^reactive-md\/sdk$/, replacement: resolve('src/sdk/index.ts') },
+        { find: /^@rhemlet\/engine\/react$/, replacement: resolve('src/react/index.ts') },
+        { find: /^@rhemlet\/engine\/sdk$/, replacement: resolve('src/sdk/index.ts') },
       ] },
       server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true },
     });
     try {
-      const { host } = await server.ssrLoadModule('virtual:reactive-md/host');
+      const { host } = await server.ssrLoadModule('virtual:rhemlet/host');
       expect(host.config.registry).toEqual([]);
       expect(host.resources).toEqual([
         { id: 'directory-plugin/board.css', css: '.local-document .board { display: grid; }' },
@@ -304,7 +307,7 @@ describe('discoverDirectories', () => {
       const pluginDir = join('extensions', 'nested plugins');
       const one = await writeProjectFile(root, join(pluginDir, 'one', 'index.ts'));
       const two = await writeProjectFile(root, join(pluginDir, 'two', 'index.ts'));
-      const sheet = await writeProjectFile(root, 'theme/paper/theme.css', '[data-rmd-theme="paper"]{color:red}');
+      const sheet = await writeProjectFile(root, 'theme/paper/theme.css', '[data-rhm-theme="paper"]{color:red}');
       const snapshot = await discoverDirectories(root, { pluginDir });
       const metadata = discoveryMetadata(snapshot, snapshot.projectPath);
       expect(snapshot.files).toEqual(expect.arrayContaining([one, two, sheet]));
@@ -330,7 +333,7 @@ describe('discoverDirectories', () => {
     const stylesheet = await writeProjectFile(
       root,
       'theme/paper/theme.css',
-      '[data-rmd-theme="paper"]{--paper-ink:#111}\n[data-rmd-theme="paper"][data-color-scheme="dark"]{--paper-ink:#eee}\n',
+      '[data-rhm-theme="paper"]{--paper-ink:#111}\n[data-rhm-theme="paper"][data-color-scheme="dark"]{--paper-ink:#eee}\n',
     );
     const discovery = await discoverDirectories(root);
 
@@ -340,10 +343,10 @@ describe('discoverDirectories', () => {
     expect(discovered.theme.id).toBe('local/theme/paper');
     expect(discovered.theme.name).toBe('paper');
     expect(discovered.theme.version).toBe('0.0.0');
-    expect(discovered.theme.protocol).toBe('reactive-md-theme-1');
+    expect(discovered.theme.protocol).toBe('rhemlet-theme-1');
     expect(discovered.theme.colorSchemes).toEqual(['light', 'dark']);
     expect(discovered.theme.css.map((resource) => resource.id)).toEqual(['directory-theme/paper.css']);
-    expect(discovered.theme.css[0].css).toContain('[data-rmd-theme="paper"]');
+    expect(discovered.theme.css[0].css).toContain('[data-rhm-theme="paper"]');
     expect(discovered.theme.css[0].css).toContain('[data-color-scheme="dark"]');
     expect(Object.isFrozen(discovered.theme)).toBe(true);
     expect(Object.isFrozen(discovered.theme.css[0])).toBe(true);
@@ -361,7 +364,7 @@ describe('discoverDirectories', () => {
       id: 'acme/night-paper',
       name: 'night-paper',
       version: '1.2.3',
-      protocol: 'reactive-md-theme-1',
+      protocol: 'rhemlet-theme-1',
       colorSchemes: ['dark', 'light'],
     }));
     const discovery = await discoverDirectories(root);
@@ -373,14 +376,14 @@ describe('discoverDirectories', () => {
     expect(theme.version).toBe('1.2.3');
     expect(theme.colorSchemes).toEqual(['dark', 'light']);
     expect(theme.css[0].id).toBe('directory-theme/custom.css');
-    expect(theme.css[0].css).toContain('[data-rmd-theme="night-paper"]');
+    expect(theme.css[0].css).toContain('[data-rhm-theme="night-paper"]');
     expect(discovery.files).toContain(metadata);
   });
 
   it('sorts themes, plugins, files and directories by code-unit order', async () => {
     const root = await project('sorting');
-    await writeProjectFile(root, 'theme/b/theme.css', '[data-rmd-theme="b"]{color:red}');
-    await writeProjectFile(root, 'theme/a/theme.css', '[data-rmd-theme="a"]{color:blue}');
+    await writeProjectFile(root, 'theme/b/theme.css', '[data-rhm-theme="b"]{color:red}');
+    await writeProjectFile(root, 'theme/a/theme.css', '[data-rhm-theme="a"]{color:blue}');
     await writeProjectFile(root, 'plugin/z/index.ts', 'not evaluated');
     await writeProjectFile(root, 'plugin/y/index.mjs', 'not evaluated');
 
@@ -394,7 +397,7 @@ describe('discoverDirectories', () => {
 
   it('only inspects conventional entries, theme.css and component.css', async () => {
     const root = await project('conventional-only');
-    await writeProjectFile(root, 'theme/skip/style.css', '[data-rmd-theme="skip"]{color:red}');
+    await writeProjectFile(root, 'theme/skip/style.css', '[data-rhm-theme="skip"]{color:red}');
     await writeProjectFile(root, 'plugin/skip/other.ts', 'export default {}');
     await writeProjectFile(root, 'plugin/skip/component.css', '.skip{display:block}');
 
@@ -464,7 +467,7 @@ describe('discoverDirectories', () => {
     const stylesheet = await writeProjectFile(
       root,
       'theme/asset/theme.css',
-      '@import "./parts/base.css";\n[data-rmd-theme="asset"]{background:url("./images/tile.svg")}\n',
+      '@import "./parts/base.css";\n[data-rhm-theme="asset"]{background:url("./images/tile.svg")}\n',
     );
     const imported = await writeProjectFile(root, 'theme/asset/parts/base.css', '.base{color:blue}');
     const image = await writeProjectFile(root, 'theme/asset/images/tile.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
@@ -491,7 +494,7 @@ describe('discoverDirectories', () => {
     const remoteStylesheet = await writeProjectFile(
       remote,
       'theme/remote/theme.css',
-      '[data-rmd-theme="remote"]{background:url("https://example.com/a.png")}',
+      '[data-rhm-theme="remote"]{background:url("https://example.com/a.png")}',
     );
     await expect(discoverDirectories(remote)).rejects.toThrow(/remote/);
     await expect(discoverDirectories(remote)).rejects.toThrow(remoteStylesheet);
@@ -549,12 +552,12 @@ describe('discoverDirectories', () => {
 /* Vite plugin adapter                                                */
 /* ------------------------------------------------------------------ */
 
-describe('ReactiveMD Vite adapter', () => {
-  const HOST = '\0virtual:reactive-md/host';
-  const REGISTRATION = '\0virtual:reactive-md/registration';
+describe('Rhemlet Vite adapter', () => {
+  const HOST = '\0virtual:rhemlet/host';
+  const REGISTRATION = '\0virtual:rhemlet/registration';
 
   function createFixture(): string {
-    const root = mkdtempSync(join(tmpdir(), 'rmd-vite-'));
+    const root = mkdtempSync(join(tmpdir(), 'rhm-vite-'));
     mkdirSync(join(root, 'theme', 'paper'), { recursive: true });
     writeFileSync(join(root, 'theme', 'paper', 'theme.css'), '.paper { color: black; }');
     mkdirSync(join(root, 'plugin', 'card'), { recursive: true });
@@ -589,11 +592,11 @@ describe('ReactiveMD Vite adapter', () => {
   }
 
   it('merges dependency settings and supplies a host module with managed styles', async () => {
-    const plugin = reactiveMd({ extensions: './extensions.ts' });
+    const plugin = rhemlet({ extensions: './extensions.ts' });
     const resolved = await resolveConfig({ configFile: false, root: process.cwd(), plugins: [plugin],
       resolve: { dedupe: ['user-package'] }, optimizeDeps: { exclude: ['user-excluded'] } }, 'serve');
     expect(resolved.resolve.dedupe).toEqual(expect.arrayContaining(['user-package', 'react', 'react-dom']));
-    expect(resolved.optimizeDeps.exclude).toEqual(expect.arrayContaining(['user-excluded', 'reactive-md/sdk', 'reactive-md/presets/default', 'reactive-md/vite']));
+    expect(resolved.optimizeDeps.exclude).toEqual(expect.arrayContaining(['user-excluded', '@rhemlet/engine/sdk', '@rhemlet/engine/presets/default', '@rhemlet/engine/vite']));
     expect(resolved.optimizeDeps.include).toEqual(expect.arrayContaining(['react', 'react-dom', 'react-dom/client']));
     const watched = vi.fn();
     const load = plugin.load as (this: { addWatchFile(file: string): void }, id: string) => Promise<string | null>;
@@ -606,35 +609,35 @@ describe('ReactiveMD Vite adapter', () => {
   });
 
   it('requires an explicit local registration module', () => {
-    expect(() => reactiveMd({ extensions: '' })).toThrow('local extensions');
-    expect(() => reactiveMd({ extensions: 'https://example.com/plugin.js' })).toThrow('local extensions');
+    expect(() => rhemlet({ extensions: '' })).toThrow('local extensions');
+    expect(() => rhemlet({ extensions: 'https://example.com/plugin.js' })).toThrow('local extensions');
   });
 
   it('defaults to directory mode and rejects mixed or escaping options', () => {
-    expect(() => reactiveMd()).not.toThrow();
-    expect(() => reactiveMd({})).not.toThrow();
-    expect(() => reactiveMd({ themeDir: 'themes', pluginDir: 'plugins' })).not.toThrow();
-    expect(() => reactiveMd({ defaultPreset: false })).not.toThrow();
-    expect(() => reactiveMd({ defaultPreset: true, pluginDir: 'plugin' })).not.toThrow();
-    expect(() => reactiveMd({ includeMinimal: true })).not.toThrow();
-    expect(() => reactiveMd({ includeMinimal: 'yes' } as never)).toThrow(/includeMinimal must be a boolean/);
-    expect(() => reactiveMd({ extensions: './extensions.ts', includeMinimal: true })).toThrow(/cannot mix/);
-    expect(() => reactiveMd({ extensions: './extensions.ts', themeDir: 'theme' })).toThrow(/cannot mix/);
-    expect(() => reactiveMd({ extensions: './extensions.ts', pluginDir: 'plugin' })).toThrow(/cannot mix/);
-    expect(() => reactiveMd({ extensions: './extensions.ts', defaultPreset: false })).toThrow(/cannot mix/);
-    expect(() => reactiveMd({ defaultPreset: 'no' } as never)).toThrow(/must be a boolean/);
-    expect(() => reactiveMd({ unknown: true } as never)).toThrow(/does not accept/);
-    expect(() => reactiveMd({ themeDir: '' })).toThrow(/non-empty/);
-    expect(() => reactiveMd({ themeDir: '../outside' })).toThrow(/relative directory/);
-    expect(() => reactiveMd({ pluginDir: 'https://example.com/plugin' })).toThrow(/relative directory/);
-    expect(() => reactiveMd(null as never)).toThrow(/must be an object/);
+    expect(() => rhemlet()).not.toThrow();
+    expect(() => rhemlet({})).not.toThrow();
+    expect(() => rhemlet({ themeDir: 'themes', pluginDir: 'plugins' })).not.toThrow();
+    expect(() => rhemlet({ defaultPreset: false })).not.toThrow();
+    expect(() => rhemlet({ defaultPreset: true, pluginDir: 'plugin' })).not.toThrow();
+    expect(() => rhemlet({ includeMinimal: true })).not.toThrow();
+    expect(() => rhemlet({ includeMinimal: 'yes' } as never)).toThrow(/includeMinimal must be a boolean/);
+    expect(() => rhemlet({ extensions: './extensions.ts', includeMinimal: true })).toThrow(/cannot mix/);
+    expect(() => rhemlet({ extensions: './extensions.ts', themeDir: 'theme' })).toThrow(/cannot mix/);
+    expect(() => rhemlet({ extensions: './extensions.ts', pluginDir: 'plugin' })).toThrow(/cannot mix/);
+    expect(() => rhemlet({ extensions: './extensions.ts', defaultPreset: false })).toThrow(/cannot mix/);
+    expect(() => rhemlet({ defaultPreset: 'no' } as never)).toThrow(/must be a boolean/);
+    expect(() => rhemlet({ unknown: true } as never)).toThrow(/does not accept/);
+    expect(() => rhemlet({ themeDir: '' })).toThrow(/non-empty/);
+    expect(() => rhemlet({ themeDir: '../outside' })).toThrow(/relative directory/);
+    expect(() => rhemlet({ pluginDir: 'https://example.com/plugin' })).toThrow(/relative directory/);
+    expect(() => rhemlet(null as never)).toThrow(/must be an object/);
   });
 
   it('respects facade source overrides without reintroducing a wide import into ordinary installs', async () => {
     const root = createFixture();
-    const old = 'reactive-md/react', narrow = old + '/worker-render', dest = join(root, 'custom.ts');
-    const exact = { find: /^reactive-md\/react$/, replacement: dest };
-    const coversPackage = { find: 'reactive-md', replacement: join(root, 'sdk') };
+    const old = '@rhemlet/engine/react', narrow = old + '/worker-render', dest = join(root, 'custom.ts');
+    const exact = { find: /^@rhemlet\/engine\/react$/, replacement: dest };
+    const coversPackage = { find: '@rhemlet/engine', replacement: join(root, 'sdk') };
     const child = { find: narrow, replacement: join(root, 'worker.ts') };
     const cases = [
       [[], narrow], [[exact], old], [[{ find: old, replacement: dest }], old],
@@ -643,7 +646,7 @@ describe('ReactiveMD Vite adapter', () => {
     ] as const;
     try {
       for (const [aliases, expected] of cases) {
-        const plugin = reactiveMd();
+        const plugin = rhemlet();
         await resolveConfig({ root, configFile: false, plugins: [plugin], resolve: { alias: [...aliases] } }, 'serve');
         const load = plugin.load as (this: { addWatchFile(file: string): void }, id: string) => Promise<string>;
         const registration = await load.call({ addWatchFile() {} }, REGISTRATION);
@@ -655,55 +658,55 @@ describe('ReactiveMD Vite adapter', () => {
   it('generates one registration module from the default directories', async () => {
     const root = createFixture();
     try {
-      const plugin = reactiveMd();
+      const plugin = rhemlet();
       const resolved = await resolveConfig({ configFile: false, root, plugins: [plugin] }, 'serve');
       const addWatchFile = vi.fn();
       const load = plugin.load as (this: { addWatchFile(file: string): void }, id: string) => Promise<string | null>;
       const host = await load.call({ addWatchFile }, HOST);
-      expect(host).toContain('virtual:reactive-md/registration');
+      expect(host).toContain('virtual:rhemlet/registration');
       const registration = await load.call({ addWatchFile }, REGISTRATION);
       const entry = realpathSync(join(root, 'plugin/card/index.ts')).replaceAll('\\', '/');
       expect(registration).toContain('file: ' + JSON.stringify(entry));
       expect(addWatchFile).toHaveBeenCalledWith(entry);
       const styleId = createHash('sha256').update(resolved.root).digest('hex').slice(0, 16);
-      expect(registration).toContain('dataset.reactiveMdHost = ' + JSON.stringify(styleId));
+      expect(registration).toContain('dataset.rhemletHost = ' + JSON.stringify(styleId));
       expect(registration).toContain('theme/paper');
       expect(registration).toContain('directory-plugin/card.css');
       expect(registration).toContain('directory-theme/paper.css');
       expect(registration).toContain('createReactHost');
-      expect(registration).toContain('const __rmdInstallDefaultPreset = true;');
-      expect(registration).toContain('reactive-md:themes');
+      expect(registration).toContain('const __rhmInstallDefaultPreset = true;');
+      expect(registration).toContain('rhemlet:themes');
       expect(addWatchFile).toHaveBeenCalledWith(expect.stringContaining('theme'));
       expect(await load.call({ addWatchFile }, 'unrelated')).toBeNull();
 
-      const bare = reactiveMd({ defaultPreset: false });
+      const bare = rhemlet({ defaultPreset: false });
       await resolveConfig({ configFile: false, root, plugins: [bare] }, 'serve');
       const bareRegistration = await (bare.load as typeof load).call({ addWatchFile: vi.fn() }, REGISTRATION);
-      expect(bareRegistration).toContain('const __rmdInstallDefaultPreset = false;');
-      expect(bareRegistration).toContain('__rmdPresetProtocol');
+      expect(bareRegistration).toContain('const __rhmInstallDefaultPreset = false;');
+      expect(bareRegistration).toContain('__rhmPresetProtocol');
 
-      const minimal = reactiveMd({ defaultPreset: 'minimal' });
+      const minimal = rhemlet({ defaultPreset: 'minimal' });
       await resolveConfig({ configFile: false, root, plugins: [minimal] }, 'serve');
       const minimalRegistration = await (minimal.load as typeof load).call({ addWatchFile: vi.fn() }, REGISTRATION);
       expect(minimalRegistration).toContain('minimalReactPresetPackage');
       expect(minimalRegistration).toContain('plugin/card/index.ts');
-      expect(minimalRegistration).toContain('const __rmdInstallDefaultPreset = false;');
+      expect(minimalRegistration).toContain('const __rhmInstallDefaultPreset = false;');
 
-      const dual = reactiveMd({ includeMinimal: true });
+      const dual = rhemlet({ includeMinimal: true });
       await resolveConfig({ configFile: false, root, plugins: [dual] }, 'serve');
       const dualLoad = dual.load as typeof load;
       const defaultRegistration = await dualLoad.call({ addWatchFile: vi.fn() }, REGISTRATION);
-      const dualMinimal = await dualLoad.call({ addWatchFile: vi.fn() }, '\0virtual:reactive-md/registration-minimal');
-      expect(defaultRegistration).toContain('const __rmdInstallDefaultPreset = true;');
+      const dualMinimal = await dualLoad.call({ addWatchFile: vi.fn() }, '\0virtual:rhemlet/registration-minimal');
+      expect(defaultRegistration).toContain('const __rhmInstallDefaultPreset = true;');
       expect(dualMinimal).toContain('minimalReactPresetPackage');
       expect(dualMinimal).toContain('plugin/card/index.ts');
       expect(dualMinimal).toContain('directory-theme/paper.css');
       const dualResolve = dual.resolveId as (id: string) => string | null;
-      expect(dualResolve('virtual:reactive-md-minimal-host')).toBe('\0virtual:reactive-md-minimal-host');
-      expect(dualResolve('virtual:reactive-md-minimal-bundle')).toBe('\0virtual:reactive-md-minimal-bundle');
-      const plainResolve = reactiveMd().resolveId as (id: string) => string | null;
-      expect(plainResolve('virtual:reactive-md-minimal-host')).toBeNull();
-      expect(dualResolve('virtual:reactive-md/host')).toBe('\0virtual:reactive-md/host');
+      expect(dualResolve('virtual:rhemlet-minimal-host')).toBe('\0virtual:rhemlet-minimal-host');
+      expect(dualResolve('virtual:rhemlet-minimal-bundle')).toBe('\0virtual:rhemlet-minimal-bundle');
+      const plainResolve = rhemlet().resolveId as (id: string) => string | null;
+      expect(plainResolve('virtual:rhemlet-minimal-host')).toBeNull();
+      expect(dualResolve('virtual:rhemlet/host')).toBe('\0virtual:rhemlet/host');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -712,12 +715,12 @@ describe('ReactiveMD Vite adapter', () => {
   it('refreshes theme CSS without a full reload and reloads structural entries', async () => {
     const root = createFixture();
     try {
-      const plugin = reactiveMd();
+      const plugin = rhemlet();
       await resolveConfig({ configFile: false, root, plugins: [plugin] }, 'serve');
       const { server, send } = createFakeServer();
       const handle = plugin.handleHotUpdate as unknown as (context: never) => Promise<unknown>;
       await handle.call({}, hotContext(server, join(root, 'theme', 'paper', 'theme.css')));
-      expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'custom', event: 'reactive-md:themes' }));
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'custom', event: 'rhemlet:themes' }));
       expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'full-reload' }));
       const payload = send.mock.calls.at(-1)?.[0] as {
         data: { themes: { file: string; theme: { name: string } }[]; discovery: { files: string[] } };
@@ -735,9 +738,9 @@ describe('ReactiveMD Vite adapter', () => {
   });
 
   it('watches missing roots for creation and removes directory listeners on close', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'rmd-vite-empty-'));
+    const root = mkdtempSync(join(tmpdir(), 'rhm-vite-empty-'));
     try {
-      const plugin = reactiveMd();
+      const plugin = rhemlet();
       await resolveConfig({ configFile: false, root, plugins: [plugin] }, 'serve');
       const { server, send, listeners, watcher, close } = createFakeServer();
       (plugin.configureServer as unknown as (server: ViteDevServer) => void).call({}, server);
@@ -767,15 +770,15 @@ describe('ReactiveMD Vite adapter', () => {
 /* ------------------------------------------------------------------ */
 
 describe('directory registration source', () => {
-  const PROTOCOL = 'reactive-md-react-preset/v1';
+  const PROTOCOL = 'rhemlet-react-preset/v1';
 
   const themePackage = {
     id: 'local/theme/paper',
     name: 'paper',
     version: '0.0.0',
-    protocol: 'reactive-md-theme-1',
+    protocol: 'rhemlet-theme-1',
     colorSchemes: ['light', 'dark'],
-    css: [{ id: 'directory-theme/paper.css', css: '[data-rmd-theme="paper"]{color:red}' }],
+    css: [{ id: 'directory-theme/paper.css', css: '[data-rhm-theme="paper"]{color:red}' }],
   };
 
   const component = {
@@ -852,14 +855,14 @@ describe('directory registration source', () => {
 
   it('rejects preset-like exports with a missing or unsupported protocol', () => {
     expect(() => classifyLocalEntryPackage({
-      default: { ...presetPackage, protocol: 'reactive-md-react-preset/v2' },
-    }, 'dir/index.ts', PROTOCOL)).toThrow(/unsupported React preset protocol "reactive-md-react-preset\/v2"/);
+      default: { ...presetPackage, protocol: 'rhemlet-react-preset/v2' },
+    }, 'dir/index.ts', PROTOCOL)).toThrow(/unsupported React preset protocol "rhemlet-react-preset\/v2"/);
     expect(() => classifyLocalEntryPackage({
       default: { preset: presetPackage.preset, components: [component] },
     }, 'dir/index.ts', PROTOCOL)).toThrow(/unsupported React preset protocol undefined/);
     expect(() => classifyLocalEntryPackage({
-      default: { protocol: 'reactive-md-react-preset/v2', components: [component] },
-    }, 'dir/index.ts', PROTOCOL)).toThrow(/unsupported React preset protocol "reactive-md-react-preset\/v2"/);
+      default: { protocol: 'rhemlet-react-preset/v2', components: [component] },
+    }, 'dir/index.ts', PROTOCOL)).toThrow(/unsupported React preset protocol "rhemlet-react-preset\/v2"/);
     expect(() => classifyLocalEntryPackage({
       default: { protocol: PROTOCOL, components: [component] },
     }, 'dir/index.ts', PROTOCOL)).toThrow(/not a valid LocalReactPresetPackage/);
@@ -886,13 +889,13 @@ describe('directory registration source', () => {
 
   it('emits one browser-safe module with imports, merged resources and metadata', () => {
     const registration = createDirectoryRegistration(discovery(), 'style-id');
-    expect(registration.code).toContain('import * as __rmdPlugin0 from "/root/plugin/a/index.ts";');
-    expect(registration.code).toContain('import * as __rmdPlugin1 from "/root/plugin/b/index.ts";');
-    expect(registration.code).toContain('import { createReactHost } from "reactive-md/react/worker-render";');
+    expect(registration.code).toContain('import * as __rhmPlugin0 from "/root/plugin/a/index.ts";');
+    expect(registration.code).toContain('import * as __rhmPlugin1 from "/root/plugin/b/index.ts";');
+    expect(registration.code).toContain('import { createReactHost } from "@rhemlet/engine/react/worker-render";');
     expect(registration.code).toContain('[...(pkg.resources ?? []), ...entry.resources]');
-    expect(registration.code).toContain('__rmdAssertUnique(components, themeOwners)');
+    expect(registration.code).toContain('__rhmAssertUnique(components, themeOwners)');
     expect(registration.code).toContain('export let discovery');
-    expect(registration.code).toContain('reactive-md:themes');
+    expect(registration.code).toContain('rhemlet:themes');
     expect(registration.code).not.toContain('node:fs');
     expect(registration.code).not.toContain("from 'node:");
     expect(registration.files).toEqual(['/root/theme/paper/theme.css', '/root/plugin/a/index.ts']);
@@ -901,23 +904,23 @@ describe('directory registration source', () => {
   it('keeps optional prepared presentation separate from the eager Standard and offline host', () => {
     const opt = createDirectoryRegistration(discovery(), 'prepared-marker', { prepared: true });
     expect(opt.code).toContain('createPreparedWorkerHost as createReactHost');
-    expect(opt.code).toContain('"reactive-md/react/prepared"');
-    expect(opt.code).not.toContain('"reactive-md/react/worker-render"');
-    expect(opt.forExport()).toContain('"reactive-md/react/worker-render"');
-    expect(createDirectoryRegistration(discovery(), 'ordinary-marker').forExport()).not.toContain('reactive-md/react/prepared');
+    expect(opt.code).toContain('"@rhemlet/engine/react/prepared"');
+    expect(opt.code).not.toContain('"@rhemlet/engine/react/worker-render"');
+    expect(opt.forExport()).toContain('"@rhemlet/engine/react/worker-render"');
+    expect(createDirectoryRegistration(discovery(), 'ordinary-marker').forExport()).not.toContain('@rhemlet/engine/react/prepared');
   });
 
   it('keeps the normal host and refresh payload absolute, with portable labels only in exports', () => {
     const snapshot = discovery();
     const { code, files, forExport } = createDirectoryRegistration(snapshot, 'project-marker');
     expect(code).toContain('file: "/root/plugin/a/index.ts"');
-    expect(code).toContain('dataset.reactiveMdHost = "project-marker"');
+    expect(code).toContain('dataset.rhemletHost = "project-marker"');
     expect(discoveryMetadata(snapshot).plugins[0].file).toBe('/root/plugin/a/index.ts');
     expect(discoveredThemes(snapshot)[0].file).toBe('/root/theme/paper/theme.css');
     expect(code).toContain('export let discovery = ' + JSON.stringify(discoveryMetadata(snapshot)));
     const standalone = forExport();
-    expect(standalone).toContain('import * as __rmdPlugin0 from "/root/plugin/a/index.ts";');
-    expect(standalone).toContain('dataset.reactiveMdHost = "export"');
+    expect(standalone).toContain('import * as __rhmPlugin0 from "/root/plugin/a/index.ts";');
+    expect(standalone).toContain('dataset.rhemletHost = "export"');
     const body = standalone.split('\n').filter(line => !line.startsWith('import ')).join('\n');
     expect(files).toEqual(['/root/theme/paper/theme.css', '/root/plugin/a/index.ts']);
     expect(body).not.toContain('/root/plugin/');
@@ -935,16 +938,16 @@ describe('directory registration source', () => {
 
   it('emits preset routing and the default preset switch', () => {
     const defaults = createDirectoryRegistration(discovery(), 'style-id');
-    expect(defaults.code).toContain('const __rmdInstallDefaultPreset = true;');
-    expect(defaults.code).toContain('const __rmdPresetProtocol = "reactive-md-react-preset/v1";');
-    expect(defaults.code).toContain('const presets = __rmdInstallDefaultPreset ? ["default"] : [];');
+    expect(defaults.code).toContain('const __rhmInstallDefaultPreset = true;');
+    expect(defaults.code).toContain('const __rhmPresetProtocol = "rhemlet-react-preset/v1";');
+    expect(defaults.code).toContain('const presets = __rhmInstallDefaultPreset ? ["default"] : [];');
     expect(defaults.code).toContain('presets.push({ ...preset, resources: [...(preset.resources ?? []), ...entry.resources] });');
     expect(defaults.code).toContain('createReactHost({ packages, themes, notices, presets, resources, fonts: undefined })');
 
     const bare = createDirectoryRegistration(discovery(), 'style-id', { defaultPreset: false, fonts: { display: 'Georgia' } });
-    expect(bare.code).toContain('const __rmdInstallDefaultPreset = false;');
+    expect(bare.code).toContain('const __rhmInstallDefaultPreset = false;');
     expect(bare.code).toContain('fonts: {"display":"Georgia"}');
-    expect(bare.code).not.toContain('const __rmdReadPackage');
+    expect(bare.code).not.toContain('const __rhmReadPackage');
   });
 
   it('merges discovered assets without replacing collector assets', () => {

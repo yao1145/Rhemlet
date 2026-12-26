@@ -1,12 +1,12 @@
-# ReactiveMD 0.11.1
+# Rhemlet 0.11.1
 
 **English** · [中文](release-0.11.1-ch.md)
 
 0.11.1 is a patch release for 0.11.0 that also delivers P4 features. **Review public API and Worker compatibility before upgrading.** This is not an internal-fixes-only release. The npm and pnpm range `^0.11.0` permits 0.11.1 when resolving dependencies. A frozen lock does not update itself. If you cannot migrate yet, pin the direct dependency to exactly `0.11.0` and keep its matching lockfile.
 
 ```sh
-npm install --save-exact reactive-md@0.11.1
-npm ls reactive-md
+npm install --save-exact @rhemlet/engine@0.11.1
+npm ls @rhemlet/engine
 ```
 
 ## Changes
@@ -21,15 +21,15 @@ npm ls reactive-md
 1. **Types and declarations.** The existing `documentExpressions` field remains v1-only, with singular `parameter`. Use `documentExpressionsV2` and `parameters` for multiple arguments. Do not set both fields. TypeScript code from the P4 preview that placed v2 in the old field needs to rename it. Direct calls infer a type from the offer. With the new overloads, `ReturnType<typeof negotiateLocalDocumentExpressions>` is a v1/v2 union. Narrow on `protocol` before reading parameters, or use `LocalDocumentExpressionContract` explicitly in v1-only wrappers.
 2. **Completions.** The default retains the original four kinds. Opt into function suggestions using the fourth argument, then handle the `function` case in `AuthorCompletionWithFunctions`. Do not index a four-kind dictionary with the extended result.
 3. **Deployment and caches.** Build the page and Worker with the same engine and deploy their content-hashed assets together. `patch-v1` negotiates incremental transport, not v2 function support. If an older Worker does not confirm the declaration, the scheduler reports `local.worker.compile`. Refresh both sides rather than guessing at older semantics. Rebuild `.rmdc` files and offline HTML. On a version miss, compile from source. Syntax stays at `local-draft-4`; existing document source does not need rewriting.
-4. **Companion packages.** Only the engine is released. Published `reactive-md-editor@0.4.0` declares peer `^0.11.0` and supports ordinary editing. Updating the engine alone does not change the published editor's UI or replace its bundled Worker. The local Editor build used for acceptance requires `^0.11.1`; four private fixtures pin `0.11.1`. These are not new npm releases. The independent project keeps its 0.11.0 baseline lock and installs the P4 archives separately. See [standalone consumer checks](../integration/p4-consumers-en.md).
+4. **Companion packages.** Only the engine is released. Published `@rhemlet/editor@0.4.0` declares peer `^0.11.0` and supports ordinary editing. Updating the engine alone does not change the published editor's UI or replace its bundled Worker. The local Editor build used for acceptance requires `^0.11.1`; four private fixtures pin `0.11.1`. These are not new npm releases. The independent project keeps its 0.11.0 baseline lock and installs the P4 archives separately. See [standalone consumer checks](../integration/p4-consumers-en.md).
 
 ```ts
-import { compileLocal } from 'reactive-md';
-import { completeLocalSource } from 'reactive-md/authoring';
+import { compileLocal } from '@rhemlet/engine';
+import { completeLocalSource } from '@rhemlet/engine/authoring';
 import {
   LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2,
   negotiateLocalDocumentExpressions,
-} from 'reactive-md/sdk';
+} from '@rhemlet/engine/sdk';
 
 const contract = negotiateLocalDocumentExpressions({
   target: 'document',

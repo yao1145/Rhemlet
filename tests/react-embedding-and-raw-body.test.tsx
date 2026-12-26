@@ -277,7 +277,7 @@ describe('embedding and static rendering', () => {
       });
     expect(render()).toMatchObject({
       ok: true,
-      markup: expect.stringContaining('data-rmd-host-data="loading"'),
+      markup: expect.stringContaining('data-rhm-host-data="loading"'),
     });
     expect(render()).toEqual(render());
     expect(resolveHostData).not.toHaveBeenCalled();
@@ -369,7 +369,7 @@ describe('embedding and static rendering', () => {
     expect(document).toMatchObject({ requiresRuntime: false, bindings: {} });
     expect(renderLocalStaticMarkup({ document })).toMatchObject({
       ok: true,
-      markup: expect.stringContaining('data-rmd-external-slot="notice"'),
+      markup: expect.stringContaining('data-rhm-external-slot="notice"'),
     });
     expect(
       renderLocalStaticMarkup({ document, renderExternalSlot: (slot) => <b>{slot.name}</b> }),
@@ -377,7 +377,7 @@ describe('embedding and static rendering', () => {
     const resolver = vi.fn(() => () => <b>Deferred</b>);
     expect(renderLocalStaticMarkup({ document, resolveExternalSlot: resolver })).toMatchObject({
       ok: true,
-      markup: expect.stringContaining('data-rmd-component-load="loading"'),
+      markup: expect.stringContaining('data-rhm-component-load="loading"'),
     });
     expect(resolver).not.toHaveBeenCalled();
   });
@@ -824,7 +824,7 @@ describe('component loading and preset packs', () => {
       const html = renderToString(
         <LocalDocumentView document={document} runtime={runtime} reactConfig={reactConfig} />,
       );
-      expect(html).toContain('data-rmd-component-load="loading"');
+      expect(html).toContain('data-rhm-component-load="loading"');
       expect(html).toContain('After');
       expect(resolver).not.toHaveBeenCalled();
     } finally {
@@ -835,7 +835,7 @@ describe('component loading and preset packs', () => {
       expect.arrayContaining(['table', 'chart']),
     );
     expect(
-      host.resources.filter((item) => item.id === 'reactive-md/visual-base.css'),
+      host.resources.filter((item) => item.id === 'rhemlet/visual-base.css'),
     ).toHaveLength(1);
     expect(
       deriveLocalPreset(layoutPack.preset, { include: ['alert', 'text'] }).components.map(
@@ -869,7 +869,7 @@ describe('component loading and preset packs', () => {
       markup: expect.stringContaining('<b>Loaded card</b>'),
     });
     if (!rendered.ok) throw new Error('Static projection failed');
-    expect(rendered.markup.match(/data-rmd-component-load="loading"/g)).toHaveLength(1);
+    expect(rendered.markup.match(/data-rhm-component-load="loading"/g)).toHaveLength(1);
     expect(rendered.markup).toContain('After');
     expect(resolveSync.mock.calls).toHaveLength(2);
     expect(resolver).not.toHaveBeenCalled();
@@ -1226,7 +1226,7 @@ describe('translation-only worker subtrees', () => {
       expect(sameRangeIdentity(initial.document.nodes[0], next.document.nodes[0])).toBe(false);
       expect(renderWithSourceNavigate(next)).toBe(renderWithSourceNavigate(changed));
       expect(renderWithSourceNavigate(next)).toContain(
-        'data-rmd-source-start="' + after.range.start + '"',
+        'data-rhm-source-start="' + after.range.start + '"',
       );
       expect(sameRangeIdentity(before, replayPatch(next, first).document.nodes[1])).toBe(true);
       const ordinary = applyLocalResultPatch(initial, encodeLocalResultPatch(initial, changed)!);

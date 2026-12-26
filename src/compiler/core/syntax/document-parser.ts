@@ -17,7 +17,7 @@ import { scanInterpolationEnd } from '../../../local/parsing/lexical';
 import { createRegionScanner, type DocumentHeaders } from './document-region';
 import { createMarkdownConverter } from './document-markdown';
 import { createTagScanner } from './document-tags';
-import { planRmdRecovery } from '../../../local/parsing/rmd-recovery';
+import { planRhmRecovery } from '../../../local/parsing/rhm-recovery';
 import { HTML_VOID_ELEMENTS } from '../../../local/html/html-policy';
 import { normalizeComponent } from '../../../contracts/component-kernel';
 
@@ -373,7 +373,7 @@ function parseBody(
         return parts.length ? parts.join('') + text.slice(cursor) : undefined;
       },
     });
-    if (!source.includes('{{') && rootMarkdown.children.length === 1 && rootMarkdown.children[0].type === 'rmdFastBlock') {
+    if (!source.includes('{{') && rootMarkdown.children.length === 1 && rootMarkdown.children[0].type === 'rhmFastBlock') {
       const overflow = (rootMarkdown.children[0].plan as FastMarkdownPlan).overflowAt(maxSyntaxNodes);
       if (overflow) throw new LocalBudgetError('local.budget', `Syntax nodes exceed the limit of ${maxSyntaxNodes}.`,
         overflow.start + sourceBomOffset, overflow.end + sourceBomOffset, 'local.budget.nodes', { limit: maxSyntaxNodes }, maxSyntaxNodes + 1);
@@ -426,7 +426,7 @@ function parseBody(
   try {
     const rawCloseCache = new Map<number, { bodyEnd: number; closeStart: number; closeEnd: number } | null>();
     if (!strict && source.includes('<')) {
-      const plan = planRmdRecovery(source, {
+      const plan = planRhmRecovery(source, {
         facts: sourceContext.facts, definitions: rootDefinitionRanges,
         isKnown: name => known.has(name),
         isRawBody: name => known.get(name)?.form === 'container' && known.get(name)?.structure.rule === 'raw-body',

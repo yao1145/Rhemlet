@@ -2,29 +2,29 @@
 
 **English** · [中文](editor-ch.md)
 
-`reactive-md-editor@0.5.2` requires the `reactive-md@^0.12.2` engine peer. The editor has been a separate package since `reactive-md@0.8.0` / editor `0.1.0`. The CM6 transaction, shared analysis and source-coordinate contract is described below.
+`@rhemlet/editor@0.5.2` requires the `@rhemlet/engine@^0.12.2` engine peer. The editor has been a separate package since `@rhemlet/engine@0.8.0` / editor `0.1.0`. The CM6 transaction, shared analysis and source-coordinate contract is described below.
 
-`reactive-md-editor` is a controlled React 19 editor for Reactive MD source. It comes from the Playground editor and provides source highlighting, a formatting and insertion toolbar, completion, binding navigation, rename and format commands, undo and redo, line numbers and scroll synchronization. Its built-in status bar provides a character count and Edit, Split and Preview views. The host keeps the source text and supplies preview content, persistence and export.
+`@rhemlet/editor` is a controlled React 19 editor for Rhemlet source. It comes from the Playground editor and provides source highlighting, a formatting and insertion toolbar, completion, binding navigation, rename and format commands, undo and redo, line numbers and scroll synchronization. Its built-in status bar provides a character count and Edit, Split and Preview views. The host keeps the source text and supplies preview content, persistence and export.
 
-The editor has its own stylesheet at `reactive-md-editor/styles.css`. It is separate from `reactive-md/styles.css`, so a page that only edits source does not load document rendering styles.
+The editor has its own stylesheet at `@rhemlet/editor/styles.css`. It is separate from `@rhemlet/engine/styles.css`, so a page that only edits source does not load document rendering styles.
 
-Replace the old `reactive-md/editor` subpaths and styles with the independent package entries; see [repository migration](../releases/release-0.8.0-en.md#repository-split-and-import-migration). Document rendering continues to use `reactive-md/react` and `reactive-md/styles.css`.
+Replace the old `@rhemlet/engine/editor` subpaths and styles with the independent package entries; see [repository migration](../releases/release-0.8.0-en.md#repository-split-and-import-migration). Document rendering continues to use `@rhemlet/engine/react` and `@rhemlet/engine/styles.css`.
 
 ## Install
 
 ```sh
-npm install reactive-md@0.12.2 reactive-md-editor@0.5.2
+npm install @rhemlet/engine@0.12.2 @rhemlet/editor@0.5.2
 npm install react@19 react-dom@19
 ```
 
-Editor 0.5.2 declares `reactive-md@^0.12.2` and pairs with engine 0.12.2. Editor 0.5.1 works with engine 0.12.1; Editor 0.5.0 works with engine 0.12.0; Editor 0.4.2 works with engine 0.11.3; Editor 0.4.1 with engine 0.11.2; Editor 0.4.0 with engines 0.11.0 and 0.11.1; Editor 0.3.1 with the 0.10.x engine line. Check both packages when upgrading across minor versions. Tooling and server rendering require Node.js 22.12 or later. Both packages ship ESM only.
+Editor 0.5.2 declares `@rhemlet/engine@^0.12.2` and pairs with engine 0.12.2. Editor 0.5.1 works with engine 0.12.1; Editor 0.5.0 works with engine 0.12.0; Editor 0.4.2 works with engine 0.11.3; Editor 0.4.1 with engine 0.11.2; Editor 0.4.0 with engines 0.11.0 and 0.11.1; Editor 0.3.1 with the 0.10.x engine line. Check both packages when upgrading across minor versions. Tooling and server rendering require Node.js 22.12 or later. Both packages ship ESM only.
 
 ## Minimal controlled editor
 
 ```tsx
 import { useState } from 'react';
-import { ReactiveMarkdownEditor } from 'reactive-md-editor';
-import 'reactive-md-editor/styles.css';
+import { ReactiveMarkdownEditor } from '@rhemlet/editor';
+import '@rhemlet/editor/styles.css';
 
 const initialSource = `# Cost estimate
 
@@ -51,8 +51,8 @@ export function SourceEditor() {
 
 | Entry | Contents | Dependency |
 | --- | --- | --- |
-| `reactive-md-editor` | `ReactiveMarkdownEditor` and its types | React 19 |
-| `reactive-md-editor/styles.css` | Editor styles, scoped to the editor root | Imported explicitly by the host |
+| `@rhemlet/editor` | `ReactiveMarkdownEditor` and its types | React 19 |
+| `@rhemlet/editor/styles.css` | Editor styles, scoped to the editor root | Imported explicitly by the host |
 
 Import the stylesheet once in the application or in the component module that renders the editor. A bundler or framework that handles CSS imports can place it with the editor module.
 
@@ -63,7 +63,7 @@ import { useRef, useState } from 'react';
 import {
   ReactiveMarkdownEditor,
   type ReactiveMarkdownEditorHandle,
-} from 'reactive-md-editor';
+} from '@rhemlet/editor';
 
 export function SourceEditor() {
   const [source, setSource] = useState('');
@@ -108,7 +108,7 @@ The entry also exports `ReactiveMarkdownEditorProps`, `ReactiveMarkdownEditorHan
 | `defaultViewMode` | `EditorViewMode` | `'edit'` | Initial mode for an uncontrolled instance. |
 | `onViewModeChange` | `(mode: EditorViewMode) => void` | none | Called when a view button is clicked. |
 | `id` | `string` | generated | Id of the editable source element. |
-| `className` | `string` | none | Added to the `.reactive-md-editor` root. |
+| `className` | `string` | none | Added to the `.@rhemlet/editor` root. |
 | `style` | `CSSProperties` | none | Inline styles for the root. |
 | `height` | `number \| string` | `560` | A number is pixels. A string accepts any CSS length. |
 | `minHeight` | `number \| string` | `280` | Minimum editor height, in the same units as `height`. |
@@ -136,7 +136,7 @@ The entry also exports `ReactiveMarkdownEditorProps`, `ReactiveMarkdownEditorHan
 A host that already runs a shared preview Worker can reuse its analysis. Enable author analysis on the scheduler and pass the result to the editor:
 
 ```tsx
-import { LocalCompileScheduler, localCompileOptionsKey } from 'reactive-md';
+import { LocalCompileScheduler, localCompileOptionsKey } from '@rhemlet/engine';
 
 const scheduler = new LocalCompileScheduler({
   createWorker: () => new Worker(new URL('./compile.worker.ts', import.meta.url), { type: 'module' }),
@@ -238,7 +238,7 @@ Each instance applies its own locale and theme. The editor does not change the d
 />
 ```
 
-`theme="auto"` follows the system color preference, including preference changes. Two editors on one page can use different values. The theme is set through the local `data-editor-theme` attribute on the `.reactive-md-editor` root.
+`theme="auto"` follows the system color preference, including preference changes. Two editors on one page can use different values. The theme is set through the local `data-editor-theme` attribute on the `.@rhemlet/editor` root.
 
 ## Read-only and disabled
 
@@ -253,7 +253,7 @@ Replacing `value` externally or changing `documentKey` resets history, selection
 The optional authoring tools analyze source locally, including syntax checks. The host manages compilation for its preview and can pass that result when it wants line markers or binding value types:
 
 ```tsx
-import { compileLocal } from 'reactive-md';
+import { compileLocal } from '@rhemlet/engine';
 
 const result = compileLocal(source);
 
@@ -283,7 +283,7 @@ The toolbar formats Markdown, inserts lists, tables, links, images and the built
 
 The editor edits source. The host handles the rest:
 
-- Preview: compile `value` and render it with `reactive-md/react` or your own runtime.
+- Preview: compile `value` and render it with `@rhemlet/engine/react` or your own runtime.
 - Persistence: store the source. The editor does not auto-save, write local storage or send the source anywhere.
 - Export: pass `onExport` to connect the toolbar action to your HTML export, download dialog or file service. The editor does not build a shareable HTML file.
 
@@ -295,12 +295,12 @@ The editor entry has no top-level `window` or `document` access. Server renderin
 
 ## Styles and scope
 
-`reactive-md-editor/styles.css` contains the editor's own tokens and rules. All selectors are scoped to `.reactive-md-editor` or its descendants, so the stylesheet does not restyle host buttons, inputs or the page body. The theme comes from the instance attribute described above.
+`@rhemlet/editor/styles.css` contains the editor's own tokens and rules. All selectors are scoped to `.@rhemlet/editor` or its descendants, so the stylesheet does not restyle host buttons, inputs or the page body. The theme comes from the instance attribute described above.
 
-If the same page also renders a document preview, import `reactive-md/styles.css` as well. The two stylesheets are independent and can be loaded in either order.
+If the same page also renders a document preview, import `@rhemlet/engine/styles.css` as well. The two stylesheets are independent and can be loaded in either order.
 
 ## Compatibility
 
-To migrate from the textarea editor, remove `textareaRef`. Use the ref's `getSource()`, `getSelection()` and `selectRange()` for source and selection, and `getEditorElement()` for DOM access. `reactive-md-editor/codemirror` remains a compatibility alias for the same component, stylesheet and runtime. Document `<textarea>` form controls remain supported.
+To migrate from the textarea editor, remove `textareaRef`. Use the ref's `getSource()`, `getSelection()` and `selectRange()` for source and selection, and `getEditorElement()` for DOM access. `@rhemlet/editor/codemirror` remains a compatibility alias for the same component, stylesheet and runtime. Document `<textarea>` form controls remain supported.
 
 0.5.3 adds compile-option-aware authoring and explicit screen/print styles. See [0.5.3 host integration](../releases/release-0.5.3-en.md). 0.6.0 adds `insertText` to the ref handle; see the [0.6.0 release notes](../releases/release-0.6.0-en.md).

@@ -5,8 +5,8 @@ import {
   defineReactComponent,
   defineReactComponentPackage,
   type LocalComponentContext,
-} from 'reactive-md/react';
-import { useTicker } from 'reactive-md/react/runtime';
+} from '@rhemlet/engine/react';
+import { useTicker } from '@rhemlet/engine/react/runtime';
 import componentCssText from './component.css?raw';
 import { tetris } from './manifests';
 import {
@@ -69,7 +69,7 @@ function BoardView(props: {
 }) {
   return (
     <div
-      className="rmd-tetris-board"
+      className="rhm-tetris-board"
       data-tetris-board
       role="grid"
       aria-label={props.label}
@@ -79,11 +79,11 @@ function BoardView(props: {
       style={{ gridTemplateColumns: `repeat(${props.width}, minmax(0, 1fr))` }}
     >
       {props.board.map((row, y) => (
-        <div className="rmd-tetris-row" role="row" key={y}>
+        <div className="rhm-tetris-row" role="row" key={y}>
           {row.map((cell, x) => (
             <span
               key={x}
-              className="rmd-tetris-cell"
+              className="rhm-tetris-cell"
               role="gridcell"
               aria-label={cell === null ? '' : cell}
               data-tetris-cell={cell ?? 'empty'}
@@ -98,13 +98,13 @@ function BoardView(props: {
 
 function NextView(props: { readonly pieces: readonly TetrisPiece[] }) {
   return (
-    <div className="rmd-tetris-next" aria-label="Next pieces">
+    <div className="rhm-tetris-next" aria-label="Next pieces">
       {props.pieces.map((piece, index) => (
-        <span className="rmd-tetris-next-piece" data-next-piece={piece} key={`${piece}-${index}`}>
+        <span className="rhm-tetris-next-piece" data-next-piece={piece} key={`${piece}-${index}`}>
           {previewCells(piece).map((row, y) => (
-            <span className="rmd-tetris-next-row" key={y}>
+            <span className="rhm-tetris-next-row" key={y}>
               {row.map((filled, x) => (
-                <span className="rmd-tetris-next-cell" data-filled={filled ? 'true' : 'false'} key={x} />
+                <span className="rhm-tetris-next-cell" data-filled={filled ? 'true' : 'false'} key={x} />
               ))}
             </span>
           ))}
@@ -205,20 +205,20 @@ export function Tetris(context: LocalComponentContext) {
 
   return (
     <div
-      className="rmd-tetris md-panel"
+      className="rhm-tetris md-panel"
       data-tetris
       data-tetris-state={game.status}
       data-tetris-points={game.score}
       data-tetris-moves={game.moves}
       data-tetris-piece={game.active?.type ?? ''}
     >
-      <div className="rmd-tetris-head">
-        <strong className="rmd-tetris-title">{label}</strong>
-        <output className={`rmd-tetris-status md-badge md-badge-${game.status === 'over' ? 'danger' : game.status === 'paused' ? 'warning' : 'neutral'}`} data-tetris-status>
+      <div className="rhm-tetris-head">
+        <strong className="rhm-tetris-title">{label}</strong>
+        <output className={`rhm-tetris-status md-badge md-badge-${game.status === 'over' ? 'danger' : game.status === 'paused' ? 'warning' : 'neutral'}`} data-tetris-status>
           {statusText(context, game.status)}
         </output>
       </div>
-      <div className="rmd-tetris-body">
+      <div className="rhm-tetris-body">
         <BoardView
           board={board}
           width={options.width}
@@ -230,8 +230,8 @@ export function Tetris(context: LocalComponentContext) {
           tabIndex={locked ? -1 : 0}
           onKeyDown={onKeyDown}
         />
-        <aside className="rmd-tetris-side" aria-label={t('Game information', '游戏信息')}>
-          <dl className="rmd-tetris-stats">
+        <aside className="rhm-tetris-side" aria-label={t('Game information', '游戏信息')}>
+          <dl className="rhm-tetris-stats">
             <div>
               <dt>{t('Score', '得分')}</dt>
               <dd data-tetris-score>{game.score}</dd>
@@ -245,9 +245,9 @@ export function Tetris(context: LocalComponentContext) {
               <dd data-tetris-level>{game.level}</dd>
             </div>
           </dl>
-          <div className="rmd-tetris-next-label">{t('Next', '下一个')}</div>
+          <div className="rhm-tetris-next-label">{t('Next', '下一个')}</div>
           <NextView pieces={game.queue.slice(0, 3)} />
-          <div className="rmd-tetris-controls">
+          <div className="rhm-tetris-controls">
             <button type="button" data-tetris-left disabled={locked} onClick={() => setGame((previous) => shift(previous, -1))} aria-label={t('Move left', '左移')}>←</button>
             <button type="button" data-tetris-rotate disabled={locked} onClick={() => setGame((previous) => rotate(previous))} aria-label={t('Rotate', '旋转')}>↻</button>
             <button type="button" data-tetris-right disabled={locked} onClick={() => setGame((previous) => shift(previous, 1))} aria-label={t('Move right', '右移')}>→</button>
@@ -279,10 +279,10 @@ export function TetrisStatic(context: LocalComponentContext) {
   const board = renderBoard(initial);
   const t = context.locale.t;
   return (
-    <div className="rmd-tetris rmd-tetris-static md-panel" data-tetris-static>
-      <div className="rmd-tetris-head">
-        <strong className="rmd-tetris-title">{label}</strong>
-        <span className="rmd-tetris-status md-badge md-badge-neutral">
+    <div className="rhm-tetris rhm-tetris-static md-panel" data-tetris-static>
+      <div className="rhm-tetris-head">
+        <strong className="rhm-tetris-title">{label}</strong>
+        <span className="rhm-tetris-status md-badge md-badge-neutral">
           {options.width} × {options.height}
         </span>
       </div>
@@ -293,7 +293,7 @@ export function TetrisStatic(context: LocalComponentContext) {
         label={`${label}: ${t('Static preview', '静态预览')}`}
         tabIndex={-1}
       />
-      <p className="rmd-tetris-static-note" data-tetris-static-note>
+      <p className="rhm-tetris-static-note" data-tetris-static-note>
         {t('Open the document in a browser to play.', '在浏览器中打开本文档即可游玩。')}
       </p>
     </div>

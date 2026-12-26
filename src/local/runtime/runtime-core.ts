@@ -121,7 +121,7 @@ export const notifyLocalRuntime = (runtime: LocalRuntime): void => { runtimeCont
 /** Ordinary binding writes keep this counter stable. */
 export const localRuntimeResetRevision = (runtime: LocalRuntime): number | undefined => runtimeControllers.get(runtime)?.getResetRevision();
 
-/** Connect a view-scoped network session to a ReactiveMD runtime. */
+/** Connect a view-scoped network session to a Rhemlet runtime. */
 export const bindLocalNetworkExternals = (
   runtime: LocalRuntime, session: NetworkSession, report?: (diagnostics: Diagnostic[]) => void,
 ): (() => void) => runtimeControllers.get(runtime)?.bindNetworkExternals(session, report) ?? (() => {});

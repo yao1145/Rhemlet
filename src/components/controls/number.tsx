@@ -81,7 +81,7 @@ export function NumberView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <div {...authorRoot()} className="md-control local-static-control local-number" data-rmd-component="number" data-disabled={disabled || undefined}>
+      <div {...authorRoot()} className="md-control local-static-control local-number" data-rhm-component="number" data-disabled={disabled || undefined}>
         <span className="md-label">{label}</span>
         <div className="md-text-input local-static-input local-static-number" data-local-static-value="" data-empty={display.trim() === '' ? '' : undefined}>
           {staticText(display)}
@@ -107,7 +107,7 @@ export function NumberView(context: LocalComponentContext) {
   const inputId = `${domId}-number`;
 
   return (
-    <div {...authorRoot()} className="md-control local-number" data-rmd-component="number" {...sourceAttrs}>
+    <div {...authorRoot()} className="md-control local-number" data-rhm-component="number" {...sourceAttrs}>
       <label className="md-label" htmlFor={inputId}>{label}</label>
       <input
         id={inputId}

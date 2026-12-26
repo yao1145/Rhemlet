@@ -2100,7 +2100,7 @@ describe('public author signatures, references and exact edits', () => {
       ...v2Options,
       hostComponents: [{ name: 'raw-test', form: 'container', props: {}, body: 'raw' }],
     };
-    const text = '<!-- reactive-md: local-draft-4 + macros -->\r\n' + v2Source + '\r\n\r\n' + outside;
+    const text = '<!-- rhemlet: local-draft-4 + macros -->\r\n' + v2Source + '\r\n\r\n' + outside;
     const analysis = analyzeLocalSource(text, opts);
     expect(analysis.functions![0].calls).toHaveLength(2);
     expect(analysis.bindings.find((b) => b.name === 'price')!.references.map(sliceRange(text))).toEqual(['price', 'price']);
@@ -2215,7 +2215,7 @@ describe('portable numeric declarations', () => {
         delete document.documentExpressionsV2;
       }),
       tamper(file, ({ document }) => { document.documentExpressionsV2 = { ...document.documentExpressionsV2!, key: 'other' }; }),
-      tamper(file, ({ document }) => { Object.assign(document.documentExpressionsV2!, { protocol: 'reactive-md-document-expressions/v1' }); }),
+      tamper(file, ({ document }) => { Object.assign(document.documentExpressionsV2!, { protocol: 'rhemlet-document-expressions/v1' }); }),
       tamper(file, ({ document }) => { delete document.dependencies; }),
       tamper(file, ({ document }) => { delete document.bindings.rate; }),
       tamper(file, ({ document }) => { document.computations!.total.dependencies.pop(); }),

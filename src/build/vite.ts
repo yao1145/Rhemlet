@@ -13,7 +13,7 @@ export interface LocalViteApi {
 export type LocalViteSource = LocalViteApi | (() => Promise<LocalViteApi>);
 
 const MAX_SCRIPT_BYTES = 32 * 1024 * 1024;
-const NODE_BUILTIN_MARKER = 'reactive-md-node-builtin: ';
+const NODE_BUILTIN_MARKER = 'rhemlet-node-builtin: ';
 const NODE_BUILTINS = new Set<string>(builtinModules.flatMap((name) => [name, `node:${name}`]));
 
 const FORBIDDEN_SCRIPT_TOKENS: readonly (readonly [RegExp, string])[] = [
@@ -111,7 +111,7 @@ export async function buildLocalStandaloneScript(
   const hostId = normalizePath(input.hostEntry);
   const normalizeId = (id: string): string => normalizePath(id.split('?')[0]);
   const plugin = {
-    name: 'reactive-md-standalone-host',
+    name: 'rhemlet-standalone-host',
     enforce: 'pre',
     resolveId(id: string, importer?: string): string | null {
       if (id.startsWith('node:') || NODE_BUILTINS.has(id)) {
@@ -127,12 +127,12 @@ export async function buildLocalStandaloneScript(
     load: (id: string): string | null => (id === `\0${VIRTUAL_HOST_ENTRY}` ? createLocalStandaloneEntrySource(input.configKey) : null),
     transform(code: string, id: string): { code: string; map: null } | null {
       const normalized = normalizeId(id);
-      const kernel = normalized.includes('/reactive-md/dist-library/') || normalized.includes('/ReactiveMD/dist-library/');
+      const kernel = normalized.includes('/@rhemlet/engine/dist-library/') || normalized.includes('/Rhemlet/dist-library/') || normalized.includes('/ReactiveMD/dist-library/');
       if (!kernel && /\bnew\s+(?:(?:window|self|globalThis)\s*\.\s*)?(?:Shared)?Worker\s*\(/.test(code)) {
         throw new Error(`Offline extension modules cannot construct a Worker: ${id}`);
       }
       if (normalized === hostId && code.includes('import.meta.url')) {
-        return { code: code.split('import.meta.url').join(JSON.stringify('file:///reactive-md-host.mjs')), map: null };
+        return { code: code.split('import.meta.url').join(JSON.stringify('file:///rhemlet-host.mjs')), map: null };
       }
       return null;
     },
@@ -149,7 +149,7 @@ export async function buildLocalStandaloneScript(
         'process.env.NODE_ENV': JSON.stringify('production'),
         Worker: 'undefined',
         SharedWorker: 'undefined',
-        'import.meta.url': JSON.stringify('file:///reactive-md-host.mjs'),
+        'import.meta.url': JSON.stringify('file:///rhemlet-host.mjs'),
       },
       plugins: [plugin],
       build: {
@@ -165,7 +165,7 @@ export async function buildLocalStandaloneScript(
         rolldownOptions: {
           preserveEntrySignatures: 'strict',
           input: VIRTUAL_HOST_ENTRY,
-          output: { format: 'iife', codeSplitting: false, name: 'ReactiveMDStandaloneHost', entryFileNames: 'reactive-md-standalone-host.js' },
+          output: { format: 'iife', codeSplitting: false, name: 'RhemletStandaloneHost', entryFileNames: 'rhemlet-standalone-host.js' },
         },
       },
     });

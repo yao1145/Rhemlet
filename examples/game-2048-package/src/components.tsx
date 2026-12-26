@@ -5,8 +5,8 @@ import {
   defineReactComponent,
   defineReactComponentPackage,
   type LocalComponentContext,
-} from 'reactive-md/react';
-import { useSwipe } from 'reactive-md/react/runtime';
+} from '@rhemlet/engine/react';
+import { useSwipe } from '@rhemlet/engine/react/runtime';
 import componentCssText from './component.css?raw';
 import { game2048 } from './manifest';
 import {
@@ -72,7 +72,7 @@ function BoardView(props: {
   return (
     <div
       ref={props.boardRef}
-      className="rmd-2048-board"
+      className="rhm-2048-board"
       data-game-2048-board
       role="grid"
       aria-label={props.label}
@@ -83,15 +83,15 @@ function BoardView(props: {
       onKeyDown={props.onKeyDown}
       style={{
         gridTemplateColumns: `repeat(${props.board.length}, minmax(0, 1fr))`,
-        width: `calc(var(--rmd-2048-cell) * ${props.board.length} + var(--rmd-2048-gap) * ${props.board.length + 1})`,
+        width: `calc(var(--rhm-2048-cell) * ${props.board.length} + var(--rhm-2048-gap) * ${props.board.length + 1})`,
       }}
     >
       {props.board.map((row, y) => (
-        <div className="rmd-2048-row" role="row" key={y}>
+        <div className="rhm-2048-row" role="row" key={y}>
           {row.map((value, x) => (
             <span
               key={x}
-              className="rmd-2048-cell"
+              className="rhm-2048-cell"
               role="gridcell"
               aria-label={value === 0 ? '' : String(value)}
               data-game-2048-cell
@@ -100,7 +100,7 @@ function BoardView(props: {
               data-spawn={spawned.has(`${y}:${x}`) ? 'true' : undefined}
               data-merged={merged.has(`${y}:${x}`) ? 'true' : undefined}
             >
-              {value === 0 ? null : <span className="rmd-2048-tile">{value}</span>}
+              {value === 0 ? null : <span className="rhm-2048-tile">{value}</span>}
             </span>
           ))}
         </div>
@@ -203,19 +203,19 @@ export function Game2048(context: LocalComponentContext) {
 
   return (
     <div
-      className="rmd-2048 md-panel"
+      className="rhm-2048 md-panel"
       data-game-2048
       data-state={game.status}
       data-points={game.score}
       data-moves={game.moves}
     >
-      <div className="rmd-2048-head">
-        <strong className="rmd-2048-title">{label}</strong>
-        <output className={`rmd-2048-status md-badge md-badge-${game.status === 'won' ? 'success' : game.status === 'over' ? 'danger' : 'neutral'}`} data-game-2048-status>
+      <div className="rhm-2048-head">
+        <strong className="rhm-2048-title">{label}</strong>
+        <output className={`rhm-2048-status md-badge md-badge-${game.status === 'won' ? 'success' : game.status === 'over' ? 'danger' : 'neutral'}`} data-game-2048-status>
           {statusText(context, game.status)}
         </output>
       </div>
-      <div className="rmd-2048-body">
+      <div className="rhm-2048-body">
         <BoardView
           board={game.board}
           interactive
@@ -229,8 +229,8 @@ export function Game2048(context: LocalComponentContext) {
           boardRef={boardRef}
           onKeyDown={onKeyDown}
         />
-        <aside className="rmd-2048-side" aria-label={t('Game information', '游戏信息')}>
-          <dl className="rmd-2048-stats">
+        <aside className="rhm-2048-side" aria-label={t('Game information', '游戏信息')}>
+          <dl className="rhm-2048-stats">
             <div>
               <dt>{t('Score', '得分')}</dt>
               <dd data-game-2048-score>{game.score}</dd>
@@ -244,7 +244,7 @@ export function Game2048(context: LocalComponentContext) {
               <dd data-game-2048-target>{game.target}</dd>
             </div>
           </dl>
-          <div className="rmd-2048-controls">
+          <div className="rhm-2048-controls">
             <button type="button" data-game-2048-left disabled={locked} onClick={() => apply('left')} aria-label={t('Move left', '左移')}>←</button>
             <button type="button" data-game-2048-up disabled={locked} onClick={() => apply('up')} aria-label={t('Move up', '上移')}>↑</button>
             <button type="button" data-game-2048-right disabled={locked} onClick={() => apply('right')} aria-label={t('Move right', '右移')}>→</button>
@@ -271,10 +271,10 @@ export function Game2048Static(context: LocalComponentContext) {
   const initial = createGameState(options);
   const t = context.locale.t;
   return (
-    <div className="rmd-2048 rmd-2048-static md-panel" data-game-2048-static data-state={initial.status}>
-      <div className="rmd-2048-head">
-        <strong className="rmd-2048-title">{label}</strong>
-        <span className="rmd-2048-status md-badge md-badge-neutral">
+    <div className="rhm-2048 rhm-2048-static md-panel" data-game-2048-static data-state={initial.status}>
+      <div className="rhm-2048-head">
+        <strong className="rhm-2048-title">{label}</strong>
+        <span className="rhm-2048-status md-badge md-badge-neutral">
           {options.size} × {options.size}
         </span>
       </div>
@@ -285,7 +285,7 @@ export function Game2048Static(context: LocalComponentContext) {
         tabIndex={-1}
         spawned={initial.spawned}
       />
-      <p className="rmd-2048-static-note" data-game-2048-static-note>
+      <p className="rhm-2048-static-note" data-game-2048-static-note>
         {t('Open the document in a browser to play.', '在浏览器中打开本文档即可游玩。')}
       </p>
     </div>

@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { LocalReactiveDocument } from '../../src/react/index';
 import '../../src/styles.css';
-import forms from '../../examples/local/showcase/zh/forms.reactive.md?raw';
+import forms from '../../examples/local/showcase/zh/forms.rmd?raw';
 
 const source = `${forms}
 

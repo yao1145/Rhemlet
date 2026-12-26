@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {readdir,readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {compileLocal} from 'reactive-md';
+import {compileLocal} from '@rhemlet/engine';
 
 const args=process.argv.slice(2),option=(name,fallback)=>args.includes(name)?args[args.indexOf(name)+1]:fallback;
-const baseline=resolve(option('--before','artifacts/parser-pipeline/before/reactive-md.js'));
+const baseline=resolve(option('--before','artifacts/parser-pipeline/before/rhemlet.js'));
 const {compileLocal:before}=await import(pathToFileURL(baseline).href);
 const sources=[];
 async function collect(directory) {

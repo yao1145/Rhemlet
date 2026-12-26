@@ -1,5 +1,5 @@
-import { mount } from 'reactive-md/standalone';
-import 'reactive-md/styles.css';
+import { mount } from '@rhemlet/engine/standalone';
+import '@rhemlet/engine/styles.css';
 import { componentCss, config, reactConfig } from './components';
 import { source } from './sample';
 
@@ -15,9 +15,9 @@ const styles = document.createElement('style');
 styles.textContent = componentCss;
 document.head.appendChild(styles);
 
-const target = document.getElementById('reactive-md-document');
+const target = document.getElementById('rhemlet-document');
 if (!target) {
-  throw new Error('The harness page is missing #reactive-md-document.');
+  throw new Error('The harness page is missing #rhemlet-document.');
 }
 
 const handle = mount(target, {
@@ -28,7 +28,7 @@ const handle = mount(target, {
   locale: 'en',
 });
 
-(globalThis as unknown as { __reactiveMdTestUnmount?: () => boolean }).__reactiveMdTestUnmount = () => {
+(globalThis as unknown as { __rhemletTestUnmount?: () => boolean }).__rhemletTestUnmount = () => {
   handle.unmount();
   return true;
 };

@@ -8,7 +8,7 @@ import { expect } from '@playwright/test';
 export async function verifySdkPhaseTwo({ consumer, artifacts, build, run, browser, report }) {
   await build({ root: consumer, configFile: false, logLevel: 'warn', build: {
     ssr: path.join(consumer, 'advanced.tsx'), outDir: 'advanced-ssr', emptyOutDir: true,
-    rollupOptions: { external: [/^reactive-md(?:\/|$)/, /^react(?:\/|$)/], output: { entryFileNames: 'advanced.mjs' } },
+    rollupOptions: { external: [/^@rhemlet\/engine(?:\/|$)/, /^react(?:\/|$)/], output: { entryFileNames: 'advanced.mjs' } },
   } });
   await build({ root: consumer, configFile: false, logLevel: 'warn', define: { 'process.env.NODE_ENV': JSON.stringify('production') }, build: {
     outDir: 'advanced-dist', emptyOutDir: true, minify: true,
@@ -17,12 +17,12 @@ export async function verifySdkPhaseTwo({ consumer, artifacts, build, run, brows
   await writeFile(path.join(consumer, 'advanced-verify.mjs'), `
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
-import { compileLocal, createLocalRuntime, exportLocalState, analyzeLocalSource, renameLocalBinding } from 'reactive-md';
-import { defaultPreset } from 'reactive-md/presets/default';
-import { createLocalConfig } from 'reactive-md/sdk';
-import { createLocalAuthoringLookup } from 'reactive-md/authoring';
-import { renderLocalStaticDocument } from 'reactive-md/react/server';
-import { createLocalShareableHtml, defineLocalStandaloneBundle } from 'reactive-md/export';
+import { compileLocal, createLocalRuntime, exportLocalState, analyzeLocalSource, renameLocalBinding } from '@rhemlet/engine';
+import { defaultPreset } from '@rhemlet/engine/presets/default';
+import { createLocalConfig } from '@rhemlet/engine/sdk';
+import { createLocalAuthoringLookup } from '@rhemlet/engine/authoring';
+import { renderLocalStaticDocument } from '@rhemlet/engine/react/server';
+import { createLocalShareableHtml, defineLocalStandaloneBundle } from '@rhemlet/engine/export';
 import { advancedConfig as config, advancedReactConfig as reactConfig, advancedSource as source, vector, basket, memo } from './advanced-ssr/advanced.mjs';
 assert.equal(defaultPreset.components.length,46);
 const compiled=compileLocal(source,{config});
@@ -70,7 +70,7 @@ for(const [original,alias,snippet] of [
 const ssr=renderLocalStaticDocument({document,runtime,reactConfig,locale:'en'});
 assert.equal(ssr.ok,true,JSON.stringify(ssr.diagnostics));
 assert.ok(ssr.markup.includes('data-memo'));
-const css=await readFile('./node_modules/reactive-md/dist-library/reactive-md.css','utf8');
+const css=await readFile('./node_modules/@rhemlet/engine/dist-library/rhemlet.css','utf8');
 const script=await readFile('./advanced-dist/advanced.js','utf8');
 const bundle=defineLocalStandaloneBundle(script,config);
 const options={title:'Advanced SDK',source,document,config,state:exportLocalState(runtime),staticMarkup:ssr.markup,css,bundle,locale:'en'};

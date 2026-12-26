@@ -1,9 +1,9 @@
 {
-  "name": "reactive-md-discount-selector",
+  "name": "rhemlet-discount-selector",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Stateful whole-percentage discount selector and host-independent ReactiveMD preset.",
+  "description": "Stateful whole-percentage discount selector and host-independent Rhemlet preset.",
   "license": "MIT",
   "files": [
     "dist",
@@ -25,11 +25,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
-    "check": "npm run build && reactive-md check .",
+    "check": "npm run build && rhemlet check .",
     "prepack": "npm run build"
   },
   "peerDependencies": {
-    "reactive-md": "^0.12.0",
+    "@rhemlet/engine": "^0.12.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

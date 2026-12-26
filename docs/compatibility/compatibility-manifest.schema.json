@@ -1,20 +1,20 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/yao1145/ReactiveMD/blob/main/docs/compatibility/compatibility-manifest.schema.json",
-  "title": "Reactive MD compatibility manifest",
+  "$id": "https://github.com/yao1145/Rhemlet/blob/main/docs/compatibility/compatibility-manifest.schema.json",
+  "title": "Rhemlet compatibility manifest",
   "description": "Cross-package versions, protocols, Demo candidates, verified versions, the recommended install set and the optional previous verified combination.",
   "type": "object",
   "additionalProperties": false,
   "required": ["$schema", "schema", "engine", "editor", "demo", "protocols", "verified", "runtimes", "install"],
   "properties": {
     "$schema": { "const": "./compatibility-manifest.schema.json" },
-    "schema": { "const": "reactive-md-compatibility/v1" },
+    "schema": { "const": "rhemlet-compatibility/v1" },
     "engine": {
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "version"],
       "properties": {
-        "name": { "const": "reactive-md" },
+        "name": { "const": "@rhemlet/engine" },
         "version": { "$ref": "#/$defs/semver", "description": "Engine version used by the install pair and Demo candidate." },
         "checkoutVersion": { "$ref": "#/$defs/semver", "description": "Current engine source version when it differs from the install pair." }
       }
@@ -24,7 +24,7 @@
       "additionalProperties": false,
       "required": ["name", "version", "enginePeer", "repository"],
       "properties": {
-        "name": { "const": "reactive-md-editor" },
+        "name": { "const": "@rhemlet/editor" },
         "version": { "$ref": "#/$defs/semver" },
         "enginePeer": { "type": "string", "pattern": "^\\^\\d+\\.\\d+\\.\\d+$" },
         "repository": { "type": "string", "minLength": 1 }
@@ -102,10 +102,10 @@
         "packages": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["reactive-md", "reactive-md-editor", "react", "react-dom"],
+          "required": ["@rhemlet/engine", "@rhemlet/editor", "react", "react-dom"],
           "properties": {
-            "reactive-md": { "type": "string", "minLength": 1 },
-            "reactive-md-editor": { "type": "string", "minLength": 1 },
+            "@rhemlet/engine": { "type": "string", "minLength": 1 },
+            "@rhemlet/editor": { "type": "string", "minLength": 1 },
             "react": { "type": "string", "minLength": 1 },
             "react-dom": { "type": "string", "minLength": 1 }
           }

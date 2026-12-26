@@ -73,8 +73,8 @@ async function readContractLimits() {
 
 const LIMITS = await readContractLimits();
 // Mirror src/compiler/core/syntax/inline-images.ts constants:
-// REFERENCE_PREFIX = 'rmd-image:' and MAX_SOURCE leaves room for max-total payload.
-const REFERENCE_PREFIX = 'rmd-image:';
+// REFERENCE_PREFIX = 'rhm-image:' and MAX_SOURCE leaves room for max-total payload.
+const REFERENCE_PREFIX = 'rhm-image:';
 const MAX_SOURCE_CHARS = LIMITS.MAX_LOCAL_DOCUMENT_LENGTH * 2
   + Math.ceil((LIMITS.MAX_INLINE_TOTAL_BYTES + LIMITS.MAX_INLINE_IMAGE_BYTES) / 3) * 4;
 // Publicly documented / code-verified presentation and transport thresholds:
@@ -278,7 +278,7 @@ function buildScenarioSource({ imageInsertions = [], paragraphBlocks = baseBlock
 }
 
 function finalizeSource(source, imageInsertions, tailMarker) {
-  // Substitute each data URL destination with rmd-image:<index> exactly as
+  // Substitute each data URL destination with rhm-image:<index> exactly as
   // src/compiler/core/syntax/inline-images.ts substitutes before parseBody.
   let body = '';
   let cursor = 0;
@@ -628,7 +628,7 @@ if (process.argv[2] === '--__node-worker') {
   const expectedDiag = JSON.parse(process.argv[7]);
 
   const source = await readFile(sourceFile, 'utf8');
-  const libEntryUrl = pathToFileURL(resolve(distLibDir, 'reactive-md.js')).href;
+  const libEntryUrl = pathToFileURL(resolve(distLibDir, 'rhemlet.js')).href;
   const importStart = performance.now();
   const { compileLocal, createLocalCompileSession } = await import(libEntryUrl);
   const importMs = performance.now() - importStart;
@@ -775,7 +775,7 @@ if (process.argv[2] === '--__node-worker') {
 }
 
 if (process.argv[2] === '--__budget-checks') {
-  const libEntryUrl = pathToFileURL(resolve(distLibDir, 'reactive-md.js')).href;
+  const libEntryUrl = pathToFileURL(resolve(distLibDir, 'rhemlet.js')).href;
   const { compileLocal } = await import(libEntryUrl);
   const results = {};
 
@@ -924,7 +924,7 @@ function buildExportAliases() {
     if (subpath === './package.json' || subpath === './notices') continue;
     const target = typeof spec === 'string' ? spec : spec?.import;
     if (typeof target !== 'string') continue;
-    const fullName = subpath === '.' ? 'reactive-md' : `reactive-md/${subpath.slice(2)}`;
+    const fullName = subpath === '.' ? '@rhemlet/engine' : `rhemlet/${subpath.slice(2)}`;
     if (fullName.includes('*')) {
       const pattern = `^${escapeRegExp(fullName).replace('\\*', '(.+)')}$`;
       const replacement = resolve(repoRoot, target).replace(/\\/g, '/').replace('*', '$1');
@@ -1010,7 +1010,7 @@ async function measureBundleSizes(distDir) {
 }
 
 const WORKER_ENTRY_SOURCE = `
-import { startCompilerV3Worker } from 'reactive-md/compiler/v3';
+import { startCompilerV3Worker } from '@rhemlet/engine/compiler/v3';
 startCompilerV3Worker();
 `;
 
@@ -1216,7 +1216,7 @@ function ErrorSurface(props) {
 window.__runLcpBase64Bench = async function(meta) {
   const { scenario, renderer, inlineImageBlobs, expectedLoadedSrcKind } = meta;
   const fetchStart = performance.now();
-  const res = await fetch('/sources/' + encodeURIComponent(scenario.id) + '.reactive.md', { cache: 'no-store' });
+  const res = await fetch('/sources/' + encodeURIComponent(scenario.id) + '.rmd', { cache: 'no-store' });
   if (!res.ok) throw new Error('Source fetch failed: HTTP ' + res.status);
   const text = await res.text();
   const fetchMs = performance.now() - fetchStart;
@@ -1239,7 +1239,7 @@ window.__runLcpBase64Bench = async function(meta) {
 
   const preparedHost = RENDERER_USES_PREPARED_HOST ? createPreparedWorkerHost() : null;
   const scheduler = RENDERER_USES_WORKER ? new LocalCompileScheduler({
-    createWorker: () => new Worker(new URL('./worker-entry.ts', import.meta.url), { type: 'module', name: 'rmd-bench-v3-worker' }),
+    createWorker: () => new Worker(new URL('./worker-entry.ts', import.meta.url), { type: 'module', name: 'rhm-bench-v3-worker' }),
     onResult: (outcome) => {
       if (pendingOutcome) {
         const resolveNow = pendingOutcome;
@@ -1380,8 +1380,8 @@ window.__runLcpBase64Bench = async function(meta) {
       const article = container.querySelector('article.local-document');
       if (!article || container.querySelector('.local-inactive')) return false;
       if (!container.textContent || container.textContent.indexOf(scenario.tailMarker) === -1) return false;
-      if (article.hasAttribute('data-rmd-progressive')) return false;
-      if (article.querySelector('[data-rmd-deferred]')) return false;
+      if (article.hasAttribute('data-rhm-progressive')) return false;
+      if (article.querySelector('[data-rhm-deferred]')) return false;
       if (container.textContent.indexOf('Interactive value: 12.') === -1) return false;
       const snap = collectImageSnapshot(container);
       if (snap.decoded < scenario.minDecodedImages) return false;
@@ -1626,7 +1626,7 @@ window.__benchReady = true;
 import { createElement, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { LocalCompileScheduler } from 'reactive-md/worker-client';
+import { LocalCompileScheduler } from '@rhemlet/engine/worker-client';
 import {
   prepareWorkerDocument,
   PreparedDocumentView,
@@ -1634,8 +1634,8 @@ import {
   createLocalRuntime,
   updateLocalRuntime,
   notifyLocalRuntime,
-} from 'reactive-md/react/prepared';
-import 'reactive-md/styles.css';
+} from '@rhemlet/engine/react/prepared';
+import '@rhemlet/engine/styles.css';
 const RENDERER_USES_WORKER = true;
 const RENDERER_USES_PREPARED_HOST = true;
 const LocalReactiveDocument = null;
@@ -1648,14 +1648,14 @@ ${commonBody}
 import { createElement, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { LocalCompileScheduler } from 'reactive-md/worker-client';
+import { LocalCompileScheduler } from '@rhemlet/engine/worker-client';
 import {
   LocalDocumentView,
   createLocalRuntime,
   updateLocalRuntime,
   notifyLocalRuntime,
-} from 'reactive-md/react/worker-render';
-import 'reactive-md/styles.css';
+} from '@rhemlet/engine/react/worker-render';
+import '@rhemlet/engine/styles.css';
 const RENDERER_USES_WORKER = true;
 const RENDERER_USES_PREPARED_HOST = false;
 const LocalReactiveDocument = null;
@@ -1670,8 +1670,8 @@ ${commonBody}
 import { createElement, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 const RENDERER_USES_WORKER = false;
 const RENDERER_USES_PREPARED_HOST = false;
 const LocalCompileScheduler = null;
@@ -1740,7 +1740,7 @@ await mkdir(tmpRoot, { recursive: true });
 const sourceDir = resolve(tmpRoot, 'sources');
 await mkdir(sourceDir, { recursive: true });
 for (const s of selectedScenarios) {
-  const filePath = resolve(sourceDir, `${s.id}.reactive.md`);
+  const filePath = resolve(sourceDir, `${s.id}.rmd`);
   await writeFile(filePath, s._source, 'utf8');
   const t0 = performance.now();
   const nodeRes = await runChildScript(
@@ -1787,19 +1787,19 @@ const report = {
     workerReuseSourceMinSourceCharsExclusive: WORKER_REUSE_SOURCE_MIN_CHARS_EXCLUSIVE,
   },
   methodology: {
-    build: 'Vite production bundles (target es2022, assetsInlineLimit 0, process.env.NODE_ENV=production, buildExportAliases from package.json exports, React plugin, worker.format es) built separately per renderer into temporary artifacts directory and served via local node:http server with Cache-Control: no-store. Scenario Markdown is fetched from /sources/<id>.reactive.md at run time (fetchMs reported separately) so multi-megabyte Base64 strings never inflate initial HTML/JS bundles. Bundle initialJsGzipKiB and initialCssGzipKiB follow benchmark-assemblies-browser.mjs (HTML <script src> + <link rel=modulepreload> JS and <link rel=stylesheet> CSS, gzip level 9); async chunks (Worker bundle, lazy Standard view chunks, fallback chunks) are excluded from initial figures and reported separately in nonInitialJsGzipKiB and nonInitialJsFiles (sorted by gzipBytes).',
+    build: 'Vite production bundles (target es2022, assetsInlineLimit 0, process.env.NODE_ENV=production, buildExportAliases from package.json exports, React plugin, worker.format es) built separately per renderer into temporary artifacts directory and served via local node:http server with Cache-Control: no-store. Scenario Markdown is fetched from /sources/<id>.rmd at run time (fetchMs reported separately) so multi-megabyte Base64 strings never inflate initial HTML/JS bundles. Bundle initialJsGzipKiB and initialCssGzipKiB follow benchmark-assemblies-browser.mjs (HTML <script src> + <link rel=modulepreload> JS and <link rel=stylesheet> CSS, gzip level 9); async chunks (Worker bundle, lazy Standard view chunks, fallback chunks) are excluded from initial figures and reported separately in nonInitialJsGzipKiB and nonInitialJsFiles (sorted by gzipBytes).',
     viewport: '1440x1000, colorScheme light, serviceWorkers blocked. Fresh browser context per run; 1 warmup context per (renderer, scenario) pair excluded from stats, then interleaved rotated sampling order across active (renderer, scenario) pairs.',
     lcp: 'PerformanceObserver({ type: "largest-contentful-paint", buffered: true }) registered via context.addInitScript before document scripts run. Records count and last entry { startTime, size, tag } (tag captured synchronously in observer callback). Two LCP read points are recorded before any synthetic user input: (1) lcpAtTwoFramesMs read immediately after mount + 2 rAF (no extra yield; may be null if the first post-paint LCP notification task has not yet run by that instant), matching the assemblies benchmark two-frame completion point; (2) lcpMs (primary) read at content settle: after scenario DOM completeness plus required images having complete && naturalWidth > 0 (and viewport-decoded minimum where configured), then 2 rAF, then yielding post-paint frames (rAF + setTimeout 0) until the last LCP entry startTime is unchanged across 3 consecutive painted frames (10s cap) so post-paint observer delivery tasks run without racing image paint. lcpMs is entry startTime in ms relative to navigation performance.timeOrigin (same clock as totalToTwoFramesMs); lcpFromCompileStartMs = lcpMs - compileStartAtMs. LCP entries stop on first user input; none occurs before LCP reads.',
     stages: 'moduleReadyMs is moduleStartMs (performance.now() at top of entry module after static imports evaluate, matching benchmark-assemblies-browser.mjs). compileAndMountMs = mountEndMs - compileStartAtMs. For worker-prepared and worker-render, compileStartAtMs precedes scheduler.schedule(source, undefined, hint, "final", { immediate: true, documentId }) and mountEndMs follows Worker onResult receipt, prepareWorkerDocument (worker-prepared only, also reported as runtimeAndPrepareMs), updateLocalRuntime adoption, flushSync React commit and forced layout. compileMs = Worker onResult receipt minus compileStartAtMs. For local-reactive, LocalReactiveDocument compiles synchronously inside render so compileMs is null and compileAndMountMs covers main-thread compile + flushSync commit (same convention as benchmark-assemblies-browser.mjs standard-* rows). totalToMountMs = mountEndMs and totalToTwoFramesMs are performance.now() timestamps on timeOrigin clock.',
-    budgets: 'Limits are read from src/contracts/limits.ts: MAX_LOCAL_DOCUMENT_LENGTH (1,000,000 UTF-16 code units of body after replacing each inline image data URL with rmd-image:<i>), MAX_INLINE_IMAGE_BYTES (16 MiB = 16,777,216 decoded PNG file bytes per image, inclusive), MAX_INLINE_TOTAL_BYTES (128 MiB = 134,217,728 decoded bytes total, inclusive). Code fences and ordinary links count toward the 1,000,000 body budget. Presentation threshold in src/react/rendering/document/render-nodes.tsx: InlineImagePreview (Blob URL via IntersectionObserver rootMargin 400px) is chosen only when inlineImageBlobs && mode interactive && node.inlineImageRange && src.length >= 65,536; smaller or default images use ZoomableImage with direct data: URL and loading="lazy". LocalReactiveDocument (local-reactive renderer) does not expose inlineImageBlobs and therefore runs only inlineImageBlobs=false scenarios.',
+    budgets: 'Limits are read from src/contracts/limits.ts: MAX_LOCAL_DOCUMENT_LENGTH (1,000,000 UTF-16 code units of body after replacing each inline image data URL with rhm-image:<i>), MAX_INLINE_IMAGE_BYTES (16 MiB = 16,777,216 decoded PNG file bytes per image, inclusive), MAX_INLINE_TOTAL_BYTES (128 MiB = 134,217,728 decoded bytes total, inclusive). Code fences and ordinary links count toward the 1,000,000 body budget. Presentation threshold in src/react/rendering/document/render-nodes.tsx: InlineImagePreview (Blob URL via IntersectionObserver rootMargin 400px) is chosen only when inlineImageBlobs && mode interactive && node.inlineImageRange && src.length >= 65,536; smaller or default images use ZoomableImage with direct data: URL and loading="lazy". LocalReactiveDocument (local-reactive renderer) does not expose inlineImageBlobs and therefore runs only inlineImageBlobs=false scenarios.',
     edit: 'For expectCompileOk scenarios, after initial LCP capture a prose block ("\n\n## Benchmark Token\n\nWarm edit revision ALPHA.") is inserted at editFrom (a paragraph boundary maximizing distance to any image span). The full next string and UTF-16 edit range { from, to, insert } are constructed before editStartMs. Worker renderers pass hint { baseSource, edit } and phase "final" (patch-v1 uses UTF-16 edit requests once baseline exists). Measured editTotalToDomMs (editStartMs to edited text present in committed DOM), editCommitMs (flushSync render + layout), editWorkerRoundTripMs (schedule() to onResult receipt; null for local-reactive), editTwoFramesMs (editStartMs to 2 rAF after DOM verification). Image source reuse is measured via DOM node identity (===) and getAttribute("src") equality: images located before editFrom retain their sequential node.id on full-compile fallback and are asserted to keep exact DOM node and src (beforeEditNodeAndSrcRetainedCount); images located after an insertion point can receive shifted sequential node.id values (render-nodes.tsx nodeKey uses node.id), so perImageRetention, allAltsNodeAndSrcRetainedCount and retainedSameNodeCount record observed node/src retention for all images without assuming post-insertion IDs are unchanged. After primary edit timings, postEditSettleFromEditStartMs and postEditRequiredDecodedCount confirm required images are decoded after edit. Over-budget guard scenarios skip browser edit and instead verify rejection diagnostics.',
     workerWire: 'Non-perturbing passive observation: context.addInitScript wraps window.Worker with a Proxy construct trap that attaches a passive "message" listener with { capture: true } (runs before non-capture worker.onmessage, which mutates ev.data.result in place to restore sourceOmitted payloads) and wraps Worker.prototype.postMessage to record outgoing requests for the current phase ("initial" vs "edit"). On response arrival the listener stores only shallow object-shell snapshots of envelope/result/document (O(key count) property copies sharing immutable string references; no JSON.stringify and no string copies during timed windows). After all timing completes, requestJsonBytes / responseJsonBytes are computed as UTF-8 byte length of JSON.stringify(snapshot) — a JSON-equivalent byte proxy of structured-clone postMessage payloads — alongside exact non-proxy counts: requestSourceCharsSent (UTF-16 code units of full source string sent in requests; 0 on patch edit requests), responseDocumentSourceCharsOnWire (UTF-16 code units of result.document.source received on wire; 0 when sourceOmitted=true), requestSourceStringCount, requestEditCount, responseSourceOmittedCount (worker omitted document.source and client restored from request source), responsePatchCount (patch-v1 responses).',
-    node: 'Each scenario compiles in a fresh child Node process importing dist-library/reactive-md.js (compileLocal(source, undefined, { backend: "v3" }) cold; createLocalCompileSession({ backend: "v3" }) session first compile; 2 warmups then --samples warm session.compile(edited) edits toggling ALPHA/BRAVO at a paragraph boundary farthest from image spans). Inline image nodes are checked for inlineImageRange and compact IR (irNodesJsonChars). Over-budget scenarios assert ok=false and local.budget inlineImage diagnostics on cold, session-first and warm edits.',
+    node: 'Each scenario compiles in a fresh child Node process importing dist-library/rhemlet.js (compileLocal(source, undefined, { backend: "v3" }) cold; createLocalCompileSession({ backend: "v3" }) session first compile; 2 warmups then --samples warm session.compile(edited) edits toggling ALPHA/BRAVO at a paragraph boundary farthest from image spans). Inline image nodes are checked for inlineImageRange and compact IR (irNodesJsonChars). Over-budget scenarios assert ok=false and local.budget inlineImage diagnostics on cold, session-first and warm edits.',
     summaries: 'summarize uses nearest-rank percentiles { n, medianMs, p50Ms, p95Ms, minMs, maxMs }; count summaries use { n, median, p50, p95, min, max }. LCP P50/P95 for quick access are also mirrored as lcpP50Ms and lcpP95Ms on each browser result.',
     renderers: {
-      'worker-prepared': 'LocalCompileScheduler (reactive-md/worker-client) + startCompilerV3Worker in dedicated module Worker (reactive-md/compiler/v3) + prepareWorkerDocument / PreparedDocumentView / createPreparedWorkerHost (reactive-md/react/prepared), styles via reactive-md/styles.css.',
-      'worker-render': 'LocalCompileScheduler (reactive-md/worker-client) + startCompilerV3Worker + LocalDocumentView (reactive-md/react/worker-render eager Standard views on Worker IR), styles via reactive-md/styles.css.',
-      'local-reactive': 'LocalReactiveDocument (reactive-md/react) with compilerBackend="v3", progressive=false, styles via reactive-md/styles.css (main-thread session compile + Standard views).',
+      'worker-prepared': 'LocalCompileScheduler (@rhemlet/engine/worker-client) + startCompilerV3Worker in dedicated module Worker (@rhemlet/engine/compiler/v3) + prepareWorkerDocument / PreparedDocumentView / createPreparedWorkerHost (@rhemlet/engine/react/prepared), styles via @rhemlet/engine/styles.css.',
+      'worker-render': 'LocalCompileScheduler (@rhemlet/engine/worker-client) + startCompilerV3Worker + LocalDocumentView (@rhemlet/engine/react/worker-render eager Standard views on Worker IR), styles via @rhemlet/engine/styles.css.',
+      'local-reactive': 'LocalReactiveDocument (@rhemlet/engine/react) with compilerBackend="v3", progressive=false, styles via @rhemlet/engine/styles.css (main-thread session compile + Standard views).',
     },
   },
   budgetChecks,
@@ -1813,7 +1813,7 @@ let server;
 let browser;
 try {
   // Confirm dist-library exists before building harnesses.
-  await readFile(resolve(distLibDir, 'reactive-md.js'), 'utf8');
+  await readFile(resolve(distLibDir, 'rhemlet.js'), 'utf8');
   const aliases = buildExportAliases();
 
   const bundleSizes = {};
@@ -1860,8 +1860,8 @@ try {
       if (reqPath === '/favicon.ico') { res.writeHead(204).end(); return; }
       if (reqPath.startsWith('/sources/')) {
         const name = reqPath.slice('/sources/'.length);
-        if (!name.endsWith('.reactive.md') || name.includes('/') || name.includes('\\')) { res.writeHead(404).end(); return; }
-        const id = name.slice(0, -'.reactive.md'.length);
+        if (!name.endsWith('.rmd') || name.includes('/') || name.includes('\\')) { res.writeHead(404).end(); return; }
+        const id = name.slice(0, -'.rmd'.length);
         if (!SCENARIO_BY_ID.has(id)) { res.writeHead(404).end(); return; }
         const buf = await readFile(resolve(sourceDir, name));
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');

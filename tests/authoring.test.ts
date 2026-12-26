@@ -63,7 +63,7 @@ const rating: LocalComponentDefinition = defineLocalComponent({
   id: 'example/rating',
   name: 'rating',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'leaf',
   props: {
     label: {
@@ -98,7 +98,7 @@ const hint: LocalComponentDefinition = defineLocalComponent({
   id: 'example/hint',
   name: 'hint',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'container',
   props: { title: { kind: 'string' } },
   capabilities: BOOLEAN_CAPABILITIES,
@@ -120,7 +120,7 @@ function leafManifest(input: {
     id: input.id,
     name: input.name,
     version: '1.0.0',
-    protocol: 'reactive-md-component/v1',
+    protocol: 'rhemlet-component/v1',
     form: input.form ?? 'leaf',
     props: input.props ?? {},
     ...(input.bindings ? { bindings: input.bindings } : {}),
@@ -173,7 +173,7 @@ function offsetOf(source: string, needle: string, occurrence = 0): number {
 describe('SDK authoring catalog, lookup, and insertion', () => {
   it('skips parsing only when the insertion point cannot be inside a component', () => {
     const source = [
-      '<!-- reactive-md: local-draft-4 + macros -->',
+      '<!-- rhemlet: local-draft-4 + macros -->',
       '# Introduction 🚀',
       '<hint>',
       '<number bind="count" label="Test">',
@@ -217,7 +217,7 @@ describe('SDK authoring catalog, lookup, and insertion', () => {
       id: 'example/meter',
       name: 'meter',
       version: '1.0.0',
-      protocol: 'reactive-md-component/v1',
+      protocol: 'rhemlet-component/v1',
       form: 'leaf',
       props: { label: { kind: 'string' }, max: { kind: 'number', required: true, default: 100 } },
       bindings: { value: { kind: 'number', family: 'number', bind: 'bind', initial: 'initial', initialRule: 'nearest-zero', required: true } },
@@ -327,7 +327,7 @@ describe('SDK authoring catalog, lookup, and insertion', () => {
       // Derived fields are ignored; the validated assembly remains authoritative.
       expect(createLocalComponentCatalog(tampered, 'en')).toEqual(createLocalComponentCatalog(sdkConfig, 'en'));
       expect(() => createLocalComponentCatalog({
-        protocol: 'reactive-md-config/v1',
+        protocol: 'rhemlet-config/v1',
         components: 'nope',
       } as unknown as LocalConfig, 'en')).toThrow(/components/);
     });
@@ -399,7 +399,7 @@ describe('SDK authoring catalog, lookup, and insertion', () => {
         id: 'example/link-pair',
         name: 'link-pair',
         version: '1.0.0',
-        protocol: 'reactive-md-component/v1',
+        protocol: 'rhemlet-component/v1',
         form: 'container',
         props: { target: { kind: 'string', required: true } },
         capabilities: BOOLEAN_CAPABILITIES,
@@ -447,7 +447,7 @@ describe('SDK authoring catalog, lookup, and insertion', () => {
       expect(() => insertLocalComponent(sdkConfig, 'missing', '', { start: 0, end: 0 }))
         .toThrow(/Unknown local component/);
       expect(() => insertLocalComponent({
-        protocol: 'reactive-md-config/v1',
+        protocol: 'rhemlet-config/v1',
         components: 'nope',
       } as unknown as LocalConfig, 'rating', '', { start: 0, end: 0 }))
         .toThrow(/components/);
@@ -961,7 +961,7 @@ describe('Local source analysis, completion, rename, formatting, and highlightin
       expect(analysis.diagnostics.some((diagnostic) => diagnostic.code === 'local.budget')).toBe(true);
     });
 
-    it('keeps RMD authoring active around an opaque extended HTML fragment', () => {
+    it('keeps Rhemlet authoring active around an opaque extended HTML fragment', () => {
       const options: LocalCompileOptions = { enableExtendedHtml: true };
       const fragment = '<iframe srcdoc="<p>{{ people }}</p>"></iframe>';
       const source = `<slider bind="people" label="People">\n\n${fragment}\n\n{{ people }}`;
@@ -1199,7 +1199,7 @@ describe('authoring macro ranges and symbol navigation', () => {
   it('lists headings, macros, bindings with declaredKind, and host functions sorted by range', () => {
     const documentExpressionsV2 = negotiateLocalDocumentExpressions({
       target: 'document',
-      protocols: ['reactive-md-document-expressions/v2'],
+      protocols: ['rhemlet-document-expressions/v2'],
       sdkRange: '0.7.0',
       functions: [{
         name: 'doubleIt',
@@ -1259,9 +1259,12 @@ describe('authoring macro ranges and symbol navigation', () => {
 
 describe('capability manifest and CLI', () => {
   const REPO_ROOT = resolve(import.meta.dirname, '..');
-  const CLI = fileURLToPath(new URL('../bin/reactive-md.mjs', import.meta.url));
+  const CLI = fileURLToPath(new URL('../bin/rhemlet.mjs', import.meta.url));
   const DISCOUNT_EXAMPLE = join(REPO_ROOT, 'examples', 'p4-discount-selector');
-  const SCI_FI_THEME = resolve(REPO_ROOT, '..', 'RMD-Market', 'theme', 'sci-fi');
+  const SCI_FI_THEME = [
+    resolve(REPO_ROOT, '..', 'Rhemlet-Market', 'theme', 'sci-fi'),
+    resolve(REPO_ROOT, '..', 'RMD-Market', 'theme', 'sci-fi'),
+  ].find((candidate) => existsSync(candidate)) ?? resolve(REPO_ROOT, '..', 'Rhemlet-Market', 'theme', 'sci-fi');
 
   const offer = fixture.offer as LocalDocumentExpressionOfferV2;
   const runCli = (args: string[], input?: string) => spawnSync(process.execPath, [CLI, ...args], {
@@ -1275,7 +1278,7 @@ describe('capability manifest and CLI', () => {
   let hasSciFiTheme: boolean;
 
   beforeAll(async () => {
-    tempRoot = await realpath(await mkdtemp(join(tmpdir(), 'rmd-capabilities-test-')));
+    tempRoot = await realpath(await mkdtemp(join(tmpdir(), 'rhm-capabilities-test-')));
     projectRoot = join(tempRoot, 'custom-project');
     await mkdir(join(projectRoot, 'plugin', 'discount-selector'), { recursive: true });
     await cp(join(DISCOUNT_EXAMPLE, 'src'), join(projectRoot, 'plugin', 'discount-selector', 'src'), { recursive: true });
@@ -1295,7 +1298,7 @@ describe('capability manifest and CLI', () => {
         JSON.stringify({ id: 'example/theme-paper', name: 'paper', version: '1.0.0', fonts: { display: 'Georgia' } }),
         'utf8',
       );
-      await writeFile(join(projectRoot, 'theme', 'paper', 'theme.css'), '[data-rmd-theme="paper"]{--rmd-ink:#111}', 'utf8');
+      await writeFile(join(projectRoot, 'theme', 'paper', 'theme.css'), '[data-rhm-theme="paper"]{--rhm-ink:#111}', 'utf8');
     }
   });
 
@@ -1405,7 +1408,7 @@ describe('capability manifest and CLI', () => {
       expect(manifest.functions.host.length).toBe(offer.functions.length);
       expect(manifest.functions.host[0]).toMatchObject({
         name: 'discount',
-        protocol: 'reactive-md-document-expressions/v2',
+        protocol: 'rhemlet-document-expressions/v2',
         result: 'number',
       });
       expect(manifest.examples?.some((example) => example.id === 'host-function')).toBe(true);
@@ -1491,7 +1494,7 @@ describe('capability manifest and CLI', () => {
     it('handles V1 inline-only and V2 captured-dependency host functions while preserving version and typed dependencies', () => {
       const v1Offer: LocalDocumentExpressionOffer = {
         target: 'document',
-        protocols: ['reactive-md-document-expressions/v1'],
+        protocols: ['rhemlet-document-expressions/v1'],
         sdkRange: '^0.7.0',
         functions: [
           {
@@ -1512,7 +1515,7 @@ describe('capability manifest and CLI', () => {
       expect(v1Manifest.functions.host[0]).toMatchObject({
         name: 'withTax',
         version: '1.2.3',
-        protocol: 'reactive-md-document-expressions/v1',
+        protocol: 'rhemlet-document-expressions/v1',
         parameters: [{ name: 'amount', kind: 'number' }],
         dependencies: [{ name: 'taxRate', kind: 'number' }],
         result: 'number',
@@ -1532,7 +1535,7 @@ describe('capability manifest and CLI', () => {
 
       const v2DepOffer: LocalDocumentExpressionOfferV2 = {
         target: 'document',
-        protocols: ['reactive-md-document-expressions/v2'],
+        protocols: ['rhemlet-document-expressions/v2'],
         sdkRange: '^0.7.0',
         functions: [
           {
@@ -1555,7 +1558,7 @@ describe('capability manifest and CLI', () => {
       expect(v2Manifest.functions.host[0]).toMatchObject({
         name: 'applyMargin',
         version: '2.0.1',
-        protocol: 'reactive-md-document-expressions/v2',
+        protocol: 'rhemlet-document-expressions/v2',
         parameters: [
           { name: 'cost', kind: 'number' },
           { name: 'units', kind: 'number' },
@@ -1608,7 +1611,7 @@ describe('capability manifest and CLI', () => {
     });
   });
 
-  describe('reactive-md capabilities and lint --project-root / --preset CLI', () => {
+  describe('rhemlet capabilities and lint --project-root / --preset CLI', () => {
     it('outputs capability manifests for default, minimal, zh, -o file, and --project-root', async () => {
       const defaultRun = runCli(['capabilities']);
       expect(defaultRun.status, defaultRun.stderr).toBe(0);
@@ -1691,7 +1694,7 @@ describe('capability manifest and CLI', () => {
       await writeFile(
         join(noisyProject, 'plugin', 'noisy', 'index.ts'),
         [
-          "import { defineReactComponentPackage } from 'reactive-md/react';",
+          "import { defineReactComponentPackage } from '@rhemlet/engine/react';",
           "console.log('Project ready');",
           "console.info('Project info');",
           "process.once('beforeExit', () => {",

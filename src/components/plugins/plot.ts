@@ -10,10 +10,10 @@ const views = {
   coordinate: CoordinateView,
   plot: PlotView,
 };
-const preset = selectOfficialPreset('reactive-md/plot', Object.keys(views));
+const preset = selectOfficialPreset('rhemlet/plot', Object.keys(views));
 
 export default mountOfficialPreset(preset, views, [
-  { id: 'reactive-md/visuals.css', css: visualsCss },
-  { id: 'reactive-md/mafs-core.css', css: `@layer rmd.reset { ${mafsCoreCss} }` },
-  { id: 'reactive-md/mafs.css', css: mafsCss },
+  { id: 'rhemlet/visuals.css', css: visualsCss },
+  { id: 'rhemlet/mafs-core.css', css: `@layer rhm.reset { ${mafsCoreCss} }` },
+  { id: 'rhemlet/mafs.css', css: mafsCss },
 ]);

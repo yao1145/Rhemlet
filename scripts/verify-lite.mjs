@@ -24,8 +24,8 @@ const minimalForbiddenSources = /^\/\/ src\/(?:assemblies\/(?:default-|standard-
 const minimalForbiddenModules = /node_modules\/(?:mafs|elkjs)\//;
 
 function verifyStaticGraph(entry, selected = []) {
-  const components = entry === 'reactive-md/plugins/standard';
-  const isMinimal = entry === 'reactive-md/react/minimal';
+  const components = entry === '@rhemlet/engine/plugins/standard';
+  const isMinimal = entry === '@rhemlet/engine/react/minimal';
   const files = new Set([fileURLToPath(import.meta.resolve(entry))]);
   const found = new Set();
   let gzip = 0;
@@ -46,11 +46,11 @@ function verifyStaticGraph(entry, selected = []) {
     for (const { specifier, dynamic } of moduleDependencies(source, basename(path))) {
       if (dynamic) continue;
       if (specifier.startsWith('.') && specifier.endsWith('.js')) files.add(resolve(dirname(path), specifier));
-      else assert.ok((components || isMinimal || ['reactive-md/lite', 'reactive-md/lite/server', 'reactive-md/lite/standalone'].includes(entry)) && peer.test(specifier), entry + ' imports ' + specifier);
+      else assert.ok((components || isMinimal || ['@rhemlet/engine/lite', '@rhemlet/engine/lite/server', '@rhemlet/engine/lite/standalone'].includes(entry)) && peer.test(specifier), entry + ' imports ' + specifier);
     }
   }
   assert.deepEqual(found, new Set(selected), entry + ' optional dependencies');
-  assert.equal(embedded, entry === 'reactive-md/plugins/compiler-v3', entry + ' embedded Wasm');
+  assert.equal(embedded, entry === '@rhemlet/engine/plugins/compiler-v3', entry + ' embedded Wasm');
   return gzip;
 }
 
@@ -94,23 +94,23 @@ async function measureApplication(entry, factory, exportsList) {
   return gzip;
 }
 
-for (const name of Object.keys(optional)) verifyStaticGraph('reactive-md/plugins/' + name, [name]);
-verifyStaticGraph('reactive-md/plugins/compiler-v3-external', ['compiler-v3']);
-verifyStaticGraph('reactive-md/plugins/standard');
-for (const adapter of ['worker', 'server', 'standalone']) verifyStaticGraph('reactive-md/lite/' + adapter);
-for (const [entry, factory] of [['reactive-md/lite', 'createRMD'], ['reactive-md/lite/compiler', 'createRMDCompiler']]) {
+for (const name of Object.keys(optional)) verifyStaticGraph('@rhemlet/engine/plugins/' + name, [name]);
+verifyStaticGraph('@rhemlet/engine/plugins/compiler-v3-external', ['compiler-v3']);
+verifyStaticGraph('@rhemlet/engine/plugins/standard');
+for (const adapter of ['worker', 'server', 'standalone']) verifyStaticGraph('@rhemlet/engine/lite/' + adapter);
+for (const [entry, factory] of [['@rhemlet/engine/lite', 'createRhemlet'], ['@rhemlet/engine/lite/compiler', 'createRhemletCompiler']]) {
   const published = verifyStaticGraph(entry);
   const bundled = await measureApplication(entry, factory);
   console.log(entry + ' gzip — published ESM ' + kib(published) + ', production bundle ' + kib(bundled));
   assert.ok(bundled <= 280 * 1024, entry + ' exceeded the 280 KiB gzip production budget');
 }
 {
-  const entry = 'reactive-md/react/minimal';
+  const entry = '@rhemlet/engine/react/minimal';
   const published = verifyStaticGraph(entry, ['gfm', 'math', 'highlight']);
   const bundled = await measureApplication(entry, undefined, ['LocalReactiveDocument', 'LocalDocumentView', 'createReactHost']);
-  const factory = await measureApplication(entry, 'createRMD');
+  const factory = await measureApplication(entry, 'createRhemlet');
   console.log(entry + ' gzip — published ESM ' + kib(published) + ', production bundle ' + kib(bundled));
   assert.ok(bundled <= 545 * 1024, entry + ' exceeded the 545 KiB gzip production budget');
-  console.log(entry + ' createRMD() gzip — production bundle ' + kib(factory));
-  assert.ok(factory <= 545 * 1024, entry + ' createRMD() exceeded the 545 KiB gzip production budget');
+  console.log(entry + ' createRhemlet() gzip — production bundle ' + kib(factory));
+  assert.ok(factory <= 545 * 1024, entry + ' createRhemlet() exceeded the 545 KiB gzip production budget');
 }

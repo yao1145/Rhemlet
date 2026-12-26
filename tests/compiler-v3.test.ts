@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRMD, defineReactComponentPackage } from '../src/lite';
+import { createRhemlet, defineReactComponentPackage } from '../src/lite';
 import { compileLocal } from '../src/local/compilation/compiler';
 import { createCompilerV2CompileSession, createLocalCompileSession } from '../src/compiler/session';
 import { compilerV3 } from '../src/plugins/compiler-v3';
@@ -34,8 +34,8 @@ function compileV2Reference(source: string, options: LocalCompileOptions) {
 }
 
 describe('compiler V3 nativeHtml guard narrowing', () => {
-  const v3 = createRMD({ plugins: [controls, layout, data, chip, gfm, math, compilerV3] });
-  const v2 = createRMD({ plugins: [controls, layout, data, chip, gfm, math] });
+  const v3 = createRhemlet({ plugins: [controls, layout, data, chip, gfm, math, compilerV3] });
+  const v2 = createRhemlet({ plugins: [controls, layout, data, chip, gfm, math] });
 
   it.each([
     ['slider with interpolation', '<slider label="Count" bind="n" initial="2">\n\nValue: {{ n + 1 }}'],
@@ -98,8 +98,8 @@ describe('compiler V3 nativeHtml guard narrowing', () => {
   });
 
   it('falls back to local.html.fallback for unregistered <table> without html plugin', () => {
-    const bareV3 = createRMD({ plugins: [controls, compilerV3] });
-    const bareV2 = createRMD({ plugins: [controls] });
+    const bareV3 = createRhemlet({ plugins: [controls, compilerV3] });
+    const bareV2 = createRhemlet({ plugins: [controls] });
     const source = '<table><tr><td>1</td></tr></table>';
     const sv3 = bareV3.createSession();
     const sv2 = bareV2.createSession();
@@ -116,7 +116,7 @@ describe('compiler V3 nativeHtml guard narrowing', () => {
     }
   });
 
-  it('keeps native html tags falling back even when mixed with RMD components', () => {
+  it('keeps native html tags falling back even when mixed with Rhemlet components', () => {
     const source = '<slider label="N" bind="n" initial="2">\n\n<div>raw</div>\n\nValue: {{ n }}';
     const sv3 = v3.createSession();
     const sv2 = v2.createSession();
@@ -161,7 +161,7 @@ describe('compiler V3 early-exit budget rejection and raised budgets', () => {
 
   it('preserves precedence for trailing version directive, depth overflow, references, and lexical nodes', () => {
     const cases = [
-      'word\n\n'.repeat(5_100) + '<!-- reactive-md: local-draft-1 -->',
+      'word\n\n'.repeat(5_100) + '<!-- rhemlet: local-draft-1 -->',
       'word\n\n'.repeat(5_100) + '> '.repeat(1_001) + 'deep',
       'word\n\n'.repeat(5_100) + '- '.repeat(1_001) + 'deep',
       'word\n\n'.repeat(5_100) + '[link][target]\n\n[target]: /destination',
@@ -330,7 +330,7 @@ describe('incremental document references', () => {
 describe('theme prologue and document reference edits', () => {
   const theme = defineLocalTheme({
     id: 'example/paper', name: 'paper', version: '1.0.0',
-    css: [{ id: 'tokens', css: '[data-rmd-theme="paper"] { --ink: #111111; }' }],
+    css: [{ id: 'tokens', css: '[data-rhm-theme="paper"] { --ink: #111111; }' }],
   });
   const options = { config: createLocalConfig({ themes: [theme] }), strict: true, markdownBreaks: true };
   const header = '<theme name="paper">';
@@ -377,7 +377,7 @@ describe('theme prologue and document reference edits', () => {
 
   it.each([
     '<theme name="unknown">\n\n',
-    '<!-- reactive-md: local-draft-4 + macros -->\n\n' + header + '\n\n',
+    '<!-- rhemlet: local-draft-4 + macros -->\n\n' + header + '\n\n',
     header + '\n',
     header + '\r\n\n',
     header + '\n\n<panel>\n\n[read][id]\n\n</panel>\n\n',

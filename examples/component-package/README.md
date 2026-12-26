@@ -1,27 +1,27 @@
-# Reactive MD component package template
+# Rhemlet component package template
 
 **English** · [中文](README-ch.md)
 
 A copyable npm package that defines a rating control and a Markdown note
 container, ships a package theme and an inlined SVG asset, and runs the public
 compliance tools against the installed package. Every import comes from a
-public `reactive-md` entry.
+public `@rhemlet/engine` entry.
 
-This template declares `reactive-md@^0.8.0`. Copy this folder outside the repository and adjust the range to the release you are validating. Install from the registry with `npm install`; for an unreleased candidate, install a tarball packed from the current source instead. The SDK contract remains at `0.7.0`.
+This template declares `rhemlet@^0.8.0`. Copy this folder outside the repository and adjust the range to the release you are validating. Install from the registry with `npm install`; for an unreleased candidate, install a tarball packed from the current source instead. The SDK contract remains at `0.7.0`.
 
 ## Public entries
 
 The package imports only these entry points:
 
-- `reactive-md/sdk`
-- `reactive-md/presets/default`
-- `reactive-md/react`
-- `reactive-md/react/server`
-- `reactive-md/standalone`
-- `reactive-md/testing`
-- `reactive-md/testing/react`
-- `reactive-md/testing/browser`
-- `reactive-md/build` (export bundle only)
+- `@rhemlet/engine/sdk`
+- `@rhemlet/engine/presets/default`
+- `@rhemlet/engine/react`
+- `@rhemlet/engine/react/server`
+- `@rhemlet/engine/standalone`
+- `@rhemlet/engine/testing`
+- `@rhemlet/engine/testing/react`
+- `@rhemlet/engine/testing/browser`
+- `@rhemlet/engine/build` (export bundle only)
 
 ## Contents
 
@@ -33,7 +33,7 @@ The package imports only these entry points:
 | `src/component.css` | Component structure styles. |
 | `src/assets/notice.svg`, `NOTICES.md` | Local asset and attribution notices. |
 | `src/harness.tsx` | Optional development page for direct React mounting. |
-| `sample/document.reactive.md` | Sample document using the package and theme. |
+| `sample/document.rmd` | Sample document using the package and theme. |
 | `scripts/build.mjs` | Builds the Node/SSR entry, types, browser harness page and offline HTML. |
 | `scripts/verify.mjs` | Runs manifest, binding, static, SSR and browser compliance. |
 | `scripts/build-export.mjs` | Offline export through `buildLocalStandaloneBundle`. |
@@ -89,7 +89,7 @@ explicit extensions.
   leave values and revision unchanged. Reset restores authored initials and
   advances the reset token.
 - Static and SSR cases render the real React implementation through
-  `reactive-md/react/server`. Two SSR passes must be identical.
+  `@rhemlet/engine/react/server`. Two SSR passes must be identical.
 - Browser cases prove mount, edit, hide/show, disabled, reset, descendant error
   isolation and unmount. Offline capability additionally requires a hydration
   pass, an offline context, no unexpected page errors and no network requests.
@@ -106,7 +106,7 @@ Reports are written to `dist/compliance.json`; the harness page is
 ## Offline export
 
 `scripts/build-export.mjs` calls `buildLocalStandaloneBundle` from
-`reactive-md/build`. It first writes an explicit host module,
+`@rhemlet/engine/build`. It first writes an explicit host module,
 `dist/build-host.mjs`, which exports:
 
 - `config` and `reactConfig`

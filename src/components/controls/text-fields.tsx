@@ -93,7 +93,7 @@ function TextFieldView({
   if (mode === 'static') {
     const isEmpty = display.trim() === '';
     return (
-      <div {...authorRoot()} className={`md-control local-static-control ${className}`} data-rmd-component={component} data-disabled={disabled || undefined}>
+      <div {...authorRoot()} className={`md-control local-static-control ${className}`} data-rhm-component={component} data-disabled={disabled || undefined}>
         <span className="md-label">{label}</span>
         <div
           className={`md-text-input local-static-input${multiline ? ' local-static-textarea' : ''}`}
@@ -144,7 +144,7 @@ function TextFieldView({
   };
 
   return (
-    <div {...authorRoot()} className={`md-control ${className}`} data-rmd-component={component} {...sourceAttrs}>
+    <div {...authorRoot()} className={`md-control ${className}`} data-rhm-component={component} {...sourceAttrs}>
       <label className="md-label" htmlFor={fieldProps.id}>{label}</label>
       {multiline ? <textarea {...fieldProps} rows={rows} /> : <input {...fieldProps} type={email ? 'email' : 'text'} />}
       <PrintValue value={staticText(display)} block={multiline} />

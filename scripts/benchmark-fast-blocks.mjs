@@ -76,7 +76,7 @@ else {
   const args=process.argv.slice(2),option=(name,fallback)=>args.includes(name)?args[args.indexOf(name)+1]:fallback;
   const iterations=Number(option('--iterations','15')),warmups=Number(option('--warmups','3')),edits=Number(option('--edits','200'));
   assert.ok(Number.isInteger(iterations)&&iterations>0&&Number.isInteger(warmups)&&warmups>=0&&Number.isInteger(edits)&&edits>=20);
-  const variants=[{label:'after',module:'reactive-md'}];
+  const variants=[{label:'after',module:'@rhemlet/engine'}];
   if(args.includes('--before'))variants.unshift({label:'before',module:pathToFileURL(resolve(option('--before'))).href});
   const report={generatedAt:new Date().toISOString(),environment:{node:process.version,cpu:cpus()[0]?.model,platform:process.platform,arch:process.arch},iterations,warmups,edits,variants,
     methodology:'Serial child processes, default heap, --expose-gc. Full compile timings exclude source generation/assertions/GC; complete result included. Table cells and list content use a conservative fast subset. Version order alternates per size. SHA256 compares full serialized output of each pair. Retention samples run GC every 20 context edits; recovered result remains alive at disposal. No React rendering.',results:[]};

@@ -1,8 +1,8 @@
-# ReactiveMD engine architecture map
+# Rhemlet engine architecture map
 
 **English** · [中文](architecture-map-ch.md)
 
-Follow a document from the default `reactive-md` entry to a slider update. Paths start at the engine repository root. See the [public API](../reference/public-api-en.md) for signatures and [Compiler V3](compiler-v3-en.md) for frontend selection and projection.
+Follow a document from the default `@rhemlet/engine` entry to a slider update. Paths start at the engine repository root. See the [public API](../reference/public-api-en.md) for signatures and [Compiler V3](compiler-v3-en.md) for frontend selection and projection.
 
 ## System overview
 
@@ -16,7 +16,7 @@ flowchart TD
   B --> C
   A --> V["React implementations, views and styles"]
   B --> V
-  Source["RMD source"] --> C
+  Source["Rhemlet source"] --> C
   C --> F["JS or Rust/Wasm frontend"]
   F --> K["Shared grammar, semantics and publication"]
   K --> D["LocalDocument and diagnostics"]
@@ -33,11 +33,11 @@ The engine owns the language, compiler, runtime, SDK, React views and export. Ed
 
 | Entry | Default assembly | Use |
 | --- | --- | --- |
-| `reactive-md` and `reactive-md/react` | Standard, 49 official components, full language and view services, automatic backend selection | Default compiler APIs and React documents |
-| `reactive-md/lite` | Empty registry, CommonMark, core RMD syntax, macros, expressions, JS sessions, runtime and React | Customize compilation and views with `createRMD` |
-| `reactive-md/lite/compiler` | Empty registry or supplied `config`, compiler plugins | Compile and edit without React using `createRMDCompiler` |
-| `reactive-md/compiler`, `compiler/standard` and `compiler/session` | Minimal one-shot compiler, standard one-shot compiler and retained sessions respectively | Existing compiler-only consumers |
-| `reactive-md/react/minimal` and `reactive-md/react/packed` | Streamlined 19-component preset with GFM, KaTeX math, synchronous code highlighting and JS sessions; and a React host assembled from packs | Use a streamlined interactive-document entry or select components through packs |
+| `@rhemlet/engine` and `@rhemlet/engine/react` | Standard, 49 official components, full language and view services, automatic backend selection | Default compiler APIs and React documents |
+| `@rhemlet/engine/lite` | Empty registry, CommonMark, core Rhemlet syntax, macros, expressions, JS sessions, runtime and React | Customize compilation and views with `createRhemlet` |
+| `@rhemlet/engine/lite/compiler` | Empty registry or supplied `config`, compiler plugins | Compile and edit without React using `createRhemletCompiler` |
+| `@rhemlet/engine/compiler`, `compiler/standard` and `compiler/session` | Minimal one-shot compiler, standard one-shot compiler and retained sessions respectively | Existing compiler-only consumers |
+| `@rhemlet/engine/react/minimal` and `@rhemlet/engine/react/packed` | Streamlined 19-component preset with GFM, KaTeX math, synchronous code highlighting and JS sessions; and a React host assembled from packs | Use a streamlined interactive-document entry or select components through packs |
 
 `plugins/standard` registers the official component set. For full language and rendering support in Lite, also select the six services below. The default entries assemble the implementations directly through `standardAssembly`, `standardViews` and the default preset.
 
@@ -45,11 +45,11 @@ The engine owns the language, compiler, runtime, SDK, React views and export. Ed
 
 `createSessionAssembly` maps `EngineServices` to parser and semantic services. Lite starts with empty services and presets. Standard uses `standardServices` with the default preset. Minimal uses `minimalServices` (`gfm`, `math`), `minimalViews` (`math`, `highlight`), `minimalAssembly`, and `JavaScriptSession` with the 19-component minimal preset. The legacy single-pass factories use this same pipeline. `compileLocal` retains the synchronous V3 one-shot projection path.
 
-**Entry migration** — `reactive-md/compiler` and `reactive-md/compiler/standard` are deprecated. For new code use `createRMDCompiler` from `reactive-md/lite/compiler` or `compileLocal` from the root for Standard. The legacy factories retain frozen `CompileResult` values. Read `result.ok`, `result.document` and `result.diagnostics` on the new `LocalCompileResult`. Replace `reactive-md/react/packed` with `reactive-md/lite` and `presets/default/packs/react/*` with `plugins/standard/*`.
+**Entry migration** — `@rhemlet/engine/compiler` and `@rhemlet/engine/compiler/standard` are deprecated. For new code use `createRhemletCompiler` from `@rhemlet/engine/lite/compiler` or `compileLocal` from the root for Standard. The legacy factories retain frozen `CompileResult` values. Read `result.ok`, `result.document` and `result.diagnostics` on the new `LocalCompileResult`. Replace `@rhemlet/engine/react/packed` with `@rhemlet/engine/lite` and `presets/default/packs/react/*` with `plugins/standard/*`.
 
 ```mermaid
 flowchart TD
-  P["createRMD input"] --> E["Plugins with engine"]
+  P["createRhemlet input"] --> E["Plugins with engine"]
   P --> M["Presets, component packages, individual components"]
   P --> T["themes / fonts / resources"]
   E --> I["installEnginePlugins"]
@@ -61,23 +61,23 @@ flowchart TD
   H --> R["reactConfig / css / notices"]
   C --> A
   A --> O["compile / createSession"]
-  A --> D["rmd.Document"]
+  A --> D["rhemlet.Document"]
   V --> D
   R --> D
 ```
 
 `src/lite.tsx` sorts inputs by `engine`, `preset`, `components` and individual implementation. `src/engine-plugins.ts` checks service methods, rejects duplicate capabilities and freezes an instance snapshot. `src/lite-engine.ts` binds the registry and services to every compile. Passing `config` or `hostComponents` again in instance compile options throws. Create a new instance to switch plugin sets.
 
-| Module under `reactive-md/plugins/` | Stage | Installed | Omitted |
+| Module under `@rhemlet/engine/plugins/` | Stage | Installed | Omitted |
 | --- | --- | --- | --- |
-| `gfm` | Markdown grammar | Tables, tasks, strikethrough, footnotes and autolinks | CommonMark and RMD grammar |
+| `gfm` | Markdown grammar | Tables, tasks, strikethrough, footnotes and autolinks | CommonMark and Rhemlet grammar |
 | `planner` | Block planning | Lezer suggests boundaries for the parser to check | Shared parser selects boundaries |
 | `html` | Parsing, semantics, view | Native tags, entities, repair, sanitization, extended fragments and isolated pages | Text fallback or capability diagnostics |
 | `math` | Semantics, view | KaTeX preflight, typesetting and chemistry | Literal formulas, expression evaluation remains available |
 | `highlight` | React code blocks | Language-specific highlighting | Escaped code with copy support |
 | `compiler-v3` or `compiler-v3-external` | Session backend | Embedded Wasm or a preloaded module | JS session |
 
-`createRMDCompiler({ config: rmd.config, plugins: [gfm] })` reproduces the compiler setup in the example below. The configuration carries component definitions and theme data. The caller supplies engine plugins separately. Highlighting runs only in views. The HTML plugin provides processing services. Compile options bound CSS, JavaScript and extended HTML permissions, and `capabilityGrants` can narrow them further.
+`createRhemletCompiler({ config: rhemlet.config, plugins: [gfm] })` reproduces the compiler setup in the example below. The configuration carries component definitions and theme data. The caller supplies engine plugins separately. Highlighting runs only in views. The HTML plugin provides processing services. Compile options bound CSS, JavaScript and extended HTML permissions, and `capabilityGrants` can narrow them further.
 
 ## Source to compile result
 
@@ -100,8 +100,8 @@ flowchart TD
   A -->|Invalid options| X
 ```
 
-1. `src/assemblies/create-session-assembly.ts` binds the `SessionAssembly` contract to configuration readers, option checks, component lookup, semantic services and cache keys. `src/compiler/core/session/` coordinates revisions. `rmd.compile` uses one session and releases it in `finally`. `rmd.createSession` retains work across edits to a single document.
-2. Lite starts in JS. Standard selects the backend automatically. With V3 installed, `backend: 'v2'` explicitly selects JS. For external Wasm, `loadCompilerV3Module(url, signal)` verifies and compiles a host-served copy of `reactive-md/compiler/v3.wasm`. Pass the result to `compilerV3WithModule`. Loading failures return `null`. On backend failure, the dispatcher replays the current full source in JS with the same assembly. Rejecting a projection changes only the parsing route for that revision.
+1. `src/assemblies/create-session-assembly.ts` binds the `SessionAssembly` contract to configuration readers, option checks, component lookup, semantic services and cache keys. `src/compiler/core/session/` coordinates revisions. `rhm.compile` uses one session and releases it in `finally`. `rhemlet.createSession` retains work across edits to a single document.
+2. Lite starts in JS. Standard selects the backend automatically. With V3 installed, `backend: 'v2'` explicitly selects JS. For external Wasm, `loadCompilerV3Module(url, signal)` verifies and compiles a host-served copy of `@rhemlet/engine/compiler/v3.wasm`. Pass the result to `compilerV3WithModule`. Loading failures return `null`. On backend failure, the dispatcher replays the current full source in JS with the same assembly. Rejecting a projection changes only the parsing route for that revision.
 3. `core/syntax/` and `core/incremental/` manage source, checkpoints, table rows and local edits. `core/semantics/` lowers syntax to bindings, computations and dependencies, then reuses semantic results according to dependency changes. A declaration edit elsewhere can require new expression checks in a reused block.
 4. `core/publication/` manages snapshot ownership. Public `LocalCompileResult` values distinguish success and failure with `ok`. On success, `document` carries portable source, nodes, bindings and extension requirements. Source offsets use UTF-16 units. React can use the internal read-only `compileShared` path to preserve unchanged node identity.
 
@@ -162,7 +162,7 @@ flowchart TD
   V --> X["Render context and implementation"]
   L --> S["selectLocalResources"]
   CSS --> S
-  S --> Y["rmd.resources and rmd.css"]
+  S --> Y["rhemlet.resources and rhemlet.css"]
 ```
 
 - **Declare**. `defineLocalComponent` describes identity, version, tag, properties, structure and capabilities. `defineReactComponent` attaches render functions. `defineReactComponentPackage` accepts a manifest, implementation and CSS together. `defineReactPreset` groups implementations and `deriveLocalReactPreset` selects a subset.
@@ -178,13 +178,13 @@ flowchart TD
   H --> R["resolveLocalTheme"]
   M["Leading theme declaration"] --> N["document.theme and themeRange"]
   N --> R
-  R --> A["Article data-rmd-theme"]
+  R --> A["Article data-rhm-theme"]
   F["Host and theme font aliases"] --> B["LocalFontAliasesContext"]
   N --> B
   Mode["colorScheme / host / system"] --> D["data-color-scheme"]
   H --> C["Select and deduplicate resources"]
   S["Component styles and explicit resources"] --> C
-  C --> Y["Host loads base CSS and rmd.css"]
+  C --> Y["Host loads base CSS and rhemlet.css"]
   A --> O["Document styles"]
   B --> O
   D --> O
@@ -192,27 +192,27 @@ flowchart TD
 ```
 
 1. `src/sdk/theme.ts` validates and freezes themes. Composition retargets base selectors to the new theme name and appends overrides in order. The SDK rewrites `@font-face` declarations and family references with theme-specific names.
-2. Register a theme with `createRMD({ themes: [paper] })`. A leading `<theme name="paper">` selects it for the document. Omission selects `default`. If a name is missing or ambiguous, or the protocol or color modes are incompatible, `src/themes/document-theme.ts` emits a warning and selects the default theme.
+2. Register a theme with `createRhemlet({ themes: [paper] })`. A leading `<theme name="paper">` selects it for the document. Omission selects `default`. If a name is missing or ambiguous, or the protocol or color modes are incompatible, `src/themes/document-theme.ts` emits a warning and selects the default theme.
 3. `colorScheme` accepts explicit `light` or `dark`. In `auto` mode, SSR and initial hydration use light. After mounting, the view checks the document root’s `data-theme`, the nearest ancestor preference and then the OS. Theme and color scheme use separate root attributes.
-4. Resources follow registry references, explicit resources and theme CSS, deduplicated by ID. Missing required styles or conflicting content for one ID fail assembly. The host loads base styles and injects `rmd.css`. `src/themes/contract.ts` orders normal declarations as `rmd.reset → rmd.defaults → rmd.components → rmd.themes → rmd.overrides`. Formula display also needs KaTeX styles and fonts. See the [theme protocol](../reference/theme-protocol-en.md).
+4. Resources follow registry references, explicit resources and theme CSS, deduplicated by ID. Missing required styles or conflicting content for one ID fail assembly. The host loads base styles and injects `rhemlet.css`. `src/themes/contract.ts` orders normal declarations as `rhm.reset → rhm.defaults → rhm.components → rhm.themes → rhm.overrides`. Formula display also needs KaTeX styles and fonts. See the [theme protocol](../reference/theme-protocol-en.md).
 
 ## Working example
 
 ```tsx
-import 'reactive-md/styles/minimal.css';
-import { createRMD } from 'reactive-md/lite';
-import { defineLocalTheme } from 'reactive-md/sdk';
-import { gfm } from 'reactive-md/plugins/gfm';
-import slider from 'reactive-md/plugins/standard/component/slider';
+import '@rhemlet/engine/styles/minimal.css';
+import { createRhemlet } from '@rhemlet/engine/lite';
+import { defineLocalTheme } from '@rhemlet/engine/sdk';
+import { gfm } from '@rhemlet/engine/plugins/gfm';
+import slider from '@rhemlet/engine/plugins/standard/component/slider';
 
 const paper = defineLocalTheme({
   id: 'example/paper', name: 'paper', version: '1.0.0',
   css: [{
     id: 'example/paper.css',
-    css: '[data-rmd-theme="paper"] h1 { letter-spacing: 0.04em }',
+    css: '[data-rhm-theme="paper"] h1 { letter-spacing: 0.04em }',
   }],
 });
-const rmd = createRMD({ plugins: [gfm, slider], themes: [paper] });
+const rhemlet = createRhemlet({ plugins: [gfm, slider], themes: [paper] });
 const source = [
   '<theme name="paper">',
   '# Report',
@@ -223,8 +223,8 @@ const source = [
 export function Report() {
   return (
     <>
-      <style>{rmd.css}</style>
-      <rmd.Document source={source} />
+      <style>{rhemlet.css}</style>
+      <rhemlet.Document source={source} />
     </>
   );
 }
@@ -234,7 +234,7 @@ This example mounts `Report` once. For multiple documents using the same instanc
 
 ## Workers, incremental transport and editors
 
-Install compiler plugins inside the Worker with `startRMDWorker` from `reactive-md/lite/worker`. Send `rmd.compileOptions` on full requests. Create a runtime with `rmd.createRuntime(document)`, pass both to `rmd.DocumentView`, and call `runtime.dispose()` on close. Pass the same `reactConfig`, `views` and `resources` to `await renderLocalStaticDocument(...)` from `reactive-md/lite/server`. For offline pages, `mountAll(root, rmd)` from `reactive-md/lite/standalone` recompiles the source with the installed plugins. The `math` plugin supplies plot formula validation.
+Install compiler plugins inside the Worker with `startRhemletWorker` from `@rhemlet/engine/lite/worker`. Send `rhemlet.compileOptions` on full requests. Create a runtime with `rhemlet.createRuntime(document)`, pass both to `rhemlet.DocumentView`, and call `runtime.dispose()` on close. Pass the same `reactConfig`, `views` and `resources` to `await renderLocalStaticDocument(...)` from `@rhemlet/engine/lite/server`. For offline pages, `mountAll(root, rhemlet)` from `@rhemlet/engine/lite/standalone` recompiles the source with the installed plugins. The `math` plugin supplies plot formula validation.
 
 ```mermaid
 sequenceDiagram
@@ -255,10 +255,10 @@ sequenceDiagram
   H->>P: Close document and release base
 ```
 
-`rmd.Document` owns a local session. The host opts into background compilation through `LocalCompileScheduler` for one document or `createLocalCompilePool` from `reactive-md/worker-pool` for many documents. `src/compiler/transport/` handles the protocol, scheduling, codecs and patches. `src/local/transport/worker-pool.ts` schedules work across the pool.
+`rhemlet.Document` owns a local session. The host opts into background compilation through `LocalCompileScheduler` for one document or `createLocalCompilePool` from `@rhemlet/engine/worker-pool` for many documents. `src/compiler/transport/` handles the protocol, scheduling, codecs and patches. `src/local/transport/worker-pool.ts` schedules work across the pool.
 
 - The pool tracks increasing revision numbers per document. The default `latest` policy supersedes stale work. The `all` policy processes each revision and can report backpressure. Workers negotiating `patch-v1` can reuse a compatible final snapshot. Streaming snapshots serve temporary previews only. Call `release(documentId)` on close.
-- For a custom Lite Worker, import the same compiler plugins inside the Worker and create the compiler with the supplied configuration. Keep React implementations on the main thread. Editors can also use `reactive-md/authoring` for source analysis. Author scripts use a separate `src/local/runtime/author-script.worker.ts`.
+- For a custom Lite Worker, import the same compiler plugins inside the Worker and create the compiler with the supplied configuration. Keep React implementations on the main thread. Editors can also use `@rhemlet/engine/authoring` for source analysis. Author scripts use a separate `src/local/runtime/author-script.worker.ts`.
 - To investigate editing latency, check `session.stats.backend` and `route`, followed by `reusedBlocks`, `semanticTasks` and `sessionReason`. These describe backend and revision route, syntax reuse, semantic work and session creation. Use observer events for transfer and React presentation timing.
 
 ## SSR, static and offline delivery
@@ -279,9 +279,9 @@ flowchart TD
   V --> M["Restore runtime and hydrate or mount"]
 ```
 
-This diagram covers export with extensions. Ordinary React SSR can render `rmd.Document` directly. Use `mode="static"` to present read-only content with current runtime values. The standalone `reactive-md/react/static` entry also checks `requiresRuntime === false` and actual runtime requirements.
+This diagram covers export with extensions. Ordinary React SSR can render `rhemlet.Document` directly. Use `mode="static"` to present read-only content with current runtime values. The standalone `@rhemlet/engine/react/static` entry also checks `requiresRuntime === false` and actual runtime requirements.
 
-`src/export/plan.ts` checks component capabilities, config keys, extension digests and resources for each target. Offline delivery requires static, interactive and offline support plus a matching implementation bundle. `createLocalShareableHtml` validates source and state, then writes markup, styles and restoration data to HTML. `src/standalone/session-core.tsx` validates and restores the document on reopening. `reactive-md/export-assets` provides access to build outputs including styles, print resources and standalone scripts.
+`src/export/plan.ts` checks component capabilities, config keys, extension digests and resources for each target. Offline delivery requires static, interactive and offline support plus a matching implementation bundle. `createLocalShareableHtml` validates source and state, then writes markup, styles and restoration data to HTML. `src/standalone/session-core.tsx` validates and restores the document on reopening. `@rhemlet/engine/export-assets` provides access to build outputs including styles, print resources and standalone scripts.
 
 ## Size boundaries and maintenance
 

@@ -2,7 +2,7 @@
    Every document root, whatever theme it selects, starts from this file.
    Rules use :where() so components override without specificity tricks. */
 
-@layer rmd.reset {
+@layer rhm.reset {
   .md-document,
   .md-document *,
   .md-document *::before,

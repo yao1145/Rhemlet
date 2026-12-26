@@ -4,13 +4,13 @@
 
 P4 示例：[用折扣选择器验证有状态插件](p4-plugins-ch.md)。示例包含属性推导、状态迁移、生命周期观察和独立安装测试。
 
-扩展 SDK 自 `reactive-md@0.8.0` 起提供，覆盖公开扩展与默认组件统一；`0.12.2` 保持同一 `0.7.0` 契约。安装当前公开包即可；只有测试尚未发布的改动时才需要从源码打包 tarball。
+扩展 SDK 自 `@rhemlet/engine@0.8.0` 起提供，覆盖公开扩展与默认组件统一；`0.12.2` 保持同一 `0.7.0` 契约。安装当前公开包即可；只有测试尚未发布的改动时才需要从源码打包 tarball。
 
 ```sh
-npm install reactive-md@0.12.2
+npm install @rhemlet/engine@0.12.2
 ```
 
-registry 包包含 `reactive-md/build`、`reactive-md/testing` 和第三阶段的其他入口。仓库内消费检查在源码树之外安装公开包，因此公开导入面按发布形态接受检查，而不是依赖源码别名。SDK 版本范围写 `^0.7.0`。
+registry 包包含 `@rhemlet/engine/build`、`@rhemlet/engine/testing` 和第三阶段的其他入口。仓库内消费检查在源码树之外安装公开包，因此公开导入面按发布形态接受检查，而不是依赖源码别名。SDK 版本范围写 `^0.7.0`。
 
 SDK 把组件声明、实例配置、React 实现和主题资源分开。声明和配置都是可序列化数据；组件代码由宿主显式安装和导入。编译器、Worker、作者工具、构建适配器和导出器消费同一配置。
 
@@ -21,15 +21,15 @@ SDK 把组件声明、实例配置、React 实现和主题资源分开。声明�
 
 ## 定义与装配
 
-组件声明从 `reactive-md/sdk` 导入，React 实现从 `reactive-md/react` 导入：
+组件声明从 `@rhemlet/engine/sdk` 导入，React 实现从 `@rhemlet/engine/react` 导入：
 
 ```tsx
-import { createLocalConfig, defineLocalComponent } from 'reactive-md/sdk';
-import { createReactConfig, defineReactComponent, LocalReactiveDocument } from 'reactive-md/react';
+import { createLocalConfig, defineLocalComponent } from '@rhemlet/engine/sdk';
+import { createReactConfig, defineReactComponent, LocalReactiveDocument } from '@rhemlet/engine/react';
 
 const note = defineLocalComponent({
   id: 'example/note', name: 'note-box', version: '1.0.0',
-  protocol: 'reactive-md-component/v1', form: 'container',
+  protocol: 'rhemlet-component/v1', form: 'container',
   props: { title: { kind: 'string', default: '说明' } },
   children: { kind: 'markdown' },
   capabilities: { interactive: true, static: true, ssr: true, offline: true },
@@ -50,7 +50,7 @@ export function Reader({ source }: { source: string }) {
 }
 ```
 
-默认预设保持启用。宿主也可从 `reactive-md/presets/default` 显式导入 `defaultPreset` 并传入 `presets: [defaultPreset]`。预设包含 49 个经过公开契约校验的组件；新增组件与默认组件共用编译和渲染机制。注册时拒绝同名覆盖。
+默认预设保持启用。宿主也可从 `@rhemlet/engine/presets/default` 显式导入 `defaultPreset` 并传入 `presets: [defaultPreset]`。预设包含 49 个经过公开契约校验的组件；新增组件与默认组件共用编译和渲染机制。注册时拒绝同名覆盖。
 
 配置创建时检查重复名称与 id、保留名称、协议、依赖和预算，并复制、冻结数据。`readLocalConfig` 对 Worker 或导出载荷中的配置重新校验，重新计算语义摘要。React 实现的 manifest 摘要必须与配置匹配。组件集合变化时创建新配置。
 
@@ -76,7 +76,7 @@ export function Reader({ source }: { source: string }) {
 
 静态渲染使用只读绑定句柄，运行时重置也保持只读。能力声明记录支持哪些渲染环境：纯展示容器也可以支持交互文档环境。SSR 实现应可在没有 DOM 的环境执行。React 子树边界报告渲染异常，事件与异步代码按组件的错误处理接口报告失败。
 
-`reactive-md/react/server` 的 `renderLocalStaticDocument` 先检查 SSR 能力，再执行静态渲染，返回 markup 或结构化诊断。严格导出遇到服务器执行失败时中止，保留错误信息。
+`@rhemlet/engine/react/server` 的 `renderLocalStaticDocument` 先检查 SSR 能力，再执行静态渲染，返回 markup 或结构化诊断。严格导出遇到服务器执行失败时中止，保留错误信息。
 
 离线 HTML 的 `staticMarkup` 使用该 server 入口的返回结果；它保留 React 文本节点边界，供 standalone 的 static-first hydration 恢复交互。组件声明了必需样式时，把同一份 `resources` 同时提供给 server 渲染和导出预检。
 
@@ -113,8 +113,8 @@ React 上下文的 `content` 与 `children.items()` 提供公开内容投影。�
 ## 作者工具
 
 ```ts
-import { compileLocal, completeLocalSource } from 'reactive-md';
-import { createLocalComponentCatalog, insertLocalComponent, validateLocalComponentInsertTemplates } from 'reactive-md/authoring';
+import { compileLocal, completeLocalSource } from '@rhemlet/engine';
+import { createLocalComponentCatalog, insertLocalComponent, validateLocalComponentInsertTemplates } from '@rhemlet/engine/authoring';
 
 const result = compileLocal(source, { config });
 const candidates = completeLocalSource(source, offset, { config });
@@ -128,14 +128,14 @@ const edit = insertLocalComponent(config, 'example/note', source, selection, 'zh
 
 ## 主题包与组合
 
-`defineLocalTheme`、`composeLocalTheme` 和 `collectLocalThemeCss` 负责定义、组合和收集独立主题包。主题包是纯数据：身份、协议 `reactive-md-theme-1`、明暗两套色彩方案和有界内联 CSS 资源。每条选择器都限制在 `[data-rmd-theme="主题名"]` 根节点中。
+`defineLocalTheme`、`composeLocalTheme` 和 `collectLocalThemeCss` 负责定义、组合和收集独立主题包。主题包是纯数据：身份、协议 `rhemlet-theme-1`、明暗两套色彩方案和有界内联 CSS 资源。每条选择器都限制在 `[data-rhm-theme="主题名"]` 根节点中。
 
 ```ts
-import { defineLocalTheme, composeLocalTheme, collectLocalThemeCss } from 'reactive-md/sdk';
+import { defineLocalTheme, composeLocalTheme, collectLocalThemeCss } from '@rhemlet/engine/sdk';
 
 const paper = defineLocalTheme({
   id: 'example/paper', name: 'paper', version: '1.0.0',
-  protocol: 'reactive-md-theme-1', colorSchemes: ['light', 'dark'],
+  protocol: 'rhemlet-theme-1', colorSchemes: ['light', 'dark'],
   css: [{ id: 'example/paper.css', css: paperCss }],
 });
 const highContrast = composeLocalTheme({
@@ -155,7 +155,7 @@ const stylesheet = collectLocalThemeCss(highContrast);
 
 ## 构建独立 bundle
 
-`reactive-md/build` 是 Node 构建适配器。它只读取宿主明确指定的模块，第三方代码仍是宿主安装的依赖。文档中的名称或 URL 不会触发代码下载。
+`@rhemlet/engine/build` 是 Node 构建适配器。它只读取宿主明确指定的模块，第三方代码仍是宿主安装的依赖。文档中的名称或 URL 不会触发代码下载。
 
 ### 宿主入口模块
 
@@ -181,7 +181,7 @@ export const notices = [
 ### 预检与构建
 
 ```ts
-import { preflightLocalStandaloneBuild, buildLocalStandaloneBundle } from 'reactive-md/build';
+import { preflightLocalStandaloneBuild, buildLocalStandaloneBundle } from '@rhemlet/engine/build';
 
 const preflight = await preflightLocalStandaloneBuild({
   entry: './build-host.mjs',
@@ -208,7 +208,7 @@ const bundle = await buildLocalStandaloneBundle({ entry: './build-host.mjs', the
 | `assets` | 内联的 CSS、字体和图片，含路径、MIME 与摘要。 |
 | `css` | 按顺序拼接的资源 CSS。 |
 | `notices` | 格式化后的声明文本。 |
-| `manifest` | 完整构建清单，协议 `reactive-md-build/v1`。 |
+| `manifest` | 完整构建清单，协议 `rhemlet-build/v1`。 |
 
 构建清单记录 `sdkVersion`、`configKey`、`format: 'iife'`、脚本摘要与字节数、资源身份、内联资源、组件需求、全部已安装主题和声明条目。归档 bundle 时一并保留清单，便于外部核验。
 
@@ -238,8 +238,8 @@ Vite 8 是可选 peer 依赖。适配器只在真正执行构建时导入 `vite`
 通过 `createReactHost({ fonts })` 注册源码可用的字体别名。编辑器传入同一宿主的 `compileOptions`，渲染器传入 `reactConfig`。在 Vite 宿主入口中，`defineLocalFont` 接收 WOFF 或 WOFF2 文件的内联 data URL，返回别名表和样式资源。
 
 ```ts
-import { defineLocalFont } from 'reactive-md/sdk';
-import { createReactHost } from 'reactive-md/react';
+import { defineLocalFont } from '@rhemlet/engine/sdk';
+import { createReactHost } from '@rhemlet/engine/react';
 import brandSource from './Brand.woff2?inline';
 
 const brand = defineLocalFont({ alias: 'brand', source: brandSource });
@@ -253,15 +253,15 @@ export const host = createReactHost({
 
 主题可以通过 `defineLocalTheme` 的 `fonts` 选项注册别名，目录模式也可在 `theme.json` 中填写 `fonts`。例如，把 `display` 映射到 `Paper Display`，并在主题的 `@font-face` 中声明该字体族。目录加载器会内联相对路径字体文件，SDK 会同步改写别名指向的字体族名称。
 
-宿主和主题注册同名别名时，使用当前主题的字体。别名使用小写字母、数字和连字符。`sans`、`serif`、`mono` 仍对应主题的字体变量。Vite 目录模式可通过 `reactiveMd({ fonts: { display: 'Georgia' } })` 注册宿主级别名。
+宿主和主题注册同名别名时，使用当前主题的字体。别名使用小写字母、数字和连字符。`sans`、`serif`、`mono` 仍对应主题的字体变量。Vite 目录模式可通过 `rhemlet({ fonts: { display: 'Georgia' } })` 注册宿主级别名。
 
 ## 离线导出与 bundle seal
 
-`defineLocalStandaloneBundle(script, config)` 把宿主预先构建的可信脚本与已安装 manifest 集合绑定。seal 使用协议 `reactive-md-bundle/v1`，记录 SDK 版本、配置摘要、脚本摘要和每个主题的契约摘要。
+`defineLocalStandaloneBundle(script, config)` 把宿主预先构建的可信脚本与已安装 manifest 集合绑定。seal 使用协议 `rhemlet-bundle/v1`，记录 SDK 版本、配置摘要、脚本摘要和每个主题的契约摘要。
 
 ```ts
-import { createLocalExportPlan, createLocalShareableHtml } from 'reactive-md/export';
-import { buildLocalStandaloneBundle } from 'reactive-md/build';
+import { createLocalExportPlan, createLocalShareableHtml } from '@rhemlet/engine/export';
+import { buildLocalStandaloneBundle } from '@rhemlet/engine/build';
 
 const bundle = await buildLocalStandaloneBundle({ entry: './build-host.mjs' });
 
@@ -281,22 +281,22 @@ const html = createLocalShareableHtml({
 
 `createLocalExportPlan` 在生成输出或序列化状态之前检查目标能力、组件身份与版本、语义摘要、主题选择和样式资源。它也会重新校验文档携带的组件定义，以及文档实际使用的每个外部组件需求。目标为 `static`、`ssr` 或 `offline`。离线目标要求 bundle 脚本，校验 bundle 的扩展需求与 seal，检查 bundle 覆盖文档所需的每个组件，并把所选主题与 seal 中的主题比较。
 
-`createLocalShareableHtml` 要求 `staticMarkup` 来自 `renderLocalStaticDocument`，并拒绝包含不可用扩展占位符的 markup。它嵌入配置、需求、样式和可选的运行时脚本，同时为下一宿主记录 `reactive-md-restore/v1` 要求。
+`createLocalShareableHtml` 要求 `staticMarkup` 来自 `renderLocalStaticDocument`，并拒绝包含不可用扩展占位符的 markup。它嵌入配置、需求、样式和可选的运行时脚本，同时为下一宿主记录 `rhemlet-restore/v1` 要求。
 
 独立运行入口显式导入 `reactConfig`，再调用 `mountAll`：
 
 ```ts
-import { mountAll } from 'reactive-md/standalone';
+import { mountAll } from '@rhemlet/engine/standalone';
 import { reactConfig } from './extensions';
 
 mountAll(document, { reactConfig });
 ```
 
-把这个入口打包成 IIFE 后交给导出器。生成的构建入口还导出 `mountReactiveMD` 和 `unmountReactiveMD`，挂载前再次检查打包时写入的配置摘要。需求声明不会触发下载代码。
+把这个入口打包成 IIFE 后交给导出器。生成的构建入口还导出 `mountRhemlet` 和 `unmountRhemlet`，挂载前再次检查打包时写入的配置摘要。需求声明不会触发下载代码。
 
 ## 恢复与版本
 
-SDK 导出使用 v2 HTML 载荷，记录 `reactive-md-restore/v1` 要求；普通导出保持原有 v1 默认行为。`reactive-md-state/v1` 参数文件不变。
+SDK 导出使用 v2 HTML 载荷，记录 `rhemlet-restore/v1` 要求；普通导出保持原有 v1 默认行为。`rhemlet-state/v1` 参数文件不变。
 
 `createLocalRestorationRequirements(document, config, target, resources)` 记录 SDK 范围（`^0.7.0`）、配置摘要、源码摘要、目标、文档实际使用的组件及其版本、范围与契约摘要、所选主题，以及样式资源摘要。
 
@@ -306,7 +306,7 @@ SDK 导出使用 v2 HTML 载荷，记录 `reactive-md-restore/v1` 要求；普�
 
 ## 合规测试
 
-`reactive-md/testing` 不依赖 React、DOM 或浏览器。`reactive-md/testing/react` 增加静态与 SSR 执行；`reactive-md/testing/browser` 运行可移植的浏览器场景，并提供可选的 Playwright 适配器。
+`@rhemlet/engine/testing` 不依赖 React、DOM 或浏览器。`@rhemlet/engine/testing/react` 增加静态与 SSR 执行；`@rhemlet/engine/testing/browser` 运行可移植的浏览器场景，并提供可选的 Playwright 适配器。
 
 核心入口验证 manifest，并执行真实的编译器和运行时行为：
 
@@ -315,11 +315,11 @@ import {
   createLocalComplianceReport,
   runLocalBehaviorCompliance,
   runLocalManifestCompliance,
-} from 'reactive-md/testing';
+} from '@rhemlet/engine/testing';
 
 const manifest = runLocalManifestCompliance(rating);
 const behavior = runLocalBehaviorCompliance({
-  protocol: 'reactive-md-behavior-spec/v1',
+  protocol: 'rhemlet-behavior-spec/v1',
   component: 'rating',
   source: '<rating bind="score" label="Score" max="5" initial="3">',
   writes: [
@@ -339,13 +339,13 @@ Manifest 用例重新读取定义，检查键序稳定性、默认值、必填�
 `runLocalReactCompliance` 执行静态渲染、两次严格 SSR 和可选的服务器错误探针：
 
 ```ts
-import { runLocalReactCompliance } from 'reactive-md/testing/react';
+import { runLocalReactCompliance } from '@rhemlet/engine/testing/react';
 
 const react = runLocalReactCompliance({
   config, reactConfig, resources,
   component: 'rating',
   spec: {
-    protocol: 'reactive-md-react-spec/v1',
+    protocol: 'rhemlet-react-spec/v1',
     source,
     staticMarkupIncludes: ['data-rating-static'],
     ssrMarkupIncludes: ['data-rating-static'],
@@ -362,13 +362,13 @@ const react = runLocalReactCompliance({
 import {
   createPlaywrightBrowserDriver,
   runLocalBrowserCompliance,
-} from 'reactive-md/testing/browser';
+} from '@rhemlet/engine/testing/browser';
 
 const context = await browser.newContext({ offline: true, viewport: { width: 1280, height: 900 } });
 const browser = await runLocalBrowserCompliance({
   driver: createPlaywrightBrowserDriver(context),
   spec: {
-    protocol: 'reactive-md-browser-spec/v1',
+    protocol: 'rhemlet-browser-spec/v1',
     url: 'file:///path/to/interactive.html',
     offline: true,
     cases: [
@@ -393,7 +393,7 @@ const browser = await runLocalBrowserCompliance({
 [组件包模板](../../examples/component-package/README-ch.md)是完整的外部消费样例。它定义评分控件、Markdown 提示容器、主题包和内联 SVG，再对安装后的 tarball 运行公开合规工具。
 
 ```sh
-cd ../reactive-md-component-package
+cd ../rhemlet-component-package
 npm install
 npm run build
 npm test

@@ -405,9 +405,9 @@ describe('local state file round trip', () => {
       expect(runtime.set(find(document, 'counter'), 5)).toEqual([]);
 
       const file = createLocalStateFile(document, runtime.snapshot().state, {
-        name: 'reactive-md-test', version: '1.0.0',
+        name: 'rhemlet-test', version: '1.0.0',
       });
-      expect(file.generator).toEqual({ name: 'reactive-md-test', version: '1.0.0' });
+      expect(file.generator).toEqual({ name: 'rhemlet-test', version: '1.0.0' });
       expect(Object.keys(file.parameters)).toEqual(STATE_FILE_PUBLIC_KEYS);
       expect(file.parameters).toEqual({ count: 7, end: 80, flag: true, name: 'Ada', start: 20, tags: ['a', 'b'] });
 
@@ -458,7 +458,7 @@ describe('local state file validation', () => {
     expect(malformedDigest.ok).toBe(false);
     if (!malformedDigest.ok) expect(malformedDigest.diagnostics.map((d) => d.code)).toContain('local.state.digest');
 
-    const wrongFormat = parseLocalState({ ...base, format: 'reactive-md-state/v2' });
+    const wrongFormat = parseLocalState({ ...base, format: 'rhemlet-state/v2' });
     expect(wrongFormat.ok).toBe(false);
     if (!wrongFormat.ok) expect(wrongFormat.diagnostics.map((d) => d.code)).toContain('local.state.format');
   });
@@ -532,13 +532,13 @@ describe('local state file validation', () => {
   });
 
   it('rejects prototype pollution, oversized payloads, malformed JSON and malformed UTF', () => {
-    const polluted = '{"format":"reactive-md-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:00000000","parameters":{"__proto__":{"polluted":true}}}';
+    const polluted = '{"format":"rhemlet-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:00000000","parameters":{"__proto__":{"polluted":true}}}';
     const pollutedResult = parseLocalState(polluted);
     expect(pollutedResult.ok).toBe(false);
     if (!pollutedResult.ok) expect(pollutedResult.diagnostics.map((d) => d.code)).toContain('local.state.parameter.prototype');
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
 
-    const nested = '{"format":"reactive-md-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:00000000","parameters":{"constructor":{"prototype":{"polluted":true}}}}';
+    const nested = '{"format":"rhemlet-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:00000000","parameters":{"constructor":{"prototype":{"polluted":true}}}}';
     const nestedResult = parseLocalState(nested);
     expect(nestedResult.ok).toBe(false);
     if (!nestedResult.ok) expect(nestedResult.diagnostics.some((d) => d.code === 'local.state.parameter.value')).toBe(true);
@@ -548,7 +548,7 @@ describe('local state file validation', () => {
     expect(oversizedResult.ok).toBe(false);
     if (!oversizedResult.ok) expect(oversizedResult.diagnostics.map((d) => d.code)).toContain('local.state.size');
 
-    const customLimit = parseLocalState('{"format":"reactive-md-state/v1"}', { maxLength: 8 });
+    const customLimit = parseLocalState('{"format":"rhemlet-state/v1"}', { maxLength: 8 });
     expect(customLimit.ok).toBe(false);
     if (!customLimit.ok) expect(customLimit.diagnostics.map((d) => d.code)).toContain('local.state.size');
     expect(() => parseLocalState('{}', { maxLength: 0 })).toThrow(RangeError);
@@ -711,11 +711,11 @@ describe('runtime state export', () => {
     const runtime = createLocalRuntime(document);
     expect(runtime.set(find(document, 'counter'), 9)).toEqual([]);
 
-    const file = exportLocalState(runtime, { name: 'reactive-md-test', version: '1.0.0' });
+    const file = exportLocalState(runtime, { name: 'rhemlet-test', version: '1.0.0' });
     expect(file.format).toBe(LOCAL_STATE_FORMAT);
     expect(file.syntax).toBe(LOCAL_SYNTAX_VERSION);
     expect(file.sourceDigest).toBe(localSourceDigest(RUNTIME_STATE_SOURCE));
-    expect(file.generator).toEqual({ name: 'reactive-md-test', version: '1.0.0' });
+    expect(file.generator).toEqual({ name: 'rhemlet-test', version: '1.0.0' });
     expect(Object.keys(file.parameters)).toEqual(['count', 'end', 'flag', 'start', 'tags']);
     expect(file.parameters).toEqual({ count: 2, end: 90, flag: false, start: 10, tags: [] });
 
@@ -2191,7 +2191,7 @@ $$ y = \\mathrm{total}x $$
 /* Local-draft-4 examples suite                                       */
 /* ------------------------------------------------------------------ */
 
-const exampleSources = import.meta.glob<string>('../examples/local/*.reactive.md', {
+const exampleSources = import.meta.glob<string>('../examples/local/*.rmd', {
   eager: true,
   query: '?raw',
   import: 'default',
@@ -2199,7 +2199,7 @@ const exampleSources = import.meta.glob<string>('../examples/local/*.reactive.md
 
 const exampleDocs = Object.fromEntries(
   Object.entries(exampleSources).map(([path, source]) => [
-    path.split('/').at(-1)!.replace('.reactive.md', ''),
+    path.split('/').at(-1)!.replace('.rmd', ''),
     source,
   ]),
 ) as Record<string, string>;

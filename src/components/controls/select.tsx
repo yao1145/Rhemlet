@@ -30,14 +30,14 @@ export function SelectView(context: LocalComponentContext) {
   const rootClass = `md-control md-select local-select${mode === 'static' ? ' local-static-control' : ''}`;
   if (mode === 'static') {
     return (
-      <div className={rootClass} {...authorRoot(accentStyle(localColor(content)))} data-rmd-part="control" data-disabled={disabled || undefined}>
-        <div className={selectStyles.field} data-rmd-component="select" data-rmd-part="field">
-          <label data-rmd-part="label">{label}</label>
-          <div className={selectStyles.trigger} data-rmd-part="trigger" data-disabled={disabled || undefined}>
-            <span className={selectStyles.valueText} data-rmd-part="value">
+      <div className={rootClass} {...authorRoot(accentStyle(localColor(content)))} data-rhm-part="control" data-disabled={disabled || undefined}>
+        <div className={selectStyles.field} data-rhm-component="select" data-rhm-part="field">
+          <label data-rhm-part="label">{label}</label>
+          <div className={selectStyles.trigger} data-rhm-part="trigger" data-disabled={disabled || undefined}>
+            <span className={selectStyles.valueText} data-rhm-part="value">
               <span data-local-static-value="" data-placeholder={activeLabel ? undefined : ''}>{staticText(activeLabel)}</span>
             </span>
-            <span className={selectStyles.chevron} data-rmd-part="chevron" aria-hidden="true">
+            <span className={selectStyles.chevron} data-rhm-part="chevron" aria-hidden="true">
               <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
             </span>
           </div>
@@ -56,7 +56,7 @@ export function SelectView(context: LocalComponentContext) {
   const errorId = message ? `${domId}-select-error` : undefined;
 
   return (
-    <div className={rootClass} {...authorRoot(accentStyle(localColor(content)))} data-rmd-part="control">
+    <div className={rootClass} {...authorRoot(accentStyle(localColor(content)))} data-rhm-part="control">
       <UiarcSelect
         deferMenu
         key={view.resetToken}

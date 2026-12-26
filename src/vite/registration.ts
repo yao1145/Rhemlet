@@ -44,7 +44,7 @@ const isPackageEntry = (value: unknown): value is LocalReactPackage => isRecord(
 
 /** Resolve the `LocalReactPackage` exported by one `plugin/` entry module. */
 export function readLocalReactPackage(namespace: unknown, file: string): LocalReactPackage {
-  if (!isRecord(namespace)) throw new Error(`ReactiveMD package entry ${file} did not provide a module namespace.`);
+  if (!isRecord(namespace)) throw new Error(`Rhemlet package entry ${file} did not provide a module namespace.`);
   if (isPackageEntry(namespace.default)) return namespace.default;
   const candidates: LocalReactPackage[] = [];
   const names: string[] = [];
@@ -54,9 +54,9 @@ export function readLocalReactPackage(namespace: unknown, file: string): LocalRe
   }
   if (candidates.length === 1) return candidates[0];
   if (candidates.length > 1) {
-    throw new Error(`ReactiveMD package entry ${file} exports more than one distinct LocalReactPackage (${names.join(', ')}); export one default package or exactly one distinct named package.`);
+    throw new Error(`Rhemlet package entry ${file} exports more than one distinct LocalReactPackage (${names.join(', ')}); export one default package or exactly one distinct named package.`);
   }
-  throw new Error(`ReactiveMD package entry ${file} must export a LocalReactPackage as its default export or as exactly one distinct named export.`);
+  throw new Error(`Rhemlet package entry ${file} must export a LocalReactPackage as its default export or as exactly one distinct named export.`);
 }
 
 export type LocalEntryPackage =
@@ -76,7 +76,7 @@ export function classifyLocalEntryPackage(
   const comp = (v: unknown): boolean => rec(v) && rec(v.definition) && typeof v.definition.id === 'string' && typeof v.definition.name === 'string' && typeof v.render === 'function';
   const preset = (v: unknown): v is LocalReactPresetPackage => rec(v) && v.protocol === presetProtocol && rec(v.preset) && Array.isArray(v.components) && v.components.every(comp) && (v.resources === undefined || Array.isArray(v.resources)) && (v.notices === undefined || Array.isArray(v.notices));
   const pkg = (v: unknown): v is LocalReactPackage => rec(v) && Array.isArray(v.components) && v.components.every(comp) && (v.resources === undefined || Array.isArray(v.resources)) && (v.themes === undefined || Array.isArray(v.themes)) && (v.notices === undefined || Array.isArray(v.notices));
-  if (!rec(namespace)) throw new Error(`ReactiveMD package entry ${file} did not provide a module namespace.`);
+  if (!rec(namespace)) throw new Error(`Rhemlet package entry ${file} did not provide a module namespace.`);
   const keys = Object.hasOwn(namespace, 'default') ? ['default', ...Object.keys(namespace).filter((k) => k !== 'default')] : Object.keys(namespace);
   const distinct: { readonly name: string; readonly value: unknown }[] = [];
   const seen = new Set<object>();
@@ -89,16 +89,16 @@ export function classifyLocalEntryPackage(
     const declaresPreset = Object.hasOwn(entry.value, 'preset') || (Object.hasOwn(entry.value, 'protocol') && Array.isArray(entry.value.components));
     if (!declaresPreset && entry.value.protocol !== presetProtocol) continue;
     if (entry.value.protocol !== presetProtocol) {
-      throw new Error(`ReactiveMD package entry ${file} export "${entry.name}" declares unsupported React preset protocol ${JSON.stringify(entry.value.protocol)}; expected "${presetProtocol}".`);
+      throw new Error(`Rhemlet package entry ${file} export "${entry.name}" declares unsupported React preset protocol ${JSON.stringify(entry.value.protocol)}; expected "${presetProtocol}".`);
     }
     if (!preset(entry.value)) {
-      throw new Error(`ReactiveMD package entry ${file} export "${entry.name}" declares protocol "${presetProtocol}" but is not a valid LocalReactPresetPackage.`);
+      throw new Error(`Rhemlet package entry ${file} export "${entry.name}" declares protocol "${presetProtocol}" but is not a valid LocalReactPresetPackage.`);
     }
   }
   const presets = distinct.filter((e) => preset(e.value));
   const packages = distinct.filter((e) => !preset(e.value) && pkg(e.value));
   if (presets.length > 0 && packages.length > 0) {
-    throw new Error(`ReactiveMD package entry ${file} exports both a LocalReactPresetPackage ("${presets[0].name}") and a LocalReactPackage ("${packages[0].name}"); export exactly one package or preset package.`);
+    throw new Error(`Rhemlet package entry ${file} exports both a LocalReactPresetPackage ("${presets[0].name}") and a LocalReactPackage ("${packages[0].name}"); export exactly one package or preset package.`);
   }
   const candidates = presets.length > 0 ? presets : packages;
   const preferred = distinct.find((e) => e.name === 'default');
@@ -110,9 +110,9 @@ export function classifyLocalEntryPackage(
   }
   if (candidates.length > 1) {
     const kind = presets.length > 0 ? 'LocalReactPresetPackage' : 'LocalReactPackage';
-    throw new Error(`ReactiveMD package entry ${file} exports more than one distinct ${kind} (${candidates.map((e) => e.name).join(', ')}); export one default package or exactly one distinct named package.`);
+    throw new Error(`Rhemlet package entry ${file} exports more than one distinct ${kind} (${candidates.map((e) => e.name).join(', ')}); export one default package or exactly one distinct named package.`);
   }
-  throw new Error(`ReactiveMD package entry ${file} must export a LocalReactPackage or LocalReactPresetPackage as its default export or as exactly one distinct named export.`);
+  throw new Error(`Rhemlet package entry ${file} must export a LocalReactPackage or LocalReactPresetPackage as its default export or as exactly one distinct named export.`);
 }
 
 /**
@@ -125,10 +125,10 @@ export function assertUniqueRegistration(components: readonly ComponentOwner[], 
     const names = new Map<string, string>();
     for (const item of items) {
       const priorId = ids.get(item.id);
-      if (priorId !== undefined) throw new Error(`ReactiveMD ${idLabel} "${item.id}" is declared by ${priorId} and ${item.file}.`);
+      if (priorId !== undefined) throw new Error(`Rhemlet ${idLabel} "${item.id}" is declared by ${priorId} and ${item.file}.`);
       ids.set(item.id, item.file);
       const priorName = names.get(item.name);
-      if (priorName !== undefined) throw new Error(`ReactiveMD ${nameLabel(item.name)} is declared by ${priorName} and ${item.file}.`);
+      if (priorName !== undefined) throw new Error(`Rhemlet ${nameLabel(item.name)} is declared by ${priorName} and ${item.file}.`);
       names.set(item.name, item.file);
     }
   };
@@ -176,43 +176,43 @@ function registrationCode(
   const installDefaultPreset = options.defaultPreset === undefined || options.defaultPreset === true;
   const minimal = options.defaultPreset === 'minimal';
   const imports = discovery.plugins
-    .map((item, index) => `import * as __rmdPlugin${index} from ${JSON.stringify(normalizePath(item.file))};`)
+    .map((item, index) => `import * as __rhmPlugin${index} from ${JSON.stringify(normalizePath(item.file))};`)
     .join('\n');
   const pluginTable = discovery.plugins
-    .map((item, index) => `  { file: ${JSON.stringify(label(item.file))}, namespace: __rmdPlugin${index}, resources: ${JSON.stringify(item.resources)} }`)
+    .map((item, index) => `  { file: ${JSON.stringify(label(item.file))}, namespace: __rhmPlugin${index}, resources: ${JSON.stringify(item.resources)} }`)
     .join(',\n');
-  const hostModule = minimal ? 'reactive-md/react/minimal' : options.prepared ? 'reactive-md/react/prepared' : (options.useAliasedReactHost ? 'reactive-md/react' : 'reactive-md/react/worker-render');
+  const hostModule = minimal ? '@rhemlet/engine/react/minimal' : options.prepared ? '@rhemlet/engine/react/prepared' : (options.useAliasedReactHost ? '@rhemlet/engine/react' : '@rhemlet/engine/react/worker-render');
   return `${imports}
 import { ${options.prepared && !minimal ? 'createPreparedWorkerHost as createReactHost' : 'createReactHost'} } from ${JSON.stringify(hostModule)};
-${minimal ? 'import { minimalReactPresetPackage } from "reactive-md/presets/minimal/react";' : ''}
+${minimal ? 'import { minimalReactPresetPackage } from "@rhemlet/engine/presets/minimal/react";' : ''}
 
-const __rmdClassifyEntry = ${classifyLocalEntryPackage.toString().replace(/^export\s+/, '')};
-const __rmdAssertUnique = ${assertUniqueRegistration.toString().replace(/^export\s+/, '')};
-const __rmdInstallDefaultPreset = ${JSON.stringify(installDefaultPreset)};
-const __rmdPresetProtocol = ${JSON.stringify(LOCAL_REACT_PRESET_PROTOCOL)};
-const __rmdThemeEntries = ${JSON.stringify(discoveredThemes(discovery, label))};
-const __rmdPluginEntries = [
+const __rhmClassifyEntry = ${classifyLocalEntryPackage.toString().replace(/^export\s+/, '')};
+const __rhmAssertUnique = ${assertUniqueRegistration.toString().replace(/^export\s+/, '')};
+const __rhmInstallDefaultPreset = ${JSON.stringify(installDefaultPreset)};
+const __rhmPresetProtocol = ${JSON.stringify(LOCAL_REACT_PRESET_PROTOCOL)};
+const __rhmThemeEntries = ${JSON.stringify(discoveredThemes(discovery, label))};
+const __rhmPluginEntries = [
 ${pluginTable}
 ];
 export let discovery = ${JSON.stringify(discoveryMetadata(discovery, label))};
 export const extensions = Object.freeze({});
 
-function __rmdCompose(directoryEntries) {
+function __rhmCompose(directoryEntries) {
   const packages = [];
-  const presets = ${minimal ? '[minimalReactPresetPackage]' : '__rmdInstallDefaultPreset ? ["default"] : []'};
-  const components = ${minimal ? 'minimalReactPresetPackage.components.map(({ definition }) => ({ file: "reactive-md/presets/minimal/react", id: definition.id, name: definition.name }))' : '[]'};
+  const presets = ${minimal ? '[minimalReactPresetPackage]' : '__rhmInstallDefaultPreset ? ["default"] : []'};
+  const components = ${minimal ? 'minimalReactPresetPackage.components.map(({ definition }) => ({ file: "@rhemlet/engine/presets/minimal/react", id: definition.id, name: definition.name }))' : '[]'};
   const themeOwners = [];
   const collectComponents = (list, file, kind) => {
     for (const component of list) {
       const definition = component && component.definition;
       if (!definition || typeof definition.id !== "string" || typeof definition.name !== "string") {
-        throw new Error("ReactiveMD " + kind + " entry " + file + " contains a component without a manifest id and name.");
+        throw new Error("Rhemlet " + kind + " entry " + file + " contains a component without a manifest id and name.");
       }
       components.push({ file, id: definition.id, name: definition.name });
     }
   };
-  for (const entry of __rmdPluginEntries) {
-    const found = __rmdClassifyEntry(entry.namespace, entry.file, __rmdPresetProtocol);
+  for (const entry of __rhmPluginEntries) {
+    const found = __rhmClassifyEntry(entry.namespace, entry.file, __rhmPresetProtocol);
     if (found.kind === "preset") {
       const preset = found.value;
       presets.push({ ...preset, resources: [...(preset.resources ?? []), ...entry.resources] });
@@ -225,31 +225,31 @@ function __rmdCompose(directoryEntries) {
     }
   }
   for (const entry of directoryEntries) themeOwners.push({ file: entry.file, id: entry.theme.id, name: entry.theme.name });
-  __rmdAssertUnique(components, themeOwners);
-  const notices = __rmdPluginEntries.flatMap(entry => Array.isArray(entry.namespace.notices) ? entry.namespace.notices : []);
+  __rhmAssertUnique(components, themeOwners);
+  const notices = __rhmPluginEntries.flatMap(entry => Array.isArray(entry.namespace.notices) ? entry.namespace.notices : []);
   const themes = directoryEntries.map((entry) => entry.theme);
-  const resources = __rmdPluginEntries.flatMap(entry => entry.resources);
+  const resources = __rhmPluginEntries.flatMap(entry => entry.resources);
   return { host: createReactHost({ packages, themes, notices, presets, resources, fonts: ${JSON.stringify(options.fonts)} }) };
 }
 
-let __rmdState = __rmdCompose(__rmdThemeEntries);
-export let host = __rmdState.host, config = host.config, reactConfig = host.reactConfig, resources = host.resources, css = host.css, notices = host.notices;
-let __rmdStyle;
+let __rhmState = __rhmCompose(__rhmThemeEntries);
+export let host = __rhmState.host, config = host.config, reactConfig = host.reactConfig, resources = host.resources, css = host.css, notices = host.notices;
+let __rhmStyle;
 if (typeof document !== "undefined") {
-  __rmdStyle = document.createElement("style");
-  __rmdStyle.dataset.reactiveMdHost = ${JSON.stringify(styleId)};
-  __rmdStyle.textContent = css;
-  document.head.append(__rmdStyle);
+  __rhmStyle = document.createElement("style");
+  __rhmStyle.dataset.rhemletHost = ${JSON.stringify(styleId)};
+  __rhmStyle.textContent = css;
+  document.head.append(__rhmStyle);
 }
 if (import.meta.hot) {
-  import.meta.hot.dispose(() => { __rmdStyle?.remove(); });
-  import.meta.hot.on("reactive-md:themes", (payload) => {
+  import.meta.hot.dispose(() => { __rhmStyle?.remove(); });
+  import.meta.hot.on("rhemlet:themes", (payload) => {
     if (!payload || !Array.isArray(payload.themes)) return;
-    __rmdState = __rmdCompose(payload.themes);
-    host = __rmdState.host;
+    __rhmState = __rhmCompose(payload.themes);
+    host = __rhmState.host;
     ({ config, reactConfig, resources, css, notices } = host);
     if (payload.discovery !== undefined) discovery = payload.discovery;
-    if (__rmdStyle) __rmdStyle.textContent = css;
+    if (__rhmStyle) __rhmStyle.textContent = css;
   });
 }
 `;
@@ -264,7 +264,7 @@ export function mergeDiscoveredAssets(bundle: LocalStandaloneBuild, assets: read
     const existing = byPath.get(asset.path);
     if (existing) {
       if (existing.digest !== asset.digest || existing.bytes !== asset.bytes || existing.mime !== asset.mime) {
-        throw new Error(`ReactiveMD asset ${asset.path} has conflicting contents.`);
+        throw new Error(`Rhemlet asset ${asset.path} has conflicting contents.`);
       }
       continue;
     }

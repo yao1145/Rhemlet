@@ -2,8 +2,8 @@ import { sha256Utf16 } from '../contracts/sha256-utf16';
 import { isLocalVersion, localVersionSatisfies, LOCAL_SDK_VERSION } from './version';
 import { readExpressionFields, readExpressionList, readExpressionName, sortedExpressionNames } from './expression-extensions';
 
-export const LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL = 'reactive-md-document-expressions/v1' as const;
-export const LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2 = 'reactive-md-document-expressions/v2' as const;
+export const LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL = 'rhemlet-document-expressions/v1' as const;
+export const LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2 = 'rhemlet-document-expressions/v2' as const;
 
 type NumericInput = { readonly name: string; readonly kind: 'number' };
 

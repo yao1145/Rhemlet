@@ -260,7 +260,7 @@ export function validateDataTables(document: CompileState, reject?: (node: Local
         const value = fullExpressionAttribute(columnAttrs[rule.childValue], 'local.data-table.value', rule.child, rule.childValue, task);
         if (!value) continue;
         const result = validateScopedExpression(task, value.expression, value.base, rowEnv, rowsInferred, { node: column, name: rule.childValue });
-        if (entry.definition?.id === 'reactive-md/data-table' && entry.definition.replaces === undefined
+        if (entry.definition?.id === 'rhemlet/data-table' && entry.definition.replaces === undefined
           && (columnAttrs.summary?.value === 'sum' || columnAttrs.summary?.value === 'average') && result?.kind
           && result.kind !== 'number' && result.kind !== 'null') {
           task.report('local.data-table.value', 'A sum or average summary requires a numeric column.', columnAttrs.summary.offset);

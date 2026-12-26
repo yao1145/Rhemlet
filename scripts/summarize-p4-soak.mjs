@@ -104,11 +104,11 @@ if (pluginReport || archive) {
   const bytes = readFileSync(archive);
   assert.equal(plugins.engineSha256, createHash('sha256').update(bytes).digest('hex'));
   const lock = read(resolve(process.env.RMD_V3_CONSUMER, 'package-lock.json'));
-  assert.equal(lock.packages['node_modules/reactive-md'].integrity,
+  assert.equal(lock.packages['node_modules/@rhemlet/engine'].integrity,
     'sha512-' + createHash('sha512').update(bytes).digest('base64'));
   for (const [name, installed] of Object.entries(plugins.installed)) {
     const dependency = lock.packages['node_modules/' + name];
-    if (!dependency && name !== 'reactive-md') continue;
+    if (!dependency && name !== '@rhemlet/engine') continue;
     assert.equal(dependency.version, installed.version);
     assert.equal(dependency.integrity, installed.integrity);
   }

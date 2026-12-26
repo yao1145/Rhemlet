@@ -5,9 +5,9 @@ import { loadAuthoring } from './package.mjs';
 import { resolveCliCompileOptions, validateProjectOptions } from './project-options.mjs';
 
 const HELP = {
-  en: `Usage: reactive-md capabilities [options]
+  en: `Usage: rhemlet capabilities [options]
 
-Emit a deterministic JSON capability manifest (reactive-md-capabilities/v1)
+Emit a deterministic JSON capability manifest (rhemlet-capabilities/v1)
 describing the active preset, themes, fonts, syntax rules, components,
 expression functions, diagnostics and verified examples.
 
@@ -28,9 +28,9 @@ Options:
 
 Exit codes: 0 success, 2 usage error, 3 project load/config error, 4 I/O error.
 `,
-  zh: `用法：reactive-md capabilities [选项]
+  zh: `用法：rhemlet capabilities [选项]
 
-输出确定性的 JSON 能力清单（reactive-md-capabilities/v1），描述当前预设、主题、
+输出确定性的 JSON 能力清单（rhemlet-capabilities/v1），描述当前预设、主题、
 字体、语法规则、组件、表达式函数、诊断码与示例。
 
 选项：
@@ -108,7 +108,7 @@ function parseCapabilitiesArgs(args) {
   return options;
 }
 
-/** `reactive-md capabilities` */
+/** `rhemlet capabilities` */
 export async function runCapabilities(args, { packageRoot, stdout, stderr }) {
   const options = parseCapabilitiesArgs(args);
   if (options.help) { stdout.write(HELP[options.locale]); return EXIT.OK; }

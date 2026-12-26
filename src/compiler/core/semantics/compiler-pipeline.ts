@@ -231,7 +231,7 @@ export function compileLocalWithParser(
   }
 
   for (const code of parsed.checkpointFacts?.hasLegacyFence === false ? [] : collectLegacyFences(parsed.nodes)) {
-    report('local.legacy', 'Legacy reactive-md configuration fences (state/data/computed/actions, etc.) are not part of the local interaction syntax; select legacy mode explicitly in the host.', code.range.start, code.range.end, { key: 'local.legacy' });
+    report('local.legacy', 'Legacy rhemlet configuration fences (state/data/computed/actions, etc.) are not part of the local interaction syntax; select legacy mode explicitly in the host.', code.range.start, code.range.end, { key: 'local.legacy' });
   }
 
   const graph = optionCheck.embedding === readEmbedding(undefined) ? services?.graph : undefined;

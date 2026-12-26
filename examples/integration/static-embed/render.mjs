@@ -1,4 +1,4 @@
-import { renderLocalStaticMarkup } from 'reactive-md/react/static/server';
+import { renderLocalStaticMarkup } from '@rhemlet/engine/react/static/server';
 import { prepareEmbed } from './embed.mjs';
 
 const deferred = process.argv.includes('--defer');

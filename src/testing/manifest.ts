@@ -154,7 +154,7 @@ export function runLocalManifestCompliance(input: unknown): LocalComplianceSuite
     ['id', 'id', 'Bad/Id'],
     ['name', 'name', 'Bad Name'],
     ['version', 'version', '1'],
-    ['protocol', 'protocol', 'reactive-md-component/v2'],
+    ['protocol', 'protocol', 'rhemlet-component/v2'],
     ['form', 'form', 'box'],
   ];
   for (const [suffix, field, badValue] of identityMutations) {

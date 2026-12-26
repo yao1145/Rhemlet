@@ -3,7 +3,7 @@
 **中文** · [English](design-system.md)
 
 **状态**：参考主题包 · 1.0.0 · 亮色与暗色
-**宿主**：Reactive MD 主题协议 `reactive-md-theme-1`
+**宿主**：Rhemlet 主题协议 `rhemlet-theme-1`
 **范围**：文档组件、宿主界面、tokens 与组件契约
 
 SF-01 是一套用于技术文档与控制界面的硬科幻界面语言。冷峻、直角、工程化：强栅格、外露边线、等宽机器标签和少量冷色信号。它不是把消费级主题调暗，而是从 token 层移除圆润几何、柔和阴影和装饰性渐变。
@@ -40,7 +40,7 @@ SF-01 是一套用于技术文档与控制界面的硬科幻界面语言。冷�
 | 语义层 | 共享契约 | `--surface`、`--ink`、`--accent`、`--line` | `src/tokens.css` |
 | 组件层 | `--sf-*` | `--sf-panel-head-bg`、`--sf-field-border` | `src/tokens.css` |
 
-组件规则只消费语义层和组件层，不直接使用原始色值。共享语义名与 Reactive MD 主题协议一致，已有宿主无需额外适配。
+组件规则只消费语义层和组件层，不直接使用原始色值。共享语义名与 Rhemlet 主题协议一致，已有宿主无需额外适配。
 
 ### 2.1 语义色
 
@@ -139,7 +139,7 @@ SF-01 是一套用于技术文档与控制界面的硬科幻界面语言。冷�
 | 选项卡 | 等宽分段、1px 框、1px 接缝；选中项 accent-soft + 2px 顶部信号线 |
 | 步骤/折叠 | 1px 行、等宽大写触发器；展开项 accent-soft + 2px 内嵌左线 |
 | 徽标/提示/进度 | 徽标方形描边；提示块 1px 框 + 2px 左信号线、右下切角；进度条 10px 框 + 10 段分段刻度（压在前景填充上），填充为纯 accent、无斜纹 |
-| 图表容器 | 1px 强边线、表面填充、右下 8px 切角，左上 8px 角标；标题转为 10.5px 等宽大写条；坐标文字等宽；绘制值全部走 `--rmd-chart-*`，柱子无圆角，dim 透明度 .45（≥3:1） |
+| 图表容器 | 1px 强边线、表面填充、右下 8px 切角，左上 8px 角标；标题转为 10.5px 等宽大写条；坐标文字等宽；绘制值全部走 `--rhm-chart-*`，柱子无圆角，dim 透明度 .45（≥3:1） |
 | 代码/公式 | 代码块在两种模式下均为深色终端模块；工具栏 34px；展示公式夹在 1px 线之间 |
 
 ---
@@ -178,16 +178,16 @@ SF-01 是一套用于技术文档与控制界面的硬科幻界面语言。冷�
 ### 直接引入 CSS
 
 ```ts
-import 'reactive-md/styles.css';
-import 'reactive-md-sci-fi-theme/styles.css';
+import '@rhemlet/engine/styles.css';
+import 'rhemlet-sci-fi-theme/styles.css';
 ```
 
 ### 注册主题
 
 ```tsx
-import { LOCAL_THEME_PROTOCOL, type LocalThemeDefinition } from 'reactive-md';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LOCAL_THEME_PROTOCOL, type LocalThemeDefinition } from '@rhemlet/engine';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 import './tokens.css';
 import './components.css';
 
@@ -214,7 +214,7 @@ const sciFi = {
 
 ### 主题包
 
-`src/theme.ts` 通过 `defineLocalTheme` 校验并冻结资源，把每条规则限定到 `[data-rmd-theme="sci-fi"]`。导出、SSR 或离线管线可直接使用 `sciFiThemeResources`。
+`src/theme.ts` 通过 `defineLocalTheme` 校验并冻结资源，把每条规则限定到 `[data-rhm-theme="sci-fi"]`。导出、SSR 或离线管线可直接使用 `sciFiThemeResources`。
 
 ---
 

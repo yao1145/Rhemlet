@@ -1,4 +1,4 @@
-import { defineLocalComponent } from 'reactive-md/sdk';
+import { defineLocalComponent } from '@rhemlet/engine/sdk';
 
 /**
  * `<game-2048>`: a self-contained interactive 2048 board.
@@ -15,7 +15,7 @@ export const game2048 = defineLocalComponent({
   id: 'example/game-2048',
   name: 'game-2048',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'leaf',
   props: {
     label: { kind: 'string', default: '2048' },

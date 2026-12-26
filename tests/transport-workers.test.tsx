@@ -1737,7 +1737,7 @@ describe('worker-owned author spans', () => {
   it('shifts only active scopes after an untouched, registered theme', () => {
     const theme = defineLocalTheme({
       id: 'example/paper', name: 'paper', version: '1.0.0',
-      css: [{ id: 'tokens', css: '[data-rmd-theme="paper"] { --ink: #111111; }' }],
+      css: [{ id: 'tokens', css: '[data-rhm-theme="paper"] { --ink: #111111; }' }],
     });
     const options = { config: createLocalConfig({ themes: [theme] }), strict: true, markdownBreaks: true };
     const translate = vi.spyOn(projection, 'translateAuthorAnalysis');

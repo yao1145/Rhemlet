@@ -11,7 +11,7 @@ import { referenceFixture, referenceRevisions } from './reference-fixture.mjs';
 if (isMainThread) await verify();
 else {
   if (workerData.lane === 'disabled') globalThis.WebAssembly = undefined;
-  const { startLocalCompileWorker } = await import('reactive-md');
+  const { startLocalCompileWorker } = await import('@rhemlet/engine');
   const scope = { postMessage: message => parentPort.postMessage(message) };
   startLocalCompileWorker(scope, {
     maxDocuments: 2,
@@ -60,8 +60,8 @@ async function verify() {
   const output = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] :
     'artifacts/p4-rust/' + (production ? 'production' : 'diagnostic') + '.json';
   const { analyzeLocalSource, applyLocalResultPatch, diffSourceEdit, LOCAL_RESULT_PATCH_PROTOCOL,
-    serializeLocalPrecompiled } = await import('reactive-md');
-  const { createLocalCompileSession } = await import('reactive-md/compiler/session');
+    serializeLocalPrecompiled } = await import('@rhemlet/engine');
+  const { createLocalCompileSession } = await import('@rhemlet/engine/compiler/session');
   const sample = documents();
   const precompiledSource = 'A frozen first frame.';
   const first = createLocalCompileSession();
@@ -118,11 +118,11 @@ async function verify() {
             assert.deepStrictEqual(actual, expected, 'worker ' + key);
             assert.deepStrictEqual(reply.analysis, structuredClone(analysis), 'author ' + key);
             const stats = reply.incremental;
-            const trace = reply.__rmdP4Trace;
+            const trace = reply.__rhmP4Trace;
             assert.equal(stats.backend, lane === 'default' ? 'v3' : 'v2');
             if (lane === 'disabled') assert.equal(stats.fallbackReason, 'wasm-load');
             if (name === 'precompiled' && kind === 'open') assert.equal(stats.route === 'precompiled', strict);
-            if (production) assert.equal('__rmdP4Trace' in reply, false);
+            if (production) assert.equal('__rhmP4Trace' in reply, false);
             else {
               assert.ok(trace, 'Run node scripts/p4/build-diagnostics.mjs first, or pass --production');
               assert.equal(trace.id, id);

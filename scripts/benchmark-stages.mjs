@@ -58,11 +58,11 @@ const server = await createViteServer({
   root: harnessRoot,
   plugins: [react()],
   ...(library ? { resolve: { alias: [
-    { find: /^reactive-md$/, replacement: resolve(library, 'reactive-md.js') },
-    { find: /^reactive-md\/react$/, replacement: resolve(library, 'reactive-md-react.js') },
-    { find: /^reactive-md\/styles\.css$/, replacement: resolve(library, 'reactive-md.css') },
+    { find: /^rhemlet$/, replacement: resolve(library, 'rhemlet.js') },
+    { find: /^rhemlet\/react$/, replacement: resolve(library, 'rhemlet-react.js') },
+    { find: /^rhemlet\/styles\.css$/, replacement: resolve(library, 'rhemlet.css') },
   ] } } : {}),
-  optimizeDeps: { exclude: ['reactive-md', 'reactive-md/react'] },
+  optimizeDeps: { exclude: ['@rhemlet/engine', '@rhemlet/engine/react'] },
   server: { host: '127.0.0.1', port, strictPort: true, fs: { allow: [projectRoot] } },
   logLevel: 'error',
 });

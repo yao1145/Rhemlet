@@ -1,6 +1,6 @@
 /**
  * Node/SSR entry. Built by `scripts/build.mjs` and imported by
- * `scripts/verify.mjs`; it uses only public `reactive-md` entries.
+ * `scripts/verify.mjs`; it uses only public `@rhemlet/engine` entries.
  */
 export {
   brokenReactConfig,

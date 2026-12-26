@@ -1,4 +1,4 @@
-[data-rmd-theme="paper"] {
+[data-rhm-theme="paper"] {
   --surface: #fffdf7;
   --document-bg: #fffdf7;
   --ink: #24302c;
@@ -6,7 +6,7 @@
   --surface-subtle: #f1f7f2;
 }
 
-[data-rmd-theme="paper"][data-color-scheme="dark"] {
+[data-rhm-theme="paper"][data-color-scheme="dark"] {
   --surface: #17231f;
   --document-bg: #17231f;
   --ink: #e6f1e9;
@@ -14,14 +14,14 @@
   --surface-subtle: #1d2e27;
 }
 
-.rmd-example-rating {
+.rhm-example-rating {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2, 8px);
   align-items: center;
 }
 
-.rmd-example-rating button {
+.rhm-example-rating button {
   padding: 6px 10px;
   color: var(--ink);
   background: var(--surface);
@@ -29,16 +29,16 @@
   border-radius: 6px;
 }
 
-.rmd-example-rating button:disabled {
+.rhm-example-rating button:disabled {
   opacity: 0.5;
 }
 
-.rmd-example-note {
+.rhm-example-note {
   padding: var(--space-3, 12px);
   background: var(--surface-subtle);
   border-inline-start: 3px solid var(--accent);
 }
 
-.rmd-example-note[data-tone="warn"] {
+.rhm-example-note[data-tone="warn"] {
   border-inline-start-color: #a35a17;
 }

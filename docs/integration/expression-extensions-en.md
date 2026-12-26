@@ -2,14 +2,14 @@
 
 **English** · [中文](expression-extensions-ch.md)
 
-The v2 protocol requires 0.11.1. The original v1 feature is available in `reactive-md@0.11.0` and later. Negotiate signatures through `reactive-md/sdk` and create an isolated expression host through `reactive-md`. The function below explicitly reads `rate`, so a host can invalidate the result when the rate changes even though the call text stays the same.
+The v2 protocol requires 0.11.1. The original v1 feature is available in `@rhemlet/engine@0.11.0` and later. Negotiate signatures through `@rhemlet/engine/sdk` and create an isolated expression host through `@rhemlet/engine`. The function below explicitly reads `rate`, so a host can invalidate the result when the rate changes even though the call text stays the same.
 
 ```ts
-import { createLocalExpressionHost } from 'reactive-md';
+import { createLocalExpressionHost } from '@rhemlet/engine';
 import {
   LOCAL_EXPRESSION_EXTENSIONS_PROTOCOL,
   negotiateLocalExpressionExtensions,
-} from 'reactive-md/sdk';
+} from '@rhemlet/engine/sdk';
 
 const contract = negotiateLocalExpressionExtensions({
   target: 'expression',
@@ -35,7 +35,7 @@ expression.evaluate({ price: 4, rate: 2 }); // 9
 
 ## Transport and execution
 
-`reactive-md-expression-extensions/v1` only accepts `target: 'expression'`. Incompatible protocols or SDK ranges, conflicting names, and invalid parameter or dependency types fail explicitly. Functions and dependencies are sorted by name; parameter order is significant. The contract's SHA-256 identifies semantics, not permission to run code. Bump a function's version when its behavior changes.
+`rhemlet-expression-extensions/v1` only accepts `target: 'expression'`. Incompatible protocols or SDK ranges, conflicting names, and invalid parameter or dependency types fail explicitly. Functions and dependencies are sorted by name; parameter order is significant. The contract's SHA-256 identifies semantics, not permission to run code. Bump a function's version when its behavior changes.
 
 The frozen contract contains only structured-cloneable data. A receiver can call `createLocalExpressionHost(contract)` for dependency and type analysis. Evaluating a call without an installed handler fails. Only install trusted synchronous local handlers for contracts you have checked. Arrays in arguments and dependencies are frozen copies. Results must respect declared types, finite numbers and the existing expression budgets. Handlers run in the host's JavaScript environment; expression limits cannot interrupt an infinite loop inside a handler.
 
@@ -43,14 +43,14 @@ Ordinary `compileExpression`, document compilers, the compilation Worker, precom
 
 ## Declarative numeric functions in documents
 
-Use the separate `reactive-md-document-expressions/v1` protocol for `{{ subtotal(price + 1) }}` in a document. It accepts numeric expressions, never JavaScript handlers. The example renders 15, then 21 after setting the price to 6, then 28 after setting the rate to 4.
+Use the separate `rhemlet-document-expressions/v1` protocol for `{{ subtotal(price + 1) }}` in a document. It accepts numeric expressions, never JavaScript handlers. The example renders 15, then 21 after setting the price to 6, then 28 after setting the rate to 4.
 
 ```ts
-import { compileLocal } from 'reactive-md';
+import { compileLocal } from '@rhemlet/engine';
 import {
   LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL,
   negotiateLocalDocumentExpressions,
-} from 'reactive-md/sdk';
+} from '@rhemlet/engine/sdk';
 
 const documentExpressions = negotiateLocalDocumentExpressions({
   target: 'document',
@@ -79,13 +79,13 @@ The SDK checks the shape, version and fingerprint. The shared V2/V3 compiler val
 
 ### A discount function with two arguments
 
-Protocol v1 keeps its single `parameter` and whole inline interpolations. For multiple parameters or calls in declarations, select `reactive-md-document-expressions/v2` and replace `parameter` with an ordered `parameters` array. All declarations in one contract use the same shape. An older SDK cannot silently downgrade v2 to v1.
+Protocol v1 keeps its single `parameter` and whole inline interpolations. For multiple parameters or calls in declarations, select `rhemlet-document-expressions/v2` and replace `parameter` with an ordered `parameters` array. All declarations in one contract use the same shape. An older SDK cannot silently downgrade v2 to v1.
 
 The example takes a percentage, not a fraction. At a unit price of 200, moving the slider from 15 to 20 updates both the inline quote and the derived total from 170 to 160.
 
 ```ts
-import { compileLocal, createLocalRuntime, readLocalPrecompiled, serializeLocalPrecompiled } from 'reactive-md';
-import { LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2, negotiateLocalDocumentExpressions } from 'reactive-md/sdk';
+import { compileLocal, createLocalRuntime, readLocalPrecompiled, serializeLocalPrecompiled } from '@rhemlet/engine';
+import { LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2, negotiateLocalDocumentExpressions } from '@rhemlet/engine/sdk';
 
 const documentExpressions = negotiateLocalDocumentExpressions({
   target: 'document',
@@ -134,12 +134,12 @@ A complete result is reusable only when both source and contract identity match.
 
 Precompiled files store lowered built-in expressions, the protocol and the declaration digest. Pass the original contract when reading. The reader checks call projections, dependencies and constant constraints. Load only trusted build artifacts: checksums cannot authenticate a publisher. Recompile from source on a miss; Worker `loadPrecompiled` does this automatically. Static HTML preserves the rendered values. Offline HTML includes serializable declarations and pinned IR. Missing or damaged IR falls back to the source, while malformed declarations report an error. Host callbacks remain local to the registering process.
 
-Save the example's `source` as `quote.reactive.md` and `JSON.stringify(documentExpressions)` as UTF-8 `contract.json` (up to 64 KiB):
+Save the example's `source` as `quote.rmd` and `JSON.stringify(documentExpressions)` as UTF-8 `contract.json` (up to 64 KiB):
 
 ```sh
-reactive-md lint --document-expressions contract.json quote.reactive.md
-reactive-md build quote.reactive.md --document-expressions contract.json --mode static -o static.html
-reactive-md build quote.reactive.md --document-expressions contract.json --mode interactive -o offline.html
+rhemlet lint --document-expressions contract.json quote.rmd
+rhemlet build quote.rmd --document-expressions contract.json --mode static -o static.html
+rhemlet build quote.rmd --document-expressions contract.json --mode interactive -o offline.html
 ```
 
 After building the engine, run `node scripts/verify-document-expressions.mjs --browser` to check the CLI, real Workers, SSR hydration and disconnected interaction. Run `node --expose-gc scripts/verify-p4-document-expressions.mjs 10000 artifacts/p4/expressions-soak.json` to compare every Worker revision with a fresh JS session, including the full result, diagnostics and author analysis.

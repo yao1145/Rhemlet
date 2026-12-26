@@ -107,7 +107,7 @@ function compiledOk(source: string) {
   return { document: result.document, diagnostics: result.diagnostics };
 }
 
-describe('loose RMD structure recovery', () => {
+describe('loose Rhemlet structure recovery', () => {
   it.each(['pre', 'code', 'script', 'style', 'xmp'])('keeps an unclosed raw HTML %s region opaque across blank lines', (tag) => {
     const source = `<${tag}>\nliteral\n\n## Still raw\n\n<counter bind="hidden" label="Hidden" initial="1">`;
     const parsed = parseLocal(source, loose);
@@ -986,7 +986,7 @@ describe('recovery warnings do not mask failures', () => {
   });
 
   it('keeps version errors as errors and the pass failed alongside a recovery', () => {
-    const source = '<!-- reactive-md: local-draft-99 -->\n\n<card>\n隐藏\n\n## 后续';
+    const source = '<!-- rhemlet: local-draft-99 -->\n\n<card>\n隐藏\n\n## 后续';
     const result = createStandardCompiler({ strict: false }).compile(source);
 
     expect(result.ok).toBe(false);
@@ -1041,7 +1041,7 @@ describe('recovery warning limits', () => {
   });
 
   it('never duplicates a warning and preserves errors when the diagnostic budget fills', () => {
-    const source = '<!-- reactive-md: local-draft-99 -->\n\n' + '</x>\n'.repeat(150);
+    const source = '<!-- rhemlet: local-draft-99 -->\n\n' + '</x>\n'.repeat(150);
     const parsed = parseLocal(source, { strict: false });
 
     expect(parsed.recoveries).toHaveLength(150);

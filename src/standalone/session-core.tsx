@@ -23,17 +23,17 @@ import {
   diagnosticsFromError,
   dispatchStandaloneEvent,
   errorText,
-  ReactiveMDMountError,
+  RhemletMountError,
   standaloneDiagnostic,
   tryRun,
 } from './diagnostics';
-import { REACTIVE_MD_DIAGNOSTICS_EVENT } from './events';
+import { RHEMLET_DIAGNOSTICS_EVENT } from './events';
 import { DATA_IMAGE, MAX_IMAGES, parsePayload } from './payload-core';
 import { prepareWithServices } from './prepare-core';
 import type { StandaloneServices } from './services';
-import { REACTIVE_MD_STANDALONE_GENERATOR } from './version';
+import { RHEMLET_STANDALONE_GENERATOR } from './version';
 
-export interface ReactiveMDMountOptions {
+export interface RhemletMountOptions {
   source: string;
   state?: LocalStateFile | string;
   macroState?: LocalMacroStateFile | string;
@@ -55,7 +55,7 @@ export interface ReactiveMDMountOptions {
   componentState?: unknown;
 }
 
-export interface ReactiveMDHandle {
+export interface RhemletHandle {
   element: HTMLElement;
   getState(): LocalStateFile;
   getMacroState(): LocalMacroStateFile | undefined;
@@ -71,16 +71,16 @@ export interface StandaloneHostHooks {
   onStateChange?: (state: LocalStateFile) => void;
 }
 
-export const REACTIVE_MD_MOUNTED_ATTRIBUTE = 'data-reactive-md-mounted';
-const AUTO_MOUNT_SELECTOR = 'script[type="application/reactive-md+json"][data-reactive-md-auto]';
+export const RHEMLET_MOUNTED_ATTRIBUTE = 'data-rhemlet-mounted';
+const AUTO_MOUNT_SELECTOR = 'script[type="application/rhemlet+json"][data-rhemlet-auto]';
 const mountedElements = new WeakSet<HTMLElement>();
 
-export function isReactiveMDMounted(element: HTMLElement): boolean {
-  return mountedElements.has(element) || element.hasAttribute(REACTIVE_MD_MOUNTED_ATTRIBUTE);
+export function isRhemletMounted(element: HTMLElement): boolean {
+  return mountedElements.has(element) || element.hasAttribute(RHEMLET_MOUNTED_ATTRIBUTE);
 }
 
 function failMount(message: string, code: string, detail: string): never {
-  throw new ReactiveMDMountError(message, [standaloneDiagnostic(code, detail)]);
+  throw new RhemletMountError(message, [standaloneDiagnostic(code, detail)]);
 }
 
 function imageCallbacks(images: Readonly<Record<string, string>> | undefined): {
@@ -106,11 +106,11 @@ function clearStaticFirstMarkers(element: HTMLElement): () => void {
   const clean = (): void => {
     const article = element.querySelector('article.local-document');
     if (article) {
-      article.classList.remove('local-static-first', 'reactive-md-static-first', 'reactive-md-hydrating');
+      article.classList.remove('local-static-first', 'rhemlet-static-first', 'rhemlet-hydrating');
       article.removeAttribute('data-static-first');
-      article.removeAttribute('data-reactive-md-static-first');
+      article.removeAttribute('data-rhemlet-static-first');
     }
-    element.classList.remove('local-static-first', 'reactive-md-static-first');
+    element.classList.remove('local-static-first', 'rhemlet-static-first');
     element.removeAttribute('data-static-first');
   };
   if (typeof requestAnimationFrame !== 'function') {
@@ -136,18 +136,18 @@ function clearStaticFirstMarkers(element: HTMLElement): () => void {
 export function createStandaloneMountWithView(
   services: StandaloneServices,
   element: HTMLElement,
-  options: ReactiveMDMountOptions,
+  options: RhemletMountOptions,
   DocumentView: ComponentType<LocalDocumentViewProps>,
   hooks: StandaloneHostHooks = {},
-): ReactiveMDHandle {
+): RhemletHandle {
   if (!element || typeof element !== 'object' || !('nodeType' in element) || !element.hasAttribute) {
-    failMount('Cannot mount a Reactive MD document: element must be an HTMLElement.', 'standalone.element', 'element must be an HTMLElement.');
+    failMount('Cannot mount a Rhemlet document: element must be an HTMLElement.', 'standalone.element', 'element must be an HTMLElement.');
   }
-  if (isReactiveMDMounted(element)) {
-    failMount('Cannot mount a Reactive MD document: this element is already mounted.', 'standalone.mount', 'The target element already hosts a Reactive MD document.');
+  if (isRhemletMounted(element)) {
+    failMount('Cannot mount a Rhemlet document: this element is already mounted.', 'standalone.mount', 'The target element already hosts a Rhemlet document.');
   }
   if (!options || typeof options !== 'object') {
-    failMount('Cannot mount a Reactive MD document: options are required.', 'standalone.options', 'mount requires an options object with a source string.');
+    failMount('Cannot mount a Rhemlet document: options are required.', 'standalone.options', 'mount requires an options object with a source string.');
   }
 
   let compileOptions = options.compileOptions;
@@ -161,15 +161,15 @@ export function createStandaloneMountWithView(
     compileOptions = { ...compileOptions, config: options.reactConfig.config };
   }
   const requirementErrors = validateLocalExtensionRequirements(options.extensions, options.reactConfig?.config, services.assembly.readConfig);
-  if (requirementErrors.length) throw new ReactiveMDMountError('Extension requirements are not satisfied.', requirementErrors);
+  if (requirementErrors.length) throw new RhemletMountError('Extension requirements are not satisfied.', requirementErrors);
   const restorationErrors = checkRestorationRequirements(services.readConfig, options.restoration, {
     config: options.reactConfig?.config ?? compileOptions?.config,
     source: options.source,
     resources: options.resources,
   });
-  if (restorationErrors.length) throw new ReactiveMDMountError('Restoration requirements are not satisfied.', restorationErrors);
+  if (restorationErrors.length) throw new RhemletMountError('Restoration requirements are not satisfied.', restorationErrors);
   const styleResources = readLocalExportResources(options.resources ?? []);
-  if (styleResources.diagnostics.length) throw new ReactiveMDMountError('Style resources are invalid.', styleResources.diagnostics);
+  if (styleResources.diagnostics.length) throw new RhemletMountError('Style resources are invalid.', styleResources.diagnostics);
 
   const prepared = prepareWithServices(
     services,
@@ -187,14 +187,14 @@ export function createStandaloneMountWithView(
           document,
         }),
       ];
-      if (errors.length) throw new ReactiveMDMountError('Installed contracts must match before state recovery.', errors);
+      if (errors.length) throw new RhemletMountError('Installed contracts must match before state recovery.', errors);
     },
     hooks.legacyPayload,
     options.macroState,
     hooks.offlineIr,
   );
   const compiledRequirements = validateLocalExtensionRequirements(prepared.document.extensions, options.reactConfig?.config, services.assembly.readConfig);
-  if (compiledRequirements.length) throw new ReactiveMDMountError('Installed extension implementations are required.', compiledRequirements);
+  if (compiledRequirements.length) throw new RhemletMountError('Installed extension implementations are required.', compiledRequirements);
 
   const mountedConfig = compileOptions?.config;
   const runtimeConfigKey = mountedConfig?.key ?? prepared.document.componentConfigKey;
@@ -210,17 +210,17 @@ export function createStandaloneMountWithView(
       ...(legacyConfigKeys.length === 0 ? {} : { legacyConfigKeys }),
     });
   } catch (error) {
-    failMount('Cannot mount a Reactive MD document: the interactive runtime could not be created.', 'standalone.runtime', errorText(error));
+    failMount('Cannot mount a Rhemlet document: the interactive runtime could not be created.', 'standalone.runtime', errorText(error));
   }
   if (prepared.restoredValues) {
     const errors = restoreLocalRuntimeValues(runtime!, prepared.restoredValues);
     if (errors.length) {
       runtime!.dispose();
-      throw new ReactiveMDMountError('Cannot mount a Reactive MD document: macro state restoration failed.', errors);
+      throw new RhemletMountError('Cannot mount a Rhemlet document: macro state restoration failed.', errors);
     }
   }
 
-  const generator = options.generator ?? REACTIVE_MD_STANDALONE_GENERATOR;
+  const generator = options.generator ?? RHEMLET_STANDALONE_GENERATOR;
   const capture = (): LocalStateFile => exportLocalState(runtime, generator);
 
   let initialState: LocalStateFile;
@@ -228,7 +228,7 @@ export function createStandaloneMountWithView(
     initialState = capture();
   } catch (error) {
     tryRun(() => runtime.dispose());
-    failMount('Cannot mount a Reactive MD document: the initial state could not be captured.', 'standalone.state', errorText(error));
+    failMount('Cannot mount a Rhemlet document: the initial state could not be captured.', 'standalone.state', errorText(error));
   }
 
   let disposed = false;
@@ -265,7 +265,7 @@ export function createStandaloneMountWithView(
     const styleParent = element.ownerDocument.head ?? element.ownerDocument.documentElement;
     for (const [index, resource] of styleResources.resources.entries()) {
       const style = element.ownerDocument.createElement('style');
-      style.setAttribute('data-reactive-md-resource', resource.id);
+      style.setAttribute('data-rhemlet-resource', resource.id);
       style.textContent = index === 0 ? `${LOCAL_STYLE_LAYER_ORDER}\n${resource.css}` : resource.css;
       styleParent.appendChild(style);
       installedStyles.push(style);
@@ -276,15 +276,15 @@ export function createStandaloneMountWithView(
     installedStyles.forEach((style) => style.remove());
     tryRun(() => root?.unmount());
     tryRun(() => runtime.dispose());
-    throw new ReactiveMDMountError(
-      'Cannot mount a Reactive MD document: React could not render the document.',
+    throw new RhemletMountError(
+      'Cannot mount a Rhemlet document: React could not render the document.',
       diagnosticsFromError(error, 'standalone.render'),
     );
   }
 
   mountedElements.add(element);
-  element.setAttribute(REACTIVE_MD_MOUNTED_ATTRIBUTE, '');
-  element.setAttribute('data-reactive-md-compile', prepared.precompiled ? 'precompiled' : 'source');
+  element.setAttribute(RHEMLET_MOUNTED_ATTRIBUTE, '');
+  element.setAttribute('data-rhemlet-compile', prepared.precompiled ? 'precompiled' : 'source');
 
   const emitState = (): void => {
     if (disposed || !hooks.onStateChange) return;
@@ -308,20 +308,20 @@ export function createStandaloneMountWithView(
     tryRun(() => root?.unmount());
     tryRun(() => runtime.dispose());
     mountedElements.delete(element);
-    if (element.getAttribute(REACTIVE_MD_MOUNTED_ATTRIBUTE) === '') {
-      element.removeAttribute(REACTIVE_MD_MOUNTED_ATTRIBUTE);
-      element.removeAttribute('data-reactive-md-compile');
+    if (element.getAttribute(RHEMLET_MOUNTED_ATTRIBUTE) === '') {
+      element.removeAttribute(RHEMLET_MOUNTED_ATTRIBUTE);
+      element.removeAttribute('data-rhemlet-compile');
     }
   };
 
   return {
     element,
     getState(): LocalStateFile {
-      if (disposed) throw new Error('This Reactive MD document has been unmounted.');
+      if (disposed) throw new Error('This Rhemlet document has been unmounted.');
       return capture();
     },
     getMacroState(): LocalMacroStateFile | undefined {
-      if (disposed) throw new Error('This Reactive MD document has been unmounted.');
+      if (disposed) throw new Error('This Rhemlet document has been unmounted.');
       return runtime.document.macroConfigKey ? captureLocalMacroState(runtime) : undefined;
     },
     unmount,
@@ -330,9 +330,9 @@ export function createStandaloneMountWithView(
 
 function reportAutoDiagnostics(doc: Document, target: EventTarget, diagnostics: Diagnostic[]): void {
   if (typeof console !== 'undefined' && typeof console.error === 'function') {
-    tryRun(() => console.error(`Reactive MD: ${diagnostics.map((item) => `[${item.code}] ${item.message}`).join(' ')}`));
+    tryRun(() => console.error(`Rhemlet: ${diagnostics.map((item) => `[${item.code}] ${item.message}`).join(' ')}`));
   }
-  dispatchStandaloneEvent(doc, target, REACTIVE_MD_DIAGNOSTICS_EVENT, diagnostics);
+  dispatchStandaloneEvent(doc, target, RHEMLET_DIAGNOSTICS_EVENT, diagnostics);
 }
 
 function isHtmlElement(target: Element, doc: Document): target is HTMLElement {
@@ -341,19 +341,19 @@ function isHtmlElement(target: Element, doc: Document): target is HTMLElement {
 }
 
 /**
- * Scan the document once for `application/reactive-md+json` auto-mount payloads.
+ * Scan the document once for `application/rhemlet+json` auto-mount payloads.
  */
 export function mountAllWithView(
   services: StandaloneServices,
   DocumentView: ComponentType<LocalDocumentViewProps>,
   root?: ParentNode,
-  host: Pick<ReactiveMDMountOptions, 'reactConfig'> = {},
-): ReactiveMDHandle[] {
+  host: Pick<RhemletMountOptions, 'reactConfig'> = {},
+): RhemletHandle[] {
   if (typeof document === 'undefined') return [];
   const scope = root ?? document;
   const scopeNode = scope as Node;
   const doc = scopeNode.nodeType === 9 ? (scope as Document) : scopeNode.ownerDocument ?? document;
-  const handles: ReactiveMDHandle[] = [];
+  const handles: RhemletHandle[] = [];
 
   let scripts: HTMLScriptElement[];
   try {
@@ -369,7 +369,7 @@ export function mountAllWithView(
     try {
       parsed = parsePayload(services, JSON.parse(script.textContent ?? ''));
     } catch (error) {
-      report(script, 'standalone.payload.json', `The reactive-md payload is not valid JSON: ${errorText(error)}`);
+      report(script, 'standalone.payload.json', `The rhemlet payload is not valid JSON: ${errorText(error)}`);
       continue;
     }
     if (!parsed.ok) {
@@ -381,10 +381,10 @@ export function mountAllWithView(
     const fragment = scope as Partial<DocumentFragment>;
     const target = (typeof fragment.getElementById === 'function' ? fragment.getElementById(payload.target) : null)
       ?? doc.getElementById(payload.target);
-    if (!target) { report(script, 'standalone.target.missing', `The reactive-md payload target "#${payload.target}" was not found.`); continue; }
-    if (scopeNode !== doc && !scopeNode.contains(target)) { report(script, 'standalone.target.scope', 'The reactive-md payload target is outside the scanned root.'); continue; }
-    if (!isHtmlElement(target, doc)) { report(script, 'standalone.target.type', 'The reactive-md payload target must be an HTML element.'); continue; }
-    if (isReactiveMDMounted(target)) continue;
+    if (!target) { report(script, 'standalone.target.missing', `The rhemlet payload target "#${payload.target}" was not found.`); continue; }
+    if (scopeNode !== doc && !scopeNode.contains(target)) { report(script, 'standalone.target.scope', 'The rhemlet payload target is outside the scanned root.'); continue; }
+    if (!isHtmlElement(target, doc)) { report(script, 'standalone.target.type', 'The rhemlet payload target must be an HTML element.'); continue; }
+    if (isRhemletMounted(target)) continue;
 
     try {
       handles.push(createStandaloneMountWithView(services, target, {

@@ -5,8 +5,8 @@ import {
   createLocalComplianceReport,
   runLocalBehaviorCompliance,
   runLocalManifestCompliance,
-} from 'reactive-md/testing';
-import { runLocalReactCompliance } from 'reactive-md/testing/react';
+} from '@rhemlet/engine/testing';
+import { runLocalReactCompliance } from '@rhemlet/engine/testing/react';
 
 /**
  * Node and SSR evidence. The browser suite is not part of this template, so
@@ -17,7 +17,7 @@ const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const entry = await import(pathToFileURL(path.join(root, 'dist', 'node', 'entry.mjs')).href);
 
 const behaviorSpec = {
-  protocol: 'reactive-md-behavior-spec/v1',
+  protocol: 'rhemlet-behavior-spec/v1',
   component: 'rating-card',
   source: '<rating-card bind="score" label="Score" max="5" initial="3">',
   writes: [
@@ -29,7 +29,7 @@ const behaviorSpec = {
 };
 
 const reactSpec = {
-  protocol: 'reactive-md-react-spec/v1',
+  protocol: 'rhemlet-react-spec/v1',
   source: entry.source,
   staticMarkupIncludes: ['data-rating-card-static'],
   ssrMarkupIncludes: ['data-rating-card-static'],

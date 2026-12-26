@@ -2,12 +2,12 @@
 
 **English** · [中文](release-0.6.0-ch.md)
 
-`reactive-md@0.6.0` is a 0.x preview that updates both `latest` and `next`. It keeps syntax revision `local-draft-2`, component protocol `component-protocol-2` and theme protocol `reactive-md-theme-1`. Existing imports and documents need no migration.
+`@rhemlet/engine@0.6.0` is a 0.x preview that updates both `latest` and `next`. It keeps syntax revision `local-draft-2`, component protocol `component-protocol-2` and theme protocol `rhemlet-theme-1`. Existing imports and documents need no migration.
 
 ```sh
-npm install reactive-md
+npm install @rhemlet/engine
 # or pin the version
-npm install reactive-md@0.6.0
+npm install @rhemlet/engine@0.6.0
 ```
 
 For offline installation, use the [npm tarball](https://registry.npmjs.org/reactive-md/-/reactive-md-0.6.0.tgz).

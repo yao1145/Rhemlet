@@ -9,9 +9,9 @@ const views = {
   chart: ChartView,
   column: ColumnView,
 };
-const preset = selectOfficialPreset('reactive-md/chart', Object.keys(views));
+const preset = selectOfficialPreset('rhemlet/chart', Object.keys(views));
 
 export default mountOfficialPreset(preset, views, [
-  { id: 'reactive-md/visuals.css', css: visualsCss },
-  { id: 'reactive-md/chart.css', css: chartCss },
+  { id: 'rhemlet/visuals.css', css: visualsCss },
+  { id: 'rhemlet/chart.css', css: chartCss },
 ]);

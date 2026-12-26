@@ -30,7 +30,7 @@ async function main() {
     configFile: false,
     root: harnessRoot,
     plugins: [react()],
-    optimizeDeps: { exclude: ['reactive-md', 'reactive-md/react'] },
+    optimizeDeps: { exclude: ['@rhemlet/engine', '@rhemlet/engine/react'] },
     server: { host: '127.0.0.1', port: 0, fs: { allow: [projectRoot] } },
     logLevel: 'error',
   });

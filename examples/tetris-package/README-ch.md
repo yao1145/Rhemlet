@@ -1,4 +1,4 @@
-# Reactive MD 俄罗斯方块组件包
+# Rhemlet 俄罗斯方块组件包
 
 **中文** · [English](README.md)
 
@@ -9,7 +9,7 @@
 
 ## 使用
 
-先在 ReactiveMD 仓库构建 SDK 和组件安装包：
+先在 Rhemlet 仓库构建 SDK 和组件安装包：
 
 ```sh
 npm run build:lib
@@ -21,16 +21,16 @@ npm pack ./examples/tetris-package --ignore-scripts
 再在宿主项目中安装生成的两个 `.tgz`：
 
 ```sh
-npm install ../ReactiveMD/reactive-md-<version>.tgz ../ReactiveMD/reactive-md-tetris-package-0.1.1.tgz
+npm install ../Rhemlet/rhemlet-engine-<version>.tgz ../Rhemlet/rhemlet-tetris-package-0.1.1.tgz
 ```
 
-ReactiveMD、React 和 React DOM 声明为 peer dependencies，由宿主提供同一份实例。
+Rhemlet、React 和 React DOM 声明为 peer dependencies，由宿主提供同一份实例。
 
 使用公开入口装配宿主：
 
 ```tsx
-import { createReactHost } from 'reactive-md/react';
-import { tetrisPackage } from 'reactive-md-tetris-package/react';
+import { createReactHost } from '@rhemlet/engine/react';
+import { tetrisPackage } from 'rhemlet-tetris-package/react';
 
 export const host = createReactHost({ packages: [tetrisPackage] });
 export const { config, reactConfig } = host;
@@ -57,9 +57,9 @@ export const { config, reactConfig } = host;
 
 ## 在 Demo 中体验
 
-Demo 站点运行 `plugin/tetris/` 下的本地副本；`vendor/` 中提交的 tarball 是安装包兼容性夹具。修改本包源码后，重新构建与打包，再按 [Demo 候选包流程](https://github.com/yao1145/ReactiveMD-Demo/blob/main/docs/candidate-package-updates-ch.md)替换 vendor tarball、依赖路径和锁文件。
+Demo 站点运行 `plugin/tetris/` 下的本地副本；`vendor/` 中提交的 tarball 是安装包兼容性夹具。修改本包源码后，重新构建与打包，再按 [Demo 候选包流程](https://github.com/yao1145/Rhemlet-Demo/blob/main/docs/candidate-package-updates-ch.md)替换 vendor tarball、依赖路径和锁文件。
 
-在 `ReactiveMD-Demo` 仓库运行 `npm run build`，然后运行 `npm run test:runtime-extensions`。加 `-- --dev` 可复验 Vite 开发模式；脚本会自行启停测试服务，并在断网环境中打开导出的游戏。
+在 `Rhemlet-Demo` 仓库运行 `npm run build`，然后运行 `npm run test:runtime-extensions`。加 `-- --dev` 可复验 Vite 开发模式；脚本会自行启停测试服务，并在断网环境中打开导出的游戏。
 
 ## 命令
 
@@ -81,11 +81,11 @@ npm run typecheck
 | `src/manifests.ts` | `<tetris>` 的有界 JSON manifest。 |
 | `src/components.tsx` | React 与静态实现，以及宿主配置。 |
 | `src/component.css` | 组件结构与方块配色。 |
-| `sample/document.reactive.md` | 带显示、锁定与调试开关的示例文档。 |
+| `sample/document.rmd` | 带显示、锁定与调试开关的示例文档。 |
 | `scripts/build.mjs` | Node/SSR 入口、声明、载体页与离线导出。 |
 | `scripts/verify.mjs` | manifest、React/SSR 与浏览器合规套件。 |
 
 浏览器套件证明挂载、编辑（暂停/继续）、隐藏/显示、禁用、重置、子组件错误
 隔离与卸载。离线证据还要求 hydration、断网上下文与零网络请求。
 
-Vite 项目通过公开 reactive-md/vite 插件读取该 host，预览、样式、编辑器和离线运行时共用一份配置。其他宿主可使用 host.css 或包的 styles.css 入口加载样式。Tetris 保留单独的静态棋盘版式；普通组件可以省略 renderStatic，在 render 中使用 ctx.mode 判断静态模式。
+Vite 项目通过公开 @rhemlet/engine/vite 插件读取该 host，预览、样式、编辑器和离线运行时共用一份配置。其他宿主可使用 host.css 或包的 styles.css 入口加载样式。Tetris 保留单独的静态棋盘版式；普通组件可以省略 renderStatic，在 render 中使用 ctx.mode 判断静态模式。

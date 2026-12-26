@@ -3,7 +3,7 @@
 **English** · [中文](design-system-ch.md)
 
 **Status**: reference theme package · version 1.0.0 · both colour schemes
-**Host**: Reactive MD theme protocol `reactive-md-theme-1`
+**Host**: Rhemlet theme protocol `rhemlet-theme-1`
 **Scope**: document components, host chrome, tokens and component contracts
 
 SF-01 is a hard-sci-fi interface language for technical documents and control
@@ -52,7 +52,7 @@ used directly in component rules.
 | Semantic | shared contract | `--surface`, `--ink`, `--accent`, `--line` | `src/tokens.css` |
 | Component | `--sf-*` | `--sf-panel-head-bg`, `--sf-field-border` | `src/tokens.css` |
 
-The shared semantic names are the published Reactive MD theme contract; a host
+The shared semantic names are the published Rhemlet theme contract; a host
 that already understands `--surface`/`--ink`/`--accent` needs no new wiring.
 `--sf-*` component tokens exist so panel, table, field, navigation and chart
 surfaces can be retuned without touching component CSS.
@@ -182,7 +182,7 @@ tone; depth comes from the surface step, not from a shadow.
 
 ## 6. Component contracts
 
-The contract column names the Reactive MD classes the theme styles. Hosts that
+The contract column names the Rhemlet classes the theme styles. Hosts that
 use the token layer outside a document can reproduce the same anatomy with
 their own class names.
 
@@ -399,16 +399,16 @@ No state relies on a drop shadow. No state relies on colour alone.
 ### Direct CSS
 
 ```ts
-import 'reactive-md/styles.css';
-import 'reactive-md-sci-fi-theme/styles.css';
+import '@rhemlet/engine/styles.css';
+import 'rhemlet-sci-fi-theme/styles.css';
 ```
 
 ### Registered theme
 
 ```tsx
-import { LOCAL_THEME_PROTOCOL } from 'reactive-md';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LOCAL_THEME_PROTOCOL } from '@rhemlet/engine';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 import './tokens.css';
 import './components.css';
 
@@ -436,7 +436,7 @@ const sciFi = {
 ### Theme package
 
 `src/theme.ts` runs the same CSS through `defineLocalTheme`, which validates
-resources, scopes every rule to `[data-rmd-theme="sci-fi"]` and freezes the
+resources, scopes every rule to `[data-rhm-theme="sci-fi"]` and freezes the
 package. Use `sciFiThemeResources` in export, SSR or offline pipelines.
 
 ---

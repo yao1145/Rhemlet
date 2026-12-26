@@ -1,9 +1,9 @@
 import { createElement, StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
-import { createLocalPerformanceReport } from 'reactive-md/observability';
-import { LocalStaticDocumentView } from 'reactive-md/react/static';
-import 'reactive-md/styles/minimal.css';
-import 'reactive-md/presets/default/packs/css/resources/layout.css';
+import { createLocalPerformanceReport } from '@rhemlet/engine/observability';
+import { LocalStaticDocumentView } from '@rhemlet/engine/react/static';
+import '@rhemlet/engine/styles/minimal.css';
+import '@rhemlet/engine/presets/default/packs/css/resources/layout.css';
 import { prepareEmbed } from './embed.mjs';
 
 const events = [];

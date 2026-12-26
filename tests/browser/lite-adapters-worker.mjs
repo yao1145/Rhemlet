@@ -1,4 +1,4 @@
-import { startRMDWorker } from 'reactive-md/lite/worker';
-import { gfm } from 'reactive-md/plugins/gfm';
-import { compilerV3 } from 'reactive-md/plugins/compiler-v3';
-startRMDWorker(undefined, { plugins: [gfm, compilerV3] });
+import { startRhemletWorker } from '@rhemlet/engine/lite/worker';
+import { gfm } from '@rhemlet/engine/plugins/gfm';
+import { compilerV3 } from '@rhemlet/engine/plugins/compiler-v3';
+startRhemletWorker(undefined, { plugins: [gfm, compilerV3] });

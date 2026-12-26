@@ -266,11 +266,11 @@ function resolveContributions(
   const replacements: LocalReplacementRecord[] = [];
   for (const rawGroup of groups.values()) {
     // Prefer a matching structural column already contributed by another official pack.
-    const chartColumn = rawGroup.find((item) => item.definition.id === 'reactive-md/column'
-      && item.origin.kind === 'preset' && item.origin.id === 'reactive-md/chart'
+    const chartColumn = rawGroup.find((item) => item.definition.id === 'rhemlet/column'
+      && item.origin.kind === 'preset' && item.origin.id === 'rhemlet/chart'
       && item.definition.replaces === undefined);
     const sharedColumn = chartColumn && rawGroup.find((item) => item !== chartColumn
-      && item.origin.kind === 'preset' && item.origin.id.startsWith('reactive-md/')
+      && item.origin.kind === 'preset' && item.origin.id.startsWith('rhemlet/')
       && item.definition.replaces === undefined
       && localComponentDigest(item.definition) === localComponentDigest(chartColumn.definition)
       && JSON.stringify(effectiveAuthoring(item, presetAuthoring)) === JSON.stringify(effectiveAuthoring(chartColumn, presetAuthoring)));
@@ -460,7 +460,7 @@ export const localConfigFromAssembly = (
 
 /** Compact, transportable identity of one resolved assembly. */
 export interface LocalAssemblyIdentity {
-  readonly protocol: 'reactive-md-assembly-seal/v1';
+  readonly protocol: 'rhemlet-assembly-seal/v1';
   readonly configKey: string;
   readonly presets: readonly LocalResolvedPreset[];
   readonly components: readonly LocalComponentRequirement[];
@@ -479,7 +479,7 @@ type AssemblyIdentityInput = {
 };
 
 export const localAssemblyIdentity = (input: AssemblyIdentityInput): LocalAssemblyIdentity => Object.freeze({
-  protocol: 'reactive-md-assembly-seal/v1',
+  protocol: 'rhemlet-assembly-seal/v1',
   configKey: input.key,
   presets: Object.freeze(sortById(input.presets, (item) => item.id)),
   components: Object.freeze(sortById(input.registry.map(localComponentRequirement), (item) => item.id)),

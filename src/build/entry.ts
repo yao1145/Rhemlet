@@ -1,7 +1,7 @@
-export const VIRTUAL_HOST_ENTRY = 'virtual:reactive-md-host-entry';
-export const VIRTUAL_HOST_MODULE = 'virtual:reactive-md-host-module';
+export const VIRTUAL_HOST_ENTRY = 'virtual:rhemlet-host-entry';
+export const VIRTUAL_HOST_MODULE = 'virtual:rhemlet-host-module';
 
-const CONFIG_KEY = /^rmd-[0-9a-f]{16}$/;
+const CONFIG_KEY = /^rhm-[0-9a-f]{16}$/;
 
 /**
  * Generate the Vite entry. It imports the host module for the prepared React
@@ -13,55 +13,55 @@ export function createLocalStandaloneEntrySource(configKey: string): string {
   if (!CONFIG_KEY.test(configKey)) {
     throw new TypeError('A standalone build entry requires a valid LocalConfig key.');
   }
-  return `import { mountAll } from "reactive-md/standalone/host";
+  return `import { mountAll } from "@rhemlet/engine/standalone/host";
 import {
-  config as __reactiveMDConfig,
-  reactConfig as __reactiveMDReactConfig,
+  config as __rhemletConfig,
+  reactConfig as __rhemletReactConfig,
 } from "${VIRTUAL_HOST_MODULE}";
 
-const __reactiveMDExpectedConfigKey = ${JSON.stringify(configKey)};
-const __reactiveMDHandles = new Set();
+const __rhemletExpectedConfigKey = ${JSON.stringify(configKey)};
+const __rhemletHandles = new Set();
 
-function __reactiveMDInstalledConfig() {
-  const reactConfig = __reactiveMDReactConfig;
+function __rhemletInstalledConfig() {
+  const reactConfig = __rhemletReactConfig;
   const installed = reactConfig && reactConfig.config;
-  const declared = __reactiveMDConfig;
-  if (!installed || installed.key !== __reactiveMDExpectedConfigKey
-    || !declared || declared.key !== __reactiveMDExpectedConfigKey) {
-    throw new Error("Reactive MD standalone bundle configuration does not match its build.");
+  const declared = __rhemletConfig;
+  if (!installed || installed.key !== __rhemletExpectedConfigKey
+    || !declared || declared.key !== __rhemletExpectedConfigKey) {
+    throw new Error("Rhemlet standalone bundle configuration does not match its build.");
   }
   return reactConfig;
 }
 
-export function mountReactiveMD(target) {
-  const reactConfig = __reactiveMDInstalledConfig();
+export function mountRhemlet(target) {
+  const reactConfig = __rhemletInstalledConfig();
   const handles = mountAll(target === undefined ? document : target, { reactConfig });
-  for (const handle of handles) __reactiveMDHandles.add(handle);
+  for (const handle of handles) __rhemletHandles.add(handle);
   return handles;
 }
 
-export function unmountReactiveMD() {
-  for (const handle of __reactiveMDHandles) handle.unmount();
-  __reactiveMDHandles.clear();
+export function unmountRhemlet() {
+  for (const handle of __rhemletHandles) handle.unmount();
+  __rhemletHandles.clear();
 }
 
-function __reactiveMDRun() {
+function __rhemletRun() {
   try {
-    mountReactiveMD(document);
+    mountRhemlet(document);
   } catch (error) {
     if (typeof console !== "undefined" && typeof console.error === "function") {
-      console.error("Reactive MD: the standalone extension bundle could not start.", error);
+      console.error("Rhemlet: the standalone extension bundle could not start.", error);
     }
   }
 }
 
 if (typeof document !== "undefined") {
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", __reactiveMDRun, { once: true });
+    document.addEventListener("DOMContentLoaded", __rhemletRun, { once: true });
   } else if (typeof queueMicrotask === "function") {
-    queueMicrotask(__reactiveMDRun);
+    queueMicrotask(__rhemletRun);
   } else {
-    Promise.resolve().then(__reactiveMDRun);
+    Promise.resolve().then(__rhemletRun);
   }
 }
 `;

@@ -4,12 +4,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   createLocalComplianceReport,
   runLocalManifestCompliance,
-} from 'reactive-md/testing';
-import { runLocalReactCompliance } from 'reactive-md/testing/react';
+} from '@rhemlet/engine/testing';
+import { runLocalReactCompliance } from '@rhemlet/engine/testing/react';
 import {
   createPlaywrightBrowserDriver,
   runLocalBrowserCompliance,
-} from 'reactive-md/testing/browser';
+} from '@rhemlet/engine/testing/browser';
 
 /**
  * Compliance entry point.
@@ -24,7 +24,7 @@ const entry = await import(pathToFileURL(path.join(root, 'dist/node/entry.mjs'))
 const resources = JSON.parse(await readFile(path.join(root, 'dist/resources.json'), 'utf8'));
 
 const reactSpec = {
-  protocol: 'reactive-md-react-spec/v1',
+  protocol: 'rhemlet-react-spec/v1',
   source: entry.source,
   staticMarkupIncludes: ['data-game-2048-static', 'data-game-2048-board'],
   ssrMarkupIncludes: ['data-game-2048-static', 'data-game-2048-board'],
@@ -57,11 +57,11 @@ const moveButton = `[data-game-2048-${workingDirection}]`;
 const interactiveUrl = pathToFileURL(path.join(root, 'dist/interactive.html')).href;
 
 const browserSpec = {
-  protocol: 'reactive-md-browser-spec/v1',
+  protocol: 'rhemlet-browser-spec/v1',
   url: interactiveUrl,
   offline: true,
   timeoutMs: 5000,
-  unmountExpression: '(() => { const host = globalThis.ReactiveMDStandaloneHost; if (!host || typeof host.unmountReactiveMD !== "function") return false; host.unmountReactiveMD(); return true; })()',
+  unmountExpression: '(() => { const host = globalThis.RhemletStandaloneHost; if (!host || typeof host.unmountRhemlet !== "function") return false; host.unmountRhemlet(); return true; })()',
   expectedErrors: ['2048 exploded during render', 'The above error occurred'],
   cases: [
     { id: 'ready', phase: 'hydration', kind: 'wait', selector: '[data-game-2048]' },
@@ -70,7 +70,7 @@ const browserSpec = {
     { id: 'score', phase: 'hydration', kind: 'text', selector: '[data-game-2048-score]', expected: '0' },
 
     { id: 'mounted-status', phase: 'mount', kind: 'text', selector: '[data-game-2048-status]', expected: 'Playing' },
-    { id: 'mounted-cells', phase: 'mount', kind: 'count', selector: '[data-game-2048-board] .rmd-2048-cell', expected: 16 },
+    { id: 'mounted-cells', phase: 'mount', kind: 'count', selector: '[data-game-2048-board] .rhm-2048-cell', expected: 16 },
     { id: 'mounted-tiles', phase: 'mount', kind: 'count', selector: '[data-game-2048-cell]:not([data-value="0"])', expected: 2 },
     { id: 'mounted-state', phase: 'mount', kind: 'attribute', selector: '[data-game-2048]', name: 'data-state', expected: 'playing' },
 
@@ -98,7 +98,7 @@ const browserSpec = {
 
     { id: 'unmount', phase: 'unmount', kind: 'unmount' },
     { id: 'unmounted', phase: 'unmount', kind: 'count', selector: '[data-game-2048]', expected: 0 },
-    { id: 'cleared', phase: 'unmount', kind: 'evaluate', expression: '(() => { const target = document.getElementById("reactive-md-document"); return !!target && target.childElementCount === 0; })()', expected: true },
+    { id: 'cleared', phase: 'unmount', kind: 'evaluate', expression: '(() => { const target = document.getElementById("rhemlet-document"); return !!target && target.childElementCount === 0; })()', expected: true },
   ],
 };
 

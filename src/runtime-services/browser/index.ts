@@ -22,7 +22,7 @@ export interface CreateLocalBrowserStateStorageOptions {
   readonly documentId: string;
   /** Defaults to `globalThis.localStorage`. */
   readonly storage?: LocalWebStorageLike;
-  /** Defaults to `reactive-md:component-state:v1:`. */
+  /** Defaults to `rhemlet:component-state:v1:`. */
   readonly keyPrefix?: string;
 }
 
@@ -31,7 +31,7 @@ export interface LocalBrowserStateStorage extends LocalComponentStateStorage {
   readonly key: string;
 }
 
-export const LOCAL_COMPONENT_STATE_STORAGE_PREFIX = 'reactive-md:component-state:v1:';
+export const LOCAL_COMPONENT_STATE_STORAGE_PREFIX = 'rhemlet:component-state:v1:';
 const MAX_KEY_PREFIX_LENGTH = 128;
 
 /** Anything that can write pending component state now. */

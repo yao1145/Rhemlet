@@ -11,13 +11,13 @@ import { build } from 'vite';
 const consumer = process.env.RMD_V3_CONSUMER;
 function exported(id) {
   if (!consumer) return fileURLToPath(import.meta.resolve(id));
-  const directory = join(consumer, 'node_modules/reactive-md');
+  const directory = join(consumer, 'node_modules/@rhemlet/engine');
   const pkg = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
-  const entry = pkg.exports[id.replace(/^reactive-md/, '.')];
+  const entry = pkg.exports[id.replace(/^@rhemlet/engine/, '.')];
   return join(directory, typeof entry === 'string' ? entry : entry.import);
 }
 const worker = readFileSync(new URL('../artifacts/compiler-v3/compiler-v3-worker.js', import.meta.url));
-const wasm = readFileSync(exported('reactive-md/compiler/v3.wasm'));
+const wasm = readFileSync(exported('@rhemlet/engine/compiler/v3.wasm'));
 let requests = 0;
 function asset(req, res) {
   requests++;
@@ -35,7 +35,7 @@ function asset(req, res) {
 async function packageWorker(entry) {
   return build({
     configFile: false, publicDir: false, logLevel: 'error', base: '/preview/',
-    resolve: { alias: Object.fromEntries(['reactive-md/compiler/v3-external', 'reactive-md/compiler/v3.wasm', 'reactive-md/compiler/v3', 'reactive-md/compiler/v2', ...(entry === 'default' ? ['reactive-md'] : [])]
+    resolve: { alias: Object.fromEntries(['@rhemlet/engine/compiler/v3-external', '@rhemlet/engine/compiler/v3.wasm', '@rhemlet/engine/compiler/v3', '@rhemlet/engine/compiler/v2', ...(entry === 'default' ? ['@rhemlet/engine'] : [])]
       .map(id => [id, exported(id)])) },
     build: {
       write: false, assetsInlineLimit: 0,
@@ -57,8 +57,8 @@ assert.deepEqual(Buffer.from(binary.source), wasm);
 assert.ok(!external.includes(wasm.toString('base64').slice(0, 128)));
 console.log('gzip bytes', { embedded: gzipSync(embedded).length, external: gzipSync(external).length,
   wasm: gzipSync(wasm).length, assetPath });
-const imports = ['reactive-md/react/runtime', 'reactive-md/react', 'reactive-md/sdk', 'reactive-md/presets/default',
-  'reactive-md/compiler/session', 'reactive-md'];
+const imports = ['@rhemlet/engine/react/runtime', '@rhemlet/engine/react', '@rhemlet/engine/sdk', '@rhemlet/engine/presets/default',
+  '@rhemlet/engine/compiler/session', '@rhemlet/engine'];
 const [bundle] = await build({
   configFile: false, publicDir: false, logLevel: 'error',
   resolve: {

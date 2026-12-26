@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Diagnostic, LocalHtmlPolicy } from '../../../local/types';
 import { localize, useLocalLocale } from '../../localization';
 import type { ExtendedFragmentResult } from '../../../local/html/extended-fragment';
-import type { RMDViewServices } from '../../../engine-plugins';
+import type { RhemletViewServices } from '../../../engine-plugins';
 
 export interface ExtendedHtmlFragmentProps {
   source: string;
@@ -16,7 +16,7 @@ export interface ExtendedHtmlFragmentProps {
 /** Render sanitized inert HTML in the document and isolate active fragments. */
 export function ExtendedHtmlFragmentCore({
   html, source, policy, allowedFrameOrigins, inline, sourceAttributes, onDiagnostics,
-}: ExtendedHtmlFragmentProps & Required<Pick<RMDViewServices, 'html'>>) {
+}: ExtendedHtmlFragmentProps & Required<Pick<RhemletViewServices, 'html'>>) {
   const locale = useLocalLocale(), granted = policy.enableExtendedHtml === true;
   const result = useMemo<ExtendedFragmentResult>(
     () => granted ? html.fragment(source, policy, Math.max(1_000, source.length * 2 + 10), allowedFrameOrigins) : { diagnostics: [] },
@@ -37,7 +37,7 @@ export function ExtendedHtmlFragmentCore({
     return <Frame className="local-extended-fragment" data-extended-html="direct" {...sourceAttributes} dangerouslySetInnerHTML={{ __html: result.markup }} />;
   }
   return (
-    <Frame className="local-extended-fragment" data-extended-html="sandbox" data-rmd-snapshot-css={policy.enableCss ? '' : undefined} {...sourceAttributes}>
+    <Frame className="local-extended-fragment" data-extended-html="sandbox" data-rhm-snapshot-css={policy.enableCss ? '' : undefined} {...sourceAttributes}>
       <iframe
         key={`${Number(policy.enableCss)}${Number(policy.enableJavaScript)}${Number(policy.enableExtendedHtml)}:${source}`}
         className="local-extended-fragment-frame" title={localize(locale, 'Extended HTML fragment', '扩展 HTML 片段')}

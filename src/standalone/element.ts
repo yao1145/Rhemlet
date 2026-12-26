@@ -3,10 +3,10 @@ import type { Diagnostic, LocalLocale } from '../local/types';
 import type { LocalStateFile } from '../local/runtime/state';
 import type { LocalColorScheme, LocalThemeDefinition } from '../themes/document-theme';
 import { diagnosticsFromError, dispatchStandaloneEvent, errorText, standaloneDiagnostic, tryRun } from './diagnostics';
-import { REACTIVE_MD_DIAGNOSTICS_EVENT, REACTIVE_MD_STATE_CHANGE_EVENT } from './events';
-import { createStandaloneMount, type ReactiveMDHandle } from './session';
+import { RHEMLET_DIAGNOSTICS_EVENT, RHEMLET_STATE_CHANGE_EVENT } from './events';
+import { createStandaloneMount, type RhemletHandle } from './session';
 
-export const REACTIVE_MD_DOC_TAG = 'reactive-md-doc' as const;
+export const RHEMLET_DOC_TAG = 'rhemlet-doc' as const;
 
 // Keep module import safe in DOM-less environments (SSR/docs tooling).
 const HTMLElementBase = (
@@ -27,7 +27,7 @@ function createElementWith(doc: Document, tag: string, className: string, text?:
  * Light-DOM custom element. Complex options are DOM properties, simple options
  * are attributes. The element owns one isolated runtime per instance.
  */
-export class ReactiveMDDocElement extends HTMLElementBase {
+export class RhemletDocElement extends HTMLElementBase {
   static observedAttributes = ['src', 'source', 'locale', 'color-scheme', 'theme'];
 
   private _source: string | undefined;
@@ -42,7 +42,7 @@ export class ReactiveMDDocElement extends HTMLElementBase {
   private _connected = false;
   private _generation = 0;
   private _restartScheduled = false;
-  private _session: ReactiveMDHandle | null = null;
+  private _session: RhemletHandle | null = null;
   private _abort: AbortController | null = null;
   private _stateTimer: ReturnType<typeof setTimeout> | null = null;
   private _pendingState: LocalStateFile | null = null;
@@ -116,7 +116,7 @@ export class ReactiveMDDocElement extends HTMLElementBase {
     this._setProp(this._randomSeed, typeof value === 'number' ? value : undefined, (v) => { this._randomSeed = v; });
   }
 
-  /** Validated `reactive-md-component-state/v1` sidecar. */
+  /** Validated `rhemlet-component-state/v1` sidecar. */
   get componentState(): unknown { return this._componentState; }
   set componentState(value: unknown) {
     this._setProp(this._componentState, value, (v) => { this._componentState = v; });
@@ -198,7 +198,7 @@ export class ReactiveMDDocElement extends HTMLElementBase {
     if (typeof source !== 'string') {
       this._showError([standaloneDiagnostic(
         'standalone.source',
-        'The <reactive-md-doc> element requires a "src" attribute or a "source" attribute/property.',
+        'The <rhemlet-doc> element requires a "src" attribute or a "source" attribute/property.',
       )]);
       return;
     }
@@ -260,12 +260,12 @@ export class ReactiveMDDocElement extends HTMLElementBase {
       this._stateTimer = null;
       const pending = this._pendingState;
       this._pendingState = null;
-      if (this._connected && pending) this._dispatch(REACTIVE_MD_STATE_CHANGE_EVENT, pending);
+      if (this._connected && pending) this._dispatch(RHEMLET_STATE_CHANGE_EVENT, pending);
     }, 0);
   }
 
   private _emitDiagnostics(diagnostics: readonly Diagnostic[]): void {
-    if (this._connected && diagnostics.length > 0) this._dispatch(REACTIVE_MD_DIAGNOSTICS_EVENT, diagnostics);
+    if (this._connected && diagnostics.length > 0) this._dispatch(RHEMLET_DIAGNOSTICS_EVENT, diagnostics);
   }
 
   private _showError(diagnostics: Diagnostic[]): void {
@@ -276,9 +276,9 @@ export class ReactiveMDDocElement extends HTMLElementBase {
     const doc = this.ownerDocument;
     while (this.firstChild) this.removeChild(this.firstChild);
 
-    const box = createElementWith(doc, 'div', 'local-inactive reactive-md-standalone-error');
+    const box = createElementWith(doc, 'div', 'local-inactive rhemlet-standalone-error');
     box.setAttribute('role', 'alert');
-    box.setAttribute('data-reactive-md-error', '');
+    box.setAttribute('data-rhemlet-error', '');
     box.appendChild(createElementWith(doc, 'p', 'local-inactive-title', this._locale === 'zh'
       ? '无法加载交互文档。'
       : 'This interactive document could not be loaded.'));
@@ -302,11 +302,11 @@ export class ReactiveMDDocElement extends HTMLElementBase {
   }
 }
 
-/** Register `<reactive-md-doc>` once, and only in a DOM that supports custom elements. */
-export function defineReactiveMDDoc(): void {
-  if (typeof customElements !== 'undefined' && !customElements.get(REACTIVE_MD_DOC_TAG)) {
-    customElements.define(REACTIVE_MD_DOC_TAG, ReactiveMDDocElement);
+/** Register `<rhemlet-doc>` once, and only in a DOM that supports custom elements. */
+export function defineRhemletDoc(): void {
+  if (typeof customElements !== 'undefined' && !customElements.get(RHEMLET_DOC_TAG)) {
+    customElements.define(RHEMLET_DOC_TAG, RhemletDocElement);
   }
 }
 
-defineReactiveMDDoc();
+defineRhemletDoc();

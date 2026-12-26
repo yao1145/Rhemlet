@@ -25,7 +25,7 @@ export function mountOfficialComponent(
 ) {
   const definition = pack.components.find(component => component.name === name);
   if (!definition) throw new TypeError(`Unknown component ${name} in ${pack.id}.`);
-  const preset = defineLocalPreset({ protocol: pack.protocol, id: `reactive-md/default-component-${name}`,
+  const preset = defineLocalPreset({ protocol: pack.protocol, id: `rhemlet/default-component-${name}`,
     version: pack.version, components: [definition] });
   return mountOfficialPreset(preset, { [name]: view }, resources);
 }

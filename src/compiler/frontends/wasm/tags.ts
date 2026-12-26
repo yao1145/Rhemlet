@@ -43,7 +43,7 @@ export function readHeader(source: string, start: number, end: number, header: P
       if (header.versionDeclaration || header.theme || match[1] !== LOCAL_SYNTAX_VERSION
         || (match[2] && match[2] !== 'macros') || (end < source.length && !/^\r?\n/.test(source.slice(end, end + 2)))) return false;
       header.versionDeclaration = { version: match[1], range: { start, end: start + value.length }, ...(match[2] && { features: ['macros'] }) };
-    } else if (/reactive-md/i.test(value)) return false;
+    } else if (/rhemlet/i.test(value)) return false;
   } else {
     const tag = themeTagAt(source, start, end);
     if (!tag || header.theme || tag.closing || !standaloneTheme(source, tag)) return false;

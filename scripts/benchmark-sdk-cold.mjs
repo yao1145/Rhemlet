@@ -55,8 +55,8 @@ async function sample() {
   let times;
   let selection;
   if (mode === 'worker') {
-    const entry = import.meta.resolve('reactive-md');
-    if (!entry.includes('/node_modules/reactive-md/')) throw Error('Expected an installed SDK');
+    const entry = import.meta.resolve('@rhemlet/engine');
+    if (!entry.includes('/node_modules/@rhemlet/engine/')) throw Error('Expected an installed SDK');
     const { Worker } = await import('node:worker_threads');
     const { once } = await import('node:events');
     const start = performance.now();
@@ -72,7 +72,7 @@ async function sample() {
   } else {
     if (mode === 'no-wasm') globalThis.WebAssembly = undefined;
     const start = performance.now();
-    const api = await import('reactive-md');
+    const api = await import('@rhemlet/engine');
     const imported = performance.now();
     if (mode === 'warmed') {
       for (const doc of priming) {
@@ -82,7 +82,7 @@ async function sample() {
     const ready = performance.now();
     result = mode === 'js' ? api.compileLocal(source, undefined, { backend: 'v2' }) : api.compileLocal(source);
     const done = performance.now();
-    if (!import.meta.resolve('reactive-md').includes('/node_modules/reactive-md/')) throw Error('Expected an installed SDK');
+    if (!import.meta.resolve('@rhemlet/engine').includes('/node_modules/@rhemlet/engine/')) throw Error('Expected an installed SDK');
     times = { import: imported - start, compile: done - ready };
     if (mode !== 'warmed') times.total = done - start;
     // Check selection after the timer, with no dependency on the last-result cache.
@@ -121,7 +121,7 @@ const modes = ['default', 'warmed', 'js', 'no-wasm', 'worker'];
 const samples = [];
 const candidates = dirs.map(dir => {
   const lock = JSON.parse(readFileSync(resolve(dir, 'package-lock.json'), 'utf8'));
-  const info = lock.packages['node_modules/reactive-md'];
+  const info = lock.packages['node_modules/@rhemlet/engine'];
   assert.ok(info.integrity && !info.link, 'Expected an npm-installed tarball, not a link');
   assert.ok(info.resolved?.startsWith('file:') && info.resolved.endsWith('.tgz'), 'Expected a local packed tarball');
   const packed = readFileSync(resolve(dir, info.resolved.slice('file:'.length)));

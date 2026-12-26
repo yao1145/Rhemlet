@@ -8,7 +8,7 @@ import type { SinglePassDefaults } from '../../core/session/compiler';
 import { freezeManifest } from './preset';
 import { publishDependencyIndex } from '../../core/publication/dependency-index';
 
-declare const __RMD_DEFAULT_COMPONENT_KEY__: string | undefined;
+declare const __RHM_DEFAULT_COMPONENT_KEY__: string | undefined;
 
 export type DirectProfile = {
   reserved: string[];
@@ -82,7 +82,7 @@ export function directCompiler(options: SinglePassDefaults, profile: DirectProfi
   const key = options.componentConfigKey, reserved = new Set(profile.reserved);
 
   function compile(source: string, parsed: ParsedLocal, cold: ColdSyntaxFacts): LocalCompileResult | undefined {
-    if (typeof __RMD_DEFAULT_COMPONENT_KEY__ !== 'string' || key !== __RMD_DEFAULT_COMPONENT_KEY__
+    if (typeof __RHM_DEFAULT_COMPONENT_KEY__ !== 'string' || key !== __RHM_DEFAULT_COMPONENT_KEY__
       || parsed.versionDeclaration || parsed.theme || parsed.hasAuthorOrDeclarations !== false
       || parsed.diagnostics.length || parsed.checkpointFacts?.hasLegacyFence || parsed.checkpointFacts?.hasElse) return;
     const used = new Set<string>();

@@ -1,7 +1,7 @@
 import { useSyncExternalStore, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react/minimal';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react/minimal';
+import '@rhemlet/engine/styles.css';
 import { hostCss, reactConfig } from './components';
 import { surveyHost } from './host';
 import { source } from './source';
@@ -45,7 +45,7 @@ function Page() {
   const [live, setLive] = useState(true);
   return (
     <>
-      <h1 className="survey-page-title">Reactive MD 命名通道问卷</h1>
+      <h1 className="survey-page-title">Rhemlet 命名通道问卷</h1>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1.5rem', marginBottom: '1rem' }}>
         <label style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
           <input type="checkbox" checked={live} onChange={event => setLive(event.target.checked)} />

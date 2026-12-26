@@ -10,10 +10,10 @@
     "noEmit": true,
     "types": ["vite/client"],
     "paths": {
-      "reactive-md/styles.css": ["../../src/styles.css"],
-      "reactive-md/react": ["../../src/react/index.ts"],
-      "reactive-md/sdk": ["../../src/sdk/index.ts"],
-      "reactive-md": ["../../src/index.ts"]
+      "@rhemlet/engine/styles.css": ["../../src/styles.css"],
+      "@rhemlet/engine/react": ["../../src/react/index.ts"],
+      "@rhemlet/engine/sdk": ["../../src/sdk/index.ts"],
+      "@rhemlet/engine": ["../../src/index.ts"]
     }
   },
   "include": ["src", "demo"]

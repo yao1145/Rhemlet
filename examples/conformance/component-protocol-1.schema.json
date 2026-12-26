@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ReactiveMD component-protocol-1 reference cases",
+  "title": "Rhemlet component-protocol-1 reference cases",
   "description": "Portable semantic cases and optional React reference-renderer assertions. This is a test-data format, not a loadable component or serialized AST format.",
   "type": "object",
   "additionalProperties": false,

@@ -12,10 +12,10 @@ import visuals from '../src/components/packs/visuals';
 import network from '../src/components/plugins/network';
 import standard from '../src/components/plugins/standard';
 import { createLocalExportPlan } from '../src/export';
-import { createRMD, defineReactComponentPackage as defineLiteComponentPackage } from '../src/lite';
-import { createRMDCompiler } from '../src/lite-compiler';
+import { createRhemlet, defineReactComponentPackage as defineLiteComponentPackage } from '../src/lite';
+import { createRhemletCompiler } from '../src/lite-compiler';
 import { renderLocalStaticDocument as renderLiteStaticDocument } from '../src/lite-server';
-import { startRMDWorker } from '../src/lite-worker';
+import { startRhemletWorker } from '../src/lite-worker';
 import type {
   Diagnostic,
   LocalCompileResult,
@@ -49,7 +49,7 @@ import { readLocalComponentManifest } from '../src/sdk/manifest';
 import { getLocalComponentRegistry } from '../src/sdk/registry';
 import { mountAll, type ConfiguredHost } from '../src/standalone/host';
 
-const PROTOCOL = 'reactive-md-component/v1';
+const PROTOCOL = 'rhemlet-component/v1';
 const ALL_CAPABILITIES = { interactive: true, static: true, ssr: true, offline: true } as const;
 
 function compileOk(...args: Parameters<typeof compileLocalRaw>) {
@@ -546,7 +546,7 @@ describe('React preset composition and external alias primitives', () => {
       expect(preset.components.length).toBe(defaultPreset.components.length);
       const names = new Set<string>();
       for (const component of preset.components) {
-        expect(component.definition.id.startsWith('reactive-md/')).toBe(true);
+        expect(component.definition.id.startsWith('rhemlet/')).toBe(true);
         expect(component.digest.length).toBeGreaterThan(0);
         expect(DEFAULT_COMPONENT_VIEWS[component.definition.name]).toBeTypeOf('function');
         expect(names.has(component.definition.name)).toBe(false);
@@ -1060,7 +1060,7 @@ describe('LocalReactiveDocument bridge, navigation, and host renderer binding co
 
     it('omits source metadata when navigation is disabled', () => {
       const html = renderToStaticMarkup(<LocalReactiveDocument source={source} mode="static" />);
-      expect(html).not.toContain('data-rmd-source-start');
+      expect(html).not.toContain('data-rhm-source-start');
     });
 
     it('emits source metadata for text and control labels when enabled', () => {
@@ -1068,9 +1068,9 @@ describe('LocalReactiveDocument bridge, navigation, and host renderer binding co
       const html = renderToStaticMarkup(
         <LocalReactiveDocument source={source} onSourceNavigate={(target) => targets.push(target)} />,
       );
-      expect(html).toContain('data-rmd-source-start');
-      expect(html).toContain('data-rmd-source-type="interpolation"');
-      expect(html).toContain('data-rmd-source-component="slider"');
+      expect(html).toContain('data-rhm-source-start');
+      expect(html).toContain('data-rhm-source-type="interpolation"');
+      expect(html).toContain('data-rhm-source-component="slider"');
       expect(targets).toEqual([]);
     });
 
@@ -1081,7 +1081,7 @@ describe('LocalReactiveDocument bridge, navigation, and host renderer binding co
         const html = renderToStaticMarkup(
           <LocalDocumentView document={compiled.document} runtime={runtime} onSourceNavigate={() => {}} />,
         );
-        expect(html).toContain('data-rmd-source-node');
+        expect(html).toContain('data-rhm-source-node');
         expect(html).toContain('type="range"');
       } finally {
         runtime.dispose();
@@ -1523,7 +1523,7 @@ describe('React SDK components, bridge, and config integration', () => {
   });
 });
 
-describe('RMD Lite and engine plugins', () => {
+describe('Rhemlet Lite and engine plugins', () => {
   const slider = '<slider label="Count" bind="n" initial="2">';
   const note = defineLiteComponentPackage({
     id: 'demo/note',
@@ -1534,9 +1534,9 @@ describe('RMD Lite and engine plugins', () => {
     render: () => <strong className="note">From plugin</strong>,
   });
 
-  describe('RMD Lite', () => {
+  describe('Rhemlet Lite', () => {
     it('renders a Worker snapshot with the installed components and view services', async () => {
-      const host = createRMD({ plugins: [note, gfm, math] });
+      const host = createRhemlet({ plugins: [note, gfm, math] });
       const replies: LocalCompileResult[] = [];
       const scope: LocalCompileWorkerScope = {
         onmessage: null,
@@ -1544,7 +1544,7 @@ describe('RMD Lite and engine plugins', () => {
           if (frame.ok && 'result' in frame) replies.push(structuredClone(frame.result));
         },
       };
-      const worker = startRMDWorker(scope, { plugins: [gfm, math] });
+      const worker = startRhemletWorker(scope, { plugins: [gfm, math] });
       try {
         scope.onmessage!({
           data: {
@@ -1588,7 +1588,7 @@ describe('RMD Lite and engine plugins', () => {
         capabilities: { ...ALL_CAPABILITIES },
         render: () => <span className="local-sdk-unavailable" data-local-host-component="marker" />,
       });
-      const host = createRMD({ plugins: [marker] });
+      const host = createRhemlet({ plugins: [marker] });
       for (const [source, valid] of [['The class is `local-sdk-unavailable`.', true], ['<marker>', false]] as const) {
         const compiled = host.compile(source);
         expect(compiled.ok).toBe(true);
@@ -1612,7 +1612,7 @@ describe('RMD Lite and engine plugins', () => {
 
     it('keeps existing display-only math plugins valid without implicitly granting plot semantics', () => {
       const { plotMath: _plot, ...displayOnly } = math;
-      const host = createRMD({ plugins: [displayOnly] });
+      const host = createRhemlet({ plugins: [displayOnly] });
       expect(host.views.math?.plotMath).toBeUndefined();
       expect(renderToStaticMarkup(<host.Document source="$x$" />)).toContain('data-local-math="katex"');
     });
@@ -1620,15 +1620,15 @@ describe('RMD Lite and engine plugins', () => {
     it('requires math for plot semantics in both normal and recovery compilation', () => {
       const source = '<plot min="-6" max="6" label="Curve">\n$$ y = x^2 $$\n</plot>';
       for (const strict of [true, false]) {
-        const plain = createRMD({ plugins: [standard] }).compile(source, { strict });
+        const plain = createRhemlet({ plugins: [standard] }).compile(source, { strict });
         expect(plain.diagnostics.map((item) => item.code)).toContain('local.capability.plot');
-        const enabled = createRMD({ plugins: [standard, math] }).compile(source, { strict });
+        const enabled = createRhemlet({ plugins: [standard, math] }).compile(source, { strict });
         expect(enabled).toMatchObject({ ok: true, diagnostics: [] });
       }
     });
 
     it('starts empty alongside Standard and preserves the kernel language', () => {
-      const lite = createRMD();
+      const lite = createRhemlet();
       expect(lite.config.registry).toEqual([]);
       expect(lite.config.presets).toEqual([]);
       expect(lite.reactConfig.implementations).toEqual([]);
@@ -1644,22 +1644,22 @@ describe('RMD Lite and engine plugins', () => {
 
     it('binds packages and individual implementations to the same registry as the renderer', () => {
       const plugins = [note];
-      const lite = createRMD({ plugins });
+      const lite = createRhemlet({ plugins });
       plugins.length = 0;
       expect(lite.config.registry.map((def) => def.name)).toEqual(['note']);
       expect(lite.css).toContain('color: teal');
       expect(lite.compile('<note>').ok).toBe(true);
       expect(renderToStaticMarkup(<lite.Document source="<note>" mode="static" />)).toContain('From plugin');
-      const raw = createRMD({ plugins: note.components, resources: note.resources });
+      const raw = createRhemlet({ plugins: note.components, resources: note.resources });
       expect(raw.config.key).toBe(lite.config.key);
-      expect(() => createRMD({ plugins: [note, note] })).toThrow();
+      expect(() => createRhemlet({ plugins: [note, note] })).toThrow();
       expect(() => lite.compile(slider, { ...createReactHost().compileOptions, strict: true })).toThrow(/plugins/);
     });
 
     it('assembles the complete Standard registry from the four public groups', () => {
       const baseline = createReactHost();
-      const all = createRMD({ plugins: [standard] });
-      const grouped = createRMD({ plugins: [controls, layout, data, visuals] });
+      const all = createRhemlet({ plugins: [standard] });
+      const grouped = createRhemlet({ plugins: [controls, layout, data, visuals] });
       expect(all.config.key).toBe(baseline.config.key);
       expect(all.config.registry).toEqual(baseline.config.registry);
       expect(grouped.config.registry).toHaveLength(baseline.config.registry.length);
@@ -1669,13 +1669,13 @@ describe('RMD Lite and engine plugins', () => {
         expect({ ...selected?.definition, styles: undefined }).toEqual({ ...view.definition, styles: undefined });
       }
       expect(all.compile(slider)).toMatchObject({ ok: true, document: { componentConfigKey: baseline.config.key } });
-      expect(() => createRMD({ plugins: [visuals] })).toThrow(/default-data/);
-      expect(createRMD({ plugins: [network] }).config.registry.map((def) => def.name)).toEqual(['submit-button']);
-      expect(createRMD({ plugins: [minimalReactPresetPackage] }).config.registry).toHaveLength(19);
+      expect(() => createRhemlet({ plugins: [visuals] })).toThrow(/default-data/);
+      expect(createRhemlet({ plugins: [network] }).config.registry.map((def) => def.name)).toEqual(['submit-button']);
+      expect(createRhemlet({ plugins: [minimalReactPresetPackage] }).config.registry).toHaveLength(19);
     });
 
     it.each(['v2', 'auto'] as const)('isolates sessions and snapshots on %s', (backend) => {
-      const app = createRMD({ plugins: [controls, note] });
+      const app = createRhemlet({ plugins: [controls, note] });
       const session = app.createSession({ backend });
       try {
         const result = session.compile(slider);
@@ -1707,21 +1707,21 @@ describe('RMD Lite and engine plugins', () => {
 
     it('snapshots capabilities per host and rejects ambiguous installations', () => {
       const plugins = [highlight];
-      const app = createRMD({ plugins });
+      const app = createRhemlet({ plugins });
       plugins.length = 0;
-      const bare = createRMD();
+      const bare = createRhemlet();
       const plain = renderToStaticMarkup(<bare.Document source={code} />);
       expect(plain).toContain('&lt;script&gt;');
       expect(plain).not.toContain('hljs-keyword');
       expect(renderToStaticMarkup(<app.Document source={code} />)).toContain('hljs-keyword');
-      expect(() => createRMD({ plugins: [math, math] })).toThrow(/Duplicate.*math/);
-      expect(() => createRMD({ plugins: [compilerV3, compilerV3WithModule(null)] })).toThrow(/Duplicate/);
-      expect(() => createRMD({ plugins: [{ engine: 'math' } as typeof math] })).toThrow(/Invalid/);
+      expect(() => createRhemlet({ plugins: [math, math] })).toThrow(/Duplicate.*math/);
+      expect(() => createRhemlet({ plugins: [compilerV3, compilerV3WithModule(null)] })).toThrow(/Duplicate/);
+      expect(() => createRhemlet({ plugins: [{ engine: 'math' } as typeof math] })).toThrow(/Invalid/);
     });
 
     it('couples math inspection to typesetting and keeps literal formulas readable', () => {
-      const plain = createRMD();
-      const typeset = createRMD({ plugins: [math] });
+      const plain = createRhemlet();
+      const typeset = createRhemlet({ plugins: [math] });
       const invalid = '$\\unknowncommand$';
       expect(plain.compile(invalid).diagnostics).toEqual([]);
       expect(typeset.compile(invalid).diagnostics).toContainEqual(expect.objectContaining({
@@ -1735,8 +1735,8 @@ describe('RMD Lite and engine plugins', () => {
 
     it.each(['v2', 'v3'] as const)('keeps optional syntax isolated in edits and recovery on %s', (backend) => {
       const plugins = backend === 'v2' ? [] : [compilerV3];
-      const bare = createRMD({ plugins });
-      const enabled = createRMD({ plugins: [...plugins, gfm, htmlPlugin] });
+      const bare = createRhemlet({ plugins });
+      const enabled = createRhemlet({ plugins: [...plugins, gfm, htmlPlugin] });
       const session = bare.createSession();
       try {
         for (const [source, marker] of [
@@ -1763,8 +1763,8 @@ describe('RMD Lite and engine plugins', () => {
 
     it('enforces HTML grants independently of the installed parser', () => {
       const source = '<dl><dt>Term</dt><dd>Definition</dd></dl>';
-      const app = createRMD({ plugins: [htmlPlugin] });
-      const bare = createRMD();
+      const app = createRhemlet({ plugins: [htmlPlugin] });
+      const bare = createRhemlet();
       const allow = { enableExtendedHtml: true };
       expect(renderToStaticMarkup(<bare.Document source={source} compileOptions={allow} />)).toContain('&lt;dl&gt;');
       expect(renderToStaticMarkup(<app.Document source={source} compileOptions={allow} />)).toContain('data-extended-html="direct"');
@@ -1774,14 +1774,14 @@ describe('RMD Lite and engine plugins', () => {
     });
 
     it('uses the same compiler in the React-free entry and matches Standard with all plugins', () => {
-      const app = createRMD({ plugins: [standard, ...rich] });
-      const compiler = createRMDCompiler({ config: app.config, plugins: [math, htmlPlugin, gfm, planner, compilerV3] });
+      const app = createRhemlet({ plugins: [standard, ...rich] });
+      const compiler = createRhemletCompiler({ config: app.config, plugins: [math, htmlPlugin, gfm, planner, compilerV3] });
       for (const source of [slider, table, 'Hello ~~world~~ $x^2$', 'A <mark>word</mark>']) {
         const result = app.compile(source);
         expect(compiler.compile(source)).toEqual(result);
         expect(result).toEqual(compileLocalRaw(source));
       }
-      const fallback = createRMDCompiler({ plugins: [compilerV3WithModule(null)] }).createSession();
+      const fallback = createRhemletCompiler({ plugins: [compilerV3WithModule(null)] }).createSession();
       try {
         expect(fallback.compile('hello').ok).toBe(true);
         expect(fallback.stats).toMatchObject({ backend: 'v2', fallbackReason: 'wasm-load' });
@@ -1792,12 +1792,12 @@ describe('RMD Lite and engine plugins', () => {
 
     it('rejects view-only highlight plugins in compiler and worker entries at runtime', () => {
       const scope: LocalCompileWorkerScope = { onmessage: null, postMessage() {} };
-      expect(() => createRMDCompiler({ plugins: [highlight as any] })).toThrow(TypeError);
-      expect(() => startRMDWorker(scope, { plugins: [highlight as any] })).toThrow(TypeError);
+      expect(() => createRhemletCompiler({ plugins: [highlight as any] })).toThrow(TypeError);
+      expect(() => startRhemletWorker(scope, { plugins: [highlight as any] })).toThrow(TypeError);
     });
 
     it('rejects invalid host inputs in lite standalone mountAll', () => {
-      const app = createRMD();
+      const app = createRhemlet();
       expect(() => mountAll(undefined, undefined as unknown as ConfiguredHost)).toThrow(TypeError);
       expect(() => mountAll(undefined, null as unknown as ConfiguredHost)).toThrow(TypeError);
       expect(() => mountAll(undefined, {} as ConfiguredHost)).toThrow(TypeError);

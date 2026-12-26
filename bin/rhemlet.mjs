@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * reactive-md command-line interface.
+ * rhemlet command-line interface.
  *
  * Exit codes:
  *   0  success
@@ -37,12 +37,12 @@ try {
 } catch (error) {
   if (error instanceof CliError) {
     if (!error.reported) {
-      context.stderr.write(`reactive-md: ${error.message}\n`);
+      context.stderr.write(`rhemlet: ${error.message}\n`);
     }
     process.exitCode = error.exitCode;
   } else {
     const message = error instanceof Error ? error.message : String(error);
-    context.stderr.write(`reactive-md: unexpected error: ${message}\n`);
+    context.stderr.write(`rhemlet: unexpected error: ${message}\n`);
     process.exitCode = EXIT.DOCUMENT;
   }
 }

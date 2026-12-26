@@ -1,4 +1,4 @@
-# Reactive MD beginner guide
+# Rhemlet beginner guide
 
 **English** · [中文](local-guide-ch.md)
 

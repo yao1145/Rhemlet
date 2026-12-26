@@ -2,11 +2,11 @@
 
 **中文** · [English](release-matrix-en.md)
 
-在可信的 ReactiveMD 仓库中执行。需要 Node.js 22.12+、npm、Git、tar、带 `wasm32-unknown-unknown` 目标的 Rust 工具链，以及 Playwright Chromium、Firefox、WebKit 和 PDF 测试的浏览器。依赖均已缓存时可设置 `npm_config_offline=true`。
+在可信的 Rhemlet 仓库中执行。需要 Node.js 22.12+、npm、Git、tar、带 `wasm32-unknown-unknown` 目标的 Rust 工具链，以及 Playwright Chromium、Firefox、WebKit 和 PDF 测试的浏览器。依赖均已缓存时可设置 `npm_config_offline=true`。
 
 ```sh
-node scripts/verify-release-matrix.mjs --prepare . ../ReactiveMD-Editor ../ReactiveMD-Demo
-node scripts/verify-release-matrix.mjs . ../ReactiveMD-Editor ../ReactiveMD-Demo
+node scripts/verify-release-matrix.mjs --prepare . ../Rhemlet-Editor ../Rhemlet-Demo
+node scripts/verify-release-matrix.mjs . ../Rhemlet-Editor ../Rhemlet-Demo
 ```
 
 两次运行之间须先移交候选文件。脚本锁定每个仓库的 HEAD 和 Git 树，只在输出的临时目录内构建，不含未提交文件，不发布或部署。
@@ -39,7 +39,7 @@ node scripts/benchmark-sdk-cold.mjs baseline p4-arithmetic cold.json 21 --p4-not
 ## 核对已安装的候选
 
 ```sh
-node scripts/verify-consumer-candidates.mjs engine.tgz editor.tgz ../ReactiveMD-Editor ../ReactiveMD-Demo
+node scripts/verify-consumer-candidates.mjs engine.tgz editor.tgz ../Rhemlet-Editor ../Rhemlet-Demo
 ```
 
 先构建引擎并安装两个消费端。此只读命令检查包名、版本、文件名、SHA-256、npm SHA-512、锁文件、重复实例、公开入口及夹具资源。退出码 0 为通过，1 为产物或依赖不一致，2 为仍有不兼容的引擎 peer。

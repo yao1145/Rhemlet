@@ -5,12 +5,12 @@ import {
   createLocalComplianceReport,
   runLocalBehaviorCompliance,
   runLocalManifestCompliance,
-} from 'reactive-md/testing';
-import { runLocalReactCompliance } from 'reactive-md/testing/react';
+} from '@rhemlet/engine/testing';
+import { runLocalReactCompliance } from '@rhemlet/engine/testing/react';
 import {
   createPlaywrightBrowserDriver,
   runLocalBrowserCompliance,
-} from 'reactive-md/testing/browser';
+} from '@rhemlet/engine/testing/browser';
 
 /**
  * Compliance entry point.
@@ -25,7 +25,7 @@ const entry = await import(pathToFileURL(path.join(root, 'dist/node/entry.mjs'))
 const resources = JSON.parse(await readFile(path.join(root, 'dist/resources.json'), 'utf8'));
 
 const behaviorSpec = {
-  protocol: 'reactive-md-behavior-spec/v1',
+  protocol: 'rhemlet-behavior-spec/v1',
   component: 'rating',
   source: '<rating bind="score" label="Score" max="5" initial="3">',
   writes: [
@@ -37,7 +37,7 @@ const behaviorSpec = {
 };
 
 const reactSpec = {
-  protocol: 'reactive-md-react-spec/v1',
+  protocol: 'rhemlet-react-spec/v1',
   source: entry.source,
   staticMarkupIncludes: ['data-rating-static', 'data-note'],
   ssrMarkupIncludes: ['data-rating-static', 'data-note'],
@@ -62,11 +62,11 @@ const toggleCheckbox = (label) => `(() => {
 const interactiveUrl = pathToFileURL(path.join(root, 'dist/interactive.html')).href;
 
 const browserSpec = {
-  protocol: 'reactive-md-browser-spec/v1',
+  protocol: 'rhemlet-browser-spec/v1',
   url: interactiveUrl,
   offline: true,
   timeoutMs: 5000,
-  unmountExpression: '(() => { const host = globalThis.ReactiveMDStandaloneHost; if (!host || typeof host.unmountReactiveMD !== "function") return false; host.unmountReactiveMD(); return true; })()',
+  unmountExpression: '(() => { const host = globalThis.RhemletStandaloneHost; if (!host || typeof host.unmountRhemlet !== "function") return false; host.unmountRhemlet(); return true; })()',
   expectedErrors: ['rating exploded during render', 'The above error occurred'],
   cases: [
     { id: 'ready', phase: 'hydration', kind: 'wait', selector: '[data-rating]' },
@@ -101,7 +101,7 @@ const browserSpec = {
 
     { id: 'unmount', phase: 'unmount', kind: 'unmount' },
     { id: 'unmounted', phase: 'unmount', kind: 'count', selector: '[data-rating]', expected: 0 },
-    { id: 'cleared', phase: 'unmount', kind: 'evaluate', expression: '(() => { const target = document.getElementById("reactive-md-document"); return !!target && target.childElementCount === 0; })()', expected: true },
+    { id: 'cleared', phase: 'unmount', kind: 'evaluate', expression: '(() => { const target = document.getElementById("rhemlet-document"); return !!target && target.childElementCount === 0; })()', expected: true },
   ],
 };
 
@@ -113,11 +113,11 @@ const browserSpec = {
  * descendant error isolation and unmount were observed.
  */
 const noteSpec = {
-  protocol: 'reactive-md-browser-spec/v1',
+  protocol: 'rhemlet-browser-spec/v1',
   url: interactiveUrl,
   offline: true,
   timeoutMs: 5000,
-  unmountExpression: '(() => { const host = globalThis.ReactiveMDStandaloneHost; if (!host || typeof host.unmountReactiveMD !== "function") return false; host.unmountReactiveMD(); return true; })()',
+  unmountExpression: '(() => { const host = globalThis.RhemletStandaloneHost; if (!host || typeof host.unmountRhemlet !== "function") return false; host.unmountRhemlet(); return true; })()',
   expectedErrors: ['rating exploded during render', 'The above error occurred'],
   cases: [
     { id: 'ready', phase: 'hydration', kind: 'wait', selector: '[data-note]' },
@@ -153,7 +153,7 @@ const noteSpec = {
 
     { id: 'unmount', phase: 'unmount', kind: 'unmount' },
     { id: 'unmounted', phase: 'unmount', kind: 'count', selector: '[data-note]', expected: 0 },
-    { id: 'cleared', phase: 'unmount', kind: 'evaluate', expression: '(() => { const target = document.getElementById("reactive-md-document"); return !!target && target.childElementCount === 0; })()', expected: true },
+    { id: 'cleared', phase: 'unmount', kind: 'evaluate', expression: '(() => { const target = document.getElementById("rhemlet-document"); return !!target && target.childElementCount === 0; })()', expected: true },
   ],
 };
 
@@ -211,7 +211,7 @@ const capabilities = withBrowser
   : ['interactive', 'static', 'ssr'];
 const noteReact = runLocalReactCompliance({ config: entry.config, reactConfig: entry.reactConfig,
   resources,
-  component: 'note', spec: { protocol: 'reactive-md-react-spec/v1', source: entry.source,
+  component: 'note', spec: { protocol: 'rhemlet-react-spec/v1', source: entry.source,
     staticMarkupIncludes: ['data-note'], ssrMarkupIncludes: ['data-note'] } });
 const ratingReport = createLocalComplianceReport({
   config: entry.config,

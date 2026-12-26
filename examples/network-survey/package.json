@@ -1,9 +1,9 @@
 {
-  "name": "reactive-md-network-survey",
+  "name": "rhemlet-network-survey",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Runnable Reactive MD survey: one submit-button posting answers and two custom components subscribing to shared results.",
+  "description": "Runnable Rhemlet survey: one submit-button posting answers and two custom components subscribing to shared results.",
   "license": "MIT",
   "scripts": {
     "dev": "vite --config vite.config.ts",
@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "reactive-md": "^0.8.0",
+    "@rhemlet/engine": "^0.8.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

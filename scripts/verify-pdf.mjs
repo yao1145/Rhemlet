@@ -4,16 +4,16 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compileLocal, createLocalRuntime, createLocalStateFile, createShareableHtml } from 'reactive-md';
-import { createCompilerV3Session } from 'reactive-md/compiler/v3';
-import { renderLocalPdf } from 'reactive-md/pdf';
-import { renderLocalStaticDocument } from 'reactive-md/react/server';
+import { compileLocal, createLocalRuntime, createLocalStateFile, createShareableHtml } from '@rhemlet/engine';
+import { createCompilerV3Session } from '@rhemlet/engine/compiler/v3';
+import { renderLocalPdf } from '@rhemlet/engine/pdf';
+import { renderLocalStaticDocument } from '@rhemlet/engine/react/server';
 
-const cli = fileURLToPath(new URL('./bin/reactive-md.mjs', import.meta.resolve('reactive-md/package.json')));
-const screenCss = readFileSync(new URL(import.meta.resolve('reactive-md/styles.css')), 'utf8');
-const mathCss = readFileSync(new URL(import.meta.resolve('reactive-md/styles/math.css')), 'utf8');
-const printCss = readFileSync(new URL(import.meta.resolve('reactive-md/print.css')), 'utf8');
-const directory = mkdtempSync(join(tmpdir(), 'reactive-md-pdf-check-'));
+const cli = fileURLToPath(new URL('./bin/rhemlet.mjs', import.meta.resolve('@rhemlet/engine/package.json')));
+const screenCss = readFileSync(new URL(import.meta.resolve('@rhemlet/engine/styles.css')), 'utf8');
+const mathCss = readFileSync(new URL(import.meta.resolve('@rhemlet/engine/styles/math.css')), 'utf8');
+const printCss = readFileSync(new URL(import.meta.resolve('@rhemlet/engine/print.css')), 'utf8');
+const directory = mkdtempSync(join(tmpdir(), 'rhemlet-pdf-check-'));
 
 async function loadPlaywright() {
   try {
@@ -127,8 +127,8 @@ try {
     runtime.dispose();
   }
 
-  const article = join(directory, 'margins.reactive.md');
-  writeFileSync(article, '# MarginMarker\n\nUse local-sdk-unavailable here.\n\n`data-rmd-extension-error=`');
+  const article = join(directory, 'margins.rmd');
+  writeFileSync(article, '# MarginMarker\n\nUse local-sdk-unavailable here.\n\n`data-rhm-extension-error=`');
   const noMargin = cliPdf(article, 'no-margin', '--pdf-paper', 'A4', '--pdf-margin', '0mm');
   const hugeMargin = cliPdf(article, 'large-margin', '--pdf-paper', 'a4', '--pdf-margin', '35mm');
   const letter = cliPdf(article, 'letter', '--pdf-paper', 'Letter');
@@ -170,7 +170,7 @@ try {
   assert.doesNotMatch(cleanProbeText, /compiler configuration differs|Standalone static alert marker|Cannot compute probe error|Host component probe unavailable/);
   console.log('PASS PDF output omits engine diagnostic banners and component error chrome');
 
-  const broken = join(directory, 'broken.reactive.md');
+  const broken = join(directory, 'broken.rmd');
   writeFileSync(broken, '# Broken image\n\n![Broken raster](broken.png)');
   writeFileSync(join(directory, 'broken.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   const relaxed = cliPdf(broken, 'broken-relaxed');
@@ -214,7 +214,7 @@ try {
     });
     assert.ok(richRendered.ok, JSON.stringify(richRendered.diagnostics));
     const richHtml = createShareableHtml({
-      title: 'Reactive MD',
+      title: 'Rhemlet',
       source: richSource,
       mode: 'static',
       css: [screenCss, mathCss, printCss].join('\n'),
@@ -226,7 +226,7 @@ try {
     const richText = readPdf(richPdf);
     assert.match(richText, /Ada Lovelace/);
     assert.match(richText, /Gain/);
-    assert.doesNotMatch(richText, /Reactive MD|about:blank|about:srcdoc/);
+    assert.doesNotMatch(richText, /Rhemlet|about:blank|about:srcdoc/);
 
     const { chromium } = await loadPlaywright();
     const browser = await chromium.launch({ headless: true });
@@ -243,11 +243,11 @@ try {
           const r = el.getBoundingClientRect();
           return { width: r.width, height: r.height };
         });
-        const tracks = [...document.querySelectorAll('[data-rmd-part="track"]')].map((el) => {
+        const tracks = [...document.querySelectorAll('[data-rhm-part="track"]')].map((el) => {
           const r = el.getBoundingClientRect();
           return { width: r.width, height: r.height };
         });
-        const thumbs = [...document.querySelectorAll('[data-rmd-part="thumb"]')].map((el) => {
+        const thumbs = [...document.querySelectorAll('[data-rhm-part="thumb"]')].map((el) => {
           const r = el.getBoundingClientRect();
           return { width: r.width, height: r.height };
         });
@@ -269,7 +269,7 @@ try {
         displayHeaderFooter: true,
       }));
       const headerFooterText = readPdf(headerFooterPdf);
-      assert.doesNotMatch(headerFooterText, /Reactive MD|about:blank|about:srcdoc/);
+      assert.doesNotMatch(headerFooterText, /Rhemlet|about:blank|about:srcdoc/);
     } finally {
       await browser.close();
     }
@@ -279,6 +279,6 @@ try {
   }
 } finally {
   const name = relative(tmpdir(), directory);
-  assert.ok(name.startsWith('reactive-md-pdf-check-') && !isAbsolute(name));
+  assert.ok(name.startsWith('rhemlet-pdf-check-') && !isAbsolute(name));
   rmSync(directory, { recursive: true, force: true });
 }

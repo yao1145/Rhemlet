@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
-import { compileLocal } from 'reactive-md';
+import { compileLocal } from '@rhemlet/engine';
 
 export function article(sections = 600) {
   return '<slider bind="n" label="Parameter" initial="2" min="0" max="100">\n\n' +

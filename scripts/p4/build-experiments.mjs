@@ -22,9 +22,9 @@ const expected = new Set(stages.keys());
 const lab = fileURLToPath(new URL('lab.mjs', import.meta.url)).replaceAll('\\', '/');
 await build({
   configFile: false, publicDir: false, logLevel: 'warn',
-  resolve: { alias: { 'reactive-md/sdk': fileURLToPath(new URL('../../src/sdk/index.ts', import.meta.url)),
+  resolve: { alias: { '@rhemlet/engine/sdk': fileURLToPath(new URL('../../src/sdk/index.ts', import.meta.url)),
     'decode-named-character-reference': fileURLToPath(import.meta.resolve('decode-named-character-reference')) } },
-  define: { __RMD_V3_WASM__: JSON.stringify(readFileSync('compiler-v3/prebuilt.wasm').toString('base64')) },
+  define: { __RHM_V3_WASM__: JSON.stringify(readFileSync('compiler-v3/prebuilt.wasm').toString('base64')) },
   plugins: [{
     enforce: 'pre',
     name: 'private-wasm-candidates',

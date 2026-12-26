@@ -1,5 +1,5 @@
-import { createReactHost } from 'reactive-md/react';
-import preset from 'reactive-md-discount-selector/react';
+import { createReactHost } from '@rhemlet/engine/react';
+import preset from 'rhemlet-discount-selector/react';
 import { discountSource, discountTag, nestedSelectorTrace } from './trace.mjs';
 
 export const host = createReactHost({ presets: ['default', preset] });

@@ -11,7 +11,7 @@ import networkCss from '../network/network.css?inline';
  * which channels it may use at runtime.
  */
 const preset = defineLocalPreset({
-  id: 'reactive-md/network',
+  id: 'rhemlet/network',
   version: DEFAULT_PRESET_VERSION,
   protocol: LOCAL_PRESET_PROTOCOL,
   components: [submitButtonDefinition],
@@ -20,5 +20,5 @@ const preset = defineLocalPreset({
 export default mountOfficialPreset(
   preset,
   { 'submit-button': SubmitButtonView },
-  [{ id: 'reactive-md/network.css', css: networkCss }],
+  [{ id: 'rhemlet/network.css', css: networkCss }],
 );

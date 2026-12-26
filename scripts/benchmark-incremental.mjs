@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { cpus } from 'node:os';
-import { compileLocal, createLocalCompileSession } from 'reactive-md';
+import { compileLocal, createLocalCompileSession } from '@rhemlet/engine';
 import { fixture } from './benchmark-compiler-stress.mjs';
 
 const iterations = 15;

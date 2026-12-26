@@ -14,8 +14,8 @@ import { freezeArray } from './runtime-values';
 type CreateRuntime = (document: LocalDocument, options?: LocalRuntimeOptions) => LocalRuntime;
 export { localSourceDigest };
 
-export const LOCAL_STATE_FORMAT = 'reactive-md-state/v1' as const;
-export const LOCAL_MACRO_STATE_FORMAT = 'reactive-md-macro-state/v1' as const;
+export const LOCAL_STATE_FORMAT = 'rhemlet-state/v1' as const;
+export const LOCAL_MACRO_STATE_FORMAT = 'rhemlet-macro-state/v1' as const;
 
 const DEFAULT_MAX_STATE_LENGTH = 1024 * 1024;
 const DIGEST_PATTERN = /^fnv1a32:[0-9a-f]{8}$/;

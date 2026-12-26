@@ -16,7 +16,7 @@ const definitions = [
   ['table',20,'Markdown 表格，20×4'], ['table',100,'Markdown 表格，100×4'], ['table',200,'Markdown 表格，200×4'],
   ['quote',10,'块引用，10 段'], ['fenced',60,'围栏代码，60 行'], ['fenced',300,'围栏代码，300 行'], ['indented',60,'缩进代码，60 行'],
   ['math',20,'显示公式，20 项'], ['math',80,'显示公式，80 项'], ['expressions',20,'表达式段落，20 个插值'],
-  ['control',1,'滑块初值修改'], ['panel',50,'Panel 内部，50 段'], ['component-table',20,'ReactiveMD 表格，20×4'],
+  ['control',1,'滑块初值修改'], ['panel',50,'Panel 内部，50 段'], ['component-table',20,'Rhemlet 表格，20×4'],
   ['chart',20,'柱状图数据，20 行'], ['plot',1,'Plot 公式，1 条曲线'], ['diagram',20,'Diagram 节点正文，20 节点'],
   ['fence-delimiter',60,'围栏定界符修改，60 行代码'],
 ].map(([kind,size,label]) => ({kind,size,label,id:`${kind}-${size}`}));
@@ -122,7 +122,7 @@ async function main(){
   const args=process.argv.slice(2),option=(name,fallback)=>args.includes(name)?args[args.indexOf(name)+1]:fallback;
   const config={iterations:Number(option('--iterations','21')),warmups:Number(option('--warmups','3')),background:Number(option('--background','1000'))};
   for(const [key,value]of Object.entries(config))assert.ok(Number.isInteger(value)&&value>=(key==='warmups'?0:1),`Invalid ${key}`);
-  config.module=args.includes('--module')?pathToFileURL(resolve(option('--module'))).href:'reactive-md';
+  config.module=args.includes('--module')?pathToFileURL(resolve(option('--module'))).href:'@rhemlet/engine';
   const filter=new RegExp(option('--case','.*')),output=resolve(option('--output','artifacts/benchmark-block-types.json'));
   const pkg=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
   let commit='unknown';

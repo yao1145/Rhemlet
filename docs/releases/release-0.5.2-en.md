@@ -2,12 +2,12 @@
 
 **English** · [中文](release-0.5.2-ch.md)
 
-`reactive-md@0.5.2` is a 0.x preview that targets the `next` channel. It keeps syntax revision `local-draft-2` and theme protocol `reactive-md-theme-1`, and raises the component protocol to `component-protocol-2` for the host component extension axis. Existing 0.5.x imports and documents need no migration. `latest` remains `0.4.0`.
+`@rhemlet/engine@0.5.2` is a 0.x preview that targets the `next` channel. It keeps syntax revision `local-draft-2` and theme protocol `rhemlet-theme-1`, and raises the component protocol to `component-protocol-2` for the host component extension axis. Existing 0.5.x imports and documents need no migration. `latest` remains `0.4.0`.
 
 ```sh
-npm install reactive-md@next
+npm install @rhemlet/engine@next
 # or pin the preview
-npm install reactive-md@0.5.2
+npm install @rhemlet/engine@0.5.2
 ```
 
 For offline installation, use the [npm tarball](https://registry.npmjs.org/reactive-md/-/reactive-md-0.5.2.tgz).
@@ -28,7 +28,7 @@ The component protocol is now `component-protocol-2`. The syntax revision remain
 
 ## Compatibility
 
-Existing `reactive-md`, `reactive-md/react`, `reactive-md/editor`, `reactive-md/styles.css` and `reactive-md/editor/styles.css` imports keep working. Documents written for `0.5.x` need no edit; the host extension is opt-in. The core entry still does not depend on React. See the [changelog](../../CHANGELOG.md) and [Versions and compatibility](../compatibility/compatibility-en.md).
+Existing `@rhemlet/engine`, `@rhemlet/engine/react`, `@rhemlet/engine/editor`, `@rhemlet/engine/styles.css` and `@rhemlet/engine/editor/styles.css` imports keep working. Documents written for `0.5.x` need no edit; the host extension is opt-in. The core entry still does not depend on React. See the [changelog](../../CHANGELOG.md) and [Versions and compatibility](../compatibility/compatibility-en.md).
 
 ## Validation and limits
 

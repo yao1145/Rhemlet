@@ -1,4 +1,4 @@
-import { defineLocalComponent } from 'reactive-md/sdk';
+import { defineLocalComponent } from '@rhemlet/engine/sdk';
 
 /**
  * Two manifests: a numeric control and a Markdown container.
@@ -10,7 +10,7 @@ export const rating = defineLocalComponent({
   id: 'example/rating',
   name: 'rating',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'leaf',
   props: {
     label: { kind: 'string', required: true },
@@ -49,7 +49,7 @@ export const note = defineLocalComponent({
   id: 'example/note',
   name: 'note',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'container',
   props: {
     title: { kind: 'string', required: true },

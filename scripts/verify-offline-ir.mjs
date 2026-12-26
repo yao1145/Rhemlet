@@ -8,11 +8,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, firefox, webkit, expect } from '@playwright/test';
 
-const directory = mkdtempSync(join(tmpdir(), 'reactive-md-offline-ir-'));
+const directory = mkdtempSync(join(tmpdir(), 'rhemlet-offline-ir-'));
 const cli = process.env.RMD_V3_CONSUMER
-  ? join(process.env.RMD_V3_CONSUMER, 'node_modules/reactive-md/bin/reactive-md.mjs')
-  : fileURLToPath(new URL('../bin/reactive-md.mjs', import.meta.url));
-const input = join(directory, 'handoff.reactive.md');
+  ? join(process.env.RMD_V3_CONSUMER, 'node_modules/@rhemlet/engine/bin/rhemlet.mjs')
+  : fileURLToPath(new URL('../bin/rhemlet.mjs', import.meta.url));
+const input = join(directory, 'handoff.rmd');
 const source = [
   '# Offline handoff', '', '<slider bind="n" label="Seats" min="1" max="5" initial="2">',
   '', 'Count: {{ n }}', '', '~~~text', '</script><script>window.leaked = true</script>', '~~~',
@@ -29,8 +29,8 @@ function exportHtml(mode) {
 const interactive = exportHtml('interactive');
 const staticFile = exportHtml('static');
 assert.doesNotMatch(staticFile, /<script\b/i);
-assert.doesNotMatch(interactive, /__RMD_OFFLINE_IR_SHA256/);
-const payloadPattern = /(<script type="application\/reactive-md\+json" data-reactive-md-auto>)([\s\S]*?)(<\/script>)/;
+assert.doesNotMatch(interactive, /__RHM_OFFLINE_IR_SHA256/);
+const payloadPattern = /(<script type="application\/rhemlet\+json" data-rhemlet-auto>)([\s\S]*?)(<\/script>)/;
 const original = JSON.parse(interactive.match(payloadPattern)[2]);
 const [, ir] = JSON.parse(original.precompiled);
 assert.equal(ir.document.source, source);
@@ -39,10 +39,10 @@ assert.ok(ir.document.bindings.n && ir.document.nodes.length);
 // The one-shot SDK omits status; an explicit final session includes it.
 const root = dirname(dirname(cli));
 const entry = name => import(pathToFileURL(join(root, 'dist-library', name)).href);
-const api = await entry('reactive-md.js');
-const server = await entry('reactive-md-react-server.js');
-const runtimeScript = readFileSync(join(root, 'dist-standalone/reactive-md-standalone.js'), 'utf8');
-const css = readFileSync(join(root, 'dist-library/reactive-md.css'), 'utf8');
+const api = await entry('rhemlet.js');
+const server = await entry('rhemlet-react-server.js');
+const runtimeScript = readFileSync(join(root, 'dist-standalone/rhemlet-standalone.js'), 'utf8');
+const css = readFileSync(join(root, 'dist-library/rhemlet.css'), 'utf8');
 function finalHtml(kind) {
   const compileOptions = { sourcePhase: 'final' };
   const session = api.createLocalCompileSession();
@@ -96,7 +96,7 @@ try {
       });
     }, scenario === 'blocked');
     await page.goto(pathToFileURL(file).href);
-    await expect(page.locator('[data-reactive-md-compile]')).toHaveAttribute('data-reactive-md-compile',
+    await expect(page.locator('[data-rhemlet-compile]')).toHaveAttribute('data-rhemlet-compile',
       scenario === 'valid' ? 'precompiled' : 'source');
     await expect(page.getByRole('heading', { name: 'Offline handoff' })).toBeVisible();
     await page.getByRole('slider', { name: 'Seats' }).press('ArrowRight');
@@ -115,7 +115,7 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { if (/^https?:/.test(request.url())) errors.push(request.url()); });
     await page.goto(pathToFileURL(path).href);
-    await expect(page.locator('[data-reactive-md-compile]')).toHaveAttribute('data-reactive-md-compile', 'precompiled');
+    await expect(page.locator('[data-rhemlet-compile]')).toHaveAttribute('data-rhemlet-compile', 'precompiled');
     await page.getByRole('slider', { name: 'Seats' }).press('ArrowRight');
     await expect(page.locator('.local-document')).toContainText('Count: 3');
     assert.deepEqual(errors, []);

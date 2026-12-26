@@ -120,9 +120,9 @@ const LIFECYCLE_PHASES: readonly LocalBrowserPhase[] = ['mount', 'edit', 'hide-s
 const KINDS = new Set<string>(['visible', 'text', 'attribute', 'count', 'enabled', 'wait', 'click', 'fill', 'press', 'evaluate', 'isolation', 'unmount']);
 const NETWORK_URL = /^(?:https?|wss?):/i;
 const DEFAULT_UNMOUNT = `(() => {
-  const hook = globalThis.__reactiveMdTestUnmount;
+  const hook = globalThis.__rhemletTestUnmount;
   if (typeof hook === 'function') { hook(); return true; }
-  const root = document.querySelector('#reactive-md-document, reactive-md-doc');
+  const root = document.querySelector('#rhemlet-document, rhemlet-doc');
   if (root && root.parentNode) { root.remove(); return true; }
   return false;
 })()`;

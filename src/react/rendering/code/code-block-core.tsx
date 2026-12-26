@@ -257,7 +257,7 @@ export function CodeBlockCore({ value, language, mode, htmlProps, highlighter }:
               <span key={feedbackState} className="md-code-block-feedback-text">{feedbackText}</span>
             </span>
             <button
-              type="button" className="md-code-block-copy" data-rmd-appearance="custom"
+              type="button" className="md-code-block-copy" data-rhm-appearance="custom"
               data-copy-state={feedbackState} aria-label={t('Copy code', '复制代码')} onClick={() => { void copy(); }}
             >
               <span key={feedbackState} className="md-code-block-copy-icon" aria-hidden="true">

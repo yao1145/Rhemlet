@@ -2,29 +2,29 @@
 
 **中文** · [English](editor-en.md)
 
-`reactive-md-editor@0.5.2` 要求 `reactive-md@^0.12.2` 引擎 peer。编辑器自 `reactive-md@0.8.0` / 编辑器 `0.1.0` 起独立为单独的包。编辑器基于 CodeMirror 6，事务、共享分析和源码坐标约定见下文。
+`@rhemlet/editor@0.5.2` 要求 `@rhemlet/engine@^0.12.2` 引擎 peer。编辑器自 `@rhemlet/engine@0.8.0` / 编辑器 `0.1.0` 起独立为单独的包。编辑器基于 CodeMirror 6，事务、共享分析和源码坐标约定见下文。
 
-`reactive-md-editor` 是用于 Reactive MD 源码的受控 React 19 编辑器，由 Playground 编辑器抽出。它提供源码高亮、格式与插入工具栏、补全、绑定导航、重命名与格式化、撤销重做、行号及滚动同步。编辑器内置字数底栏及编辑、并排、预览三种视图。宿主保存源码，并提供预览内容、持久化和导出。
+`@rhemlet/editor` 是用于 Rhemlet 源码的受控 React 19 编辑器，由 Playground 编辑器抽出。它提供源码高亮、格式与插入工具栏、补全、绑定导航、重命名与格式化、撤销重做、行号及滚动同步。编辑器内置字数底栏及编辑、并排、预览三种视图。宿主保存源码，并提供预览内容、持久化和导出。
 
-编辑器有独立样式表 `reactive-md-editor/styles.css`，与 `reactive-md/styles.css` 分开。只编辑源码的页面不会加载文档渲染样式。
+编辑器有独立样式表 `@rhemlet/editor/styles.css`，与 `@rhemlet/engine/styles.css` 分开。只编辑源码的页面不会加载文档渲染样式。
 
-升级时将旧的 `reactive-md/editor` 子路径及其样式导入换成独立包入口，见[三仓库迁移](../releases/release-0.8.0-ch.md#仓库拆分与导入迁移)。文档渲染仍使用 `reactive-md/react` 和 `reactive-md/styles.css`。
+升级时将旧的 `@rhemlet/engine/editor` 子路径及其样式导入换成独立包入口，见[三仓库迁移](../releases/release-0.8.0-ch.md#仓库拆分与导入迁移)。文档渲染仍使用 `@rhemlet/engine/react` 和 `@rhemlet/engine/styles.css`。
 
 ## 安装
 
 ```sh
-npm install reactive-md@0.12.2 reactive-md-editor@0.5.2
+npm install @rhemlet/engine@0.12.2 @rhemlet/editor@0.5.2
 npm install react@19 react-dom@19
 ```
 
-编辑器 0.5.2 声明 `reactive-md@^0.12.2`，与引擎 0.12.2 配对。编辑器 0.5.1 适用于引擎 0.12.1；编辑器 0.5.0 适用于引擎 0.12.0；编辑器 0.4.2 适用于引擎 0.11.3；编辑器 0.4.1 适用于引擎 0.11.2；编辑器 0.4.0 可与引擎 0.11.0、0.11.1 配合使用；编辑器 0.3.1 适用于 0.10.x 引擎线。跨次版本升级请同时检查两个包。工具和服务端渲染要求 Node.js 22.12 或更新版本，仅提供 ESM。
+编辑器 0.5.2 声明 `@rhemlet/engine@^0.12.2`，与引擎 0.12.2 配对。编辑器 0.5.1 适用于引擎 0.12.1；编辑器 0.5.0 适用于引擎 0.12.0；编辑器 0.4.2 适用于引擎 0.11.3；编辑器 0.4.1 适用于引擎 0.11.2；编辑器 0.4.0 可与引擎 0.11.0、0.11.1 配合使用；编辑器 0.3.1 适用于 0.10.x 引擎线。跨次版本升级请同时检查两个包。工具和服务端渲染要求 Node.js 22.12 或更新版本，仅提供 ESM。
 
 ## 最小受控编辑器
 
 ```tsx
 import { useState } from 'react';
-import { ReactiveMarkdownEditor } from 'reactive-md-editor';
-import 'reactive-md-editor/styles.css';
+import { ReactiveMarkdownEditor } from '@rhemlet/editor';
+import '@rhemlet/editor/styles.css';
 
 const initialSource = `# 费用估算
 
@@ -51,8 +51,8 @@ export function SourceEditor() {
 
 | 入口 | 内容 | 依赖 |
 | --- | --- | --- |
-| `reactive-md-editor` | `ReactiveMarkdownEditor` 及其类型 | React 19 |
-| `reactive-md-editor/styles.css` | 编辑器样式，作用域限定在编辑器根节点 | 由宿主显式引入 |
+| `@rhemlet/editor` | `ReactiveMarkdownEditor` 及其类型 | React 19 |
+| `@rhemlet/editor/styles.css` | 编辑器样式，作用域限定在编辑器根节点 | 由宿主显式引入 |
 
 样式表在应用或渲染编辑器的组件模块中引入一次即可。支持 CSS 导入的构建工具或框架可以把它放在编辑器模块旁边。
 
@@ -63,7 +63,7 @@ import { useRef, useState } from 'react';
 import {
   ReactiveMarkdownEditor,
   type ReactiveMarkdownEditorHandle,
-} from 'reactive-md-editor';
+} from '@rhemlet/editor';
 
 export function SourceEditor() {
   const [source, setSource] = useState('');
@@ -108,7 +108,7 @@ export function SourceEditor() {
 | `defaultViewMode` | `EditorViewMode` | `'edit'` | 非受控视图的初始模式。 |
 | `onViewModeChange` | `(mode: EditorViewMode) => void` | 无 | 用户点击底栏视图按钮时调用。 |
 | `id` | `string` | 自动生成 | 源码可编辑元素的 id。 |
-| `className` | `string` | 无 | 加到 `.reactive-md-editor` 根节点。 |
+| `className` | `string` | 无 | 加到 `.@rhemlet/editor` 根节点。 |
 | `style` | `CSSProperties` | 无 | 根节点的内联样式。 |
 | `height` | `number \| string` | `560` | 数字按像素计算，字符串可使用任意 CSS 长度。 |
 | `minHeight` | `number \| string` | `280` | 最小高度，单位规则与 `height` 相同。 |
@@ -136,7 +136,7 @@ export function SourceEditor() {
 作者分析默认使用私有模块 Worker。宿主已有预览 Worker 时，在现有调度器生命周期启用共享分析：
 
 ```tsx
-import { LocalCompileScheduler, localCompileOptionsKey } from 'reactive-md';
+import { LocalCompileScheduler, localCompileOptionsKey } from '@rhemlet/engine';
 
 // 放入宿主已有的调度器生命周期，不要在 render 中创建。
 const scheduler = new LocalCompileScheduler({
@@ -230,7 +230,7 @@ function openDocument(key: string, text: string) {
 />
 ```
 
-`theme="auto"` 跟随系统颜色偏好，并响应偏好变化。同一页面的两个编辑器可以使用不同设置。主题通过 `.reactive-md-editor` 根节点上的本地 `data-editor-theme` 属性设置。
+`theme="auto"` 跟随系统颜色偏好，并响应偏好变化。同一页面的两个编辑器可以使用不同设置。主题通过 `.@rhemlet/editor` 根节点上的本地 `data-editor-theme` 属性设置。
 
 ## 只读与禁用
 
@@ -245,7 +245,7 @@ function openDocument(key: string, text: string) {
 可选的作者工具会在本地分析源码并检查语法。预览文档的编译由宿主管理；需要行标记或绑定值类型时，可把该结果传入：
 
 ```tsx
-import { compileLocal } from 'reactive-md';
+import { compileLocal } from '@rhemlet/engine';
 
 const result = compileLocal(source);
 
@@ -275,7 +275,7 @@ const result = compileLocal(source);
 
 编辑器负责编辑源码，其余由宿主处理：
 
-- 预览：编译 `value`，用 `reactive-md/react` 或自己的运行时渲染。
+- 预览：编译 `value`，用 `@rhemlet/engine/react` 或自己的运行时渲染。
 - 持久化：保存源码。编辑器不自动保存、不写入本地存储，也不把源码发送到任何地方。
 - 导出：通过 `onExport` 把工具栏操作接到 HTML 导出、下载对话框或文件服务。编辑器不生成可分享的 HTML 文件。
 
@@ -287,12 +287,12 @@ const result = compileLocal(source);
 
 ## 样式与作用域
 
-`reactive-md-editor/styles.css` 包含编辑器自己的 token 和规则，所有选择器限定在 `.reactive-md-editor` 及其后代，不会改写宿主的按钮、输入框或页面正文。主题由上面的实例属性提供。
+`@rhemlet/editor/styles.css` 包含编辑器自己的 token 和规则，所有选择器限定在 `.@rhemlet/editor` 及其后代，不会改写宿主的按钮、输入框或页面正文。主题由上面的实例属性提供。
 
-同一页面还渲染文档预览时，再引入 `reactive-md/styles.css`。两份样式表彼此独立，加载顺序不限。
+同一页面还渲染文档预览时，再引入 `@rhemlet/engine/styles.css`。两份样式表彼此独立，加载顺序不限。
 
 ## 兼容性
 
-从 textarea 编辑器迁移时，移除 `textareaRef`，以 ref 的 `getSource()` 读取完整源码、`getSelection()` 读取选区、`selectRange()` 设置选区。`getEditorElement()` 提供可编辑 DOM 元素。`reactive-md-editor/codemirror` 保留为同一组件的兼容别名，共用样式和运行时代码。文档中的 `<textarea>` 表单组件继续受支持。
+从 textarea 编辑器迁移时，移除 `textareaRef`，以 ref 的 `getSource()` 读取完整源码、`getSelection()` 读取选区、`selectRange()` 设置选区。`getEditorElement()` 提供可编辑 DOM 元素。`@rhemlet/editor/codemirror` 保留为同一组件的兼容别名，共用样式和运行时代码。文档中的 `<textarea>` 表单组件继续受支持。
 
 0.5.3 新增接受编译配置的作者工具及显式屏幕、打印样式入口，见 [0.5.3 宿主集成](../releases/release-0.5.3-ch.md)。0.6.0 为 ref 句柄新增 `insertText`，见 [0.6.0 发布说明](../releases/release-0.6.0-ch.md)。

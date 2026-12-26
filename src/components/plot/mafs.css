@@ -6,7 +6,7 @@
    local component shell consistent with the rest of the default theme.
    ========================================================================== */
 
-@layer rmd.components {
+@layer rhm.components {
 
 .md-document :is(.local-mafs-coordinate, .local-mafs-plot) .MafsView {
   --mafs-bg: var(--surface);
@@ -25,7 +25,7 @@
 /* Mafs reserves the viewport height even before its coordinates are drawn.
    Keep its outer width observer live; skip only distant SVG internals. */
 @media screen {
-  .local-document[data-rmd-long-prose][data-render-mode="interactive"]:not([data-rmd-snapshot-css])
+  .local-document[data-rhm-long-prose][data-render-mode="interactive"]:not([data-rhm-snapshot-css])
     :is(.local-mafs-coordinate, .local-mafs-plot) .MafsView:not(:hover, :focus-within) {
     content-visibility: auto;
     overflow-clip-margin: 1rem;
@@ -126,7 +126,7 @@
 }
 
 .md-document .local-visual-plot-legend-item.is-focused .local-visual-swatch {
-  box-shadow: var(--rmd-mafs-surface-shadow-geometry) var(--surface), var(--rmd-mafs-accent-shadow-geometry) var(--accent);
+  box-shadow: var(--rhm-mafs-surface-shadow-geometry) var(--surface), var(--rhm-mafs-accent-shadow-geometry) var(--accent);
 }
 }
 

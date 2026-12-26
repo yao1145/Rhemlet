@@ -3,7 +3,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { cpus, platform, arch } from 'node:os';
 import { performance } from 'node:perf_hooks';
-import { compileLocal, createLocalRuntime, compileLatex, samplePlot } from 'reactive-md';
+import { compileLocal, createLocalRuntime, compileLatex, samplePlot } from '@rhemlet/engine';
 
 const args = process.argv.slice(2);
 let iterations = 20;
@@ -38,7 +38,7 @@ function compile(source) {
 
 const slider = '<slider bind="n" label="Parameter" initial="2" min="0" max="100">';
 const documents = [
-  ['pricing', await readFile(new URL('../examples/local/pricing.reactive.md', import.meta.url), 'utf8')],
+  ['pricing', await readFile(new URL('../examples/local/pricing.rmd', import.meta.url), 'utf8')],
   ['table-250-rows', `${slider}\n\n<table label="Costs">\n| Item | Cost |\n| --- | --- |\n${Array.from({ length: 250 }, (_, index) => `| Item ${index + 1} | {{ n * ${index + 1} }} |`).join('\n')}\n</table>`],
   ['article-100-sections', `${slider}\n\n${Array.from({ length: 100 }, (_, index) => `## Section ${index + 1}\n\nA local document with **Markdown**, a computed value {{ n * ${index + 1} }}, and ordinary explanatory text.\n\n- Read the value\n- Adjust the parameter\n`).join('\n')}`],
 ];

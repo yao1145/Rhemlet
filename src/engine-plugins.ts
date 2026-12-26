@@ -2,19 +2,19 @@ import type { PlotMath } from './local/evaluation/math/plot-service';
 
 type MathService = Omit<typeof import('./plugins/math').math, 'plotMath'> & { readonly plotMath?: PlotMath };
 
-export interface RMDViewServices {
+export interface RhemletViewServices {
   readonly math?: MathService;
   readonly html?: typeof import('./plugins/html').html;
   readonly highlight?: typeof import('./plugins/highlight').highlight;
 }
 
-export interface EngineServices extends RMDViewServices {
+export interface EngineServices extends RhemletViewServices {
   readonly gfm?: typeof import('./plugins/gfm').gfm;
   readonly planner?: typeof import('./plugins/planner').planner;
   readonly 'compiler-v3'?: typeof import('./plugins/compiler-v3').compilerV3;
 }
 
-export type RMDEnginePlugin = NonNullable<EngineServices[keyof EngineServices]>;
+export type RhemletEnginePlugin = NonNullable<EngineServices[keyof EngineServices]>;
 
 const methods = {
   math: ['inspect', 'render', 'literal'],
@@ -26,7 +26,7 @@ const methods = {
 } as const;
 
 export function installEnginePlugins(
-  plugins: readonly RMDEnginePlugin[],
+  plugins: readonly RhemletEnginePlugin[],
   { allowViewOnly = true }: { readonly allowViewOnly?: boolean } = {},
 ): EngineServices {
   const installed: EngineServices = {};
@@ -36,12 +36,12 @@ export function installEnginePlugins(
     if ((plot !== undefined && (!plot || [plot.kind, plot.compile, plot.gridSize].some(method => typeof method !== 'function')))
       || !Object.hasOwn(methods, name) || methods[name].some(key => typeof Reflect.get(plugin, key) !== 'function')
       || (name === 'html' && !plugin.parser)) {
-      throw new TypeError('Invalid RMD engine plugin: ' + name);
+      throw new TypeError('Invalid Rhemlet engine plugin: ' + name);
     }
     if (!allowViewOnly && name === 'highlight') {
-      throw new TypeError('View-only RMD engine plugin is not supported here: ' + name);
+      throw new TypeError('View-only Rhemlet engine plugin is not supported here: ' + name);
     }
-    if (Object.hasOwn(installed, name)) throw new TypeError('Duplicate RMD engine plugin: ' + name);
+    if (Object.hasOwn(installed, name)) throw new TypeError('Duplicate Rhemlet engine plugin: ' + name);
     const value = Object.freeze({
       ...plugin,
       ...(plot && { plotMath: Object.freeze({ kind: plot.kind, compile: plot.compile, gridSize: plot.gridSize }) }),

@@ -1,4 +1,4 @@
-import type { RMDViewServices } from '../engine-plugins';
+import type { RhemletViewServices } from '../engine-plugins';
 import type { LocalDocument } from '../local/types';
 import { loadStandardViewServices, standardViewDemand } from '../standard-view-demand';
 import { LocalDocumentViewCore, type LocalDocumentViewProps } from './rendering/document/LocalDocumentViewCore';
@@ -13,7 +13,7 @@ export { planLocalStateRetention, applyLocalStateRetention } from '../local/runt
 export interface PreparedWorkerDocument {
   readonly document: LocalDocument;
   readonly host: LocalReactHost;
-  readonly views: RMDViewServices;
+  readonly views: RhemletViewServices;
 }
 
 /** Publish only the latest prepared revision. A plain or previously loaded document is synchronous. */
@@ -22,7 +22,7 @@ export function prepareWorkerDocument(document: LocalDocument, host = getPrepare
   const active = hostForCarriedContracts(host, demand.components, document.componentDefinitions);
   const pending = active === host ? loadDocumentComponents(host, demand.components, demand.allStock) : [];
   const services = loadStandardViewServices(demand.services);
-  const present = (views: RMDViewServices, selected: LocalReactHost) => Object.freeze({ document, host: selected, views });
+  const present = (views: RhemletViewServices, selected: LocalReactHost) => Object.freeze({ document, host: selected, views });
   if (!(services instanceof Promise) && !(active instanceof Promise) && pending.length === 0) return present(services, active);
   return Promise.all([services, active, ...pending] as const).then(([views, selected]) => present(views, selected));
 }

@@ -1,9 +1,9 @@
 {
-  "name": "reactive-md-minimal-extension",
+  "name": "rhemlet-minimal-extension",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Minimal copyable Reactive MD extension: one leaf component, Vite preview, Node/SSR checks and offline export.",
+  "description": "Minimal copyable Rhemlet extension: one leaf component, Vite preview, Node/SSR checks and offline export.",
   "license": "MIT",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "reactive-md": "^0.8.0",
+    "@rhemlet/engine": "^0.8.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

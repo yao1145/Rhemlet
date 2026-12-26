@@ -5,7 +5,7 @@ dist-standalone/
 .tasks/
 .qoder/
 artifacts/
-.reactive-md/
+.rhemlet/
 *.log
 .npm-cache/
 *.tgz

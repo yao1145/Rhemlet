@@ -41,7 +41,7 @@ for (const file of files) {
     }
   }
   root.walkRules(rule => {
-    if (/\[data-rmd-theme\s*=\s*["']?default["']?\]/.test(rule.selector)) {
+    if (/\[data-rhm-theme\s*=\s*["']?default["']?\]/.test(rule.selector)) {
       failures.push(`${relative}:${rule.source.start.line}: default-theme-only rule`);
     }
     let ancestor = rule.parent;
@@ -50,7 +50,7 @@ for (const file of files) {
     if (!file.endsWith('.module.css') && relative !== path.join('standalone', 'standalone.css')) {
       let parent = rule.parent;
       while (parent && !(parent.type === 'atrule' && /keyframes$/i.test(parent.name))) parent = parent.parent;
-      if (!parent && rule.selectors.some(selector => !/\.(?:md-document|local-document|reactive-md-theme)(?![\w-])/.test(selector))) {
+      if (!parent && rule.selectors.some(selector => !/\.(?:md-document|local-document|rhemlet-theme)(?![\w-])/.test(selector))) {
         failures.push(`${relative}:${rule.source.start.line}: shared rule outside document scope`);
       }
     }

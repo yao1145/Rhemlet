@@ -117,9 +117,9 @@ globalThis.checkStaticTransitions = () => {
   check(headings()[1] === second && second.id.endsWith('-duplicate'), 'Shifted duplicate slug refreshes without remount');
   show(next, { onSourceNavigate() {} });
   check(container.querySelector('article > p:last-child') === last, 'Navigation keeps the paragraph mounted');
-  check(Number(last.dataset.rmdSourceStart) === next.indexOf('Last paragraph.'), 'Source navigation has current UTF-16 offset');
+  check(Number(last.dataset.rhmSourceStart) === next.indexOf('Last paragraph.'), 'Source navigation has current UTF-16 offset');
   show(next);
-  check(!last.hasAttribute('data-rmd-source-start'), 'Disabled navigation clears range');
+  check(!last.hasAttribute('data-rhm-source-start'), 'Disabled navigation clears range');
   show(next + '\\n\\n- [x] Checked', { mode: 'static' });
   check(container.querySelector('[role="img"]'), 'Static task marker');
   show(next + '\\n\\n- [x] Checked', { mode: 'interactive' });
@@ -352,7 +352,7 @@ async function measure(browser, base, version, scenario, sample) {
       assert.deepEqual(focused, { active: true, onScreen: true, value: '3' }, 'Last control focuses and works after scrolling');
       await last.blur();
       await page.emulateMedia({ media: 'print' });
-      const printVisibility = await last.evaluate(node => getComputedStyle(node.closest('[data-rmd-slider="arc"]') ?? node).contentVisibility);
+      const printVisibility = await last.evaluate(node => getComputedStyle(node.closest('[data-rhm-slider="arc"]') ?? node).contentVisibility);
       assert.equal(printVisibility, 'visible', 'Printing keeps the full slider layout');
     }
     if (sample === 0 && scenario.kind === 'article') {
@@ -387,7 +387,7 @@ async function measure(browser, base, version, scenario, sample) {
 }
 
 const temporaryRoot = resolve(tmpdir());
-const directory = await mkdtemp(join(temporaryRoot, 'rmd-compiler-render-'));
+const directory = await mkdtemp(join(temporaryRoot, 'rhm-compiler-render-'));
 assert.equal(dirname(directory), temporaryRoot);
 const server = createServer(async (request, response) => {
   const file = resolve(directory, '.' + new URL(request.url, 'http://localhost').pathname);
@@ -405,7 +405,7 @@ const server = createServer(async (request, response) => {
 let browser;
 try {
   await writeFile(join(directory, 'index.html'),
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>ReactiveMD benchmark</title><div id="root"></div><script type="module" src="/bench.js"></script></html>');
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Rhemlet benchmark</title><div id="root"></div><script type="module" src="/bench.js"></script></html>');
   await bundle(directory, baseline, baselineKey, baselineVersion);
   await bundle(directory, candidate, candidateKey, 'v2');
   await new Promise((done, reject) => server.once('error', reject).listen(0, '127.0.0.1', done));

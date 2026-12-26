@@ -36,11 +36,11 @@
     "official": {
       "demo": "1e353e9d4cded92e01dc7784bc82365c098044ec",
       "packages": {
-        "reactive-md": {
+        "@rhemlet/engine": {
           "version": "0.11.0",
           "sha256": "338716b2661ade9f5bb1d2a84ca3ac9087112bf40ff566b8b105a83be6d70043"
         },
-        "reactive-md-editor": {
+        "@rhemlet/editor": {
           "version": "0.4.0",
           "sha256": "6a25ef77fb6f6a93fdf1368e4088c9754f36bc1d1b67e7aa20e9c9e050372fd0"
         }

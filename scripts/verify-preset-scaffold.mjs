@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
  */
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const cli = path.join(root, 'bin', 'reactive-md.mjs');
-const directory = mkdtempSync(path.join(tmpdir(), 'reactive-md-preset-'));
+const cli = path.join(root, 'bin', 'rhemlet.mjs');
+const directory = mkdtempSync(path.join(tmpdir(), 'rhemlet-preset-'));
 
 function run(args) {
   const result = spawnSync(process.execPath, [cli, ...args], {
@@ -21,7 +21,7 @@ function run(args) {
     encoding: 'utf8',
     windowsHide: true,
   });
-  assert.equal(result.status, 0, `reactive-md ${args.join(' ')}\n${result.stdout}\n${result.stderr}`);
+  assert.equal(result.status, 0, `rhemlet ${args.join(' ')}\n${result.stdout}\n${result.stderr}`);
   return result.stdout;
 }
 
@@ -29,7 +29,7 @@ try {
   const target = path.join(directory, 'demo-preset');
   run(['init', 'preset', target, '--name', 'demo-preset', '--id', 'example/demo-preset', '--yes']);
   const output = run(['check', target]);
-  assert.match(output, /Checked preset package "reactive-md-demo-preset-preset@0\.1\.0"/);
+  assert.match(output, /Checked preset package "rhemlet-demo-preset-preset@0\.1\.0"/);
   assert.match(output, /roundtrip: structuredClone ok, JSON ok, registry rebuilt/);
 
   const packageInfo = JSON.parse(readFileSync(path.join(target, 'package.json'), 'utf8'));

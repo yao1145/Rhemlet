@@ -36,7 +36,7 @@ interface WorkerPerformance {
 interface ComponentPerformance extends Outcomes { name: string; requests: number; peakSubscribers: number }
 
 export interface LocalPerformanceReport {
-  readonly schema: 'reactive-md-performance/v1';
+  readonly schema: 'rhemlet-performance/v1';
   readonly eventCount: number;
   readonly window: { readonly from: number; readonly to: number } | null;
   readonly revisions: readonly RevisionPerformance[];
@@ -174,7 +174,7 @@ export function createLocalPerformanceReport(events: readonly LocalTraceEvent[])
     if (kind === 'succeeded') recordCompileMetrics(revision, event);
   }
   return {
-    schema: 'reactive-md-performance/v1', eventCount, window: eventCount ? { from, to } : null,
+    schema: 'rhemlet-performance/v1', eventCount, window: eventCount ? { from, to } : null,
     revisions: [...revisions.values()], workers: [...workers.values()], pools: [...pools.values()], components: [...components.values()],
   };
 }

@@ -70,7 +70,7 @@ const summary = {
   machine: r0.modes.steady.machine, browser: r0.modes.steady.browser, sizes,
   diagnostics: {
     official: r0.official, inputHashes: r0.files,
-    diagnostic: r0.modes.steady.packages['reactive-md'].sha256,
+    diagnostic: r0.modes.steady.packages['@rhemlet/engine'].sha256,
     scenes, workerCounts: r0.workerCounts, slowFrameCosts: stage,
     slowFrame: Object.fromEntries(['documentId','purpose','revision','traceId','presented','toWorker',
       'toWorkerThread','fromWorkerThread','fromWorker','fromKey','domToPaint','paintToPresent',

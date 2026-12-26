@@ -3,13 +3,13 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { compileLocal, createLocalRuntime } from 'reactive-md';
-import { renderLocalStaticDocument } from 'reactive-md/react/server';
-import { collectLocalBuildResources, DEFAULT_LOCAL_BUILD_BUDGETS } from 'reactive-md/build';
+import { compileLocal, createLocalRuntime } from '@rhemlet/engine';
+import { renderLocalStaticDocument } from '@rhemlet/engine/react/server';
+import { collectLocalBuildResources, DEFAULT_LOCAL_BUILD_BUDGETS } from '@rhemlet/engine/build';
 
 /**
  * Build two artifacts:
- *  - dist/node/entry.mjs: SSR entry externalizing reactive-md and React.
+ *  - dist/node/entry.mjs: SSR entry externalizing rhemlet and React.
  *  - dist/harness/harness.js: browser bundle mounting the same config.
  *
  * The harness page contains the SSR markup, so mount({ hydrate: true })
@@ -17,7 +17,7 @@ import { collectLocalBuildResources, DEFAULT_LOCAL_BUILD_BUDGETS } from 'reactiv
  */
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = path.join(root, 'dist');
-const external = [/^reactive-md(?:\/|$)/, /^react(?:\/|$)/, /^react-dom(?:\/|$)/];
+const external = [/^@rhemlet\/engine(?:\/|$)/, /^react(?:\/|$)/, /^react-dom(?:\/|$)/];
 
 await mkdir(dist, { recursive: true });
 
@@ -58,7 +58,7 @@ await build({
 
 const entry = await import(`${pathToFileURL(path.join(dist, 'node', 'entry.mjs')).href}?build=${Date.now()}`);
 await writeFile(path.join(dist, 'node/manifest.mjs'),
-  "import {defineLocalComponent} from 'reactive-md/sdk';\nexport const game2048=defineLocalComponent(" + JSON.stringify(entry.game2048) + ');\n');
+  "import {defineLocalComponent} from '@rhemlet/engine/sdk';\nexport const game2048=defineLocalComponent(" + JSON.stringify(entry.game2048) + ');\n');
 const tsUrl = import.meta.resolve('typescript/package.json');
 const tsPackage = JSON.parse(await readFile(fileURLToPath(tsUrl), 'utf8'));
 const types = spawnSync(process.execPath, [fileURLToPath(new URL(tsPackage.bin.tsc, tsUrl)), '--project', 'tsconfig.json',
@@ -92,14 +92,14 @@ runtime.dispose();
 if (!rendered.ok) {
   throw new Error(`SSR failed: ${JSON.stringify(rendered.diagnostics)}`);
 }
-if (/data-rmd-extension-error\s*=|local-sdk-unavailable/.test(rendered.markup)) {
+if (/data-rhm-extension-error\s*=|local-sdk-unavailable/.test(rendered.markup)) {
   throw new Error('The SSR harness markup contains an unavailable component.');
 }
 if (!rendered.markup.includes('data-game-2048-static')) {
   throw new Error('The SSR harness markup is missing the static 2048 preview.');
 }
 
-const baseCss = await readFile(fileURLToPath(import.meta.resolve('reactive-md/styles.css')), 'utf8');
+const baseCss = await readFile(fileURLToPath(import.meta.resolve('@rhemlet/engine/styles.css')), 'utf8');
 const notices = await readFile(path.join(root, 'NOTICES.md'), 'utf8');
 const harnessScript = await readFile(path.join(dist, 'harness', 'harness.js'), 'utf8');
 const html = `<!doctype html>
@@ -107,20 +107,20 @@ const html = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reactive MD 2048 component harness</title>
+<title>Rhemlet 2048 component harness</title>
 <style>${baseCss}
 ${collected.css}
 </style>
 </head>
-<body class="reactive-md-export">
-<div id="reactive-md-document" class="reactive-md-export-root">${rendered.markup}</div>
-<template id="reactive-md-notices"><pre>${notices.replace(/[<>&]/g, (character) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[character])}</pre></template>
+<body class="rhemlet-export">
+<div id="rhemlet-document" class="rhemlet-export-root">${rendered.markup}</div>
+<template id="rhemlet-notices"><pre>${notices.replace(/[<>&]/g, (character) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[character])}</pre></template>
 <script type="module">${harnessScript.replace(/<\/script/gi, '<\\/script')}</script>
 </body>
 </html>
 `;
 await writeFile(path.join(dist, 'harness.html'), html);
-await writeFile(path.join(dist, 'sample.reactive.md'), entry.source);
+await writeFile(path.join(dist, 'sample.rmd'), entry.source);
 await writeFile(path.join(dist, 'build.json'), JSON.stringify({
   builtAt: new Date().toISOString(),
   configKey: entry.config.key,

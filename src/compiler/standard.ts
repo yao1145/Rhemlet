@@ -1,4 +1,4 @@
-/** @deprecated Use compileLocal from reactive-md for new consumers. */
+/** @deprecated Use compileLocal from rhemlet for new consumers. */
 import type { LocalCompileOptions } from '../local/types';
 import type { CompilerInvocation } from '../local/compilation/backend';
 import { createCompilerAssembly } from '../assemblies/single-pass';
@@ -26,7 +26,7 @@ export type { LocalEmbeddingOptions, LocalFallbackInfo } from '../local/types';
 
 const assembly = createCompilerAssembly(standardServices, defaultPreset.components);
 
-/** @deprecated Use compileLocal from reactive-md. This adapter retains the frozen CompileResult contract. */
+/** @deprecated Use compileLocal from rhemlet. This adapter retains the frozen CompileResult contract. */
 export function createStandardCompiler(options?: LocalCompileOptions, selection?: CompilerInvocation): Compiler {
   return singlePassCompiler(assembly, options, selection, STANDARD_CHECKS);
 }

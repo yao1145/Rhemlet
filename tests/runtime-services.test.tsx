@@ -46,7 +46,7 @@ import {
   flushComponentStateOnPageHide,
 } from '../src/runtime-services/browser';
 
-const PROTOCOL = 'reactive-md-component/v1';
+const PROTOCOL = 'rhemlet-component/v1';
 const SOURCE_DIGEST = 'fnv1a32:12345678';
 
 function stateRecord(
@@ -352,7 +352,7 @@ describe('component state registry', () => {
     const registry = createLocalComponentStateRegistry({
       documentId: 'doc',
       sourceDigest: SOURCE_DIGEST,
-      configKey: 'rmd-current',
+      configKey: 'rhm-current',
     });
     const handle = registry.handle({
       nodeId: 'local-1',
@@ -360,12 +360,12 @@ describe('component state registry', () => {
       componentVersion: '1.0.0',
     });
     handle.save({ score: 5 });
-    expect(registry.snapshot().configKey).toBe('rmd-current');
+    expect(registry.snapshot().configKey).toBe('rhm-current');
 
     const restored = createLocalComponentStateRegistry({
       documentId: 'doc',
       sourceDigest: SOURCE_DIGEST,
-      configKey: 'rmd-current',
+      configKey: 'rhm-current',
       initial: registry.snapshot(),
     });
     expect(restored.load(handle.key)?.data).toEqual({ score: 5 });
@@ -377,13 +377,13 @@ describe('component state registry', () => {
     const registry = createLocalComponentStateRegistry({
       documentId: 'doc',
       sourceDigest: SOURCE_DIGEST,
-      configKey: 'rmd-current',
-      legacyConfigKeys: ['rmd-legacy'],
+      configKey: 'rhm-current',
+      legacyConfigKeys: ['rhm-legacy'],
     });
-    const result = registry.restore(stateSidecar({ [key]: stateRecord(key, { score: 6 }) }, 'rmd-legacy'));
+    const result = registry.restore(stateSidecar({ [key]: stateRecord(key, { score: 6 }) }, 'rhm-legacy'));
     expect(result.accepted).toEqual([key]);
     expect(result.diagnostics).toEqual([]);
-    expect(registry.snapshot().configKey).toBe('rmd-current');
+    expect(registry.snapshot().configKey).toBe('rhm-current');
   });
 
   it('skips every record written by another configuration with one warning', () => {
@@ -391,9 +391,9 @@ describe('component state registry', () => {
     const registry = createLocalComponentStateRegistry({
       documentId: 'doc',
       sourceDigest: SOURCE_DIGEST,
-      configKey: 'rmd-current',
+      configKey: 'rhm-current',
     });
-    const result = registry.restore(stateSidecar({ [key]: stateRecord(key, { score: 7 }) }, 'rmd-other'));
+    const result = registry.restore(stateSidecar({ [key]: stateRecord(key, { score: 7 }) }, 'rhm-other'));
     expect(result.accepted).toEqual([]);
     expect(result.skipped).toEqual([key]);
     expect(result.diagnostics.filter((item) => item.code === 'local.runtime.state.config-mismatch')).toHaveLength(1);
@@ -406,12 +406,12 @@ describe('component state registry', () => {
     const registry = createLocalComponentStateRegistry({
       documentId: 'doc',
       sourceDigest: SOURCE_DIGEST,
-      configKey: 'rmd-current',
+      configKey: 'rhm-current',
     });
     const result = registry.restore(stateSidecar({ [key]: stateRecord(key, { score: 8 }) }));
     expect(result.accepted).toEqual([key]);
     expect(result.diagnostics).toEqual([]);
-    expect(registry.snapshot().configKey).toBe('rmd-current');
+    expect(registry.snapshot().configKey).toBe('rhm-current');
   });
 
   it('rejects a malformed config key in a sidecar document', () => {
@@ -623,7 +623,7 @@ describe('component state persistence port', () => {
     const registry = createLocalComponentStateRegistry({
       documentId: 'doc',
       sourceDigest: SOURCE_DIGEST,
-      configKey: 'rmd-current',
+      configKey: 'rhm-current',
       storage,
     });
     const handle = registry.handle({
@@ -632,7 +632,7 @@ describe('component state persistence port', () => {
       componentVersion: '1.0.0',
     });
     handle.save({ score: 4 });
-    expect(JSON.parse(storage.value ?? '{}').configKey).toBe('rmd-current');
+    expect(JSON.parse(storage.value ?? '{}').configKey).toBe('rhm-current');
   });
 
   it('restores a stored sidecar before the first render', () => {
@@ -911,7 +911,7 @@ describe('component state export resolution', () => {
     });
     const result = resolveLocalComponentStateExport(
       document,
-      stateSidecar({ [key]: probeRecord(key, documentId) }, 'rmd-other'),
+      stateSidecar({ [key]: probeRecord(key, documentId) }, 'rhm-other'),
       { configKey: config.key },
     );
     expect(result.ok).toBe(true);
@@ -933,11 +933,11 @@ describe('component state export resolution', () => {
     });
     const result = resolveLocalComponentStateExport(
       document,
-      stateSidecar({ [key]: probeRecord(key, documentId) }, 'rmd-saved'),
+      stateSidecar({ [key]: probeRecord(key, documentId) }, 'rhm-saved'),
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.componentState.configKey).toBe('rmd-saved');
+    expect(result.componentState.configKey).toBe('rhm-saved');
     expect(Object.keys(result.componentState.records)).toEqual([key]);
   });
 });

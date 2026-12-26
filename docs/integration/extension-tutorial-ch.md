@@ -16,7 +16,7 @@
 | 离线导出 | 必需 | `npm run export` | bundle、seal、严格 SSR 和 notices 能组装成单文件 |
 | 组件 CSS 资源 | 可选 | manifest `styles` + 导出 `resources` | 样式随预览、SSR 和导出一起交付 |
 | 独立主题包 | 可选 | `defineLocalTheme` + `<theme>` | 文档级视觉切换 |
-| 浏览器 Playwright 套件 | 可选 | `reactive-md/testing/browser` | 挂载、hydration、断网零请求等真实浏览器证据 |
+| 浏览器 Playwright 套件 | 可选 | `@rhemlet/engine/testing/browser` | 挂载、hydration、断网零请求等真实浏览器证据 |
 | 发布到 npm | 可选 | `npm pack --ignore-scripts` | 第二个项目通过公开入口消费 |
 
 基础流程只走前四行。模板默认不包含主题、CSS 资源和浏览器套件；第 8 节说明这些能力各自还需要什么证据。
@@ -32,10 +32,10 @@ npm install
 npm run preview
 ```
 
-模板声明 `reactive-md@^0.8.0`，安装前先把范围提升到目标发布版本。测试尚未发布的候选版本时，用当前源码打包的 tarball 替换 registry 安装：
+模板声明 `@rhemlet/engine@^0.8.0`，安装前先把范围提升到目标发布版本。测试尚未发布的候选版本时，用当前源码打包的 tarball 替换 registry 安装：
 
 ```sh
-npm install ../reactive-md-<version>.tgz
+npm install ../rhemlet-engine-<version>.tgz
 ```
 
 该命令同时安装 `react`、`react-dom` 和开发依赖。打开 Vite 打印的地址（默认 `http://localhost:5173`），确认页面出现示例文档、评分卡和内置数字框。
@@ -44,7 +44,7 @@ npm install ../reactive-md-<version>.tgz
 | --- | --- |
 | `src/extension.tsx` | manifest、两个渲染函数、`config`、`reactConfig` |
 | `src/preview.tsx`、`index.html` | Vite 预览页 |
-| `src/source.ts`、`sample/document.reactive.md` | 示例文档及 `?raw` 导入 |
+| `src/source.ts`、`sample/document.rmd` | 示例文档及 `?raw` 导入 |
 | `scripts/build.mjs` | 编译 `dist/node/entry.mjs` |
 | `scripts/test-node.mjs` | Node/SSR 合规检查 |
 | `scripts/export.mjs` | 离线导出 |
@@ -58,7 +58,7 @@ export const ratingCard = defineLocalComponent({
   id: 'example/rating-card',
   name: 'rating-card',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'leaf',
   props: {
     label: { kind: 'string', required: true },
@@ -156,8 +156,8 @@ export const reactConfig = createReactConfig(config, { components: [ratingCardIm
 
 ```tsx
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 import { reactConfig } from './extension';
 import { source } from './source';
 
@@ -178,9 +178,9 @@ npm run preview
 
 在已有产品宿主中，装配位置由宿主决定：
 
-- 使用 `reactiveMd()` 的 Vite 项目把组件包放入 `plugin/<名称>/index.ts`，主题放入 `theme/<名称>/`。组件包默认导出 `LocalReactPackage`。
+- 使用 `rhemlet()` 的 Vite 项目把组件包放入 `plugin/<名称>/index.ts`，主题放入 `theme/<名称>/`。组件包默认导出 `LocalReactPackage`。
 - 手动模式使用 `extensions.ts`，导出 `host = createReactHost(...)`。
-- Demo 仓库的接入步骤见 [Demo 扩展编写说明](https://github.com/yao1145/ReactiveMD-Demo/blob/main/docs/extension-authoring-ch.md)，目录规则见[按目录接入](../integration/directory-discovery-ch.md)。
+- Demo 仓库的接入步骤见 [Demo 扩展编写说明](https://github.com/yao1145/Rhemlet-Demo/blob/main/docs/extension-authoring-ch.md)，目录规则见[按目录接入](../integration/directory-discovery-ch.md)。
 
 ## 6. SSR 检查
 
@@ -191,7 +191,7 @@ npm run build
 node scripts/test-node.mjs
 ```
 
-`scripts/build.mjs` 用 Vite 的 SSR 构建把 `src/extension.tsx` 编译为 `dist/node/entry.mjs`，并把 `reactive-md` 和 React 保持为外部依赖。测试和导出脚本导入这个文件，因此三处使用同一份 manifest 与实现。
+`scripts/build.mjs` 用 Vite 的 SSR 构建把 `src/extension.tsx` 编译为 `dist/node/entry.mjs`，并把 `@rhemlet/engine` 和 React 保持为外部依赖。测试和导出脚本导入这个文件，因此三处使用同一份 manifest 与实现。
 
 `scripts/test-node.mjs` 调用四个公开工具：
 
@@ -258,7 +258,7 @@ CSS 资源是可选能力。启用时在 manifest 声明 `styles: ['example/rati
 - 未验证：浏览器中的挂载与 hydration、离线上下文的零网络请求、导出的 HTML 能否在浏览器恢复交互。
 - 因此 `dist/compliance.json` 的 `complete` 为 `false`，脚本输出也明确写了这一点。
 
-需要这些证据时，增加 `@playwright/test` 与 `reactive-md/testing/browser`，按组件包模板的 `scripts/verify.mjs` 编写 `reactive-md-browser-spec/v1` 场景，加载 `dist/interactive.html` 的 `file:` URL，并在 `newContext({ offline: true })` 中运行。补齐后再把报告的能力列表改成四项，`complete` 才有意义。
+需要这些证据时，增加 `@playwright/test` 与 `@rhemlet/engine/testing/browser`，按组件包模板的 `scripts/verify.mjs` 编写 `rhemlet-browser-spec/v1` 场景，加载 `dist/interactive.html` 的 `file:` URL，并在 `newContext({ offline: true })` 中运行。补齐后再把报告的能力列表改成四项，`complete` 才有意义。
 
 其他检查：
 
@@ -284,15 +284,15 @@ npm test
 npm pack --ignore-scripts
 ```
 
-把 tarball 安装到一个全新项目，验证 `.`、`./react`（以及可选的 `./theme`、`./styles.css`）能导入，SSR 和离线导出都能运行。`package.json` 写明 `peerDependencies` 或依赖范围；组件契约或 SDK 范围变化时提升插件自己的版本并给出迁移说明。模板的 `reactive-md` 依赖范围是 `^0.8.0`，面向更新的引擎时应提升该范围；SDK 契约版本以实际发布包为准。
+把 tarball 安装到一个全新项目，验证 `.`、`./react`（以及可选的 `./theme`、`./styles.css`）能导入，SSR 和离线导出都能运行。`package.json` 写明 `peerDependencies` 或依赖范围；组件契约或 SDK 范围变化时提升插件自己的版本并给出迁移说明。模板的 `@rhemlet/engine` 依赖范围是 `^0.8.0`，面向更新的引擎时应提升该范围；SDK 契约版本以实际发布包为准。
 
-Demo 仓库消费候选包时使用内容摘要命名的 vendor tarball 加 lockfile 完整性，不使用 `file:..` 或源码别名。候选包更新流程见 Demo 仓库的[更新候选安装包](https://github.com/yao1145/ReactiveMD-Demo/blob/main/docs/candidate-package-updates-ch.md)；vendor 清单见 [Demo vendor README](https://github.com/yao1145/ReactiveMD-Demo/blob/main/vendor/README-ch.md)。
+Demo 仓库消费候选包时使用内容摘要命名的 vendor tarball 加 lockfile 完整性，不使用 `file:..` 或源码别名。候选包更新流程见 Demo 仓库的[更新候选安装包](https://github.com/yao1145/Rhemlet-Demo/blob/main/docs/candidate-package-updates-ch.md)；vendor 清单见 [Demo vendor README](https://github.com/yao1145/Rhemlet-Demo/blob/main/vendor/README-ch.md)。
 
 ## 10. 故障排查与限制
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| `Cannot find package 'reactive-md'` | 模板未安装依赖，或在引擎仓库内直接运行 | 复制到仓库外并 `npm install`，或安装引擎 tarball |
+| `Cannot find package '@rhemlet/engine'` | 模板未安装依赖，或在引擎仓库内直接运行 | 复制到仓库外并 `npm install`，或安装引擎 tarball |
 | `npm test` 找不到 `dist/node/entry.mjs` | 跳过了构建 | 运行 `npm test` 或先执行 `npm run build` |
 | 端口 5173 被占用 | 另一个 Vite 服务在运行 | `npm run preview -- --port 5174` |
 | `tsc` 报 `?raw` 模块无类型 | 缺少 Vite 客户端类型 | 保留 `types: ["vite/client"]` |

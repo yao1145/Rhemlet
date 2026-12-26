@@ -1,7 +1,7 @@
 @import '../themes/layers.css';
 
-@layer rmd.components {
-  reactive-md-doc {
+@layer rhm.components {
+  rhemlet-doc {
     display: block;
   }
 }

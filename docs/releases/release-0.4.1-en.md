@@ -2,10 +2,10 @@
 
 **English** · [中文](release-0.4.1-ch.md)
 
-`reactive-md@0.4.1` is a compatible patch for 0.4.0. It keeps `local-draft-2`, `component-protocol-1` and `reactive-md-theme-1`; existing 0.4.0 documents need no migration.
+`@rhemlet/engine@0.4.1` is a compatible patch for 0.4.0. It keeps `local-draft-2`, `component-protocol-1` and `rhemlet-theme-1`; existing 0.4.0 documents need no migration.
 
 ```sh
-npm install reactive-md@0.4.1
+npm install @rhemlet/engine@0.4.1
 ```
 
 The release is available on `latest` and `next`. For offline installation, use the [npm tarball](https://registry.npmjs.org/reactive-md/-/reactive-md-0.4.1.tgz).

@@ -1,5 +1,5 @@
 import { hydrateRoot } from 'react-dom/client';
-import 'reactive-md/styles.css';
+import '@rhemlet/engine/styles.css';
 import { createQuote, identifierPrefix } from './view.mjs';
 
 const { runtime, view } = createQuote();

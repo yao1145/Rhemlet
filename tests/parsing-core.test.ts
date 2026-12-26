@@ -324,7 +324,7 @@ describe('block-local Markdown planning', () => {
   function expand(tree: any): any[] {
     const expanded: any[] = [];
     for (const child of tree.children ?? []) {
-      if (child.type !== 'rmdFastBlock') {
+      if (child.type !== 'rhmFastBlock') {
         expanded.push(child);
         continue;
       }
@@ -342,7 +342,7 @@ describe('block-local Markdown planning', () => {
   }
 
   function fastBlocks(tree: any): any[] {
-    return (tree.children ?? []).filter((child: any) => child.type === 'rmdFastBlock');
+    return (tree.children ?? []).filter((child: any) => child.type === 'rhmFastBlock');
   }
 
   function walk(nodes: any[], visit: (node: any) => void): void {
@@ -645,7 +645,7 @@ describe('block-local Markdown planning', () => {
     const { tree, stats } = expectMatchesRemark(source);
     expect(tree.children).toHaveLength(1);
     const child = tree.children[0];
-    expect(child.type).toBe('rmdFastBlock');
+    expect(child.type).toBe('rhmFastBlock');
     expect(child.position).toEqual({ start: { offset: 0 }, end: { offset: source.length } });
     expect(child).not.toHaveProperty('children');
     expect(stats.fastBlocks).toBe(child.plan.blockCount);
@@ -757,7 +757,7 @@ describe('ordinary paragraph parsing', () => {
     '> quote', '  indented', '\tcode', 'a\tb', 'a  \nb', 'a \nb',
     '**bold**', 'under_score', '~~delete~~', '`code`', '```\ncode\n```',
     '[label][ref]\n\n[ref]: https://example.com', '[^note]: text', '&amp;', '\\*escaped',
-    '<panel>text</panel>', '<!-- reactive-md: local-draft-2 -->', '{{ n }}', '$x$',
+    '<panel>text</panel>', '<!-- rhemlet: local-draft-2 -->', '{{ n }}', '$x$',
     'contact@example.com', 'https://example.com', 'www.example.com', 'WWW.example.com',
     '| a | b |\n| - | - |', 'zero\0byte', '\ufeffhello',
   ])('leaves syntax and normalization to the existing parser for %j', (source) => {
@@ -1773,10 +1773,10 @@ describe('shared source facts', () => {
 });
 
 describe('source syntax revision gate', () => {
-  const header = '<!-- reactive-md: local-draft-4 -->';
+  const header = '<!-- rhemlet: local-draft-4 -->';
 
   it('rejects an unsupported explicit version before evaluating declarations', () => {
-    const result = compileLocal('<!-- reactive-md: local-draft-99 -->\n<const name="bad" value="{{ 1 / 0 }}">');
+    const result = compileLocal('<!-- rhemlet: local-draft-99 -->\n<const name="bad" value="{{ 1 / 0 }}">');
     expect(result.ok).toBe(false);
     expect(result.diagnostics.map((item) => item.code)).toEqual(['local.version.unsupported']);
     expect(formatLocalDiagnostic(result.diagnostics[0], 'zh')).toContain('local-draft-99');
@@ -1784,7 +1784,7 @@ describe('source syntax revision gate', () => {
 
   it('requires migration for explicitly historical revisions', () => {
     for (const revision of ['local-draft-1', 'local-draft-3']) {
-      expect(compileLocal(`<!-- reactive-md: ${revision} -->\n# Old`).diagnostics)
+      expect(compileLocal(`<!-- rhemlet: ${revision} -->\n# Old`).diagnostics)
         .toEqual([expect.objectContaining({ code: 'local.version.unsupported', severity: 'error' })]);
     }
   });
@@ -1813,9 +1813,9 @@ describe('source syntax revision gate', () => {
 
   it.each([
     [`${header}\n${header}\n# Body`, 'local.version.duplicate'],
-    ['<!-- reactive-md: something -->\n# Body', 'local.version.malformed'],
-    ['<!-- reactive-md local-draft-99 -->\n# Body', 'local.version.malformed'],
-    ['<!-- reactive-md: local-draft-4\n# Body', 'local.version.malformed'],
+    ['<!-- rhemlet: something -->\n# Body', 'local.version.malformed'],
+    ['<!-- rhemlet local-draft-99 -->\n# Body', 'local.version.malformed'],
+    ['<!-- rhemlet: local-draft-4\n# Body', 'local.version.malformed'],
     [`# Body\n${header}`, 'local.version.placement'],
     [`<theme name="default">\n${header}\n# Body`, 'local.version.placement'],
     [`<panel>\n${header}\n</panel>`, 'local.version.placement'],
@@ -1826,21 +1826,21 @@ describe('source syntax revision gate', () => {
   });
 
   it('ignores directive examples inside code, math and unknown fallback regions', () => {
-    const source = `\`${header}\`\n\n\`\`\`markdown\n<!-- reactive-md: local-draft-99 -->\n\`\`\`\n\n$$\n${header}\n$$\n\n<future>\n${header}\n</future>`;
+    const source = `\`${header}\`\n\n\`\`\`markdown\n<!-- rhemlet: local-draft-99 -->\n\`\`\`\n\n$$\n${header}\n$$\n\n<future>\n${header}\n</future>`;
     expect(compileLocal(source).diagnostics.filter((item) => item.code.startsWith('local.version.'))).toEqual([]);
   });
 });
 
 describe('source upgrade and migration APIs', () => {
-  const header = '<!-- reactive-md: local-draft-4 -->';
+  const header = '<!-- rhemlet: local-draft-4 -->';
   const number = '<number bind="count" label="Count" initial="2" min="0" max="10">\n\n{{ count * 3 }}';
 
   it('inspects versions without evaluating declarations', () => {
     expect(inspectLocalSourceVersion(`${header}\n<const name="bad" value="{{ 1 / 0 }}">`))
       .toMatchObject({ declaredVersion: 'local-draft-4', effectiveVersion: 'local-draft-4', supported: true, diagnostics: [] });
-    expect(inspectLocalSourceVersion('<!-- reactive-md: local-draft-9 -->'))
+    expect(inspectLocalSourceVersion('<!-- rhemlet: local-draft-9 -->'))
       .toMatchObject({ declaredVersion: 'local-draft-9', supported: false });
-    expect(inspectLocalSourceVersion('<!-- reactive-md: local-draft-3 -->'))
+    expect(inspectLocalSourceVersion('<!-- rhemlet: local-draft-3 -->'))
       .toMatchObject({ declaredVersion: 'local-draft-3', supported: false });
     expect(inspectLocalSourceVersion(number)).toMatchObject({ declaredVersion: null, effectiveVersion: 'local-draft-4', supported: true });
   });
@@ -1857,7 +1857,7 @@ describe('source upgrade and migration APIs', () => {
   });
 
   it('replaces an old declaration and keeps all remaining bytes', () => {
-    const old = '<!-- reactive-md: local-draft-1 -->';
+    const old = '<!-- rhemlet: local-draft-1 -->';
     const source = `<!-- author -->\n${old}\n\n${number}`;
     const result = migrateLocalSource(source);
     expect(result).toMatchObject({ ok: true, fromVersion: 'local-draft-1', needsMigration: true, changed: true });
@@ -1873,8 +1873,8 @@ describe('source upgrade and migration APIs', () => {
     ['<input bind="name" label="Name" max-length="10">', 'local.upgrade.text-length'],
     ['{{ sum([1, 2]) }}', 'local.upgrade.expression'],
     ['{{ missing }}', 'local.binding.unknown'],
-    ['<!-- reactive-md: local-draft-99 -->\n# Future', 'local.upgrade.from-version'],
-    ['# Late\n<!-- reactive-md: local-draft-1 -->', 'local.version.placement'],
+    ['<!-- rhemlet: local-draft-99 -->\n# Future', 'local.upgrade.from-version'],
+    ['# Late\n<!-- rhemlet: local-draft-1 -->', 'local.version.placement'],
   ])('refuses unsafe old-source upgrades and returns unchanged source: %s', (source, code) => {
     const result = migrateLocalSource(source, { fromVersion: 'local-draft-1' });
     expect(result.ok).toBe(false);
@@ -1898,18 +1898,18 @@ describe('source upgrade and migration APIs', () => {
   });
 
   it('migrates local-draft-2 source and blocks newly active external and else tags', () => {
-    const draft2 = '<!-- reactive-md: local-draft-2 -->\n\n# Draft two\n';
+    const draft2 = '<!-- rhemlet: local-draft-2 -->\n\n# Draft two\n';
     const migrated = migrateLocalSource(draft2);
     expect(migrated).toMatchObject({ ok: true, fromVersion: 'local-draft-2', changed: true });
-    expect(migrated.source).toContain('<!-- reactive-md: local-draft-4 -->');
+    expect(migrated.source).toContain('<!-- rhemlet: local-draft-4 -->');
 
-    const withExternal = '<!-- reactive-md: local-draft-2 -->\n\n<external name="rate" type="number">\n';
+    const withExternal = '<!-- rhemlet: local-draft-2 -->\n\n<external name="rate" type="number">\n';
     const blocked = migrateLocalSource(withExternal);
     expect(blocked.ok).toBe(false);
     expect(blocked.source).toBe(withExternal);
     expect(blocked.diagnostics.map((item) => item.code)).toContain('local.upgrade.tag');
 
-    const withElse = '<!-- reactive-md: local-draft-2 -->\n\n<else>Previously inert</else>\n';
+    const withElse = '<!-- rhemlet: local-draft-2 -->\n\n<else>Previously inert</else>\n';
     const blockedElse = migrateLocalSource(withElse);
     expect(blockedElse.ok).toBe(false);
     expect(blockedElse.source).toBe(withElse);
@@ -1917,13 +1917,13 @@ describe('source upgrade and migration APIs', () => {
   });
 
   it('migrates local-draft-3 source and blocks every activating else with a source position', () => {
-    const draft3 = '<!-- reactive-md: local-draft-3 -->\n\n# Draft three\n';
+    const draft3 = '<!-- rhemlet: local-draft-3 -->\n\n# Draft three\n';
     const migrated = migrateLocalSource(draft3);
     expect(migrated).toMatchObject({ ok: true, fromVersion: 'local-draft-3', changed: true });
-    expect(migrated.source).toContain('<!-- reactive-md: local-draft-4 -->');
+    expect(migrated.source).toContain('<!-- rhemlet: local-draft-4 -->');
     expect(compileLocal(migrated.source).ok).toBe(true);
 
-    const orphan = '<!-- reactive-md: local-draft-3 -->\n\n<else>Old literal</else>\n';
+    const orphan = '<!-- rhemlet: local-draft-3 -->\n\n<else>Old literal</else>\n';
     const blockedOrphan = migrateLocalSource(orphan);
     expect(blockedOrphan.ok).toBe(false);
     expect(blockedOrphan.source).toBe(orphan);
@@ -1932,7 +1932,7 @@ describe('source upgrade and migration APIs', () => {
       range: expect.objectContaining({ start: orphan.indexOf('<else>') }),
     }));
 
-    const paired = '<!-- reactive-md: local-draft-3 -->\n\n<if when="{{ true }}">Then</if>\n<else>Else</else>\n';
+    const paired = '<!-- rhemlet: local-draft-3 -->\n\n<if when="{{ true }}">Then</if>\n<else>Else</else>\n';
     const blockedPaired = migrateLocalSource(paired);
     expect(blockedPaired.ok).toBe(false);
     expect(blockedPaired.diagnostics).toContainEqual(expect.objectContaining({
@@ -1941,7 +1941,7 @@ describe('source upgrade and migration APIs', () => {
     }));
 
     const examples = [
-      '<!-- reactive-md: local-draft-3 -->',
+      '<!-- rhemlet: local-draft-3 -->',
       '',
       'Inline `<else>` example.',
       '',
@@ -1955,7 +1955,7 @@ describe('source upgrade and migration APIs', () => {
 
     const unversioned = migrateLocalSource(number, { fromVersion: 'local-draft-3' });
     expect(unversioned.ok).toBe(true);
-    expect(unversioned.source).toContain('<!-- reactive-md: local-draft-4 -->');
+    expect(unversioned.source).toContain('<!-- rhemlet: local-draft-4 -->');
 
     const unversionedElse = migrateLocalSource(`${number}\n<else>Old literal</else>\n`, { fromVersion: 'local-draft-3' });
     expect(unversionedElse.ok).toBe(false);
@@ -1979,6 +1979,6 @@ describe('source upgrade and migration APIs', () => {
   });
 
   it('does not let author rename edit an unsupported revision', () => {
-    expect(() => renameLocalBinding(`<!-- reactive-md: local-draft-99 -->\n${number}`, 'count', 'people')).toThrow(/safely/);
+    expect(() => renameLocalBinding(`<!-- rhemlet: local-draft-99 -->\n${number}`, 'count', 'people')).toThrow(/safely/);
   });
 });

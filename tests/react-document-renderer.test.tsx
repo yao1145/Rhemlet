@@ -2635,7 +2635,7 @@ describe('IR-prepared Standard presentation', () => {
           <PreparedDocumentView prepared={completed} runtime={r2} />,
         );
         expect(actual).toBe(expected);
-        expect(actual).not.toMatch(/rmd-deferred-(?:pending|loading)/);
+        expect(actual).not.toMatch(/rhm-deferred-(?:pending|loading)/);
       } finally {
         r1.dispose();
         r2.dispose();

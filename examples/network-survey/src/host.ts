@@ -1,5 +1,5 @@
-import { httpSubmit, sseStream } from 'reactive-md/runtime/browser';
-import type { SseEventSourceLike } from 'reactive-md/runtime/browser';
+import { httpSubmit, sseStream } from '@rhemlet/engine/runtime/browser';
+import type { SseEventSourceLike } from '@rhemlet/engine/runtime/browser';
 import type {
   ChannelValidator,
   Json,
@@ -9,7 +9,7 @@ import type {
   SubmitAdapterContext,
   SubmitResult,
   SubscribeAdapterContext,
-} from 'reactive-md/runtime';
+} from '@rhemlet/engine/runtime';
 
 /**
  * Host-side survey backend.
@@ -18,7 +18,7 @@ import type {
  *
  * - `memory` (default) keeps answers in a plain object and pushes them to every
  *   open subscription. The example runs with no service.
- * - `http` uses `httpSubmit` and `sseStream` from `reactive-md/runtime/browser`
+ * - `http` uses `httpSubmit` and `sseStream` from `@rhemlet/engine/runtime/browser`
  *   against the endpoints served by `vite --mode http`.
  *
  * Both paths expose the same counters. The page ledger reads them, so opening

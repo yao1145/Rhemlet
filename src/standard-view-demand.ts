@@ -1,4 +1,4 @@
-import type { RMDViewServices } from './engine-plugins';
+import type { RhemletViewServices } from './engine-plugins';
 import type { LocalDocument, LocalNode } from './local/types';
 
 export const MATH = 1, HTML = 2, HIGHLIGHT = 4, ALL = MATH | HTML | HIGHLIGHT;
@@ -36,15 +36,15 @@ export function standardViewDemand(doc: LocalDocument, componentDemand: (name: s
   return { services, components, allStock };
 }
 
-const values: Partial<{ -readonly [K in keyof RMDViewServices]: RMDViewServices[K] }> = {};
-const pending = new Map<keyof RMDViewServices, Promise<void>>();
+const values: Partial<{ -readonly [K in keyof RhemletViewServices]: RhemletViewServices[K] }> = {};
+const pending = new Map<keyof RhemletViewServices, Promise<void>>();
 const loaders = {
   math: () => import('./plugins/math').then(m => m.math),
   html: () => import('./plugins/html').then(m => m.html),
   highlight: () => import('./plugins/highlight').then(m => m.highlight),
 };
 const flags = { math: MATH, html: HTML, highlight: HIGHLIGHT };
-const cache = new Map<number, RMDViewServices>([[0, Object.freeze({})]]);
+const cache = new Map<number, RhemletViewServices>([[0, Object.freeze({})]]);
 type Service = keyof typeof flags;
 
 function request(key: Service) {
@@ -56,7 +56,7 @@ function request(key: Service) {
   }
   return wait;
 }
-function ready(mask: number): RMDViewServices {
+function ready(mask: number): RhemletViewServices {
   let cached = cache.get(mask);
   if (!cached) {
     cached = Object.freeze(Object.fromEntries((Object.keys(flags) as Service[]).filter(key => mask & flags[key]).map(key => [key, values[key]])));
@@ -65,7 +65,7 @@ function ready(mask: number): RMDViewServices {
   return cached;
 }
 /** Start every missing capability in this turn, never in a React effect or first-click handler. */
-export function loadStandardViewServices(mask: number): RMDViewServices | Promise<RMDViewServices> {
+export function loadStandardViewServices(mask: number): RhemletViewServices | Promise<RhemletViewServices> {
   const cached = cache.get(mask);
   if (cached) return cached;
   const waits: Promise<void>[] = [];

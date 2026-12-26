@@ -27,8 +27,8 @@ try{
   const results=[],previewResults=[];
   for(const corrupt of [false,true]){
     const result=await page.evaluate(async({base,corrupt})=>{
-      const api=await import(base+'dist-library/reactive-md.js');
-      const url=URL.createObjectURL(new Blob([`import {startLocalCompileWorker} from '${base}dist-library/reactive-md.js';startLocalCompileWorker();`],{type:'text/javascript'}));
+      const api=await import(base+'dist-library/rhemlet.js');
+      const url=URL.createObjectURL(new Blob([`import {startLocalCompileWorker} from '${base}dist-library/rhemlet.js';startLocalCompileWorker();`],{type:'text/javascript'}));
       const native=new Worker(url,{type:'module'}),requests=[],frames=[],outcomes=[];
       let damaged=false,complete,reject,timer;
       const proxy={onmessage:null,onerror:null,onmessageerror:null,terminate(){native.terminate();},postMessage(request){requests.push({patch:'edit'in request,flatResults:request.flatResults});native.postMessage(request);}};

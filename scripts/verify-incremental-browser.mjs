@@ -19,7 +19,7 @@ try{
   browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL??'msedge'});
   const page=await browser.newPage();await page.goto(base);
   const report=await page.evaluate(async({base,source})=>{
-    const code=`import {startLocalCompileWorker} from '${base}dist-library/reactive-md.js';startLocalCompileWorker();postMessage({ready:true});`;
+    const code=`import {startLocalCompileWorker} from '${base}dist-library/rhemlet.js';startLocalCompileWorker();postMessage({ready:true});`;
     const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
     const worker=new Worker(url,{type:'module'});
     const receive=()=>new Promise((resolve,reject)=>{

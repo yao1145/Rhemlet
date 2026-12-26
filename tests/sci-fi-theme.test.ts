@@ -14,8 +14,8 @@ const RESOURCES: readonly [string, string][] = [
   ['notch.css', notchCss],
 ];
 
-const ROOT = '[data-rmd-theme="sci-fi"]';
-const DARK = '[data-rmd-theme="sci-fi"][data-color-scheme="dark"]';
+const ROOT = '[data-rhm-theme="sci-fi"]';
+const DARK = '[data-rhm-theme="sci-fi"][data-color-scheme="dark"]';
 
 /** Every rule, including rules nested in @media, must start at the theme root. */
 function assertScoped(css: string): void {
@@ -154,7 +154,7 @@ describe('sci-fi theme package', () => {
   it('bootstraps the same public cascade for direct CSS imports', () => {
     for (const css of [tokensCss, componentsCss]) {
       expect(css.startsWith(LOCAL_STYLE_LAYER_ORDER)).toBe(true);
-      expect(css).toContain('@layer rmd.themes {');
+      expect(css).toContain('@layer rhm.themes {');
     }
   });
   it('scopes every rule to the sci-fi document root', () => {
@@ -164,7 +164,7 @@ describe('sci-fi theme package', () => {
 
   it('validates through the public theme contract', () => {
     const theme = defineLocalTheme({
-      id: 'reactive-md/theme-sci-fi',
+      id: 'rhemlet/theme-sci-fi',
       name: 'sci-fi',
       version: '1.0.0',
       colorSchemes: ['light', 'dark'],

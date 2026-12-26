@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { build } from 'vite';
 import { chromium, expect } from '@playwright/test';
-import { createRMD } from 'reactive-md/lite';
-import { gfm } from 'reactive-md/plugins/gfm';
-import slider from 'reactive-md/plugins/standard/component/slider';
-import { renderLocalStaticDocument } from 'reactive-md/lite/server';
-import { createLocalStateFile } from 'reactive-md';
+import { createRhemlet } from '@rhemlet/engine/lite';
+import { gfm } from '@rhemlet/engine/plugins/gfm';
+import slider from '@rhemlet/engine/plugins/standard/component/slider';
+import { renderLocalStaticDocument } from '@rhemlet/engine/lite/server';
+import { createLocalStateFile } from '@rhemlet/engine';
 
-const host = createRMD({ plugins: [gfm, slider] });
+const host = createRhemlet({ plugins: [gfm, slider] });
 const source = '~~Edition~~\n\n<slider label="Count" bind="n" initial="2" min="0" max="10" step="1">\n\nValue: {{n}}';
 const result = host.compile(source);
 assert.ok(result.ok, JSON.stringify(result.diagnostics));
@@ -26,7 +26,7 @@ const payload = {
   state: createLocalStateFile(result.document, result.document.initialState), compileOptions: host.compileOptions,
 };
 const html = '<!doctype html><html><body><div id="worker-view"></div><section id="offline-root"><div id="offline">'
-  + markup + '</div><script type="application/reactive-md+json" data-reactive-md-auto>'
+  + markup + '</div><script type="application/rhemlet+json" data-rhemlet-auto>'
   + JSON.stringify(payload).replaceAll('<', '\\u003c') + '</script></section><script>window.ssrNode=document.querySelector("#offline del")</script>'
   + '<script type="module" src="/client.js"></script></body></html>';
 const bundle = await build({

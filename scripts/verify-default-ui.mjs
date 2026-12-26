@@ -40,7 +40,7 @@ try {
   await document.getByRole('combobox', { name: '课程类型', exact: true }).click();
   const listbox = document.getByRole('listbox');
   await expect(listbox).toBeVisible();
-  const menu = await listbox.evaluate(node => ({ scoped: Boolean(node.closest('[data-rmd-theme="default"]')), ink: getComputedStyle(node).getPropertyValue('--ink').trim() }));
+  const menu = await listbox.evaluate(node => ({ scoped: Boolean(node.closest('[data-rhm-theme="default"]')), ink: getComputedStyle(node).getPropertyValue('--ink').trim() }));
   if (!menu.scoped || !menu.ink) throw new Error('Select menu escaped its document theme.');
   await listbox.getByRole('option', { name: '实验课程', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.defaultUiAcceptance.runtime.getParameter('course'))).toBe('lab');

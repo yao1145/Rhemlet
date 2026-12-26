@@ -42,7 +42,7 @@ const packages = [...visited.values()].sort((a, b) => `${a.name}@${a.version}`.l
 const notice = [
   '# Third-party notices',
   '',
-  'Reactive MD bundles its Markdown, HTML parsing, syntax-highlighting, diagram-layout and KaTeX math typesetting dependencies, including KaTeX fonts and the mhchem extension. The author script worker bundles QuickJS and the Emscripten bindings. The standalone HTML runtime also bundles React, React DOM and scheduler. This file preserves license texts for those installed dependency trees, including supporting type packages. The library React entry uses host-provided React and React DOM peers.',
+  'Rhemlet bundles its Markdown, HTML parsing, syntax-highlighting, diagram-layout and KaTeX math typesetting dependencies, including KaTeX fonts and the mhchem extension. The author script worker bundles QuickJS and the Emscripten bindings. The standalone HTML runtime also bundles React, React DOM and scheduler. This file preserves license texts for those installed dependency trees, including supporting type packages. The library React entry uses host-provided React and React DOM peers.',
   '',
   'Regenerate after dependency updates with `node scripts/generate-notices.mjs`.',
   '',

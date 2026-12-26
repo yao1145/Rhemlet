@@ -339,7 +339,7 @@
     },
     {
       "id": "interaction-macro-recursion",
-      "source": "<!-- reactive-md: local-draft-4 + macros -->\n<macro name=\"loop\">\n<use macro=\"loop\">\n</macro>",
+      "source": "<!-- rhemlet: local-draft-4 + macros -->\n<macro name=\"loop\">\n<use macro=\"loop\">\n</macro>",
       "ok": false,
       "codes": ["local.macro.recursion"]
     },

@@ -116,7 +116,7 @@ const unavailableBadge = (key: string, name: string, reason: 'renderer' | 'data'
     className={`local-host-component local-host-unavailable${sdk ? ' local-sdk-unavailable' : ''}`}
     data-local-host-component={name}
     data-local-host-reason={reason}
-    data-rmd-host-data={reason === 'loading' ? 'loading' : undefined}
+    data-rhm-host-data={reason === 'loading' ? 'loading' : undefined}
     role={reason === 'loading' ? 'status' : 'note'}
   >
     {message}
@@ -704,7 +704,7 @@ function renderNode(
       return createElement(headingTag(node.depth), { key, id: env.anchors.ids.get(node), ...safeHtmlProps(env, node), ...sourceProps(env, node) },
         renderProseChildren(env, node.children, visible, subscribeInline));
     case 'paragraph':
-      return <p key={key} {...safeHtmlProps(env, node)} {...sourceProps(env, node)} data-rmd-prose-lines={intrinsicProseLines(env, node)}>
+      return <p key={key} {...safeHtmlProps(env, node)} {...sourceProps(env, node)} data-rhm-prose-lines={intrinsicProseLines(env, node)}>
         {renderProseChildren(env, node.children, visible, subscribeInline)}
       </p>;
     case 'code':

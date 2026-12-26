@@ -1,4 +1,4 @@
-@layer rmd.components {
+@layer rhm.components {
 
 /* ---------------------------------------------------------------- tooltip */
 
@@ -583,11 +583,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: var(--rmd-uiarc-checkbox-size, 18px);
-  block-size: var(--rmd-uiarc-checkbox-size, 18px);
+  inline-size: var(--rhm-uiarc-checkbox-size, 18px);
+  block-size: var(--rhm-uiarc-checkbox-size, 18px);
   margin: 0 var(--space-2) 0 0;
   border: 1px solid var(--line-strong);
-  border-radius: var(--rmd-uiarc-checkbox-radius);
+  border-radius: var(--rhm-uiarc-checkbox-radius);
   background-color: var(--surface);
   color: var(--control-selected-ink, var(--surface));
   vertical-align: -4px;

@@ -3,9 +3,9 @@
 读者可以提交回答，并在 Markdown 正文和两个自定义组件中看到实时计票。
 页面不依赖任何外部服务；默认使用内存适配器，也可以切到本地 HTTP + SSE 端点。
 
-所有导入都走公开包入口（`reactive-md/sdk`、`reactive-md/react/minimal`、
-`reactive-md/plugins/network`、`reactive-md/runtime`、
-`reactive-md/runtime/browser`），渲染与构建复用仓库的 `dist-library` 与 Vite。
+所有导入都走公开包入口（`@rhemlet/engine/sdk`、`@rhemlet/engine/react/minimal`、
+`@rhemlet/engine/plugins/network`、`@rhemlet/engine/runtime`、
+`@rhemlet/engine/runtime/browser`），渲染与构建复用仓库的 `dist-library` 与 Vite。
 
 ## 运行
 
@@ -23,8 +23,8 @@ npx vite --config examples/network-survey/vite.config.ts
 npx vite --config examples/network-survey/vite.config.ts --mode http
 ```
 
-`vite.config.ts` 优先把 `reactive-md/*` 指向 `dist-library`。如果这次构建还没有
-生成 `reactive-md-plugin-network.js`（例如尚未运行 `npm run build:lib`），它会整体
+`vite.config.ts` 优先把 `@rhemlet/engine/*` 指向 `dist-library`。如果这次构建还没有
+生成 `rhemlet-plugin-network.js`（例如尚未运行 `npm run build:lib`），它会整体
 回退到仓库的 `src/`，页面照样能启动；重新构建后自动使用打包产物。
 
 `--mode http` 启动时，同一端口提供两个受控端点：
@@ -42,7 +42,7 @@ npx vite --config examples/network-survey/vite.config.ts --mode http
 释放次数、当前连接数。
 
 把示例复制到仓库外单独使用时，在 `examples/network-survey` 内执行
-`npm install && npm run dev`；此时需要仓库已发布或本地链接的 `reactive-md`。
+`npm install && npm run dev`；此时需要仓库已发布或本地链接的 `@rhemlet/engine`。
 本仓库内推荐上面的根目录命令。
 
 ## 浏览器验收
@@ -77,7 +77,7 @@ node scripts/verify-network-browser.mjs
 
 | 路径 | 作用 |
 | --- | --- |
-| `sample/document.reactive.md` | 外部变量、动态计票正文、提交按钮和两个按可见性订阅的组件。 |
+| `sample/document.rmd` | 外部变量、动态计票正文、提交按钮和两个按可见性订阅的组件。 |
 | `src/components.tsx` | `defineLocalComponent` 清单、`defineReactComponent` 实现、订阅 effect、`createReactHost` 装配。 |
 | `src/host.ts` | 宿主通道注册表、计票消息到外部变量的映射、参与者标识和连接统计。 |
 | `src/main.tsx` | 页面外壳，通过 `externalValues` 控制统计组件可见性，展示连接记录。 |
@@ -104,7 +104,7 @@ useEffect(() => {
 `src/host.ts` 的 HTTP 分支就是下面这段；`--mode http` 只负责提供端点：
 
 ```ts
-import { httpSubmit, sseStream } from 'reactive-md/runtime/browser'
+import { httpSubmit, sseStream } from '@rhemlet/engine/runtime/browser'
 
 const participant = crypto.randomUUID().replaceAll('-', '')
 
@@ -164,7 +164,7 @@ const network = {
 替换工厂即可复用同一套组件与通道名：
 
 ```ts
-import { webSocketChannel, webRtcChannel } from 'reactive-md/runtime/browser'
+import { webSocketChannel, webRtcChannel } from '@rhemlet/engine/runtime/browser'
 
 const resultsOverWebSocket = webSocketChannel({
   endpoint: 'wss://survey.example/events',

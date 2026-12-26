@@ -1,5 +1,5 @@
 {
-  "name": "reactive-md",
+  "name": "@rhemlet/engine",
   "version": "0.12.2",
   "description": "Author interactive local documents in Markdown, with expression-bound inputs, charts and diagrams.",
   "keywords": [
@@ -15,11 +15,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yao1145/ReactiveMD.git"
+    "url": "git+https://github.com/yao1145/Rhemlet.git"
   },
-  "homepage": "https://github.com/yao1145/ReactiveMD#readme",
+  "homepage": "https://github.com/yao1145/Rhemlet#readme",
   "bugs": {
-    "url": "https://github.com/yao1145/ReactiveMD/issues"
+    "url": "https://github.com/yao1145/Rhemlet/issues"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -61,7 +61,7 @@
     "benchmarks/performance-overview-2026-12-17.json"
   ],
   "bin": {
-    "reactive-md": "./bin/reactive-md.mjs"
+    "rhemlet": "./bin/rhemlet.mjs"
   },
   "sideEffects": [
     "**/*.css"
@@ -109,319 +109,319 @@
   "exports": {
     "./vite": {
       "types": "./dist-library/types/vite/index.d.ts",
-      "import": "./dist-library/reactive-md-vite.js"
+      "import": "./dist-library/rhemlet-vite.js"
     },
     "./vite/client": {
       "types": "./dist-library/types/vite/client.d.ts"
     },
     "./build": {
       "types": "./dist-library/types/build/index.d.ts",
-      "import": "./dist-library/reactive-md-build.js"
+      "import": "./dist-library/rhemlet-build.js"
     },
     "./compiler": {
       "types": "./dist-library/types/compiler/index.d.ts",
-      "import": "./dist-library/reactive-md-compiler.js"
+      "import": "./dist-library/rhemlet-compiler.js"
     },
     "./compiler/standard": {
       "types": "./dist-library/types/compiler/standard.d.ts",
-      "import": "./dist-library/reactive-md-compiler-standard.js"
+      "import": "./dist-library/rhemlet-compiler-standard.js"
     },
     "./worker-pool": {
       "types": "./dist-library/types/local/transport/worker-pool.d.ts",
-      "import": "./dist-library/reactive-md-worker-pool.js"
+      "import": "./dist-library/rhemlet-worker-pool.js"
     },
     "./compiler/session": {
       "types": "./dist-library/types/compiler/session.d.ts",
-      "import": "./dist-library/reactive-md-compiler-session.js"
+      "import": "./dist-library/rhemlet-compiler-session.js"
     },
     "./compiler/v2": {
       "types": "./dist-library/types/compiler/v2.d.ts",
-      "import": "./dist-library/reactive-md-compiler-v2.js"
+      "import": "./dist-library/rhemlet-compiler-v2.js"
     },
     "./worker-client": {
       "types": "./dist-library/types/worker-client.d.ts",
-      "import": "./dist-library/reactive-md-worker-client.js"
+      "import": "./dist-library/rhemlet-worker-client.js"
     },
     "./compiler/v3": {
       "types": "./dist-library/types/compiler/v3.d.ts",
-      "import": "./dist-library/reactive-md-compiler-v3.js"
+      "import": "./dist-library/rhemlet-compiler-v3.js"
     },
     "./compiler/v3-external": {
       "types": "./dist-library/types/compiler/v3-external.d.ts",
-      "import": "./dist-library/reactive-md-compiler-v3-external.js"
+      "import": "./dist-library/rhemlet-compiler-v3-external.js"
     },
-    "./compiler/v3.wasm": "./dist-library/reactive-md-compiler-v3.wasm",
+    "./compiler/v3.wasm": "./dist-library/rhemlet-compiler-v3.wasm",
     "./scan": {
       "types": "./dist-library/types/scan/index.d.ts",
-      "import": "./dist-library/reactive-md-scan.js"
+      "import": "./dist-library/rhemlet-scan.js"
     },
     "./testing": {
       "types": "./dist-library/types/testing/index.d.ts",
-      "import": "./dist-library/reactive-md-testing.js"
+      "import": "./dist-library/rhemlet-testing.js"
     },
     "./testing/react": {
       "types": "./dist-library/types/testing/react.d.ts",
-      "import": "./dist-library/reactive-md-testing-react.js"
+      "import": "./dist-library/rhemlet-testing-react.js"
     },
     "./testing/browser": {
       "types": "./dist-library/types/testing/browser.d.ts",
-      "import": "./dist-library/reactive-md-testing-browser.js"
+      "import": "./dist-library/rhemlet-testing-browser.js"
     },
     "./sdk": {
       "types": "./dist-library/types/sdk/index.d.ts",
-      "import": "./dist-library/reactive-md-sdk.js"
+      "import": "./dist-library/rhemlet-sdk.js"
     },
     "./contracts": {
       "types": "./dist-library/types/contracts/index.d.ts",
-      "import": "./dist-library/reactive-md-contracts.js"
+      "import": "./dist-library/rhemlet-contracts.js"
     },
     "./presets/default": {
       "types": "./dist-library/types/presets/default.d.ts",
-      "import": "./dist-library/reactive-md-default-preset.js"
+      "import": "./dist-library/rhemlet-default-preset.js"
     },
     "./presets/default/packs": {
       "types": "./dist-library/types/presets/packs.d.ts",
-      "import": "./dist-library/reactive-md-default-packs.js"
+      "import": "./dist-library/rhemlet-default-packs.js"
     },
     "./presets/default/packs/react/controls": {
       "types": "./dist-library/types/components/packs/deprecated-controls.d.ts",
-      "import": "./dist-library/reactive-md-react-pack-controls.js"
+      "import": "./dist-library/rhemlet-react-pack-controls.js"
     },
     "./presets/default/packs/react/layout": {
       "types": "./dist-library/types/components/packs/deprecated-layout.d.ts",
-      "import": "./dist-library/reactive-md-react-pack-layout.js"
+      "import": "./dist-library/rhemlet-react-pack-layout.js"
     },
     "./presets/default/packs/react/data": {
       "types": "./dist-library/types/components/packs/deprecated-data.d.ts",
-      "import": "./dist-library/reactive-md-react-pack-data.js"
+      "import": "./dist-library/rhemlet-react-pack-data.js"
     },
     "./presets/default/packs/react/visuals": {
       "types": "./dist-library/types/components/packs/deprecated-visuals.d.ts",
-      "import": "./dist-library/reactive-md-react-pack-visuals.js"
+      "import": "./dist-library/rhemlet-react-pack-visuals.js"
     },
     "./presets/default/packs/react/component/*": {
       "types": "./dist-library/types/components/entries/deprecated-*.d.ts",
-      "import": "./dist-library/reactive-md-react-component-*.js"
+      "import": "./dist-library/rhemlet-react-component-*.js"
     },
     "./presets/default/packs/styles": {
       "types": "./dist-library/types/presets/pack-style-entry.d.ts",
-      "import": "./dist-library/reactive-md-pack-style-manifest.js"
+      "import": "./dist-library/rhemlet-pack-style-manifest.js"
     },
-    "./presets/default/packs/css/controls.css": "./dist-library/rmd-pack-controls.css",
-    "./presets/default/packs/css/layout.css": "./dist-library/rmd-pack-layout.css",
-    "./presets/default/packs/css/data.css": "./dist-library/rmd-pack-data.css",
-    "./presets/default/packs/css/visuals.css": "./dist-library/rmd-pack-visuals.css",
-    "./presets/default/packs/css/resources/*.css": "./dist-library/rmd-pack-resource-*.css",
+    "./presets/default/packs/css/controls.css": "./dist-library/rhm-pack-controls.css",
+    "./presets/default/packs/css/layout.css": "./dist-library/rhm-pack-layout.css",
+    "./presets/default/packs/css/data.css": "./dist-library/rhm-pack-data.css",
+    "./presets/default/packs/css/visuals.css": "./dist-library/rhm-pack-visuals.css",
+    "./presets/default/packs/css/resources/*.css": "./dist-library/rhm-pack-resource-*.css",
     "./presets/minimal": {
       "types": "./dist-library/types/presets/minimal.d.ts",
-      "import": "./dist-library/reactive-md-minimal-preset.js"
+      "import": "./dist-library/rhemlet-minimal-preset.js"
     },
     "./presets/minimal/react": {
       "types": "./dist-library/types/components/minimal-preset.d.ts",
-      "import": "./dist-library/reactive-md-minimal-react-preset.js"
+      "import": "./dist-library/rhemlet-minimal-react-preset.js"
     },
     "./lite": {
       "types": "./dist-library/types/lite.d.ts",
-      "import": "./dist-library/reactive-md-lite.js"
+      "import": "./dist-library/rhemlet-lite.js"
     },
     "./lite/worker": {
       "types": "./dist-library/types/lite-worker.d.ts",
-      "import": "./dist-library/reactive-md-lite-worker.js"
+      "import": "./dist-library/rhemlet-lite-worker.js"
     },
     "./lite/server": {
       "types": "./dist-library/types/lite-server.d.ts",
-      "import": "./dist-library/reactive-md-lite-server.js"
+      "import": "./dist-library/rhemlet-lite-server.js"
     },
     "./lite/standalone": {
       "types": "./dist-library/types/standalone/host.d.ts",
-      "import": "./dist-library/reactive-md-lite-standalone.js"
+      "import": "./dist-library/rhemlet-lite-standalone.js"
     },
     "./lite/compiler": {
       "types": "./dist-library/types/lite-compiler.d.ts",
-      "import": "./dist-library/reactive-md-lite-compiler.js"
+      "import": "./dist-library/rhemlet-lite-compiler.js"
     },
     "./plugins/math": {
       "types": "./dist-library/types/plugins/math.d.ts",
-      "import": "./dist-library/reactive-md-plugin-math.js"
+      "import": "./dist-library/rhemlet-plugin-math.js"
     },
     "./plugins/highlight": {
       "types": "./dist-library/types/plugins/highlight.d.ts",
-      "import": "./dist-library/reactive-md-plugin-highlight.js"
+      "import": "./dist-library/rhemlet-plugin-highlight.js"
     },
     "./plugins/html": {
       "types": "./dist-library/types/plugins/html.d.ts",
-      "import": "./dist-library/reactive-md-plugin-html.js"
+      "import": "./dist-library/rhemlet-plugin-html.js"
     },
     "./plugins/gfm": {
       "types": "./dist-library/types/plugins/gfm.d.ts",
-      "import": "./dist-library/reactive-md-plugin-gfm.js"
+      "import": "./dist-library/rhemlet-plugin-gfm.js"
     },
     "./plugins/planner": {
       "types": "./dist-library/types/plugins/planner.d.ts",
-      "import": "./dist-library/reactive-md-plugin-planner.js"
+      "import": "./dist-library/rhemlet-plugin-planner.js"
     },
     "./plugins/compiler-v3": {
       "types": "./dist-library/types/plugins/compiler-v3.d.ts",
-      "import": "./dist-library/reactive-md-plugin-compiler-v3.js"
+      "import": "./dist-library/rhemlet-plugin-compiler-v3.js"
     },
     "./plugins/compiler-v3-external": {
       "types": "./dist-library/types/plugins/compiler-v3-external.d.ts",
-      "import": "./dist-library/reactive-md-plugin-compiler-v3-external.js"
+      "import": "./dist-library/rhemlet-plugin-compiler-v3-external.js"
     },
     "./plugins/standard": {
       "types": "./dist-library/types/components/plugins/standard.d.ts",
-      "import": "./dist-library/reactive-md-plugin-standard.js"
+      "import": "./dist-library/rhemlet-plugin-standard.js"
     },
     "./plugins/standard/controls": {
       "types": "./dist-library/types/components/packs/controls.d.ts",
-      "import": "./dist-library/reactive-md-react-pack-controls.js"
+      "import": "./dist-library/rhemlet-react-pack-controls.js"
     },
     "./plugins/standard/layout": {
       "types": "./dist-library/types/components/packs/layout.d.ts",
-      "import": "./dist-library/reactive-md-react-pack-layout.js"
+      "import": "./dist-library/rhemlet-react-pack-layout.js"
     },
     "./plugins/standard/data": {
       "types": "./dist-library/types/components/packs/data.d.ts",
-      "import": "./dist-library/reactive-md-react-pack-data.js"
+      "import": "./dist-library/rhemlet-react-pack-data.js"
     },
     "./plugins/standard/visuals": {
       "types": "./dist-library/types/components/packs/visuals.d.ts",
-      "import": "./dist-library/reactive-md-react-pack-visuals.js"
+      "import": "./dist-library/rhemlet-react-pack-visuals.js"
     },
     "./plugins/standard/component/*": {
       "types": "./dist-library/types/components/entries/*.d.ts",
-      "import": "./dist-library/reactive-md-react-component-*.js"
+      "import": "./dist-library/rhemlet-react-component-*.js"
     },
     "./plugins/forms": {
       "types": "./dist-library/types/components/plugins/forms.d.ts",
-      "import": "./dist-library/reactive-md-plugin-forms.js"
+      "import": "./dist-library/rhemlet-plugin-forms.js"
     },
     "./plugins/network": {
       "types": "./dist-library/types/components/plugins/network.d.ts",
-      "import": "./dist-library/reactive-md-plugin-network.js"
+      "import": "./dist-library/rhemlet-plugin-network.js"
     },
     "./plugins/navigation": {
       "types": "./dist-library/types/components/plugins/navigation.d.ts",
-      "import": "./dist-library/reactive-md-plugin-navigation.js"
+      "import": "./dist-library/rhemlet-plugin-navigation.js"
     },
     "./plugins/data": {
       "types": "./dist-library/types/components/plugins/data.d.ts",
-      "import": "./dist-library/reactive-md-plugin-data.js"
+      "import": "./dist-library/rhemlet-plugin-data.js"
     },
     "./plugins/chart": {
       "types": "./dist-library/types/components/plugins/chart.d.ts",
-      "import": "./dist-library/reactive-md-plugin-chart.js"
+      "import": "./dist-library/rhemlet-plugin-chart.js"
     },
     "./plugins/plot": {
       "types": "./dist-library/types/components/plugins/plot.d.ts",
-      "import": "./dist-library/reactive-md-plugin-plot.js"
+      "import": "./dist-library/rhemlet-plugin-plot.js"
     },
     "./plugins/diagram": {
       "types": "./dist-library/types/components/plugins/diagram.d.ts",
-      "import": "./dist-library/reactive-md-plugin-diagram.js"
+      "import": "./dist-library/rhemlet-plugin-diagram.js"
     },
     "./plugins/gallery": {
       "types": "./dist-library/types/components/plugins/gallery.d.ts",
-      "import": "./dist-library/reactive-md-plugin-gallery.js"
+      "import": "./dist-library/rhemlet-plugin-gallery.js"
     },
     "./pdf": {
       "types": "./dist-library/types/pdf.d.ts",
-      "import": "./dist-library/reactive-md-pdf.js"
+      "import": "./dist-library/rhemlet-pdf.js"
     },
     "./export": {
       "types": "./dist-library/types/export/index.d.ts",
-      "import": "./dist-library/reactive-md-export.js"
+      "import": "./dist-library/rhemlet-export.js"
     },
     "./export-assets": {
       "types": "./dist-library/types/export-assets/index.d.ts",
-      "import": "./dist-library/reactive-md-export-assets.js"
+      "import": "./dist-library/rhemlet-export-assets.js"
     },
     "./standalone": {
       "types": "./dist-library/types/standalone/library.d.ts",
-      "import": "./dist-library/reactive-md-standalone-host.js"
+      "import": "./dist-library/rhemlet-standalone-host.js"
     },
     "./standalone/host": {
       "types": "./dist-library/types/standalone/standard-host.d.ts",
-      "import": "./dist-library/reactive-md-standalone-configured.js"
+      "import": "./dist-library/rhemlet-standalone-configured.js"
     },
     "./react/server": {
       "types": "./dist-library/types/react/server.d.ts",
-      "import": "./dist-library/reactive-md-react-server.js"
+      "import": "./dist-library/rhemlet-react-server.js"
     },
     ".": {
       "types": "./dist-library/types/index.d.ts",
-      "import": "./dist-library/reactive-md.js"
+      "import": "./dist-library/rhemlet.js"
     },
     "./react/prepared": {
       "types": "./dist-library/types/react/prepared.d.ts",
-      "import": "./dist-library/reactive-md-prepared-view.js"
+      "import": "./dist-library/rhemlet-prepared-view.js"
     },
     "./react/worker-render": {
       "types": "./dist-library/types/react/worker-render.d.ts",
-      "import": "./dist-library/reactive-md-worker-render.js"
+      "import": "./dist-library/rhemlet-worker-render.js"
     },
     "./react": {
       "types": "./dist-library/types/react/index.d.ts",
-      "import": "./dist-library/reactive-md-react.js"
+      "import": "./dist-library/rhemlet-react.js"
     },
     "./react/runtime": {
       "types": "./dist-library/types/react/runtime/index.d.ts",
-      "import": "./dist-library/reactive-md-react-runtime.js"
+      "import": "./dist-library/rhemlet-react-runtime.js"
     },
     "./react/static": {
       "types": "./dist-library/types/react/rendering/document/LocalStaticDocumentView.d.ts",
-      "import": "./dist-library/reactive-md-react-static.js"
+      "import": "./dist-library/rhemlet-react-static.js"
     },
     "./react/static/server": {
       "types": "./dist-library/types/react/static-server.d.ts",
-      "import": "./dist-library/reactive-md-react-static-server.js"
+      "import": "./dist-library/rhemlet-react-static-server.js"
     },
     "./react/packed": {
       "types": "./dist-library/types/react/packed.d.ts",
-      "import": "./dist-library/reactive-md-react-packed.js"
+      "import": "./dist-library/rhemlet-react-packed.js"
     },
     "./react/minimal": {
       "types": "./dist-library/types/react/minimal.d.ts",
-      "import": "./dist-library/reactive-md-react-minimal.js"
+      "import": "./dist-library/rhemlet-react-minimal.js"
     },
     "./runtime": {
       "types": "./dist-library/types/runtime-services/index.d.ts",
-      "import": "./dist-library/reactive-md-runtime.js"
+      "import": "./dist-library/rhemlet-runtime.js"
     },
     "./runtime/browser": {
       "types": "./dist-library/types/runtime-services/browser/index.d.ts",
-      "import": "./dist-library/reactive-md-runtime-browser.js"
+      "import": "./dist-library/rhemlet-runtime-browser.js"
     },
     "./observability": {
       "types": "./dist-library/types/observability.d.ts",
-      "import": "./dist-library/reactive-md-observability.js"
+      "import": "./dist-library/rhemlet-observability.js"
     },
-    "./styles.css": "./dist-library/reactive-md.css",
-    "./styles/minimal.css": "./dist-library/reactive-md-minimal.css",
-    "./styles/core.css": "./dist-library/reactive-md-core.css",
-    "./styles/math.css": "./dist-library/reactive-md-math.css",
-    "./styles/visuals.css": "./dist-library/reactive-md-visuals.css",
+    "./styles.css": "./dist-library/rhemlet.css",
+    "./styles/minimal.css": "./dist-library/rhemlet-minimal.css",
+    "./styles/core.css": "./dist-library/rhemlet-core.css",
+    "./styles/math.css": "./dist-library/rhemlet-math.css",
+    "./styles/visuals.css": "./dist-library/rhemlet-visuals.css",
     "./react/code-highlights": {
       "types": "./dist-library/types/react/rendering/code/code-preparation.d.ts",
-      "import": "./dist-library/reactive-md-code-highlights.js"
+      "import": "./dist-library/rhemlet-code-highlights.js"
     },
     "./react/unstyled": {
       "types": "./dist-library/types/react/index.d.ts",
-      "import": "./dist-library/reactive-md-react-unstyled.js"
+      "import": "./dist-library/rhemlet-react-unstyled.js"
     },
-    "./screen.css": "./dist-library/reactive-md.css",
-    "./print.css": "./dist-library/reactive-md-print.css",
+    "./screen.css": "./dist-library/rhemlet.css",
+    "./print.css": "./dist-library/rhemlet-print.css",
     "./authoring": {
       "types": "./dist-library/types/authoring/index.d.ts",
-      "import": "./dist-library/reactive-md-authoring.js"
+      "import": "./dist-library/rhemlet-authoring.js"
     },
     "./mcp": {
       "types": "./dist-library/types/mcp/index.d.ts",
-      "import": "./dist-library/reactive-md-mcp.js"
+      "import": "./dist-library/rhemlet-mcp.js"
     },
     "./package.json": "./package.json",
     "./notices": "./THIRD_PARTY_NOTICES.md",
-    "./assets/standalone.js": "./dist-standalone/reactive-md-standalone.js"
+    "./assets/standalone.js": "./dist-standalone/rhemlet-standalone.js"
   },
   "peerDependencies": {
     "react": "^19.0.0",

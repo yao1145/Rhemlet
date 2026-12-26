@@ -1,8 +1,8 @@
-# Reactive MD Tetris component package
+# Rhemlet Tetris component package
 
 **English** · [中文](README-ch.md)
 
-A `<tetris>` component package built on the public Reactive MD extension SDK.
+A `<tetris>` component package built on the public Rhemlet extension SDK.
 It demonstrates a self-contained interactive component: a seeded game engine,
 a React implementation, a static/SSR preview and a local compliance suite.
 
@@ -11,7 +11,7 @@ a React implementation, a static/SSR preview and a local compliance suite.
 
 ## Usage
 
-Build the SDK preview and component tarballs in the ReactiveMD repository:
+Build the SDK preview and component tarballs in the Rhemlet repository:
 
 ```sh
 npm run build:lib
@@ -23,16 +23,16 @@ npm pack ./examples/tetris-package --ignore-scripts
 Then install both tarballs in the host project:
 
 ```sh
-npm install ../ReactiveMD/reactive-md-<version>.tgz ../ReactiveMD/reactive-md-tetris-package-0.1.1.tgz
+npm install ../Rhemlet/rhemlet-engine-<version>.tgz ../Rhemlet/rhemlet-tetris-package-0.1.1.tgz
 ```
 
-ReactiveMD, React and React DOM are peer dependencies supplied by the host.
+Rhemlet, React and React DOM are peer dependencies supplied by the host.
 
 Assemble the host with the public entries:
 
 ```tsx
-import { createReactHost } from 'reactive-md/react';
-import { tetrisPackage } from 'reactive-md-tetris-package/react';
+import { createReactHost } from '@rhemlet/engine/react';
+import { tetrisPackage } from 'rhemlet-tetris-package/react';
 
 export const host = createReactHost({ packages: [tetrisPackage] });
 export const { config, reactConfig } = host;
@@ -60,9 +60,9 @@ the same piece sequence, so static rendering and hydration stay reproducible.
 
 ## Try it in the Demo
 
-The Demo site runs the local copy under `plugin/tetris/`; the committed tarball in `vendor/` is an installed-package compatibility fixture. After editing this package, rebuild and pack it, then follow the [Demo candidate guide](https://github.com/yao1145/ReactiveMD-Demo/blob/main/docs/candidate-package-updates-en.md) to replace the vendor tarball, dependency path and lockfile.
+The Demo site runs the local copy under `plugin/tetris/`; the committed tarball in `vendor/` is an installed-package compatibility fixture. After editing this package, rebuild and pack it, then follow the [Demo candidate guide](https://github.com/yao1145/Rhemlet-Demo/blob/main/docs/candidate-package-updates-en.md) to replace the vendor tarball, dependency path and lockfile.
 
-In the `ReactiveMD-Demo` repository, run `npm run build`, then `npm run test:runtime-extensions`. Add `-- --dev` to check Vite development mode. The script starts and stops its own test server and opens the exported game offline.
+In the `Rhemlet-Demo` repository, run `npm run build`, then `npm run test:runtime-extensions`. Add `-- --dev` to check Vite development mode. The script starts and stops its own test server and opens the exported game offline.
 
 ## Commands
 
@@ -84,7 +84,7 @@ npm run typecheck
 | `src/manifests.ts` | Bounded JSON manifest for `<tetris>`. |
 | `src/components.tsx` | React and static implementations plus host config. |
 | `src/component.css` | Component structure and piece colors. |
-| `sample/document.reactive.md` | Sample document with visibility, lock and debug switches. |
+| `sample/document.rmd` | Sample document with visibility, lock and debug switches. |
 | `scripts/build.mjs` | Node/SSR entry, declarations, harness and offline export. |
 | `scripts/verify.mjs` | Manifest, React/SSR and browser compliance suites. |
 
@@ -92,4 +92,4 @@ The browser suite proves mount, edit (pause/resume), hide/show, disabled,
 reset, descendant error isolation and unmount. Offline evidence additionally
 requires hydration, an offline context and zero network requests.
 
-Use the public reactive-md/vite adapter to read this host in Vite projects. Preview, styles, authoring and offline output share its configuration. Other hosts can load host.css or the package styles.css entry. Tetris retains a separate static board layout; ordinary components can omit renderStatic and branch on ctx.mode in render.
+Use the public @rhemlet/engine/vite adapter to read this host in Vite projects. Preview, styles, authoring and offline output share its configuration. Other hosts can load host.css or the package styles.css entry. Tetris retains a separate static board layout; ordinary components can omit renderStatic and branch on ctx.mode in render.

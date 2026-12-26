@@ -1,5 +1,5 @@
-import { createLocalConfig, defineLocalComponent } from 'reactive-md/sdk';
-import { createReactConfig, defineReactComponent, type LocalComponentContext } from 'reactive-md/react';
+import { createLocalConfig, defineLocalComponent } from '@rhemlet/engine/sdk';
+import { createReactConfig, defineReactComponent, type LocalComponentContext } from '@rhemlet/engine/react';
 
 /**
  * One leaf component. The manifest below is plain JSON data; the two render
@@ -10,7 +10,7 @@ export const ratingCard = defineLocalComponent({
   id: 'example/rating-card',
   name: 'rating-card',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'leaf',
   props: {
     label: { kind: 'string', required: true },

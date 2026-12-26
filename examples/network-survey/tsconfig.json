@@ -10,16 +10,16 @@
     "noEmit": true,
     "types": ["vite/client"],
     "paths": {
-      "reactive-md/styles.css": ["../../src/styles.css"],
-      "reactive-md/react/minimal": ["../../src/react/minimal.tsx"],
-      "reactive-md/react": ["../../src/react/index.ts"],
-      "reactive-md/runtime/browser": ["../../src/runtime-services/browser/index.ts"],
-      "reactive-md/runtime": ["../../src/runtime-services/index.ts"],
-      "reactive-md/plugins/network": ["../../src/components/plugins/network.ts"],
-      "reactive-md/presets/minimal/react": ["../../src/components/minimal-preset.ts"],
-      "reactive-md/presets/minimal": ["../../src/presets/minimal.ts"],
-      "reactive-md/sdk": ["../../src/sdk/index.ts"],
-      "reactive-md": ["../../src/index.ts"]
+      "@rhemlet/engine/styles.css": ["../../src/styles.css"],
+      "@rhemlet/engine/react/minimal": ["../../src/react/minimal.tsx"],
+      "@rhemlet/engine/react": ["../../src/react/index.ts"],
+      "@rhemlet/engine/runtime/browser": ["../../src/runtime-services/browser/index.ts"],
+      "@rhemlet/engine/runtime": ["../../src/runtime-services/index.ts"],
+      "@rhemlet/engine/plugins/network": ["../../src/components/plugins/network.ts"],
+      "@rhemlet/engine/presets/minimal/react": ["../../src/components/minimal-preset.ts"],
+      "@rhemlet/engine/presets/minimal": ["../../src/presets/minimal.ts"],
+      "@rhemlet/engine/sdk": ["../../src/sdk/index.ts"],
+      "@rhemlet/engine": ["../../src/index.ts"]
     }
   },
   "include": ["src"]

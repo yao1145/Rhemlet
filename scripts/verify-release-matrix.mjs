@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const prepare = args[0] === '--prepare';
 if (prepare) args.shift();
 assert.equal(args.length, 3, 'Usage: node scripts/verify-release-matrix.mjs [--prepare] <engine> <editor> <demo>');
-const out = mkdtempSync(join(tmpdir(), 'rmd-release-'));
+const out = mkdtempSync(join(tmpdir(), 'rhm-release-'));
 console.log('Local evidence:', out);
 const env = { ...process.env, NO_COLOR: '1', npm_config_audit: 'false', npm_config_fund: 'false',
   npm_config_strict_peer_deps: 'true', npm_config_legacy_peer_deps: 'false', npm_config_force: 'false' };
@@ -57,9 +57,9 @@ function snapshot(index, name) {
   refs[name] = { commit, tree };
   return dir;
 }
-const engine = snapshot(0, 'ReactiveMD');
-const editor = snapshot(1, 'ReactiveMD-Editor');
-const demo = snapshot(2, 'ReactiveMD-Demo');
+const engine = snapshot(0, 'Rhemlet');
+const editor = snapshot(1, 'Rhemlet-Editor');
+const demo = snapshot(2, 'Rhemlet-Demo');
 if (!prepare) {
   const source = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
   assert.equal(source(new URL(import.meta.url)),
@@ -148,11 +148,11 @@ function pins(dir, section, items) {
 
 install(engine, 'engine');
 task(engine, prepare ? 'build' : 'check');
-const enginePkg = pack(engine, 'reactive-md', true);
+const enginePkg = pack(engine, '@rhemlet/engine', true);
 pins(editor, 'devDependencies', [enginePkg]);
 install(editor, 'editor', { lock: prepare });
 task(editor, prepare ? 'build' : 'check');
-const editorPkg = pack(editor, 'reactive-md-editor', true);
+const editorPkg = pack(editor, '@rhemlet/editor', true);
 pins(demo, 'dependencies', [enginePkg, editorPkg]);
 
 // Build the private test packages from the same committed examples, against
@@ -162,22 +162,22 @@ const staging = join(engine, 'artifacts', 'fixture-consumer');
 mkdirSync(staging, { recursive: true });
 copyFileSync(enginePkg.file, join(staging, basename(enginePkg.file)));
 write(join(staging, 'package.json'), { private: true, type: 'module',
-  dependencies: { 'reactive-md': 'file:' + basename(enginePkg.file) } });
+  dependencies: { '@rhemlet/engine': 'file:' + basename(enginePkg.file) } });
 install(staging, 'fixture-sdk', { lock: true, production: true });
-const { localVersionSatisfies } = await import(pathToFileURL(join(engine, 'dist-library/reactive-md-sdk.js')).href);
+const { localVersionSatisfies } = await import(pathToFileURL(join(engine, 'dist-library/rhemlet-sdk.js')).href);
 const fixtures = ['game-2048-package', 'tetris-package', 'sci-fi-theme', 'p4-discount-selector'].map(example => {
   const dir = join(staging, example);
   cpSync(join(engine, 'examples', example), dir, { recursive: true });
   const pkg = read(join(dir, 'package.json'));
   assert.equal(pkg.private, true);
-  const enginePeer = pkg.peerDependencies?.['reactive-md'];
-  assert.ok(typeof enginePeer === 'string' && enginePeer.trim().length > 0, example + ' missing peerDependencies.reactive-md');
+  const enginePeer = pkg.peerDependencies?.['@rhemlet/engine'];
+  assert.ok(typeof enginePeer === 'string' && enginePeer.trim().length > 0, example + ' missing peerDependencies.rhemlet');
   assert.ok(localVersionSatisfies(enginePkg.version, enginePeer),
-    example + ' peerDependencies.reactive-md (' + enginePeer + ') does not satisfy ' + enginePkg.version);
+    example + ' peerDependencies.rhemlet (' + enginePeer + ') does not satisfy ' + enginePkg.version);
   if (example === 'sci-fi-theme') task(dir, 'typecheck');
   else if (example === 'p4-discount-selector') task(dir, 'check');
   else task(dir, prepare ? 'build' : 'test');
-  return pack(dir, example === 'p4-discount-selector' ? 'reactive-md-discount-selector' : 'reactive-md-' + example);
+  return pack(dir, example === 'p4-discount-selector' ? 'rhemlet-discount-selector' : 'rhemlet-' + example);
 });
 pins(demo, 'devDependencies', fixtures);
 install(demo, 'demo', { lock: prepare });
@@ -196,7 +196,7 @@ if (!prepare) {
 
   // Use independent consumer installs for the public arithmetic example and
   // the function + plugin handoff. The latter exports the actual editor download.
-  const selector = artifacts.find(item => item.name === 'reactive-md-discount-selector');
+  const selector = artifacts.find(item => item.name === 'rhemlet-discount-selector');
   for (const enhanced of [false, true]) {
     const name = enhanced ? 'p4-functions-selector' : 'p4-arithmetic';
     const project = join(out, name);
@@ -218,11 +218,11 @@ if (!prepare) {
   const { react, 'react-dom': reactDOM } = read(join(engine, 'package.json')).devDependencies;
   copyFileSync(enginePkg.file, join(production, basename(enginePkg.file)));
   write(join(production, 'package.json'), { private: true, type: 'module', dependencies: {
-    'reactive-md': 'file:' + basename(enginePkg.file), react, 'react-dom': reactDOM,
+    '@rhemlet/engine': 'file:' + basename(enginePkg.file), react, 'react-dom': reactDOM,
   } });
   install(production, 'production', { lock: true, production: true });
   verifyPayloads(production, [enginePkg]);
-  const cli = join(production, 'node_modules/reactive-md/bin/reactive-md.mjs');
+  const cli = join(production, 'node_modules/@rhemlet/engine/bin/rhemlet.mjs');
   assert.equal(check(production, process.execPath, [cli, '--version'], 'installed-cli').trim(), enginePkg.version);
   check(engine, process.execPath, ['scripts/verify-packed-plots.mjs', production], 'installed-plots');
 
@@ -253,7 +253,7 @@ if (!prepare) {
   // Publish only the exact installed archive. Keep private machine paths and
   // raw logs in the local evidence directory, outside the upload directory.
   const { name, version, file, sha256, integrity } = enginePkg;
-  const commit = refs.ReactiveMD.commit;
+  const commit = refs.Rhemlet.commit;
   const verification = {
     name, version, filename: basename(file), sha256, integrity, checks: passed,
     matrix: { mode: result.mode, refs, installCommand, tools,

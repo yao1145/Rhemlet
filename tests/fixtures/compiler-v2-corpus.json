@@ -71,7 +71,7 @@
       "ok": true
     },
     {
-      "name": "RMD declarations, controls, expressions and dependencies",
+      "name": "Rhemlet declarations, controls, expressions and dependencies",
       "source": "<number bind=\"n\" label=\"Count\" initial=\"2\">\n\n<computed name=\"double\" value=\"{{ n * 2 }}\">\n\nTotal: {{ double }}\n\n<if when=\"{{ n > 0 }}\">Value {{ double }}</if>\n<else>None.</else>",
       "ok": true
     },
@@ -95,17 +95,17 @@
     },
     {
       "name": "BOM and syntax directive",
-      "source": "﻿<!-- note -->\r\n<!-- reactive-md: local-draft-4 -->\r\n<theme name=\"default\">\r\n<number bind=\"n\" label=\"Count\" initial=\"2\">\r\n\r\n{{ n * 3 }}",
+      "source": "﻿<!-- note -->\r\n<!-- rhemlet: local-draft-4 -->\r\n<theme name=\"default\">\r\n<number bind=\"n\" label=\"Count\" initial=\"2\">\r\n\r\n{{ n * 3 }}",
       "ok": true
     },
     {
       "name": "unsupported syntax revision",
-      "source": "<!-- reactive-md: local-draft-99 -->\n# Body",
+      "source": "<!-- rhemlet: local-draft-99 -->\n# Body",
       "ok": false,
       "diagnostic": "local.version.unsupported"
     },
     {
-      "name": "unclosed RMD container in strict mode",
+      "name": "unclosed Rhemlet container in strict mode",
       "source": "前文\n\n<card>\n片段 {{ hidden }}\n\n## 后续\n\n后文 **粗体**",
       "ok": false,
       "options": {
@@ -113,7 +113,7 @@
       }
     },
     {
-      "name": "unclosed RMD container in tolerant mode",
+      "name": "unclosed Rhemlet container in tolerant mode",
       "source": "前文\n\n<card>\n片段 {{ hidden }}\n\n## 后续\n\n后文 **粗体**",
       "ok": true,
       "options": {

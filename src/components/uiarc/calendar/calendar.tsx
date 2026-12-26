@@ -59,7 +59,7 @@ function SelectionDisc({ cell, reduced }: { cell: number; reduced: boolean }) {
   const col = useMotionValue(visible ? cell % 7 : 0), row = useMotionValue(visible ? Math.floor(cell / 7) : 0);
   const opacity = useMotionValue(visible ? 1 : 0), scale = useMotionValue(visible ? 1 : 0.6);
   const transform = useTransform(() =>
-    `translate(calc(${col.get()} * (100% + var(--rmd-calendar-gap))), calc(${row.get()} * (100% + var(--rmd-calendar-gap)))) scale(${scale.get()})`);
+    `translate(calc(${col.get()} * (100% + var(--rhm-calendar-gap))), calc(${row.get()} * (100% + var(--rhm-calendar-gap)))) scale(${scale.get()})`);
   const hidden = useRef(!visible);
   useLayoutEffect(() => {
     const controls: AnimationPlaybackControls[] = [];
@@ -79,7 +79,7 @@ function SelectionDisc({ cell, reduced }: { cell: number; reduced: boolean }) {
     }
     return () => controls.forEach((c) => c.stop());
   }, [cell, visible, reduced, col, row, opacity, scale]);
-  return <motion.span className={styles.highlight} data-rmd-part="selection" style={{ transform, opacity }} aria-hidden="true"><span className={styles.highlightFill} /></motion.span>;
+  return <motion.span className={styles.highlight} data-rhm-part="selection" style={{ transform, opacity }} aria-hidden="true"><span className={styles.highlightFill} /></motion.span>;
 }
 
 function MonthPane({ index, position, present, children }: { index: number; position: MotionValue<number>; present: boolean; children: ReactNode }) {
@@ -211,14 +211,14 @@ export function Calendar({
   const renderMonth = (paneMonth: Date, present: boolean) => (
     <>
       <SelectionDisc cell={cellOf(paneMonth)} reduced={reducedMotion} />
-      <div className={styles.grid} role="grid" aria-label={formatter.format(paneMonth)} data-rmd-part="grid">
+      <div className={styles.grid} role="grid" aria-label={formatter.format(paneMonth)} data-rhm-part="grid">
         {makeWeeks(paneMonth).map((week) => (
-          <div key={dateKey(week[0]!)} className={styles.week} role="row" data-rmd-part="week">
+          <div key={dateKey(week[0]!)} className={styles.week} role="row" data-rhm-part="week">
             {week.map((date) => {
               const key = dateKey(date), selected = sameDay(date, value), isToday = sameDay(date, today);
               return (
                 <button
-                  key={key} type="button" role="gridcell" data-date={key} data-rmd-part="day"
+                  key={key} type="button" role="gridcell" data-date={key} data-rhm-part="day"
                   aria-label={date.toLocaleDateString(locale, { dateStyle: "full" })}
                   aria-selected={selected} aria-current={isToday ? "date" : undefined}
                   tabIndex={present && key === tabbableKey ? 0 : -1} disabled={isDisabled(date)}
@@ -226,7 +226,7 @@ export function Calendar({
                   className={cx(styles.day, !sameMonth(date, paneMonth) && styles.outside, selected && styles.selected, isToday && styles.today)}
                   onFocus={() => setFocusedDate(date)} onKeyDown={(e) => onDayKeyDown(e, date)} onClick={() => onChange?.(date)}
                 >
-                  <span className={styles.dayNumber} data-rmd-part="day-number">{date.getDate()}</span>
+                  <span className={styles.dayNumber} data-rhm-part="day-number">{date.getDate()}</span>
                 </button>
               );
             })}
@@ -237,9 +237,9 @@ export function Calendar({
   );
 
   return (
-    <section className={cx(styles.calendar, className)} aria-labelledby={titleId} data-rmd-component="calendar" data-rmd-part="root">
-      <div className={styles.header} data-rmd-part="header">
-        <h2 id={titleId} className={styles.heading} data-rmd-part="heading">
+    <section className={cx(styles.calendar, className)} aria-labelledby={titleId} data-rhm-component="calendar" data-rhm-part="root">
+      <div className={styles.header} data-rhm-part="header">
+        <h2 id={titleId} className={styles.heading} data-rhm-part="heading">
           <span className={styles.srOnly}>{monthLabel}</span>
           <span className={styles.title} aria-hidden="true">
             <AnimatePresence initial={false} custom={direction}>
@@ -248,20 +248,20 @@ export function Calendar({
           </span>
         </h2>
         <span className={styles.srOnly} aria-live="polite">{direction ? monthLabel : ""}</span>
-        <div className={styles.navigation} data-rmd-part="navigation">
-          {showToday && <button type="button" className={styles.todayButton} data-rmd-part="today" aria-disabled={todayIdle || undefined} aria-label={today ? `${todayLabel}, ${today.toLocaleDateString(locale, { dateStyle: "full" })}` : todayLabel} onClick={goToToday}>{todayLabel}</button>}
+        <div className={styles.navigation} data-rhm-part="navigation">
+          {showToday && <button type="button" className={styles.todayButton} data-rhm-part="today" aria-disabled={todayIdle || undefined} aria-label={today ? `${todayLabel}, ${today.toLocaleDateString(locale, { dateStyle: "full" })}` : todayLabel} onClick={goToToday}>{todayLabel}</button>}
           {([
             ["previous-month", previousMonthLabel, previousDisabled, previousMonth, ChevronLeft],
             ["next-month", nextMonthLabel, nextDisabled, nextMonth, ChevronRight],
           ] as const).map(([part, label, dis, dest, Icon]) => (
-            <button key={part} type="button" className={styles.navButton} data-rmd-part={part} aria-label={label} aria-disabled={dis || undefined} onClick={() => { if (!dis && dest) changeMonth(dest); }}>
+            <button key={part} type="button" className={styles.navButton} data-rhm-part={part} aria-label={label} aria-disabled={dis || undefined} onClick={() => { if (!dis && dest) changeMonth(dest); }}>
               <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
             </button>
           ))}
         </div>
       </div>
-      <div className={styles.weekdays} data-rmd-part="weekdays" aria-hidden="true">{weekdays.map((day, i) => <span key={`${day}-${i}`}>{day.slice(0, 2)}</span>)}</div>
-      <div className={styles.monthViewport} data-rmd-part="viewport" ref={viewportRef}>
+      <div className={styles.weekdays} data-rhm-part="weekdays" aria-hidden="true">{weekdays.map((day, i) => <span key={`${day}-${i}`}>{day.slice(0, 2)}</span>)}</div>
+      <div className={styles.monthViewport} data-rhm-part="viewport" ref={viewportRef}>
         {month
           ? paneIndexes.map((index) => <MonthPane key={index} index={index} position={position} present={index === target}>{renderMonth(fromIndex(index), index === target)}</MonthPane>)
           : <div className={styles.monthBody} aria-hidden="true"><div className={styles.grid}>{Array.from({ length: 6 }, (_, w) => <div key={w} className={styles.week}>{Array.from({ length: 7 }, (_, d) => <span key={d} className={styles.placeholderDay} />)}</div>)}</div></div>}

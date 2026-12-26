@@ -2,11 +2,11 @@
 
 **中文** · [English](compiler-en.md)
 
-ReactiveMD 提供最小和标准两个单次编译入口。它们返回普通数据，宿主可自行创建运行时或选择呈现方式。
+Rhemlet 提供最小和标准两个单次编译入口。它们返回普通数据，宿主可自行创建运行时或选择呈现方式。
 
 ```ts
-import { createCompiler } from 'reactive-md/compiler';
-import { createStandardCompiler } from 'reactive-md/compiler/standard';
+import { createCompiler } from '@rhemlet/engine/compiler';
+import { createStandardCompiler } from '@rhemlet/engine/compiler/standard';
 
 const compiler = createCompiler();
 const result = compiler.compile('# 说明\n\n普通 Markdown 正文。');
@@ -28,7 +28,7 @@ if (interactive.ok) {
 宽松模式下，每个最终恢复在 `causeRange` 上产生至多一条 warning，使用与记录相同的稳定 `code`，并说明片段被降级为惰性源文本或经过 HTML 修复。warning 受现有诊断预算约束；预算已满时可以省略 warning，`recoveries` 仍保留记录。`valid` 不包含恢复 warning；`recovered` 成功结果包含 program 和这些 warning。无法恢复的语义、类型、绑定、选项、版本和预算错误仍为 error：无效工厂配置抛出 `CompilerConfigurationError`，编译期错误返回 `failed`。失败结果可同时包含此前恢复产生的 warning 和导致失败的 error。严格模式仍为默认，诊断形状不变。恢复记录的字段和公共结果类型不变，恢复策略身份版本为 2。
 
 ```ts
-import { createCompiler, CompilerConfigurationError } from 'reactive-md/compiler';
+import { createCompiler, CompilerConfigurationError } from '@rhemlet/engine/compiler';
 
 try {
   const compiler = createCompiler({ limits: { maxSyntaxNodes: 1000 } });
@@ -44,20 +44,20 @@ try {
 
 单次入口始终只做最终编译：`compileLocal`、`createCompiler().compile` 和 `createStandardCompiler().compile` 不承担流式生命周期，不会返回 `status: 'partial'` 或暂态诊断，`sourcePhase` 选项也不会把它们变成流式入口。仍在生成中的源码应交给 `createLocalCompileSession()`、`LocalCompileScheduler`、Worker 或 `LocalReactiveDocument`；见[流式源码编译](local-integration-ch.md#流式源码编译)。
 
-最小入口保留 CommonMark、RMD 结构、表达式、绑定与预算。作者能力开关独立于 RMD 解析和绑定。原生 HTML 片段解析和净化、GFM、Lezer 块规划、KaTeX 和绘图公式语义由标准入口与兼容入口提供。最小入口的运行与声明依赖图不包含 `parse5`、`@lezer/markdown`、`remark-gfm`、KaTeX、默认预设及其作者信息。
+最小入口保留 CommonMark、Rhemlet 结构、表达式、绑定与预算。作者能力开关独立于 Rhemlet 解析和绑定。原生 HTML 片段解析和净化、GFM、Lezer 块规划、KaTeX 和绘图公式语义由标准入口与兼容入口提供。最小入口的运行与声明依赖图不包含 `parse5`、`@lezer/markdown`、`remark-gfm`、KaTeX、默认预设及其作者信息。
 
 ## 增量会话与源码扫描
 
 启用 `includeAuthorAnalysis` 后，可向 `LocalCompileScheduler` 传入 `onPreview`。支持分阶段响应的 Worker 会先返回成功的最终文档，再单独发送作者分析。预览只用于当前修订，完整结果仍由 `onResult` 交付一次。流式输入、旧版 Worker 和主线程回退直接交付完整结果。
 
-聊天式宿主常驻一份文档并自行绘制标记，可用两个窄入口。`reactive-md/compiler` 与 `reactive-md/compiler/standard` 的单次编译契约保持不变。
+聊天式宿主常驻一份文档并自行绘制标记，可用两个窄入口。`@rhemlet/engine/compiler` 与 `@rhemlet/engine/compiler/standard` 的单次编译契约保持不变。
 
-### `reactive-md/compiler/session`
+### `@rhemlet/engine/compiler/session`
 
 导出 `createLocalCompileSession`、`LocalCompileSession`、`LocalIncrementalStats`、`localCompileCacheKey` 和 `localCompileOptionsKey`。每份文档持有一个会话，逐次编译快照，文档关闭时销毁会话。两次更新之间未改动的 Markdown 块会被复用。
 
 ```ts
-import { createLocalCompileSession, localCompileCacheKey } from 'reactive-md/compiler/session';
+import { createLocalCompileSession, localCompileCacheKey } from '@rhemlet/engine/compiler/session';
 
 const session = createLocalCompileSession();
 const source = '<number bind="count" label="数量" initial="1">\n\n合计：{{ count }}';
@@ -70,24 +70,24 @@ console.log(cache.get(cacheKey)?.status, next.status, session.stats.mode);
 session.dispose();
 ```
 
-`localCompileCacheKey(source, options, identity?)` 将原始源码、编译选项、实际生效的源码阶段、组件配置、编译器发布版本和策略版本合成一个键。默认 `entry: 'session'` 对应会话及其 Worker。生成键时传入与提交任务相同的阶段。省略阶段标识的是没有 `status` 字段的旧式会话结果。`compileLocal` 对应 `entry: 'local'`，两个单次编译入口分别对应 `'minimal'` 和 `'standard'`。宿主策略变化时可用 `policyVersion` 使旧缓存失效。函数接收有效的编译选项，返回包含源码的字符串，调用方无需解析其格式。依赖增量历史中的节点 ID 时，缓存应按文档或会话隔离。根入口 `reactive-md` 也导出此函数。
+`localCompileCacheKey(source, options, identity?)` 将原始源码、编译选项、实际生效的源码阶段、组件配置、编译器发布版本和策略版本合成一个键。默认 `entry: 'session'` 对应会话及其 Worker。生成键时传入与提交任务相同的阶段。省略阶段标识的是没有 `status` 字段的旧式会话结果。`compileLocal` 对应 `entry: 'local'`，两个单次编译入口分别对应 `'minimal'` 和 `'standard'`。宿主策略变化时可用 `policyVersion` 使旧缓存失效。函数接收有效的编译选项，返回包含源码的字符串，调用方无需解析其格式。依赖增量历史中的节点 ID 时，缓存应按文档或会话隔离。根入口 `@rhemlet/engine` 也导出此函数。
 
 会话加载解析器与标准编译装配，依赖图排除 React、CSS、DOM 全局、Worker 调度和作者服务。预设元数据可包含本地化标题、关键词和插入文本。
 
-### `reactive-md/compiler/v3`（内嵌 Wasm）
+### `@rhemlet/engine/compiler/v3`（内嵌 Wasm）
 
 该入口内嵌 Rust 编译的 Wasm。浏览器和 Node 消费者安装 npm 包即可。每个执行环境首次创建会话时同步编译模块，每份文档使用独立实例。编辑器可在模块 Worker 内初始化，沿用现有调度器、预编译读取和补丁协议。
 
 ```ts
 // compile-worker.ts
-import { startCompilerV3Worker } from 'reactive-md/compiler/v3';
+import { startCompilerV3Worker } from '@rhemlet/engine/compiler/v3';
 startCompilerV3Worker();
 ```
 
 宿主通过 `new Worker(new URL('./compile-worker.ts', import.meta.url), { type: 'module' })` 创建 Worker。插件沿用 SDK 配置，React 实现留在主线程。同步调用可直接创建会话。
 
 ```ts
-import { createCompilerV3Session } from 'reactive-md/compiler/v3';
+import { createCompilerV3Session } from '@rhemlet/engine/compiler/v3';
 const session = createCompilerV3Session();
 const result = session.compile('# 标题', { strict: true }, 'final');
 console.log(result.ok, session.stats.backend, session.stats.fallbackReason);
@@ -98,38 +98,38 @@ session.dispose();
 
 在成功的混合版本（`route: 'rust-hybrid'`）里，Wasm 提供不受影响的块，共享语法只接管边界明确的区间，包括独立的原生 HTML。`fallbackCodeUnits` 按 UTF-16 码元统计这些区间的长度，会话的 `wasm.fallbackRegions` 还提供具体范围。若所有语法块均由共享语法生成，即使 Wasm 已确定边界，路线也会标为 `js`。Wasm 候选方案被拒绝时，`syntaxFallback` 可给出原因和 UTF-16 偏移，即使当前仍是 V3 会话。这与表示后端切换的 `fallbackReason` 不同。
 
-默认会话和 `startLocalCompileWorker` 优先使用内嵌的 Rust/Wasm 后端（V3）。如需固定使用 JavaScript（V2），可在会话选项中指定 `backend: 'v2'`，或使用 `reactive-md/compiler/v2` 提供的 `startCompilerV2Worker`。
+默认会话和 `startLocalCompileWorker` 优先使用内嵌的 Rust/Wasm 后端（V3）。如需固定使用 JavaScript（V2），可在会话选项中指定 `backend: 'v2'`，或使用 `@rhemlet/engine/compiler/v2` 提供的 `startCompilerV2Worker`。
 
 ### 浏览器 Worker 客户端
 
-优先使用 Worker 的网页可以从 `reactive-md/worker-client` 导入 `LocalCompileScheduler`、`localCompileOptionsKey` 和 `localWorkerOptionsKey`；Worker 内仍使用 `startCompilerV3Worker`。客户端沿用完整结果、补丁和作者分析协议，但不需要启动时在主线程再加载一套编译器。Worker 不可用、崩溃或超时时，客户端才加载内置 Standard 回退。请通过 `onResult` / `onPendingChange` 观察结果：首次内置回退可能在 `schedule()` 返回后才完成，已经取消或被覆盖的结果不会提交。如需支持首次离线访问时的 Worker 故障，请把回退模块也纳入应用的离线预缓存。根入口调度器和 `compileLocal` 的同步行为不变。要避免提前加载编译器，同一页面也不要从根入口静态导入编译函数。
+优先使用 Worker 的网页可以从 `@rhemlet/engine/worker-client` 导入 `LocalCompileScheduler`、`localCompileOptionsKey` 和 `localWorkerOptionsKey`；Worker 内仍使用 `startCompilerV3Worker`。客户端沿用完整结果、补丁和作者分析协议，但不需要启动时在主线程再加载一套编译器。Worker 不可用、崩溃或超时时，客户端才加载内置 Standard 回退。请通过 `onResult` / `onPendingChange` 观察结果：首次内置回退可能在 `schedule()` 返回后才完成，已经取消或被覆盖的结果不会提交。如需支持首次离线访问时的 Worker 故障，请把回退模块也纳入应用的离线预缓存。根入口调度器和 `compileLocal` 的同步行为不变。要避免提前加载编译器，同一页面也不要从根入口静态导入编译函数。
 
-已有 `LocalDocument` 时，`reactive-md/react/worker-render` 提供 Standard 原有的 `LocalDocumentView`、`createReactHost`、运行时创建/更新/通知、状态保留方法，不导入源码编译器或独立导出工具。请在应用外壳导入一次 `reactive-md/styles.css`；此精简入口不会隐式注入样式。它仍同步渲染同样的标准组件、数学和 HTML，并不是 Lite 预设或占位渲染器。使用共享分块的浏览器打包器时，请把需要源码编译、导出的功能保留在其专属路由。
+已有 `LocalDocument` 时，`@rhemlet/engine/react/worker-render` 提供 Standard 原有的 `LocalDocumentView`、`createReactHost`、运行时创建/更新/通知、状态保留方法，不导入源码编译器或独立导出工具。请在应用外壳导入一次 `@rhemlet/engine/styles.css`；此精简入口不会隐式注入样式。它仍同步渲染同样的标准组件、数学和 HTML，并不是 Lite 预设或占位渲染器。使用共享分块的浏览器打包器时，请把需要源码编译、导出的功能保留在其专属路由。
 
 #### 根据已编译文档准备标准视图（实验性，仅浏览器）
 
-使用 Vite 时，从 `virtual:reactive-md/prepared-host` 导入 `host`，避免同一个页面再静态导入完整 Standard host。从 `reactive-md/react/prepared` 导入 `prepareWorkerDocument` 和 `PreparedDocumentView`，并在应用入口导入一次 `reactive-md/styles.css`。自定义宿主也可以调用 `createPreparedWorkerHost`。此入口保持完整预设，根据已编译的文档判断需求，而不匹配原文字符串。纯文本无需加载富内容服务即可同步渲染。首次遇到新组合时，会同时请求实际使用的数学、HTML、高亮及标准组件实现，包括初始隐藏分支；遇到未知扩展或不透明组件时保守地准备全部能力。应当在这些模块和实际正文就绪后记录就绪时间，不能把加载提示算作已完成。
+使用 Vite 时，从 `virtual:rhemlet/prepared-host` 导入 `host`，避免同一个页面再静态导入完整 Standard host。从 `@rhemlet/engine/react/prepared` 导入 `prepareWorkerDocument` 和 `PreparedDocumentView`，并在应用入口导入一次 `@rhemlet/engine/styles.css`。自定义宿主也可以调用 `createPreparedWorkerHost`。此入口保持完整预设，根据已编译的文档判断需求，而不匹配原文字符串。纯文本无需加载富内容服务即可同步渲染。首次遇到新组合时，会同时请求实际使用的数学、HTML、高亮及标准组件实现，包括初始隐藏分支；遇到未知扩展或不透明组件时保守地准备全部能力。应当在这些模块和实际正文就绪后记录就绪时间，不能把加载提示算作已完成。
 
 每次收到 Worker 结果时递增版本号，并调用 `prepareWorkerDocument(document, host)`。同步结果可立即应用；异步结果就绪后，仅在版本号仍然匹配时发布。以同一版本文档的 runtime 渲染 `<PreparedDocumentView prepared={prepared} runtime={runtime} />`。分块下载失败时保留上一版并提示重试，不要绕过 Standard 的 HTML 策略。命中已加载服务时也可同步返回。原有 Standard、SSR、导出和独立运行入口不变。首次离线使用需要提前缓存所有可达的视图与回退分块。复杂文档在冷网络上可能增加往返，应同时对照完整 DOM、首次有效交互和传输体积。
 
-### `reactive-md/compiler/v3-external`（实验）
+### `@rhemlet/engine/compiler/v3-external`（实验）
 
 需要按内容摘要缓存独立二进制时，用下面的 Vite Worker 入口替代内嵌版。Vite 会按站点的 `base` 生成资源 URL，宿主也可提供受信任的 CDN 地址。Worker 立即接收请求，多份文档共享一次下载和模块编译。
 
 ```ts
-import { startExternalCompilerV3Worker } from 'reactive-md/compiler/v3-external';
-import wasmUrl from 'reactive-md/compiler/v3.wasm?url';
+import { startExternalCompilerV3Worker } from '@rhemlet/engine/compiler/v3-external';
+import wasmUrl from '@rhemlet/engine/compiler/v3.wasm?url';
 startExternalCompilerV3Worker(wasmUrl);
 ```
 
 部署时保留 Vite 生成的文件名，用 `application/wasm` 响应；其他 MIME 类型改为读取字节后编译。跨域资源需要 CORS。加载器用包内 SHA-256 校验下载内容，超时（3 秒）、校验失败或 CSP 禁止 Wasm 时沿用 V2。只从宿主配置中取 URL。离线使用需提前缓存 Worker 和二进制，也可改用内嵌版。若要自行预热，先 `await loadCompilerV3Module(url, signal)`，再把结果传给同步的 `createCompilerV3SessionWithModule(module)`；空值选择 V2。
 
-### `reactive-md/scan`
+### `@rhemlet/engine/scan`
 
 导出 `analyzeLocalSource` 与只读类型 `AuthorToken`、`AuthorBinding`、`AuthorAnalysis`。范围是提交源码中的 UTF-16 偏移，宿主可直接在编译器读取的同一份文本旁放置标记。
 
 ```ts
-import { analyzeLocalSource } from 'reactive-md/scan';
+import { analyzeLocalSource } from '@rhemlet/engine/scan';
 
 const source = '<number bind="count" label="数量" initial="2">\n\n合计：{{ count }}';
 const analysis = analyzeLocalSource(source);
@@ -137,6 +137,6 @@ for (const marker of analysis.tokens) console.log(marker.kind, marker.range.star
 for (const binding of analysis.bindings) console.log(binding.name, binding.declarations, binding.references);
 ```
 
-入口只返回数据。补全、重命名、格式化、插入模板、目录与工具栏命令仍由 `reactive-md/authoring` 提供。宿主已自行报告诊断时，可用 `analyzeLocalSource(source, options, { diagnostics: false })` 跳过编译诊断。scan 依赖图可以包含纯解析器、源码范围、编译选项、诊断与预设作者数据；不包含目录与命令服务、React、CSS 和增量会话。
+入口只返回数据。补全、重命名、格式化、插入模板、目录与工具栏命令仍由 `@rhemlet/engine/authoring` 提供。宿主已自行报告诊断时，可用 `analyzeLocalSource(source, options, { diagnostics: false })` 跳过编译诊断。scan 依赖图可以包含纯解析器、源码范围、编译选项、诊断与预设作者数据；不包含目录与命令服务、React、CSS 和增量会话。
 
 构建后运行 `npm run test:compiler-entry`，检查直接 ESM 导入、生产共享 chunk、声明依赖和浏览器消费。源码行为回归使用 `npm test -- tests/compiler-entry.test.ts`。

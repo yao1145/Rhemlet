@@ -9,7 +9,7 @@ import { createServer } from 'vite';
 // `dist-library`. Fail early instead of launching a browser against a partial
 // build.
 const root = fileURLToPath(new URL('..', import.meta.url));
-for (const file of ['dist-library/reactive-md-react-minimal.js', 'dist-library/reactive-md.css']) {
+for (const file of ['dist-library/rhemlet-react-minimal.js', 'dist-library/rhemlet.css']) {
   assert.ok(existsSync(join(root, file)), `Missing ${file}; run npm run build:lib first.`);
 }
 
@@ -18,7 +18,7 @@ const server = await createServer({
   configFile: false,
   appType: 'mpa',
   server: { host: '127.0.0.1', port: 0 },
-  optimizeDeps: { exclude: ['reactive-md', 'reactive-md/react/minimal'] },
+  optimizeDeps: { exclude: ['@rhemlet/engine', '@rhemlet/engine/react/minimal'] },
 });
 let browser;
 try {
@@ -134,8 +134,8 @@ try {
 
   // Both recovery modes show source text and keep runtime diagnostics through
   // the phase transition. A subsequent healthy revision clears those reports.
-  await page.evaluate(() => window.streamingHarness.setSource('<!-- reactive-md: local-draft-4', 'streaming', false));
-  await expect(article.locator('[data-local-fallback]')).toContainText('<!-- reactive-md: local-draft-4');
+  await page.evaluate(() => window.streamingHarness.setSource('<!-- rhemlet: local-draft-4', 'streaming', false));
+  await expect(article.locator('[data-local-fallback]')).toContainText('<!-- rhemlet: local-draft-4');
   await expect(page.locator('#transient-last')).toContainText('local.version.malformed');
   await expect(documentRoot.locator('[role=alert]')).toHaveCount(0);
   await page.evaluate(() => window.streamingHarness.setSource('# Kept\n\n{{ 1 / 0 }}\n\n{{ missing }}', 'streaming', false));
@@ -152,7 +152,7 @@ try {
   await page.evaluate(() => window.streamingHarness.setSource('# Kept\n\n{{ 4 / 2 }}', 'final', false));
   await expect(article.locator('.local-interpolation')).toHaveText('2');
   await expect(page.locator('#diagnostics-last')).toHaveText('none');
-  await page.evaluate(() => window.streamingHarness.setSource('<!-- reactive-md: local-draft-99 -->', 'streaming', false));
+  await page.evaluate(() => window.streamingHarness.setSource('<!-- rhemlet: local-draft-99 -->', 'streaming', false));
   await expect(documentRoot.locator('.local-inactive')).toBeVisible();
   await expect(page.locator('#diagnostics-last')).toContainText('local.version.unsupported');
   console.log('PASS tolerant preview preserves source text and diagnostics across finalization');

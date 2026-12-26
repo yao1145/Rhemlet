@@ -4,12 +4,12 @@
    receive the same skin, so the legacy component markup needs no extra
    rules. Every selector, including states, sits inside :where() so ordinary
    component classes override any declared property at class specificity,
-   whatever the load order. data-rmd-appearance="custom" removes an element
+   whatever the load order. data-rhm-appearance="custom" removes an element
    from the shared skin and leaves the theme variables in place.
    Native pickers, spinners and select arrows stay untouched: no appearance
    is reset anywhere in this file. */
 
-@layer rmd.components {
+@layer rhm.components {
 /* Base ------------------------------------------------------------- */
 
 :where(
@@ -31,7 +31,7 @@
     select,
     .md-text-input,
     .md-select-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ) {
   width: 100%;
   max-width: min(100%, 420px);
@@ -70,14 +70,14 @@
     select:not([multiple]),
     .md-text-input,
     .md-select-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ):where(:not(textarea, [multiple])) {
   height: var(--control-height);
   padding-top: 0;
   padding-bottom: 0;
 }
 
-:where(.md-document textarea:not([data-rmd-appearance="custom"])) {
+:where(.md-document textarea:not([data-rhm-appearance="custom"])) {
   height: auto;
   min-height: var(--control-height);
   padding: var(--space-3) var(--control-inset-x);
@@ -86,13 +86,13 @@
   resize: vertical;
 }
 
-:where(.md-document :is(select, .md-select-input):not([data-rmd-appearance="custom"])):where(:not(:disabled)) {
+:where(.md-document :is(select, .md-select-input):not([data-rhm-appearance="custom"])):where(:not(:disabled)) {
   cursor: pointer;
 }
 
 /* Field groups, labels, hints and errors --------------------------- */
 
-:where(.md-document :is(.md-control, .md-field):not([data-rmd-appearance="custom"])) {
+:where(.md-document :is(.md-control, .md-field):not([data-rhm-appearance="custom"])) {
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
@@ -100,35 +100,35 @@
 }
 
 /* A hidden wrapper keeps the platform display behavior. */
-:where(.md-document :is(.md-control, .md-field):not([data-rmd-appearance="custom"])):where(:not([hidden])) {
+:where(.md-document :is(.md-control, .md-field):not([data-rhm-appearance="custom"])):where(:not([hidden])) {
   display: flex;
 }
 
-:where(.md-document :is(.md-label, label, legend):not([data-rmd-appearance="custom"])) {
+:where(.md-document :is(.md-label, label, legend):not([data-rhm-appearance="custom"])) {
   color: var(--ink);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-snug);
 }
 
-:where(.md-document .md-hint:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-hint:not([data-rhm-appearance="custom"])) {
   color: var(--ink-muted);
   font-size: var(--text-xs);
   line-height: var(--leading-snug);
   font-variant-numeric: tabular-nums;
 }
 
-:where(.md-document :is(.md-error, .field-error):not([data-rmd-appearance="custom"])) {
+:where(.md-document :is(.md-error, .field-error):not([data-rhm-appearance="custom"])) {
   color: var(--danger);
   font-size: var(--text-xs);
   line-height: var(--leading-snug);
 }
 
-:where(.md-document :is(.md-error, .field-error):not([data-rmd-appearance="custom"]):not([hidden])) {
+:where(.md-document :is(.md-error, .field-error):not([data-rhm-appearance="custom"]):not([hidden])) {
   display: block;
 }
 
-:where(.md-document .md-required:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-required:not([data-rhm-appearance="custom"])) {
   margin-inline-start: 0.15em;
   color: var(--danger);
   font-weight: var(--weight-semibold);
@@ -157,7 +157,7 @@
     input[type="week"],
     textarea,
     .md-text-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ):where([readonly]) {
   background: var(--surface-subtle);
   border-color: var(--line);
@@ -183,7 +183,7 @@
     select,
     .md-text-input,
     .md-select-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ):where(:hover:not(:disabled, [readonly])) {
   border-color: color-mix(in srgb, var(--ink-muted) 25%, var(--line-strong));
 }
@@ -207,7 +207,7 @@
     select,
     .md-text-input,
     .md-select-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ):where([aria-invalid="true"], :user-invalid) {
   border-color: var(--danger);
 }
@@ -231,7 +231,7 @@
     select,
     .md-text-input,
     .md-select-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ):where([aria-invalid="true"], :user-invalid):where(:hover:not(:disabled)) {
   border-color: var(--danger);
 }
@@ -255,7 +255,7 @@
     select,
     .md-text-input,
     .md-select-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ):where(:focus-visible) {
   outline: var(--focus-outline);
   outline-offset: 1px;
@@ -282,7 +282,7 @@
     select,
     .md-text-input,
     .md-select-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ):where([aria-invalid="true"], :user-invalid):where(:focus-visible) {
   outline-color: var(--danger);
   border-color: var(--danger);
@@ -309,7 +309,7 @@
     select,
     .md-text-input,
     .md-select-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 ):where(:disabled) {
   background: var(--surface-subtle);
   border-color: var(--line);
@@ -332,7 +332,7 @@
     input[type="number"],
     textarea,
     .md-text-input
-  ):not([data-rmd-appearance="custom"])
+  ):not([data-rhm-appearance="custom"])
 )::placeholder {
   color: var(--ink-muted);
   opacity: 1;
@@ -358,7 +358,7 @@
       select,
       .md-text-input,
       .md-select-input
-    ):not([data-rmd-appearance="custom"])
+    ):not([data-rhm-appearance="custom"])
   ) {
     transition: none;
   }

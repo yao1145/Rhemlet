@@ -5,10 +5,10 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import {
   compileExpression, compileLocal, createLocalExpressionHost, readLocalPrecompiled,
   serializeLocalPrecompiled, startLocalCompileWorker,
-} from 'reactive-md';
+} from '@rhemlet/engine';
 import {
   LOCAL_EXPRESSION_EXTENSIONS_PROTOCOL, LOCAL_SDK_VERSION, negotiateLocalExpressionExtensions,
-} from 'reactive-md/sdk';
+} from '@rhemlet/engine/sdk';
 
 const source = 'subtotal(price) + 1';
 const input = { price: 4, rate: 2 };

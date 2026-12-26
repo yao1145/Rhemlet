@@ -182,7 +182,7 @@ export function createReactConfigWithDefaults(
       else missing.push(`${definition.id}@${definition.version}`);
       continue;
     }
-    const sharedColumn = definition.id === 'reactive-md/column'
+    const sharedColumn = definition.id === 'rhemlet/column'
       && matches.every(candidate => candidate.render === matches[0].render && candidate.renderStatic === matches[0].renderStatic);
     if (matches.length > 1 && !sharedColumn) {
       throw new TypeError(`Component id "${definition.id}" has more than one matching React implementation.`);
@@ -305,11 +305,11 @@ class LocalReactBoundary extends Component<LocalReactBoundaryProps, { failed: bo
           className="local-host-component local-host-unavailable local-sdk-unavailable"
           data-local-host-component={name}
           data-local-host-reason="error"
-          data-rmd-source-start={String(range.start)}
-          data-rmd-source-end={String(range.end)}
-          data-rmd-source-node={nodeId}
-          data-rmd-source-type="hostComponent"
-          data-rmd-source-component={name}
+          data-rhm-source-start={String(range.start)}
+          data-rhm-source-end={String(range.end)}
+          data-rhm-source-node={nodeId}
+          data-rhm-source-type="hostComponent"
+          data-rhm-source-component={name}
           role="note"
         >{message}</span>
       </LocalRenderIssue>
@@ -323,7 +323,7 @@ function LocalExtensionView({ implementation, node, environment }: {
   environment: LocalReactRenderEnvironment;
 }) {
   const recoverRenderErrors = useContext(LocalRenderIssueScope) !== null;
-  const builtin = implementation.definition.id.startsWith('reactive-md/');
+  const builtin = implementation.definition.id.startsWith('rhemlet/');
   const capability = environment.mode === 'static' ? 'static' : 'interactive';
   if (!builtin && !implementation.definition.capabilities[capability]) {
     throw new Error(`Component ${implementation.definition.id} does not support ${capability} rendering.`);
@@ -359,7 +359,7 @@ function renderExtensionNode(
   const implementation = resolved ?? index.byName.get(name);
   if (!implementation) throw new LocalReactExtensionMissingError(name);
   const view = createElement(LocalExtensionView, { implementation, node, environment });
-  if (implementation.definition.id.startsWith('reactive-md/')) return view;
+  if (implementation.definition.id.startsWith('rhemlet/')) return view;
   let source: string | undefined;
   try { source = environment.runtime.document.source; } catch { source = undefined; }
   return (
@@ -398,7 +398,7 @@ function LocalDeferredComponent({ loader, index, definition, node, environment }
   }, [document, definition, code, message, state.status, trace?.sourceRevision, environment, node]);
   if (state.status === 'ready') return renderExtensionNode(index, node, environment, state.component);
   const placeholder = (
-    <span className="local-component-loading" data-rmd-component-load={state.status} role="status">
+    <span className="local-component-loading" data-rhm-component-load={state.status} role="status">
       {message}
       {!loading && <button type="button" onClick={() => loader.retry(definition, trace)}>{environment.locale === 'zh' ? '重试' : 'Retry'}</button>}
     </span>

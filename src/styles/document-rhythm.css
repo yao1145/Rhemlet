@@ -19,14 +19,14 @@
 
 /* Top-level headings separate sections. The smaller trailing gap keeps the
    heading attached to the block it introduces. */
-@layer rmd.components {
+@layer rhm.components {
 .md-document > :is(h1, h2, h3, h4, h5, h6),
-.md-document > .rmd-html-island > :is(h1, h2, h3, h4, h5, h6) {
+.md-document > .rhm-html-island > :is(h1, h2, h3, h4, h5, h6) {
   margin-block: var(--pu-gap-section) var(--space-3, 12px);
 }
 
 .md-document > :is(h1, h2, h3, h4, h5, h6):first-child,
-.md-document > .rmd-html-island:first-child > :is(h1, h2, h3, h4, h5, h6):first-child {
+.md-document > .rhm-html-island:first-child > :is(h1, h2, h3, h4, h5, h6):first-child {
   margin-block-start: 0;
 }
 .md-document > :is(
@@ -38,7 +38,7 @@
   pre,
   .md-table-scroll
 ),
-.md-document > .rmd-html-island > :is(
+.md-document > .rhm-html-island > :is(
   p,
   ul,
   ol,
@@ -113,12 +113,12 @@
   margin-block-end: 0;
 }
 .md-document > :first-child,
-.md-document > .rmd-html-island:first-child > :first-child {
+.md-document > .rhm-html-island:first-child > :first-child {
   margin-block-start: 0;
 }
 
 .md-document > :last-child,
-.md-document > .rmd-html-island:last-child > :last-child {
+.md-document > .rhm-html-island:last-child > :last-child {
   margin-block-end: 0;
 }
 }

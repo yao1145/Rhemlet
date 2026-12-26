@@ -1,4 +1,4 @@
-import { mountAll } from 'reactive-md/standalone';
+import { mountAll } from '@rhemlet/engine/standalone';
 import { advancedReactConfig } from './advanced';
 
 const run = () => mountAll(document, { reactConfig: advancedReactConfig });

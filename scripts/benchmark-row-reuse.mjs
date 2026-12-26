@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {performance} from 'node:perf_hooks';
 
 const flag=(name,fallback)=>process.argv.find(arg=>arg.startsWith(`--${name}=`))?.slice(name.length+3)??fallback;
-const modulePath=resolve(flag('module','dist-library/reactive-md.js'));
+const modulePath=resolve(flag('module','dist-library/rhemlet.js'));
 const output=resolve(flag('out','artifacts/next-editing/row-benchmark.json'));
 const filter=new RegExp(flag('case','.*'));
 const samples=Number(flag('samples','15')),warmups=3;

@@ -2,18 +2,18 @@ import '../styles.css';
 import '../print.css';
 import './standalone.css';
 
-export { REACTIVE_MD_MOUNTED_ATTRIBUTE, isReactiveMDMounted, mount, mountAll } from './session';
-export type { ReactiveMDHandle, ReactiveMDMountOptions } from './session';
-export { REACTIVE_MD_DOC_TAG, ReactiveMDDocElement, defineReactiveMDDoc } from './element';
+export { RHEMLET_MOUNTED_ATTRIBUTE, isRhemletMounted, mount, mountAll } from './session';
+export type { RhemletHandle, RhemletMountOptions } from './session';
+export { RHEMLET_DOC_TAG, RhemletDocElement, defineRhemletDoc } from './element';
 export { parseMountPayload } from './payload';
 export type { MountPayloadParseResult } from './payload';
 export { prepareStandaloneDocument } from './prepare';
 export type { PreparedStandaloneDocument } from './prepare';
-export { diagnosticsFromError, ReactiveMDMountError } from './diagnostics';
-export { REACTIVE_MD_DIAGNOSTICS_EVENT, REACTIVE_MD_STATE_CHANGE_EVENT } from './events';
+export { diagnosticsFromError, RhemletMountError } from './diagnostics';
+export { RHEMLET_DIAGNOSTICS_EVENT, RHEMLET_STATE_CHANGE_EVENT } from './events';
 export {
-  REACTIVE_MD_STANDALONE_GENERATOR,
-  REACTIVE_MD_STANDALONE_VERSION,
+  RHEMLET_STANDALONE_GENERATOR,
+  RHEMLET_STANDALONE_VERSION,
 } from './version';
 
 import { mountAll } from './session';
@@ -21,7 +21,7 @@ import { mountAll } from './session';
 let autoRunScheduled = false;
 
 /**
- * The shareable HTML export places an `application/reactive-md+json` payload
+ * The shareable HTML export places an `application/rhemlet+json` payload
  * script before the bundled runtime. Scan exactly once; a later manual
  * `mountAll()` call still skips already mounted targets.
  */
@@ -33,7 +33,7 @@ function scheduleAutoMount(): void {
       mountAll(document);
     } catch (error) {
       if (typeof console !== 'undefined' && typeof console.error === 'function') {
-        console.error('Reactive MD: automatic mounting failed.', error);
+        console.error('Rhemlet: automatic mounting failed.', error);
       }
     }
   };

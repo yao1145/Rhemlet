@@ -3,9 +3,9 @@ import { createRoot } from 'react-dom/client';
 import {
   createLocalCompileSession, createLocalRuntime, LocalCompileScheduler, notifyLocalRuntime,
   startLocalCompileWorker, updateLocalRuntime, type LocalCompileOutcome, type LocalCompileWorker,
-} from 'reactive-md';
-import { LocalDocumentView, type LocalSourceTarget } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+} from '@rhemlet/engine';
+import { LocalDocumentView, type LocalSourceTarget } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 
 declare global {
   interface Window {
@@ -81,15 +81,15 @@ else window.measureControlEdits = async (count, edits, grows, navigate, workerCo
       const layout = performance.now();
       const value = next.document.nodes[changed].attrs?.label;
       const last = next.document.nodes.at(-1)!;
-      const location = navigate ? host.querySelector<HTMLElement>(`[data-rmd-source-node="${last.id}"]`) : null;
+      const location = navigate ? host.querySelector<HTMLElement>(`[data-rhm-source-node="${last.id}"]`) : null;
       const checks = {
         controlCount: host.querySelectorAll('input[type="range"]').length === count,
         label: host.textContent?.includes(String(value)),
         identity: firstInput === host.querySelector('input'),
         focus: document.activeElement === focused,
         value: firstInput?.value === '13',
-        location: !navigate || (Number(location?.dataset.rmdSourceStart) === last.range.start
-          && Number(location?.dataset.rmdSourceEnd) === last.range.end),
+        location: !navigate || (Number(location?.dataset.rhmSourceStart) === last.range.start
+          && Number(location?.dataset.rhmSourceEnd) === last.range.end),
       };
       if (Object.values(checks).some(check => !check)) throw new Error(`Unexpected preview ${JSON.stringify(checks)}`);
       if (revision > warmups) samples.push({
@@ -105,7 +105,7 @@ else window.measureControlEdits = async (count, edits, grows, navigate, workerCo
     }
     if (navigate) {
       const last = runtime.document.nodes.at(-1)!;
-      host.querySelector(`[data-rmd-source-node="${last.id}"]`)
+      host.querySelector(`[data-rhm-source-node="${last.id}"]`)
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
       if (clicked?.nodeId !== last.id || clicked.range.start !== last.range.start || clicked.range.end !== last.range.end) {
         throw new Error('Source navigation returned an outdated range');

@@ -38,7 +38,7 @@ try {
     if (!filter.test(`${kind}-${size}`)) continue;
     const source = fixture(kind, size);
     const result = await page.evaluate(async ({ base, source }) => {
-      const code = `import {compileLocal} from '${base}dist-library/reactive-md.js';
+      const code = `import {compileLocal} from '${base}dist-library/rhemlet.js';
         self.onmessage = ({data: source}) => {
           let result; const start=performance.now();
           try { result=compileLocal(source); }
@@ -77,7 +77,7 @@ try {
   }
   assert.ok(results.filter(r => r.kind !== 'markdown-depth').every(r => r.outcomes.every(o => o.phase === 'result' && o.ok)), 'Normal browser fixtures must compile and transfer');
   const workerProtocolRecovery = await page.evaluate(async base => {
-    const code = `import {startLocalCompileWorker} from '${base}dist-library/reactive-md.js'; startLocalCompileWorker(); self.postMessage({ready:true});`;
+    const code = `import {startLocalCompileWorker} from '${base}dist-library/rhemlet.js'; startLocalCompileWorker(); self.postMessage({ready:true});`;
     const url = URL.createObjectURL(new Blob([code], {type: 'text/javascript'}));
     const worker = new Worker(url, {type: 'module'});
     const receive = () => new Promise((resolve, reject) => {

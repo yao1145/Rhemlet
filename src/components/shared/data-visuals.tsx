@@ -128,7 +128,7 @@ export function TableView(context: LocalComponentContext) {
                   <button
                     type="button"
                     className={`local-visual-sort-button${isSorted ? ' is-sorted' : ''}`}
-                    data-rmd-appearance="custom"
+                    data-rhm-appearance="custom"
                     onClick={() => cycleSort(index)}
                     title={t('Click to cycle ascending, descending and original order', '点击切换升序、降序和原始顺序')}
                   >
@@ -153,7 +153,7 @@ export function TableView(context: LocalComponentContext) {
                     <button
                       type="button"
                       className={`local-visual-select-button${selected ? ' is-selected' : ''}`}
-                      data-rmd-appearance="custom"
+                      data-rhm-appearance="custom"
                       aria-pressed={selected}
                       aria-label={t(`Select row ${rowKey}`, `选择行 ${rowKey}`)}
                       title={t(`Select row ${rowKey}`, `选择行 ${rowKey}`)}

@@ -4,7 +4,7 @@ import type { LocalReactComponent } from './component-api';
 
 const empty: LocalReactPresetPackage = {
   protocol: LOCAL_REACT_PRESET_PROTOCOL,
-  preset: { protocol: LOCAL_PRESET_PROTOCOL, id: 'reactive-md/empty', version: '1.0.0', components: [] },
+  preset: { protocol: LOCAL_PRESET_PROTOCOL, id: 'rhemlet/empty', version: '1.0.0', components: [] },
   components: [],
 };
 

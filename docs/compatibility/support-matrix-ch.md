@@ -2,7 +2,7 @@
 
 **中文** · [English](support-matrix-en.md)
 
-本页定义 `reactive-md@0.12.2`、`reactive-md-editor@0.5.2` 与对应 Demo 候选的公开支持范围。配对版本见[版本与兼容性](compatibility-ch.md)。
+本页定义 `@rhemlet/engine@0.12.2`、`@rhemlet/editor@0.5.2` 与对应 Demo 候选的公开支持范围。配对版本见[版本与兼容性](compatibility-ch.md)。
 
 编辑器 0.5.2 需要引擎 ^0.12.2，并使用 0.12.2 构建分析 Worker。
 
@@ -24,7 +24,7 @@
 | `Node.js` | 22.x（最低 22.12.0） | Verified | `node-runtime` | 在 22.17.0 完成引擎全量检查。 |
 | `Node.js` | 24.x | Verified | `node-runtime` | 用 24.22.2 运行发布验收。 |
 | React / react-dom | peer `^19.0.0` | Verified | `react-range` | 实测 `19.3.1`。编辑器要求 React 19。 |
-| Vite | `reactive-md/vite` 的可选 peer `^8.0.0` | Verified | `vite-range` | 实测 `8.3.5`。 |
+| Vite | `@rhemlet/engine/vite` 的可选 peer `^8.0.0` | Verified | `vite-range` | 实测 `8.3.5`。 |
 | Playwright Chromium | Playwright 内置版本 | Verified | `playwright-chromium-core` | 实测 `156.0.8078.4`。可单独运行。 |
 | Google Chrome | Windows 上的 Chrome 渠道 | Verified | `chrome-core` | 引擎 fixture 实测 `157.0.8103.80`。 |
 | Microsoft Edge | Windows 上的 Edge 渠道 | Verified | `edge-core` | 引擎 fixture 实测 `135.0.3179.66`。 |
@@ -34,14 +34,14 @@
 | 桌面布局 | 桌面浏览器 | Declared | `demo-smoke` | Demo 冒烟在 Edge 下检查 1440 px。 |
 | 窄屏布局 | 窄视口 | Declared | `demo-smoke` | Demo 冒烟在 Edge 下检查 390 px。 |
 | SSR 静态渲染 | `react-dom/server` | Verified | `ssr-static` | 打包消费者验证服务端标记。 |
-| 单文件 HTML 导出 | `reactive-md-html/v1` | Declared | `demo-smoke` | Demo 冒烟生成文件并在 Edge 离线打开。 |
-| 交互式单文件 HTML 启动 | `reactive-md-html/v1` 内联运行时 | Declared | `demo-smoke` | Demo 冒烟离线操作滑块并验证内容更新。 |
+| 单文件 HTML 导出 | `rhemlet-html/v1` | Declared | `demo-smoke` | Demo 冒烟生成文件并在 Edge 离线打开。 |
+| 交互式单文件 HTML 启动 | `rhemlet-html/v1` 内联运行时 | Declared | `demo-smoke` | Demo 冒烟离线操作滑块并验证内容更新。 |
 | 通用 SSR 水合 | 宿主管理的 hydration | Not supported | none | 已支持的交互路径见单文件 HTML 启动。 |
 | 引擎 Worker | `LocalCompileScheduler` 与 `LocalCompileWorker` | Verified | `worker-unit` | 通过 Worker 单元测试。 |
 | 编辑器分析 Worker | CodeMirror 分析 Worker | Declared | `editor-pack` | 打包检查覆盖 Worker 资源及其导入。 |
 | 交互宏 | `local-draft-4`（默认可用） | Verified | `worker-unit` | Worker 保留关联源码范围，并在定义修改后重编译。Demo 的 `npm run test:export` 验证离线状态恢复。 |
-| PDF | `reactive-md/pdf`（预览） | Verified | `pdf-static` | 预览功能。实测内置 Chromium 与 `pdftotext`。版式与分页可能随版本调整。 |
-| 编辑器包 | `reactive-md-editor` 0.5.2 | Declared | `editor-pack` | peer 为 `^0.12.2`。打包验证 SSR、Worker 和 NodeNext 声明。 |
+| PDF | `@rhemlet/engine/pdf`（预览） | Verified | `pdf-static` | 预览功能。实测内置 Chromium 与 `pdftotext`。版式与分页可能随版本调整。 |
+| 编辑器包 | `@rhemlet/editor` 0.5.2 | Declared | `editor-pack` | peer 为 `^0.12.2`。打包验证 SSR、Worker 和 NodeNext 声明。 |
 | 兼容性清单 | 三仓候选集合 | Declared | `compatibility-manifest` | 验收检查版本、建议安装组合、候选包及锁文件完整性。 |
 
 ## 验证检查
@@ -59,8 +59,8 @@
 | `edge-core` | release | engine | `PLAYWRIGHT_ENGINE=chromium PLAYWRIGHT_CHANNEL=msedge node scripts/verify-required-form-browser.mjs` |
 | `ssr-static` | release | engine | `npm run test:boundary` after `npm run build` |
 | `pdf-static` | release | engine | `node scripts/verify-pdf.mjs` |
-| `demo-smoke` | release | demo | `cd ../ReactiveMD-Demo && PLAYWRIGHT_CHANNEL=msedge npm run test:browser:smoke` |
-| `editor-pack` | release | editor | `cd ../ReactiveMD-Editor && npm run check` |
+| `demo-smoke` | release | demo | `cd ../Rhemlet-Demo && PLAYWRIGHT_CHANNEL=msedge npm run test:browser:smoke` |
+| `editor-pack` | release | editor | `cd ../Rhemlet-Editor && npm run check` |
 | `playwright-chromium-core` | optional | engine | `PLAYWRIGHT_ENGINE=chromium PLAYWRIGHT_CHANNEL=chromium node scripts/verify-required-form-browser.mjs` |
 | `firefox-core` | optional | engine | `PLAYWRIGHT_ENGINE=firefox node scripts/verify-required-form-browser.mjs` |
 | `webkit-core` | optional | engine | `PLAYWRIGHT_ENGINE=webkit node scripts/verify-required-form-browser.mjs` |
@@ -90,7 +90,7 @@ npm run support:verify -- --only node-runtime --out artifacts/support/node24.jso
 
 ## 证据
 
-每次运行在 `artifacts/support/` 写入带时间戳的记录，并更新 `artifacts/support/latest.json`；该目录已被 Git 忽略。记录使用 `reactive-md-support-evidence/v2` schema，包含：
+每次运行在 `artifacts/support/` 写入带时间戳的记录，并更新 `artifacts/support/latest.json`；该目录已被 Git 忽略。记录使用 `rhemlet-support-evidence/v2` schema，包含：
 
 - 引擎、编辑器和 Demo 的包名、版本、来源 commit 与未提交标记，兼容性清单的路径、schema 与 SHA256，运行时间、配置、包名与版本。
 - `environment`：`node`（完整版本）、`nodeLine`（主版本）、`nodeLineDeclared`（是否为声明的 22.x 或 24.x）、`platform`、`arch`、`playwrightChannel`。

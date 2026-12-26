@@ -6,7 +6,7 @@ Keep the current default paths. These Rust binaries are isolated research builds
 
 ## Reproduction
 
-Use an isolated engine checkout, Node 22.12+, Rust with the `wasm32-unknown-unknown` target and the three Playwright browsers. The diagnostic Worker sends an extra `__rmdP4Trace` object. Install its package in a separate measurement Demo only. Rebuild normally before running a scored test.
+Use an isolated engine checkout, Node 22.12+, Rust with the `wasm32-unknown-unknown` target and the three Playwright browsers. The diagnostic Worker sends an extra `__rhmP4Trace` object. Install its package in a separate measurement Demo only. Rebuild normally before running a scored test.
 
 ```sh
 npm ci --strict-peer-deps
@@ -34,7 +34,7 @@ node scripts/p4/benchmark-shift.mjs
 node scripts/p4/benchmark-batch.mjs
 ```
 
-Repeat the last three commands in three fresh processes each, in an exclusive slot. After each pass copy `comparison.json`, `shift.json` and `batch.json` from `artifacts/p4-rust/` into `trial-1`, then `trial-2`, then `trial-3` under the same directory. To check reach on the actual Demo source, call `fixture(original, 'complex')` from Demo's `scripts/preview-fixtures.mjs` with the LF-normalized contents of `content/examples/capabilities/sci-fi-theme/en.reactive.md`. Save the result as `artifacts/p4-rust/complex.md`. The check requires the original 51,045 UTF-16 units and matching UTF-8 SHA-256.
+Repeat the last three commands in three fresh processes each, in an exclusive slot. After each pass copy `comparison.json`, `shift.json` and `batch.json` from `artifacts/p4-rust/` into `trial-1`, then `trial-2`, then `trial-3` under the same directory. To check reach on the actual Demo source, call `fixture(original, 'complex')` from Demo's `scripts/preview-fixtures.mjs` with the LF-normalized contents of `content/examples/capabilities/sci-fi-theme/en.rmd`. Save the result as `artifacts/p4-rust/complex.md`. The check requires the original 51,045 UTF-16 units and matching UTF-8 SHA-256.
 
 ```sh
 node scripts/p4/benchmark-demo-source.mjs
@@ -45,7 +45,7 @@ The summary combines raw samples by nearest rank. Each arm has three processes �
 
 ## R0 · Baseline and attribution
 
-2026-12-14, Windows 11 build 26200, Core Ultra 5 125H, Node 22.19.0, rustc 1.100.1, Edge 135.0.3179.66 at 1440 × 920. The Demo at `1e353e9` used reactive-md 0.11.0 (`338716b2661ade9f…`), reactive-md-editor 0.4.0 (`6a25ef77fb6f6a93…`), and a separate instrumented engine (`966f1ebd07805501…`). Diagnostic timings are not release scores. If available, include `official-package-lock.json` in the Demo report directory to check registry integrity, versions and the Editor digest.
+2026-12-14, Windows 11 build 26200, Core Ultra 5 125H, Node 22.19.0, rustc 1.100.1, Edge 135.0.3179.66 at 1440 × 920. The Demo at `1e353e9` used rhemlet 0.11.0 (`338716b2661ade9f…`), @rhemlet/editor 0.4.0 (`6a25ef77fb6f6a93…`), and a separate instrumented engine (`966f1ebd07805501…`). Diagnostic timings are not release scores. If available, include `official-package-lock.json` in the Demo report directory to check registry integrity, versions and the Editor digest.
 
 | Source | Published P50 / P95 to presentation | Diagnostic route |
 |---|---:|---|

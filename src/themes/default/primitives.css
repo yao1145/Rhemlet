@@ -1,6 +1,6 @@
 /* Default palette and geometric scales. Semantic and component values consume these. */
-@layer rmd.defaults {
-  .reactive-md-theme,
+@layer rhm.defaults {
+  .rhemlet-theme,
 .md-document {
     --pu-paper: #f5f3f1;
     --pu-white: #ffffff;
@@ -28,8 +28,8 @@
   :where([data-theme="dark"] .md-document):not([data-color-scheme="light"]),
   .md-document[data-theme="dark"]:not([data-color-scheme="light"]),
   .md-document[data-color-scheme="dark"],
-.reactive-md-theme[data-color-scheme="dark"],
-.reactive-md-theme[data-theme="dark"]:not([data-color-scheme="light"]) {
+.rhemlet-theme[data-color-scheme="dark"],
+.rhemlet-theme[data-theme="dark"]:not([data-color-scheme="light"]) {
     --pu-paper: #141517;
     --pu-white: #1c1d20;
     --pu-neutral-50: #232428;

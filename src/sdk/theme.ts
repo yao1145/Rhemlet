@@ -10,7 +10,7 @@ import { readLocalFontAliases, type LocalFontAliases } from '../contracts/font-a
  * Preview theme-package contract.
  *
  * A theme package is plain, serializable data: identity plus a bounded list of
- * inline CSS resources scoped to `[data-rmd-theme="name"]` inside `rmd.themes`.
+ * inline CSS resources scoped to `[data-rhm-theme="name"]` inside `rhm.themes`.
  * Phase one supports inline CSS only (`data:` URLs, no network resources) and
  * rewrites `@font-face` families to deterministic theme-scoped names.
  */
@@ -34,7 +34,7 @@ export interface LocalThemeInput {
   readonly id: string;
   readonly name: string;
   readonly version: string;
-  /** Defaults to `reactive-md-theme-1`; any other value is rejected. */
+  /** Defaults to `rhemlet-theme-1`; any other value is rejected. */
   readonly protocol?: typeof LOCAL_THEME_PROTOCOL;
   /** Defaults to both light and dark; both are required. */
   readonly colorSchemes?: readonly ('light' | 'dark')[];
@@ -63,9 +63,9 @@ const MAX_FONT_FAMILY_NAME_BYTES = 256;
 const THEME_PACKAGE_ID = /^[a-z][a-z0-9]*(?:[-./][a-z0-9]+)*$/;
 const STYLE_RESOURCE_ID = /^[a-z][a-z0-9._/-]*$/;
 const THEME_VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
-const THEME_SCOPE_AT_START = /^\[\s*data-rmd-theme\s*=\s*(?:"[^"]*"|'[^']*'|[^\]]*?)\s*\]/;
+const THEME_SCOPE_AT_START = /^\[\s*data-rhm-theme\s*=\s*(?:"[^"]*"|'[^']*'|[^\]]*?)\s*\]/;
 const HOST_GLOBAL_SELECTOR = /^(?::root|html|body)(?![A-Za-z0-9_-])/i;
-const GENERATED_FONT_FAMILY = /^rmd-theme-([a-z][a-z0-9-]*)-font-([0-9a-f]+)$/;
+const GENERATED_FONT_FAMILY = /^rhm-theme-([a-z][a-z0-9-]*)-font-([0-9a-f]+)$/;
 
 const CONDITIONAL_AT_RULES = new Set(['media', 'supports', 'layer', 'container', 'scope', 'starting-style']);
 const GENERIC_FONT_FAMILIES = new Set([
@@ -330,7 +330,7 @@ function assertNoSiblingEscape(selector: string): void {
 function scopeSelectorList(prelude: string, name: string): string {
   const selectors = splitSelectors(prelude).map((s) => s.trim()).filter(Boolean);
   if (selectors.length === 0) return prelude.trim();
-  const root = `[data-rmd-theme="${name}"]`;
+  const root = `[data-rhm-theme="${name}"]`;
   return selectors.map((selector) => {
     if (HOST_GLOBAL_SELECTOR.test(selector)) {
       throw themeError('theme.css', `selector "${selector}" targets the host document; scope it under the theme root instead.`);
@@ -350,7 +350,7 @@ const isCssTrivia = (value: string): boolean => skipTrivia(value, 0) === value.l
 
 function generatedFontFamily(themeName: string, family: string): string {
   const hex = Array.from(UTF8_ENCODER.encode(family), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `rmd-theme-${themeName}-font-${hex}`;
+  return `rhm-theme-${themeName}-font-${hex}`;
 }
 
 function readGeneratedFontFamily(value: string): { themeName: string; original: string } | null {
@@ -743,7 +743,7 @@ function transformCss(
     const delimiter = css[cursor];
     if (delimiter === ';' || delimiter === '}') {
       const layer = layerPrelude(prelude);
-      if (!nestedLayer && (layer === '@layer rmd.themes' || `${layer};` === LOCAL_STYLE_LAYER_ORDER)) {
+      if (!nestedLayer && (layer === '@layer rhm.themes' || `${layer};` === LOCAL_STYLE_LAYER_ORDER)) {
         index = cursor + 1;
         continue;
       }
@@ -761,7 +761,7 @@ function transformCss(
         throw themeError('theme.css', `@${atName} declares a global name; phase one only supports document-scoped CSS.`);
       }
       if (atName === 'font-face') result += `${head} {${rewriteFontFaceBody(body, families, 'theme.css')}}`;
-      else if (atName === 'layer' && !nestedLayer && layerPrelude(head) === '@layer rmd.themes') {
+      else if (atName === 'layer' && !nestedLayer && layerPrelude(head) === '@layer rhm.themes') {
         result += transformCss(body, name, families, true).trim();
       } else {
         const inner = CONDITIONAL_AT_RULES.has(atName) ? transformCss(body, name, families, nestedLayer || atName === 'layer') : body;

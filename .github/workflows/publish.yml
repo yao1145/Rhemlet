@@ -1,7 +1,7 @@
 name: Publish npm package
 
 # Manual publish flow using npm trusted publishing (OIDC). Configure the
-# repository and workflow as a trusted publisher for reactive-md on npm; no
+# repository and workflow as a trusted publisher for rhemlet on npm; no
 # NPM_TOKEN secret is needed. Only the verified Release archive is eligible.
 # Refuse an existing version with different bytes before touching any tags.
 
@@ -71,7 +71,7 @@ jobs:
           version=$(node -p "require('./package.json').version")
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Target: reactive-md@$version"
+          echo "Target: @rhemlet/engine@$version"
 
       - name: Check whether the version is already published
         id: registry
@@ -80,10 +80,10 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          if npm view "reactive-md@$VERSION" version >/dev/null 2>&1; then
+          if npm view "@rhemlet/engine@$VERSION" version >/dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "reactive-md@$VERSION already exists; skipping publish and updating tags only"
-            npm view "reactive-md@$VERSION" version dist.integrity dist.tarball --json
+            echo "@rhemlet/engine@$VERSION already exists; skipping publish and updating tags only"
+            npm view "@rhemlet/engine@$VERSION" version dist.integrity dist.tarball --json
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
@@ -106,13 +106,13 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           mkdir -p artifacts/release-package
           gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" \
-            --pattern "reactive-md-$VERSION.tgz" \
+            --pattern "rhemlet-$VERSION.tgz" \
             --pattern package-verification.json --pattern release-manifest.json \
             --dir artifacts/release-package
           node scripts/verify-release-candidate.mjs
           if [ "${{ steps.registry.outputs.published }}" = true ]; then
             expected=$(node -p "require('./artifacts/release-package/package-verification.json').integrity")
-            test "$(npm view "reactive-md@$VERSION" dist.integrity --prefer-online)" = "$expected"
+            test "$(npm view "@rhemlet/engine@$VERSION" dist.integrity --prefer-online)" = "$expected"
           fi
 
       - name: Publish to npm
@@ -123,7 +123,7 @@ jobs:
           DIST_TAG: ${{ inputs.dist_tag }}
         run: |
           set -euo pipefail
-          npm publish "artifacts/release-package/reactive-md-$VERSION.tgz" \
+          npm publish "artifacts/release-package/rhemlet-$VERSION.tgz" \
             --access public --tag "$DIST_TAG" --ignore-scripts
 
       - name: Apply the requested dist-tag to an existing version
@@ -134,8 +134,8 @@ jobs:
           DIST_TAG: ${{ inputs.dist_tag }}
         run: |
           set -euo pipefail
-          if [ "$(npm view "reactive-md@$DIST_TAG" version --prefer-online)" != "$VERSION" ]; then
-            npm dist-tag add "reactive-md@$VERSION" "$DIST_TAG"
+          if [ "$(npm view "@rhemlet/engine@$DIST_TAG" version --prefer-online)" != "$VERSION" ]; then
+            npm dist-tag add "@rhemlet/engine@$VERSION" "$DIST_TAG"
           fi
 
       - name: Move latest when requested
@@ -145,7 +145,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          npm dist-tag add "reactive-md@$VERSION" latest
+          npm dist-tag add "@rhemlet/engine@$VERSION" latest
 
       - name: Confirm the published package
         shell: bash
@@ -155,10 +155,10 @@ jobs:
           set -euo pipefail
           # Registry processing can exceed five minutes; poll for up to 20 minutes.
           for attempt in $(seq 1 120); do
-            if npm view "reactive-md@$VERSION" version dist.integrity dist.tarball --json --prefer-online --fetch-retries=0 --fetch-timeout=15000; then
+            if npm view "@rhemlet/engine@$VERSION" version dist.integrity dist.tarball --json --prefer-online --fetch-retries=0 --fetch-timeout=15000; then
               expected=$(node -p "require('./artifacts/release-package/package-verification.json').integrity")
-              test "$(npm view "reactive-md@$VERSION" dist.integrity --prefer-online)" = "$expected"
-              npm view reactive-md dist-tags --json --prefer-online
+              test "$(npm view "@rhemlet/engine@$VERSION" dist.integrity --prefer-online)" = "$expected"
+              npm view rhemlet dist-tags --json --prefer-online
               exit 0
             fi
             echo "Waiting for npm processing ($attempt/120)"

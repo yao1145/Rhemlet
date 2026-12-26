@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 /** Node-only build-time manifest for files hosts embed in exported HTML. */
-export const EXPORT_ASSETS_PROTOCOL = 'reactive-md-export-assets/v1';
+export const EXPORT_ASSETS_PROTOCOL = 'rhemlet-export-assets/v1';
 
 export type ExportAssetId = 'base-css' | 'print-css' | 'notices' | 'package-json' | 'runtime';
 
@@ -17,11 +17,11 @@ export interface ExportAssetsManifest {
 }
 
 const ASSETS: readonly ExportAssetEntry[] = Object.freeze([
-  ['base-css', 'reactive-md/styles.css', 'Document stylesheet used by exported HTML and standalone pages.'],
-  ['print-css', 'reactive-md/print.css', 'Print stylesheet appended after the base stylesheet.'],
-  ['notices', 'reactive-md/notices', 'Third-party license notices embedded in exported HTML.'],
-  ['package-json', 'reactive-md/package.json', 'Installed package metadata; exports record its version as the generator version.'],
-  ['runtime', 'reactive-md/assets/standalone.js', 'Standalone browser runtime embedded in interactive exports.'],
+  ['base-css', '@rhemlet/engine/styles.css', 'Document stylesheet used by exported HTML and standalone pages.'],
+  ['print-css', '@rhemlet/engine/print.css', 'Print stylesheet appended after the base stylesheet.'],
+  ['notices', '@rhemlet/engine/notices', 'Third-party license notices embedded in exported HTML.'],
+  ['package-json', '@rhemlet/engine/package.json', 'Installed package metadata; exports record its version as the generator version.'],
+  ['runtime', '@rhemlet/engine/assets/standalone.js', 'Standalone browser runtime embedded in interactive exports.'],
 ].map(([id, specifier, description]) => Object.freeze({ id: id as ExportAssetId, specifier, description })));
 
 const MANIFEST: ExportAssetsManifest = Object.freeze({ protocol: EXPORT_ASSETS_PROTOCOL, assets: ASSETS });
@@ -32,7 +32,7 @@ export const listExportAssets = (): ExportAssetsManifest => MANIFEST;
 function entryFor(id: ExportAssetId): ExportAssetEntry {
   const entry = ASSETS.find((asset) => asset.id === id);
   if (!entry) {
-    throw new TypeError(`Unknown reactive-md export asset: ${String(id)}. Known ids: ${ASSETS.map((asset) => asset.id).join(', ')}.`);
+    throw new TypeError(`Unknown rhemlet export asset: ${String(id)}. Known ids: ${ASSETS.map((asset) => asset.id).join(', ')}.`);
   }
   return entry;
 }

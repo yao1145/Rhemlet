@@ -1,4 +1,4 @@
-# HTML 与 ReactiveMD
+# HTML 与 Rhemlet
 
 <details open>
 <summary>展开查看<strong>交互示例</strong></summary>
@@ -12,7 +12,7 @@
 <details>
 <summary>补充说明</summary>
 
-折叠正文支持 Markdown、公式与 ReactiveMD 控件。
+折叠正文支持 Markdown、公式与 Rhemlet 控件。
 
 </details>
 </details>

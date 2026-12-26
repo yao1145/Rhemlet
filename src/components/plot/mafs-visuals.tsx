@@ -134,7 +134,7 @@ export function MafsCoordinatePlane({ x, y, xRange, yRange, step, disabled, acce
   const width = useElementWidth(wrapperRef);
 
   return (
-    <div ref={wrapperRef} data-rmd-part="plane">
+    <div ref={wrapperRef} data-rhm-part="plane">
       <Mafs
         height={420}
         width="auto"
@@ -262,7 +262,7 @@ export function MafsPlotSurface({
       aria-label={label}
       aria-describedby={readoutId}
       tabIndex={0}
-      data-rmd-part="plane"
+      data-rhm-part="plane"
       onPointerDown={() => surfaceRef.current?.focus({ preventScroll: true })}
       onPointerMove={handlePointerMove}
       onPointerLeave={clearTracker}

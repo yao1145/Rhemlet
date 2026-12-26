@@ -15,7 +15,7 @@ assert.match(synchronous, /References provided by the host/);
 assert.match(synchronous, /md-card-title/);
 assert.match(synchronous, /Selected layout card/);
 assert.match(synchronous, /class="local-if md-if"/);
-assert.equal((deferred.match(/data-rmd-component-load="loading"/g) ?? []).length, 2);
+assert.equal((deferred.match(/data-rhm-component-load="loading"/g) ?? []).length, 2);
 assert.equal((deferred.match(/data-local-fallback/g) ?? []).length, 1);
 assert.match(deferred, /\{\{ visitor.name \}\}/);
 
@@ -69,7 +69,7 @@ async function verifyDeferredComponents(url) {
   const markup = renderToString(view(() => { serverCalls++; return null; }));
   assert.equal(serverCalls, 0);
   assert.match(markup, /<b>immediate-card<\/b>/);
-  assert.equal((markup.match(/data-rmd-component-load="loading"/g) ?? []).length, 3);
+  assert.equal((markup.match(/data-rhm-component-load="loading"/g) ?? []).length, 3);
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -84,9 +84,9 @@ async function verifyDeferredComponents(url) {
     await page.goto(url);
     await expect.poll(() => page.evaluate(() => window.deferredFixture?.requests.map(request => request.name).sort()), { timeout: 15_000 })
       .toEqual(['aborted-card', 'deferred-card']);
-    await expect(page.locator('[data-rmd-component-load="loading"]')).toHaveCount(3);
+    await expect(page.locator('[data-rhm-component-load="loading"]')).toHaveCount(3);
     await page.evaluate(() => window.deferredFixture.fail('deferred-card'));
-    await expect(page.locator('[data-rmd-component-load="failed"]')).toHaveCount(2);
+    await expect(page.locator('[data-rhm-component-load="failed"]')).toHaveCount(2);
     await expect(page.locator('article')).toContainText('After');
     await expect(page.locator('b')).toHaveText('immediate-card');
     await expect.poll(() => page.evaluate(() => window.deferredFixture.diagnostics.filter(d => d.code === 'local.extension.load-failed').length)).toBe(1);

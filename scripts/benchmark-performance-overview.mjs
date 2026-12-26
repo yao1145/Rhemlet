@@ -15,7 +15,7 @@ const steps=[
   ['fast','benchmark-fast-blocks.mjs',['--iterations','15','--edits','200','--output',root+'/fast.json']],
   ['incremental','benchmark-incremental.mjs',[],{},['artifacts/benchmark-incremental.json','incremental.json']],
   ['memory','benchmark-editing-memory.mjs',[],{EDITING_MEMORY_REPORT:root+'/memory.json'}],
-  ...(baseline?[['rows-before','benchmark-row-reuse.mjs',[`--module=${resolve(baseline)}/reactive-md.js`,`--out=${root}/rows-before.json`]]]:[]),
+  ...(baseline?[['rows-before','benchmark-row-reuse.mjs',[`--module=${resolve(baseline)}/rhemlet.js`,`--out=${root}/rows-before.json`]]]:[]),
   ['rows','benchmark-row-reuse.mjs',[`--out=${root}/rows.json`]],
   ['worker','benchmark-compiler-browser.mjs',['--output',root+'/worker.json']],
   ['protocol','benchmark-editing-pipeline.mjs',[],{},['artifacts/editing-completion/recovery.json','recovery.json']],

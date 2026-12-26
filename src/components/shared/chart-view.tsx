@@ -68,7 +68,7 @@ const CHART_FULL_EXPRESSION = /^\s*\{\{([\s\S]*)\}\}\s*$/;
 const CHART_MAX_COLUMN_DIGITS = 20;
 const CHART_NUMBER_LITERAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const CANNOT_COMPUTE = 'Cannot compute';
-const MARK_STROKE = 'var(--rmd-chart-mark-stroke, var(--surface))';
+const MARK_STROKE = 'var(--rhm-chart-mark-stroke, var(--surface))';
 
 const truncate = (text: string, max: number) =>
   text.length > max ? `${localCodeUnitPrefix(text, Math.max(1, max - 1))}…` : text;
@@ -96,7 +96,7 @@ function ChartLegend({
       className={`local-visual-legend${interactive ? '' : ' local-static-legend'}`}
       role="group"
       aria-label={interactive ? label : t('Legend', '图例')}
-      data-rmd-part="legend"
+      data-rhm-part="legend"
     >
       {items.map((item, index) => {
         const inner = (
@@ -117,7 +117,7 @@ function ChartLegend({
             key={`${item.name}-${index}`}
             type="button"
             className={`local-visual-legend-item${off ? ' is-off' : ''}`}
-            data-rmd-appearance="custom"
+            data-rhm-appearance="custom"
             aria-pressed={!off}
             disabled={item.disabled}
             onClick={() => onToggle(index)}
@@ -453,7 +453,7 @@ export function ChartView(context: LocalComponentContext) {
     const inner = kind === 'pie' ? 0 : 62;
     const slices = sliceAngles(rows.map((_, i) => i).filter(i => positive[i] > 0), i => positive[i], total);
     return visualFrame(context, `${staticClass} local-static-chart`, title, <>
-      <div className="local-visual-svg-wrap" data-rmd-part="plot">
+      <div className="local-visual-svg-wrap" data-rhm-part="plot">
         <svg className="local-visual-svg" viewBox="0 0 340 240" role="group"
           aria-label={t(`${title}, ${kind} chart, ${rows.length} items`, `${title}，${kind === 'pie' ? '饼图' : '环形图'}，共 ${rows.length} 项`)}>
           {kind === 'donut' ? (
@@ -532,7 +532,7 @@ export function ChartView(context: LocalComponentContext) {
       </circle>
       <circle
         className={`local-visual-point${selectedRow(row) ? ' is-selected' : ''}`}
-        cx={cx} cy={cy} r={dotR} data-rmd-part="mark"
+        cx={cx} cy={cy} r={dotR} data-rhm-part="mark"
         style={{ fill: seriesColor(pos), stroke: MARK_STROKE }}
         strokeWidth={1.5} pointerEvents="none"
       />
@@ -554,8 +554,8 @@ export function ChartView(context: LocalComponentContext) {
           key={`bar-${pos}-${row.index}`}
           className={`local-visual-bar${selectedRow(row) ? ' is-selected' : ''}`}
           x={bar.x} y={bar.y} width={bar.width} height={bar.height}
-          rx={Math.min(4, bar.width / 2, bar.height / 2)} data-rmd-part="mark"
-          style={{ fill: seriesColor(pos), rx: `min(var(--rmd-chart-bar-radius), ${Math.min(bar.width, bar.height) / 2}px)` }}
+          rx={Math.min(4, bar.width / 2, bar.height / 2)} data-rhm-part="mark"
+          style={{ fill: seriesColor(pos), rx: `min(var(--rhm-chart-bar-radius), ${Math.min(bar.width, bar.height) / 2}px)` }}
         >
           <title>{t(`${seriesNames[pos]}, ${row.label}: ${staticValueText(pos, value)}`, `${seriesNames[pos]}，${row.label}：${staticValueText(pos, value)}`)}</title>
         </rect>,
@@ -602,7 +602,7 @@ export function ChartView(context: LocalComponentContext) {
   }
 
   return visualFrame(context, `${staticClass} local-static-chart`, title, <>
-    <div className="local-visual-svg-wrap" data-rmd-part="plot">
+    <div className="local-visual-svg-wrap" data-rhm-part="plot">
       <svg className="local-visual-svg" viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} role="group"
         aria-label={t(`${title}, ${kind} chart, ${rows.length} items, ${visiblePositions.length} series`, `${title}，${kind} 图，共 ${rows.length} 项，${visiblePositions.length} 个系列`)}>
         {yTicks.map(tick => (

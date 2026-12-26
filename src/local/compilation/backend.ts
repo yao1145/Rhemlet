@@ -16,14 +16,14 @@ export function reportBackend(selection: CompilerInvocation | undefined, report:
   try { selection?.onBackend?.(report); } catch { /* Telemetry cannot affect the result. */ }
 }
 
-declare const __RMD_V3_WASM__: string;
+declare const __RHM_V3_WASM__: string;
 let compiled: WebAssembly.Module | null | undefined;
 
 /** Compiled Wasm module is reusable; memory and parser state belong to one session. */
 export function compilerModule(selection?: CompilerSelection): WebAssembly.Module | null {
   if (selection?.backend === 'v2') return null;
   if (compiled !== undefined) return compiled;
-  try { compiled = new WebAssembly.Module(decodeBase64(__RMD_V3_WASM__)); }
+  try { compiled = new WebAssembly.Module(decodeBase64(__RHM_V3_WASM__)); }
   catch { compiled = null; }
   return compiled;
 }

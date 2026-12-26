@@ -20,9 +20,9 @@ export function VisualFrame({
       {...authorRoot}
       className={`local-visual ${className}`}
       aria-labelledby={titleId}
-      data-rmd-component={component}
+      data-rhm-component={component}
     >
-      <figcaption id={titleId} className="local-visual-title" data-rmd-part="title">
+      <figcaption id={titleId} className="local-visual-title" data-rhm-part="title">
         {label}
       </figcaption>
       {children}

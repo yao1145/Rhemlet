@@ -193,7 +193,7 @@ async function run() {
   assert.ok(!process.argv.includes('--baseline') || baselineRoot, 'Pass --baseline-root for a baseline-only run');
   const coldCount = samples('RMD_COMPILER_BENCH_COLD', 5);
   const hotCount = samples('RMD_COMPILER_BENCH_HOT', 15);
-  const directory = mkdtempSync(path.join(tmpdir(), 'rmd-compiler-v2-bench-'));
+  const directory = mkdtempSync(path.join(tmpdir(), 'rhm-compiler-v2-bench-'));
   try {
     const entries = [];
     if (baselineVersion === 'v1') {

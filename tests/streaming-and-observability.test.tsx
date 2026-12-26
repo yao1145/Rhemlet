@@ -1044,7 +1044,7 @@ describe('LocalReactiveDocument streaming source phase', () => {
     const compileOptions = { strict: false };
     const quiz = '<select bind="choice" label="Pick">\n<option';
     for (const [source, expected] of [
-      ['<!-- reactive-md: local-draft-4', '&lt;!-- reactive-md: local-draft-4'],
+      ['<!-- rhemlet: local-draft-4', '&lt;!-- rhemlet: local-draft-4'],
       [quiz, '&lt;option'],
       ['# Keep this\n\n{{ missing }}', '{{ missing }}'],
       ['# Keep this\n\n{{ 1 / 0 }}', '{{ 1 / 0 }}'],
@@ -1066,7 +1066,7 @@ describe('LocalReactiveDocument streaming source phase', () => {
 
   it.each(['streaming', 'final'] as const)('shows the fatal panel for a complete invalid version in %s', (sourcePhase) => {
     const html = renderToStaticMarkup(
-      <LocalReactiveDocument source="<!-- reactive-md: local-draft-99 -->" sourcePhase={sourcePhase} compileOptions={{ strict: false }} />,
+      <LocalReactiveDocument source="<!-- rhemlet: local-draft-99 -->" sourcePhase={sourcePhase} compileOptions={{ strict: false }} />,
     );
     expect(html).toContain('local-inactive');
     expect(html).toContain('role="alert"');
@@ -1416,7 +1416,7 @@ describe('fixed export diagnostics in reports', () => {
       id: 'test/report-note',
       name: 'report-note',
       version: '1.0.0',
-      protocol: 'reactive-md-component/v1',
+      protocol: 'rhemlet-component/v1',
       form: 'leaf',
       props: {},
       capabilities: { interactive: true, static: true, ssr: true, offline: false },

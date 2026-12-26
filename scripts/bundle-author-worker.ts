@@ -4,7 +4,7 @@ import { parseAst, type Plugin } from 'vite';
 /** Emit the engine's fixed author interpreter as a portable inline Worker. */
 export function bundleAuthorWorker(): Plugin {
   return {
-    name: 'reactive-md-author-worker',
+    name: 'rhemlet-author-worker',
     apply: 'build',
     enforce: 'post',
     transform(code, id) {

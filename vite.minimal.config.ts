@@ -8,8 +8,8 @@ export default defineConfig({
     lib: {
       entry: fileURLToPath(new URL('./src/styles/minimal-entry.ts', import.meta.url)),
       formats: ['es'],
-      fileName: 'reactive-md-minimal-styles',
-      cssFileName: 'reactive-md-minimal',
+      fileName: 'rhemlet-minimal-styles',
+      cssFileName: 'rhemlet-minimal',
     },
   },
 });

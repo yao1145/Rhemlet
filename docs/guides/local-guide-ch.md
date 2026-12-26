@@ -1,4 +1,4 @@
-# Reactive MD 新用户指南
+# Rhemlet 新用户指南
 
 **中文** · [English](local-guide-en.md)
 

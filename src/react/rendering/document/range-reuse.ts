@@ -34,15 +34,15 @@ export function createRangeReuse(config: LocalReactConfig) {
 
 export function syncSourceRange(el: Element, node: LocalNode): void {
   const start = String(node.range.start), end = String(node.range.end);
-  if (el.getAttribute('data-rmd-source-start') !== start) el.setAttribute('data-rmd-source-start', start);
-  if (el.getAttribute('data-rmd-source-end') !== end) el.setAttribute('data-rmd-source-end', end);
+  if (el.getAttribute('data-rhm-source-start') !== start) el.setAttribute('data-rhm-source-start', start);
+  if (el.getAttribute('data-rhm-source-end') !== end) el.setAttribute('data-rhm-source-end', end);
 }
 
 export function refreshTranslatedLocations(root: HTMLElement, runtime: LocalRuntime): void {
-  for (const el of root.querySelectorAll<HTMLElement>('[data-rmd-source-node]')) {
-    const id = el.getAttribute('data-rmd-source-node');
+  for (const el of root.querySelectorAll<HTMLElement>('[data-rhm-source-node]')) {
+    const id = el.getAttribute('data-rhm-source-node');
     const node = id && localRuntimeNode(runtime, id);
-    if (!node || !isTranslated(node) || node.type !== el.getAttribute('data-rmd-source-type') || el.closest('.local-document') !== root) continue;
+    if (!node || !isTranslated(node) || node.type !== el.getAttribute('data-rhm-source-type') || el.closest('.local-document') !== root) continue;
     syncSourceRange(el, node);
   }
 }

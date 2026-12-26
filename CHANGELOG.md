@@ -4,7 +4,7 @@
 
 ## 0.12.2
 
-Adds capability manifests and the `reactive-md capabilities` command, project-aware `lint`, symbol navigation, Worker-first and IR-prepared Standard browser entries, PDF support detection and faithful print output, and separate inline Base64 image budgets. The companion editor is `reactive-md-editor@0.5.2` (engine peer `^0.12.2`, analysis Worker built from engine 0.12.2). See the [release notes](docs/releases/release-0.12.2-en.md).
+Adds capability manifests and the `rhemlet capabilities` command, project-aware `lint`, symbol navigation, Worker-first and IR-prepared Standard browser entries, PDF support detection and faithful print output, and separate inline Base64 image budgets. The companion editor is `@rhemlet/editor@0.5.2` (engine peer `^0.12.2`, analysis Worker built from engine 0.12.2). See the [release notes](docs/releases/release-0.12.2-en.md).
 
 ## 0.12.1
 
@@ -34,10 +34,10 @@ The Rust/Wasm compiler V3 becomes the default front end for the SDK, compile ses
 
 ### Added
 
-- Prefer compiler V3 by default. `compileLocal`, `createLocalCompileSession`, `startLocalCompileWorker`, the thread pool and `LocalReactiveDocument` select the Rust/Wasm front end where it is available and keep the synchronous JavaScript path otherwise; both return the same `LocalCompileResult` with matching nodes, ranges, diagnostics and recovery records. The JavaScript path stays explicit through `backend: 'v2'`, `compilerBackend="v2"`, `reactive-md/compiler/v2` (`createCompilerV2CompileSession`, `startCompilerV2Worker`) and the Demo's `?compiler=v2`. V3 live edits re-enter Rust on full reparses, rebase presentation-only edits without repeating document semantics, keep plugin-aware editing and Markdown list context, and isolate terminal Markdown appends.
-- Restore sealed offline IR. `serializeLocalPrecompiled` writes a `reactive-md-ir/v1` file whose header pins the engine and syntax versions and whose source, options, registry and body carry SHA-256 digests; `readLocalPrecompiled` verifies the file before restoring it, and `startLocalCompileWorker(undefined, { loadPrecompiled })` restores a trusted file on the first full request while a miss compiles the source. A verified hit reports `metrics.precompiledMs` with `compileMs` at 0. The interactive HTML export keeps the compiled result and its digest sealed in the trusted script, and a failed check recompiles the source.
+- Prefer compiler V3 by default. `compileLocal`, `createLocalCompileSession`, `startLocalCompileWorker`, the thread pool and `LocalReactiveDocument` select the Rust/Wasm front end where it is available and keep the synchronous JavaScript path otherwise; both return the same `LocalCompileResult` with matching nodes, ranges, diagnostics and recovery records. The JavaScript path stays explicit through `backend: 'v2'`, `compilerBackend="v2"`, `@rhemlet/engine/compiler/v2` (`createCompilerV2CompileSession`, `startCompilerV2Worker`) and the Demo's `?compiler=v2`. V3 live edits re-enter Rust on full reparses, rebase presentation-only edits without repeating document semantics, keep plugin-aware editing and Markdown list context, and isolate terminal Markdown appends.
+- Restore sealed offline IR. `serializeLocalPrecompiled` writes a `rhemlet-ir/v1` file whose header pins the engine and syntax versions and whose source, options, registry and body carry SHA-256 digests; `readLocalPrecompiled` verifies the file before restoring it, and `startLocalCompileWorker(undefined, { loadPrecompiled })` restores a trusted file on the first full request while a miss compiles the source. A verified hit reports `metrics.precompiledMs` with `compileMs` at 0. The interactive HTML export keeps the compiled result and its digest sealed in the trusted script, and a failed check recompiles the source.
 - Render the first screen progressively. The opt-in `progressive` root of `LocalDocumentView` and `LocalReactiveDocument` prepares the visible blocks and their dependency closure first and mounts the remainder in an interruptible background update; anchors, Tab, printing and source edits expand the full document first.
-- Add expression extensions. `negotiateLocalExpressionExtensions` and `createLocalExpressionHost` run a checked numeric signature with declared dependencies in the host; `negotiateLocalDocumentExpressions` registers numeric functions such as `{{ subtotal(price + 1) }}` in the shared V2/V3 compiler, which lowers each call on a copy of the syntax tree and publishes the protocol and contract key instead of handlers. Bodies and arguments stay inside numeric expressions with fixed budgets, and `reactive-md lint --document-expressions` checks a contract before use.
+- Add expression extensions. `negotiateLocalExpressionExtensions` and `createLocalExpressionHost` run a checked numeric signature with declared dependencies in the host; `negotiateLocalDocumentExpressions` registers numeric functions such as `{{ subtotal(price + 1) }}` in the shared V2/V3 compiler, which lowers each call on a copy of the syntax tree and publishes the protocol and contract key instead of handlers. Bodies and arguments stay inside numeric expressions with fixed budgets, and `rhemlet lint --document-expressions` checks a contract before use.
 
 ### Changed
 
@@ -78,7 +78,7 @@ Local-draft-4 with required migration, `<else>` branches, keyed Markdown dataset
 
 ### Added
 
-- Publish `local-draft-4`. Sources select the revision in the prologue, and `reactive-md migrate` moves draft-3 sources and reports newly active `<else>` and `<dataset>` tags. Draft-4 helper and transform names remain usable as binding and declaration names.
+- Publish `local-draft-4`. Sources select the revision in the prologue, and `rhemlet migrate` moves draft-3 sources and reports newly active `<else>` and `<dataset>` tags. Draft-4 helper and transform names remain usable as binding and declaration names.
 - Add sibling `<else>` branches, with pairing validation, interactive and static rendering, and migration checks.
 - Add keyed Markdown `<dataset>` declarations and `lookup(dataset, rowKey, columnName)` for shared table rows.
 - Add `??` nullish coalescing; `ifBlank`, `number`, `string`, `join`, `split`, `range`, `dateAdd` and `formatDate` helpers; optional digits for `round`; and bounded `filter`, `map` and `sortBy` transforms with 10,000 elements, 50,000 condition, projection or key evaluations, three nesting levels and a 100,000 UTF-16-unit string budget.
@@ -90,7 +90,7 @@ Local-draft-4 with required migration, `<else>` branches, keyed Markdown dataset
 
 ### Changed
 
-- Require `local-draft-4` (breaking). Sources that declare `local-draft-3` must run `reactive-md migrate` before this engine accepts them.
+- Require `local-draft-4` (breaking). Sources that declare `local-draft-3` must run `rhemlet migrate` before this engine accepts them.
 - Generated `data-table` columns and `chart` readouts use column formatting. Static Markdown table cells and chart axes keep their plain display.
 
 ### Fixed
@@ -100,7 +100,7 @@ Local-draft-4 with required migration, `<else>` branches, keyed Markdown dataset
 - Reflect required source attributes in authoring.
 - Deduplicate the KaTeX core through an npm override and remove the repeated license notices.
 - Close draft-4 review regressions in callable helper names, range represented-value limits, sub-millisecond `dateAdd` inputs, `<else>` insertion pairs and branch selection keyed by the paired else node.
-- Apply host and theme font aliases to `<text>` in runtime-free documents, so `reactive-md/react/static` and `reactive-md/react/static/server` render the same font family as the interactive view.
+- Apply host and theme font aliases to `<text>` in runtime-free documents, so `@rhemlet/engine/react/static` and `@rhemlet/engine/react/static/server` render the same font family as the interactive view.
 - Reset ordered macro slots together in interactive exports: when a slot tied to a private macro binding resets to its authored default, related slots such as a range slider's other endpoint reset with it, while public bindings keep the exported values.
 - Resolve `lookup()` datasets in generated `data-table` cells and `chart` rows instead of reporting them as unknown dependencies.
 - Point unknown dataset diagnostics at the authored dataset name in attributes, interpolations and named values.
@@ -113,14 +113,14 @@ Restricted embedding and fallback compilation, runtime-free static React and SSR
 ### Added
 
 - Add `embedding` compile profiles. `expressions: 'literal'` keeps interpolation delimiters as text, and `onUnsupported: 'fallback'` replaces unsupported nodes and node-level attribute, structure, plot, table and navigation errors with escaped source while keeping valid siblings. `node.fallback` records the diagnostic code and UTF-16 range; dependencies and runtime metadata are rebuilt from the surviving nodes, and resource budget failures stay fatal. Successful compilations report `document.requiresRuntime`.
-- Add runtime-free rendering through `reactive-md/react/static` (`LocalStaticDocumentView`) and `reactive-md/react/static/server` (`renderLocalStaticMarkup`), plus `createLocalRuntimePool` and `LocalPooledDocumentView` for lease-scoped runtime reuse. Static components render through host pack implementations; host slots accept a synchronous renderer or a deferred browser resolver, and one failing slot leaves its siblings intact. Legacy `hostComponents` with literal attributes render through `hostData`/`hostRenderer`, and `resolveHostData` supplies missing keyed data after hydration.
-- Add `reactive-md/compiler/session` (`createLocalCompileSession`, `LocalCompileSession`, `localCompileOptionsKey`, `localCompileCacheKey`) and `reactive-md/scan` (`analyzeLocalSource`). `localCompileCacheKey` combines the exact source, validated options, component configuration, effective phase, compiler entry and policy version. Both narrow graphs exclude React, CSS, DOM, Worker scheduling and authoring services.
+- Add runtime-free rendering through `@rhemlet/engine/react/static` (`LocalStaticDocumentView`) and `@rhemlet/engine/react/static/server` (`renderLocalStaticMarkup`), plus `createLocalRuntimePool` and `LocalPooledDocumentView` for lease-scoped runtime reuse. Static components render through host pack implementations; host slots accept a synchronous renderer or a deferred browser resolver, and one failing slot leaves its siblings intact. Legacy `hostComponents` with literal attributes render through `hostData`/`hostRenderer`, and `resolveHostData` supplies missing keyed data after hydration.
+- Add `@rhemlet/engine/compiler/session` (`createLocalCompileSession`, `LocalCompileSession`, `localCompileOptionsKey`, `localCompileCacheKey`) and `@rhemlet/engine/scan` (`analyzeLocalSource`). `localCompileCacheKey` combines the exact source, validated options, component configuration, effective phase, compiler entry and policy version. Both narrow graphs exclude React, CSS, DOM, Worker scheduling and authoring services.
 - Add `document.usedComponents`, a deduplicated first-use list of built-in, SDK and declared legacy host components, also exposed on the single-pass compiler's `program`, for preloading implementations and selecting CSS.
-- Add `reactive-md/worker-pool`. `createLocalCompilePool` schedules revisions per document across a bounded Worker queue with `latest` or `all` delivery, priority aging, backpressure, `release(documentId)`, warmup, idle recycling, and `hold()`/`resume()` for pausing document dispatch, retries and fallback. A source beyond the document length limit is rejected as `source-too-large` before queueing or cloning.
-- Add `createLocalPerformanceReport` with schema `reactive-md-performance/v1`, covering pool readiness, Worker spawn and warmup, compile phases, component-load waits, and document and component mount, lifetime and unmount timings.
-- Add on-demand component loading. `reactive-md/react/packed` provides `createReactHost`, `deriveLocalReactPreset` and `createDeferredReactConfig`; per-component entries at `reactive-md/presets/default/packs/react/component/*` keep unselected views out of the bundle; `packStyleManifest` and the pack CSS entries map components to the styles to load. The async resolver shares one request per definition, aborts when its last subscriber leaves, and synchronous `resolveSync` serves SSR and hydration.
+- Add `@rhemlet/engine/worker-pool`. `createLocalCompilePool` schedules revisions per document across a bounded Worker queue with `latest` or `all` delivery, priority aging, backpressure, `release(documentId)`, warmup, idle recycling, and `hold()`/`resume()` for pausing document dispatch, retries and fallback. A source beyond the document length limit is rejected as `source-too-large` before queueing or cloning.
+- Add `createLocalPerformanceReport` with schema `rhemlet-performance/v1`, covering pool readiness, Worker spawn and warmup, compile phases, component-load waits, and document and component mount, lifetime and unmount timings.
+- Add on-demand component loading. `@rhemlet/engine/react/packed` provides `createReactHost`, `deriveLocalReactPreset` and `createDeferredReactConfig`; per-component entries at `@rhemlet/engine/presets/default/packs/react/component/*` keep unselected views out of the bundle; `packStyleManifest` and the pack CSS entries map components to the styles to load. The async resolver shares one request per definition, aborts when its last subscriber leaves, and synchronous `resolveSync` serves SSR and hydration.
 - Add raw-body container semantics. A manifest `structure: { rule: 'raw-body' }` or a host `body: 'raw'` delivers one lazy, unparsed `rawBody` child, bounded by `limits.maxRawBodyChars` and rendered as escaped text in interactive, SSR and static output.
-- Publish `reactive-md/contracts` for the pure cross-stage types and helpers shared by the SDK, the language core and component packages.
+- Publish `@rhemlet/engine/contracts` for the pure cross-stage types and helpers shared by the SDK, the language core and component packages.
 
 ### Changed
 
@@ -170,12 +170,12 @@ Theme cascade and controls, a focused 18-component minimal preset, static PDF ex
 ### Added
 
 - Add named host-owned network channels for validated submit and subscribe operations, with bounded JSON payloads, cancellation, idempotency keys, shared channel lifetimes, external-value mapping and HTTP, SSE, WebSocket and WebRTC adapters.
-- Add static PDF output through `reactive-md/pdf` and the CLI, rendered from static HTML with Chromium.
+- Add static PDF output through `@rhemlet/engine/pdf` and the CLI, rendered from static HTML with Chromium.
 - `<alert tone="error">` renders a red danger-toned callout with `role="alert"`; dynamic tone expressions accept `error` as well.
-- Add `reactive-md/presets/minimal` and `reactive-md/react/minimal`, an 18-component profile for lightweight hosts. The extension SDK provides optional components.
+- Add `@rhemlet/engine/presets/minimal` and `@rhemlet/engine/react/minimal`, an 18-component profile for lightweight hosts. The extension SDK provides optional components.
 - Add semantic theme tokens and cascade layers that let host and extension styles compose with the default theme, plus heading levels h5 and h6.
 - Add polar equations and configurable sample points for `<plot>`, with bounded sampling and formula diagnostics.
-- Add the minimal extension author tutorial and `reactive-md/export-assets` for stable lookup of the files consumed by HTML export.
+- Add the minimal extension author tutorial and `@rhemlet/engine/export-assets` for stable lookup of the files consumed by HTML export.
 
 ### Fixed
 
@@ -199,25 +199,25 @@ Theme cascade and controls, a focused 18-component minimal preset, static PDF ex
 
 ### Compatibility
 
-- The release uses `local-draft-3`, `component-protocol-3`, `reactive-md-theme-1`, `reactive-md-state/v1` and the existing `0.7.0` SDK contract.
+- The release uses `local-draft-3`, `component-protocol-3`, `rhemlet-theme-1`, `rhemlet-state/v1` and the existing `0.7.0` SDK contract.
 
 ## 0.8.0 (2026-11-12, latest channel)
 
-The release splits the editor into `reactive-md-editor` and the Demo into independent repositories. Replace `reactive-md/editor` imports with `reactive-md-editor`. Add one-shot compiler entries, strict/local recovery and HTML details mapping. Package, syntax and data protocols retain independent versioning.
+The release splits the editor into `@rhemlet/editor` and the Demo into independent repositories. Replace `@rhemlet/engine/editor` imports with `@rhemlet/editor`. Add one-shot compiler entries, strict/local recovery and HTML details mapping. Package, syntax and data protocols retain independent versioning.
 
 ### Added
 
-- Add `reactive-md/compiler` and `reactive-md/compiler/standard`. The minimal entry registers no components; the standard entry installs the default preset and the KaTeX display checks. Both return plain data, enforce source, expression, structure and budget limits, and use `status: 'valid' | 'recovered' | 'failed'` results while keeping the existing `ok` and `document` read path.
+- Add `@rhemlet/engine/compiler` and `@rhemlet/engine/compiler/standard`. The minimal entry registers no components; the standard entry installs the default preset and the KaTeX display checks. Both return plain data, enforce source, expression, structure and budget limits, and use `status: 'valid' | 'recovered' | 'failed'` results while keeping the existing `ok` and `document` read path.
 - Add `strict` and local recovery to compiler factories, `compileLocal`, editing sessions and Workers. Strict mode remains the default. With `strict: false`, a damaged region stays as literal source, each finalized recovery produces one stable warning, and compilation resumes at the next reliable boundary. Both modes map a blank-line-free `<details>` / `<summary>` fragment to one disclosure.
-- The Vite adapter discovers `theme/<folder>/theme.css` (optional `theme.json`) and `plugin/<folder>/index.*` (optional `component.css`) under the Vite root when `reactiveMd()` has no `extensions` module. Discovered local CSS and assets are resolved and inlined through the bounded build-resource collector.
+- The Vite adapter discovers `theme/<folder>/theme.css` (optional `theme.json`) and `plugin/<folder>/index.*` (optional `component.css`) under the Vite root when `rhemlet()` has no `extensions` module. Discovered local CSS and assets are resolved and inlined through the bounded build-resource collector.
 - Default charts give each bar its own hover and focus target, show each visible donut slice's share in the legend, and let legend items toggle series or slices. Bars, lines, points and arcs animate geometry changes, with reduced-motion preferences respected.
 - Refine default-theme UI: fit function plots to their axis ranges with square screen-space grids, let tooltip layers escape nested clipping, restore primary-button text contrast, align Jump buttons with standard buttons and add brief selection feedback to interactive options.
 - Add `<gallery>` and `<gallery-item>` to the default preset, layout pack and insertion catalog: mixed images/cards/Markdown, native mandatory snapping, wheel/keyboard/thumb navigation, h3 captions and complete static output.
 - Default-theme diagrams show node notes in hover/focus popovers, with zoom/fit controls, related-path highlighting, full-frame status colors and long-label handling. Static output retains all node descriptions.
-- `reactive-md/runtime`: document and component identity, serializable seeded randomness, injected clock/scheduler, and the component-state protocol with budgets.
-- `reactive-md/react/runtime`: `useTicker`, `useFrame`, `useSwipe`, `useKeys` and `useComponentState`.
-- `reactive-md/runtime/browser`: a Web Storage persistence backend; the component-state registry accepts any `LocalComponentStateStorage` and persists after save or clear. Pass `componentStateWriteDelayMs` to coalesce high-frequency saves; `state.flush()` writes pending state, and `flushComponentStateOnPageHide` flushes on `pagehide` and `visibilitychange`. Runtime disposal also flushes pending state; a failed backend keeps the latest state pending so the next save, flush or disposal retries it.
-- `reactive-md build` gains `--component-state-file`, `--document-id` and `--random-seed`. Interactive exports embed the validated component-state sidecar in the auto-mount payload; static output rejects it.
+- `@rhemlet/engine/runtime`: document and component identity, serializable seeded randomness, injected clock/scheduler, and the component-state protocol with budgets.
+- `@rhemlet/engine/react/runtime`: `useTicker`, `useFrame`, `useSwipe`, `useKeys` and `useComponentState`.
+- `@rhemlet/engine/runtime/browser`: a Web Storage persistence backend; the component-state registry accepts any `LocalComponentStateStorage` and persists after save or clear. Pass `componentStateWriteDelayMs` to coalesce high-frequency saves; `state.flush()` writes pending state, and `flushComponentStateOnPageHide` flushes on `pagehide` and `visibilitychange`. Runtime disposal also flushes pending state; a failed backend keeps the latest state pending so the next save, flush or disposal retries it.
+- `rhemlet build` gains `--component-state-file`, `--document-id` and `--random-seed`. Interactive exports embed the validated component-state sidecar in the auto-mount payload; static output rejects it.
 - `LocalRuntimeOptions` accepts `documentId`, `randomSeed`, `componentState` and injected `services`; `LocalReactiveDocument` exposes matching props plus `onComponentStateChange`.
 - Component contexts gain `services.random`, `services.clock`, `services.scheduler` and `services.state`. Random state stays saveable and replayable; the scheduler handles page visibility.
 - The Tetris example uses `useTicker`; the 2048 example uses `useSwipe`.
@@ -226,31 +226,31 @@ The release splits the editor into `reactive-md-editor` and the Demo into indepe
 
 ### Removed
 
-- Remove `reactive-md/editor`, `reactive-md/editor/codemirror` and their stylesheet exports. Install `reactive-md-editor@0.1.0` and use `reactive-md-editor`, `reactive-md-editor/codemirror` and the matching stylesheets. Published 0.7 packages keep the old entries. See [repository split and import migration](docs/releases/release-0.8.0-en.md#repository-split-and-import-migration).
+- Remove `@rhemlet/engine/editor`, `@rhemlet/engine/editor/codemirror` and their stylesheet exports. Install `@rhemlet/editor@0.1.0` and use `@rhemlet/editor`, `@rhemlet/editor/codemirror` and the matching stylesheets. Published 0.7 packages keep the old entries. See [repository split and import migration](docs/releases/release-0.8.0-en.md#repository-split-and-import-migration).
 
 ### Compatibility
 
-- The engine and editor publish separately. Publish `reactive-md@0.8.0` first, then `reactive-md-editor@0.1.0`.
-- `0.8.0` keeps syntax `local-draft-3`, `component-protocol-3`, `reactive-md-theme-1`, `reactive-md-state/v1` and the `0.7.0` SDK contract. Document sources and state files need no migration for this package update.
-- The new services are additive; existing components can ignore them. Component state uses a separate `reactive-md-component-state/v1` sidecar and does not change `reactive-md-state/v1`.
+- The engine and editor publish separately. Publish `@rhemlet/engine@0.8.0` first, then `@rhemlet/editor@0.1.0`.
+- `0.8.0` keeps syntax `local-draft-3`, `component-protocol-3`, `rhemlet-theme-1`, `rhemlet-state/v1` and the `0.7.0` SDK contract. Document sources and state files need no migration for this package update.
+- The new services are additive; existing components can ignore them. Component state uses a separate `rhemlet-component-state/v1` sidecar and does not change `rhemlet-state/v1`.
 - Cross-edit restore requires an explicit `state-key`; without it, restore is limited to the same source and session.
 
 ## 0.7.0 (2026-10-31, latest and next channels)
 
-See the [0.7.0 release notes](docs/releases/release-0.7.0-en.md). Syntax revision `local-draft-3` and component protocol `component-protocol-3` replace their previous revisions; theme protocol `reactive-md-theme-1` is unchanged.
+See the [0.7.0 release notes](docs/releases/release-0.7.0-en.md). Syntax revision `local-draft-3` and component protocol `component-protocol-3` replace their previous revisions; theme protocol `rhemlet-theme-1` is unchanged.
 
 ### Added
 
 - Add `<external>` read-only declarations. Hosts supply `externalValues` through `LocalReactiveDocument` or `runtime.setExternalValues()`; missing values fail only dependent expressions and are never converted to `0`, `false` or an empty string.
 - Add dynamic `min`, `max` and `required` constraints on number, slider, date, input and textarea controls. Constraints are checked on write and display; invalid stored values are reported, not clamped.
-- Publish the extension SDK entries: `reactive-md/sdk`, `/vite`, `/build`, `/testing`, `/testing/react`, `/testing/browser`, `/authoring`, `/export`, `/standalone` and `/react/server`.
-- Add `defineLocalComponent`, `defineReactComponentPackage`, `createLocalConfig`, `createReactConfig`, `createReactHost`, `defineLocalTheme`, `composeLocalTheme` and the `reactiveMd({ extensions })` Vite adapter.
+- Publish the extension SDK entries: `@rhemlet/engine/sdk`, `/vite`, `/build`, `/testing`, `/testing/react`, `/testing/browser`, `/authoring`, `/export`, `/standalone` and `/react/server`.
+- Add `defineLocalComponent`, `defineReactComponentPackage`, `createLocalConfig`, `createReactConfig`, `createReactHost`, `defineLocalTheme`, `composeLocalTheme` and the `rhemlet({ extensions })` Vite adapter.
 - Add manifest-derived authoring catalogs, component/theme packages, offline build and restoration, compliance tools and configuration-mismatch diagnostics.
 - Add component package examples for `<tetris>` and `<game-2048>`, installed as committed npm tarballs in the Demo.
 
 ### Changed
 
-- Use CM6 as the only source editor at `reactive-md/editor`; retain `/editor/codemirror` as an alias sharing the same runtime and styles. Remove `textareaRef` and `getTextarea`; use the editor ref for source, selection and DOM access. Document textarea controls remain supported. Add preview-to-source navigation.
+- Use CM6 as the only source editor at `@rhemlet/engine/editor`; retain `/editor/codemirror` as an alias sharing the same runtime and styles. Remove `textareaRef` and `getTextarea`; use the editor ref for source, selection and DOM access. Document textarea controls remain supported. Add preview-to-source navigation.
 - Migrate the 46 default components to the public extension contract; external and default components share the same validator, compiler and renderer.
 - `component-protocol-3` adds host inline/container forms and scalar bindings. Legacy `hostComponents`, `hostRenderer` and `hostData` remain available for migration.
 - Reuse flat list/table row plans and unchanged node identities across edits, including documents containing a single large list or table. Keep shifted UTF-16 ranges accurate and count plan reuse separately from node reuse.
@@ -258,11 +258,11 @@ See the [0.7.0 release notes](docs/releases/release-0.7.0-en.md). Syntax revisio
 
 ### Compatibility
 
-- Explicit `local-draft-1` and `local-draft-2` declarations are rejected. Migrate with `reactive-md migrate`, or keep rendering with the old package version.
+- Explicit `local-draft-1` and `local-draft-2` declarations are rejected. Migrate with `rhemlet migrate`, or keep rendering with the old package version.
 - Migration from `local-draft-2` blocks newly active `<external>` tags; move literal examples into code first.
 - `LOCAL_SDK_VERSION` changes the configuration key. Documents carrying an old `componentConfigKey` report `local.extension.config-mismatch` and must be recompiled.
 - The editor textarea ref fields are removed. Use `getSource()`, `getSelection()`, `selectRange()` and `getEditorElement()`.
-- Migration changes the source digest; export a fresh `reactive-md-state/v1` file afterwards.
+- Migration changes the source digest; export a fresh `rhemlet-state/v1` file afterwards.
 
 ## 0.6.1 (2026-10-27, latest and next channels)
 
@@ -275,7 +275,7 @@ See the [0.6.1 release notes](docs/releases/release-0.6.1-en.md) for installatio
 
 ## 0.6.0 (2026-10-27, latest and next channels)
 
-See [0.6.0 release notes](docs/releases/release-0.6.0-en.md). Syntax revision `local-draft-2`, component protocol `component-protocol-2` and theme protocol `reactive-md-theme-1` are unchanged.
+See [0.6.0 release notes](docs/releases/release-0.6.0-en.md). Syntax revision `local-draft-2`, component protocol `component-protocol-2` and theme protocol `rhemlet-theme-1` are unchanged.
 
 ### Added
 
@@ -300,7 +300,7 @@ See [0.5.3 release notes](docs/releases/release-0.5.3-en.md). Syntax and protoco
 
 - Add opt-in `markdownBreaks` across compilation, rendering, workers and cache keys while preserving source ranges.
 - Add an unstyled React entry, screen CSS and optional print CSS; remove global `@page` from screen styles.
-- Export `localCompileOptionsKey` and `LocalRenderContext`, and add the React-free `reactive-md/authoring` entry.
+- Export `localCompileOptionsKey` and `LocalRenderContext`, and add the React-free `@rhemlet/engine/authoring` entry.
 - Accept preview compile options in analysis, completion, rename and formatting.
 - Report source-ranged diagnostics when display math falls back for unsupported commands, environments or budgets.
 
@@ -309,7 +309,7 @@ This file records user-visible changes. The project is in a 0.x preview; version
 
 ## 0.5.2 (2026-10-26, next channel)
 
-Compatible with 0.5.1. Syntax remains `local-draft-2`, the component protocol is `component-protocol-2` and the theme protocol is `reactive-md-theme-1`. See [0.5.2 release notes](docs/releases/release-0.5.2-en.md).
+Compatible with 0.5.1. Syntax remains `local-draft-2`, the component protocol is `component-protocol-2` and the theme protocol is `rhemlet-theme-1`. See [0.5.2 release notes](docs/releases/release-0.5.2-en.md).
 
 ### Added
 
@@ -327,12 +327,12 @@ Compatible with 0.5.1. Syntax remains `local-draft-2`, the component protocol is
 
 ## 0.5.1 (2026-10-25, next channel)
 
-Compatible with 0.5.0. Syntax remains `local-draft-2`, with `component-protocol-1` and `reactive-md-theme-1`. See [0.5.1 release notes](docs/releases/release-0.5.1-en.md).
+Compatible with 0.5.0. Syntax remains `local-draft-2`, with `component-protocol-1` and `rhemlet-theme-1`. See [0.5.1 release notes](docs/releases/release-0.5.1-en.md).
 
 ### Added
 
-- Add P0 HTML compatibility to the default ReactiveMD rendering path, including rich disclosures, containers, headings, code, lists, links and images.
-- Add host-owned `enableCss`, `enableJavaScript` and `enableExtendedHtml` options, all off by default. Any enabled option routes the entire document to isolated native HTML. This temporary routing policy disables Markdown and ReactiveMD interpretation in that path; see [HTML compatibility](docs/reference/html-compatibility-en.md).
+- Add P0 HTML compatibility to the default Rhemlet rendering path, including rich disclosures, containers, headings, code, lists, links and images.
+- Add host-owned `enableCss`, `enableJavaScript` and `enableExtendedHtml` options, all off by default. Any enabled option routes the entire document to isolated native HTML. This temporary routing policy disables Markdown and Rhemlet interpretation in that path; see [HTML compatibility](docs/reference/html-compatibility-en.md).
 - Add localized Demo controls and preserve HTML mode in export. Static export disables author JavaScript.
 - Add a built-in editor status bar with Unicode character count, a keyboard hint and Edit, Split and Preview views. The host supplies preview content. View changes keep the source selection, undo history and preview state.
 - Narrow editor containers offer only Edit and Preview, and source-only editors keep the count and keyboard hint.
@@ -343,11 +343,11 @@ Compatible with 0.5.0. Syntax remains `local-draft-2`, with `component-protocol-
 
 ## 0.5.0 (2026-10-25, next channel)
 
-Compatible with 0.4.1. Syntax remains `local-draft-2`, with `component-protocol-1` and `reactive-md-theme-1`. Existing `reactive-md`, `reactive-md/react` and `reactive-md/styles.css` imports are unchanged, and the renderer entry keeps its API. See [0.5.0 release notes](docs/releases/release-0.5.0-en.md).
+Compatible with 0.4.1. Syntax remains `local-draft-2`, with `component-protocol-1` and `rhemlet-theme-1`. Existing `@rhemlet/engine`, `@rhemlet/engine/react` and `@rhemlet/engine/styles.css` imports are unchanged, and the renderer entry keeps its API. See [0.5.0 release notes](docs/releases/release-0.5.0-en.md).
 
 ### Added
 
-- Add `reactive-md/editor`, a controlled React 19 source editor extracted from the Playground, with the independent style entry `reactive-md/editor/styles.css`. It provides highlighting, formatting and insertion tools, completion, binding navigation, rename, format, undo and redo, line numbers and scroll synchronization. Locale and theme are set per instance; `diagnostics` and `document` add gutter markers and binding value types. The host owns preview, persistence and export.
+- Add `@rhemlet/engine/editor`, a controlled React 19 source editor extracted from the Playground, with the independent style entry `@rhemlet/engine/editor/styles.css`. It provides highlighting, formatting and insertion tools, completion, binding navigation, rename, format, undo and redo, line numbers and scroll synchronization. Locale and theme are set per instance; `diagnostics` and `document` add gutter markers and binding value types. The host owns preview, persistence and export.
 - Support attribute-free `<b>`, `<i>`, `<u>`, `<s>`, `<mark>` and `<br>` formatting.
 - Render Markdown footnotes with rich definitions, numbering, repeated references and return links.
 - Highlight fenced code in common languages and copy its exact source with localized feedback. Approved images open in a keyboard-accessible modal viewer.
@@ -358,7 +358,7 @@ Compatible with 0.4.1. Syntax remains `local-draft-2`, with `component-protocol-
 
 ## 0.4.1 (2026-10-25)
 
-Compatible with 0.4.0; syntax remains `local-draft-2`, with `component-protocol-1` and `reactive-md-theme-1`. See [0.4.1 release notes](docs/releases/release-0.4.1-en.md).
+Compatible with 0.4.0; syntax remains `local-draft-2`, with `component-protocol-1` and `rhemlet-theme-1`. See [0.4.1 release notes](docs/releases/release-0.4.1-en.md).
 
 ### Changed
 
@@ -375,7 +375,7 @@ Compatible with 0.4.0; syntax remains `local-draft-2`, with `component-protocol-
 
 ## 0.4.0 (2026-10-24, next channel)
 
-`0.4.0` is a 0.x preview available on both `latest` and `next`. It uses syntax revision `local-draft-2` and upgrades from `0.3.1` / `local-draft-1`; the package version, syntax revision, `component-protocol-1` component protocol and `reactive-md-theme-1` theme protocol are independent version axes. See [0.4.0 release and migration](docs/releases/release-0.4.0-en.md) for the complete upgrade checklist.
+`0.4.0` is a 0.x preview available on both `latest` and `next`. It uses syntax revision `local-draft-2` and upgrades from `0.3.1` / `local-draft-1`; the package version, syntax revision, `component-protocol-1` component protocol and `rhemlet-theme-1` theme protocol are independent version axes. See [0.4.0 release and migration](docs/releases/release-0.4.0-en.md) for the complete upgrade checklist.
 
 ### Fixed
 
@@ -393,15 +393,15 @@ Compatible with 0.4.0; syntax remains `local-draft-2`, with `component-protocol-
 - Add invisible, read-only `<computed>` and `<const>` declarations with dependency ordering, inferred types, cycle detection and per-runtime calculation caching. Prose, conditions, formulas and charts can share intermediate results.
 - Add number, percentage, scientific and currency formatting, common string functions and UTC date comparison/differences. Defaults, rounding, nulls and accepted regions are specified in [local interaction syntax](docs/reference/local-interaction-syntax-en.md). New function names are reserved; rename any existing bindings with those names before upgrading to this release.
 
-- Add an optional `<!-- reactive-md: local-draft-2 -->` source revision directive. Explicit older, unknown, malformed, duplicate or misplaced revisions fail with `local.version.*` diagnostics and create no runtime; unversioned source keeps current-revision behavior. Readers built before the directive ignore it. See [Source revisions and migration](docs/compatibility/source-versioning-en.md).
-- Add `inspectLocalSourceVersion`, `checkLocalUpgrade` and `migrateLocalSource`, plus `reactive-md migrate` with `--from`, `--check`, `--json`, `-o/--output`, `--accept-semantic-changes` and `--locale`. Migration changes only the directive, preserves body bytes, BOM and CRLF, is idempotent, blocks reserved bindings, newly recognized tags, compile errors and text-length semantic changes, and never rewrites state files.
+- Add an optional `<!-- rhemlet: local-draft-2 -->` source revision directive. Explicit older, unknown, malformed, duplicate or misplaced revisions fail with `local.version.*` diagnostics and create no runtime; unversioned source keeps current-revision behavior. Readers built before the directive ignore it. See [Source revisions and migration](docs/compatibility/source-versioning-en.md).
+- Add `inspectLocalSourceVersion`, `checkLocalUpgrade` and `migrateLocalSource`, plus `rhemlet migrate` with `--from`, `--check`, `--json`, `-o/--output`, `--accept-semantic-changes` and `--locale`. Migration changes only the directive, preserves body bytes, BOM and CRLF, is idempotent, blocks reserved bindings, newly recognized tags, compile errors and text-length semantic changes, and never rewrites state files.
 
 - Add a shared English/Chinese diagnostic catalogue and stable code meanings within a minor series. The Playground, React renderer and `lint --locale en|zh` localize displayed diagnostics while preserving machine fields.
 - Make text-control length constraints count Unicode code points, matching string `len()`. Source positions and resource budgets keep UTF-16 units. Existing emoji values may now satisfy limits that previously rejected them. See [Diagnostics and counting rules](docs/reference/diagnostics-counting-en.md).
 
-- Add leading `<theme name="…">` declarations, host theme registration and the `reactive-md-theme-1` protocol. Both React components support independent color schemes and system preferences; `default` preserves the existing design. See the [theme protocol](docs/reference/theme-protocol-en.md).
-- Add shareable single-file HTML export: the `reactive-md build` and `reactive-md lint` CLI, interactive and static modes, static-first hydration, printable current values, versioned `reactive-md-state/v1` files, verified local raster inlining, the standalone `ReactiveMD.mount`/`mountAll` IIFE and `<reactive-md-doc>`. See [Shareable documents and static export](docs/integration/shareable-export-en.md).
-- Add host state APIs: name-based public parameter access on `LocalRuntime` (`parameterNames`, `getParameter`, `getParameters`, `setParameter`, `setParameters`) and `exportLocalState`/`importLocalState` for `reactive-md-state/v1` files. Writes validate before a single commit and leave state unchanged on failure.
+- Add leading `<theme name="…">` declarations, host theme registration and the `rhemlet-theme-1` protocol. Both React components support independent color schemes and system preferences; `default` preserves the existing design. See the [theme protocol](docs/reference/theme-protocol-en.md).
+- Add shareable single-file HTML export: the `rhemlet build` and `rhemlet lint` CLI, interactive and static modes, static-first hydration, printable current values, versioned `rhemlet-state/v1` files, verified local raster inlining, the standalone `Rhemlet.mount`/`mountAll` IIFE and `<rhemlet-doc>`. See [Shareable documents and static export](docs/integration/shareable-export-en.md).
+- Add host state APIs: name-based public parameter access on `LocalRuntime` (`parameterNames`, `getParameter`, `getParameters`, `setParameter`, `setParameters`) and `exportLocalState`/`importLocalState` for `rhemlet-state/v1` files. Writes validate before a single commit and leave state unchanged on failure.
 - Add retention helpers for source changes: `planLocalStateRetention` and `applyLocalStateRetention` keep only public parameters whose type and initial definition are unchanged and whose bindings are safely retainable; anonymous `@` bindings, timers and positional checklists are dropped, and rejected values are reported with a reason.
 - Add an optional background compile adapter: `LocalCompileScheduler` with a 150 ms debounce, one in-flight job plus the latest source, a permanent main-thread `compileLocal` fallback, and `startLocalCompileWorker`; fallback failures use the `local.worker.compile` diagnostic code.
 
@@ -431,16 +431,16 @@ Compatibility update that keeps the `local-draft-1` syntax; existing documents n
 
 ## 0.3.0 (2026-10-22)
 
-The first public preview, with syntax revision `local-draft-1`. Install: `npm install reactive-md@0.3.0`. See the [README](README.md) for integration steps.
+The first public preview, with syntax revision `local-draft-1`. Install: `npm install @rhemlet/engine@0.3.0`. See the [README](README.md) for integration steps.
 
 ### Added
 
 - `local-draft-1` local interaction syntax: Markdown prose, 33 component names, `bind` parameters and `{{ expression }}` interpolation.
 - Parameter controls, panel reset, conditional content, tabs, accordions, alerts, checklists, progress and timers.
 - Enhanced tables, five chart types, LaTeX function curves, timelines and interactive diagrams.
-- Core entry `reactive-md`: `compileLocal`, `createLocalRuntime`, `compileExpression`, `compileLatex`, `samplePlot` and `LOCAL_SYNTAX_VERSION`.
-- React entry `reactive-md/react`: `LocalReactiveDocument`, `LocalDocumentView`, with host URL policy support.
-- Global style entry `reactive-md/styles.css`, with light and `data-theme="dark"` theme variables.
+- Core entry `@rhemlet/engine`: `compileLocal`, `createLocalRuntime`, `compileExpression`, `compileLatex`, `samplePlot` and `LOCAL_SYNTAX_VERSION`.
+- React entry `@rhemlet/engine/react`: `LocalReactiveDocument`, `LocalDocumentView`, with host URL policy support.
+- Global style entry `@rhemlet/engine/styles.css`, with light and `data-theme="dark"` theme variables.
 - A beginner guide, the complete syntax specification, integration notes, version and compatibility notes, and 12 local examples (1 is an intentional diagnostics example).
 - Checks for documentation, examples, package entries, browser interactions and resource limits; offline installation outside the repository, strict type checking for pure core and React, and static SSR verification.
 - Copyable standalone Node/React integration examples, machine-readable language conformance data, performance benchmarks and a third-party license inventory.
@@ -450,7 +450,7 @@ The first public preview, with syntax revision `local-draft-1`. Install: `npm in
 
 - First preview; there is no published npm version to upgrade from.
 - Legacy directives and YAML `state`/`data`/`computed`/`actions` and event attributes are not part of `local-draft-1`; see [Versions and compatibility](docs/compatibility/compatibility-en.md) for migration.
-- Persist the original `.reactive.md` source; do not persist `LocalDocument`, node IDs or runtime state.
+- Persist the original `.rmd` source; do not persist `LocalDocument`, node IDs or runtime state.
 - Diagnostic `line`, `column` and `range` can be used for programmatic location; `code` is not promised to be stable across versions in 0.x; `message` is display text and not guaranteed stable.
 
 ### Known limitations

@@ -24,12 +24,12 @@ let defaultConfig: LocalConfig | undefined;
 /** Shared, immutable default assembly for internal compiler and view entry points. */
 export const getDefaultLocalConfig = (): LocalConfig => (defaultConfig ??= createLocalConfig());
 
-declare const __RMD_DEFAULT_COMPONENT_KEY__: string;
+declare const __RHM_DEFAULT_COMPONENT_KEY__: string;
 
 /** Fingerprint of the manifests that the compiler actually used. */
 export function localComponentConfigKey(config?: LocalConfig): string {
   if (config !== undefined) return readLocalConfig(config).key;
-  return typeof __RMD_DEFAULT_COMPONENT_KEY__ === 'string' ? __RMD_DEFAULT_COMPONENT_KEY__ : getDefaultLocalConfig().key;
+  return typeof __RHM_DEFAULT_COMPONENT_KEY__ === 'string' ? __RHM_DEFAULT_COMPONENT_KEY__ : getDefaultLocalConfig().key;
 }
 
 export const validateLocalDocumentConfig = (document: LocalDocument, config?: LocalConfig): Diagnostic[] =>
@@ -49,7 +49,7 @@ function readLegacyConfig(value: Record<string, unknown>, profiles: readonly Loc
     ? defaultPreset
     : readLocalPresetPackage({ ...defaultPreset, id: profile.preset.id, version: profile.preset.version });
   const components = readComponents(value.components, defaultPreset.components);
-  if (components.some((c) => c.replaces !== undefined)) fail('config', 'replaces is not supported by reactive-md-config/v1.');
+  if (components.some((c) => c.replaces !== undefined)) fail('config', 'replaces is not supported by rhemlet-config/v1.');
   const assembly: LocalAssemblySnapshot = Object.freeze({
     protocol: LOCAL_ASSEMBLY_PROTOCOL,
     presets: Object.freeze([preset]),

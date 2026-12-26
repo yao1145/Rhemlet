@@ -10,9 +10,9 @@ const views = {
   diagram: DiagramView,
   node: NodeView,
 };
-const preset = selectOfficialPreset('reactive-md/diagram', Object.keys(views));
+const preset = selectOfficialPreset('rhemlet/diagram', Object.keys(views));
 
 export default mountOfficialPreset(preset, views, [
-  { id: 'reactive-md/visuals.css', css: visualsCss },
-  { id: 'reactive-md/diagram.css', css: diagramCss },
+  { id: 'rhemlet/visuals.css', css: visualsCss },
+  { id: 'rhemlet/diagram.css', css: diagramCss },
 ]);

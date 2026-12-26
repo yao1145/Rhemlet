@@ -24,7 +24,7 @@ pub const DESC_REACT_RANGE: u32 = 1;
 pub const META_HAS_NS: u32 = 1 << 24;
 pub const META_HAS_CODE: u32 = 1 << 25;
 
-pub const NS_SENTINEL: &str = "__RMD_NS__";
+pub const NS_SENTINEL: &str = "__RHM_NS__";
 
 // Opening chunks near the viewport fold stay small so a giant chunk never
 // straddles the fold and forces Blink to lay out dozens of off-screen tables.
@@ -50,8 +50,8 @@ pub struct IslandDesc {
     pub source_next: u32,
     pub block_count: u32,
     /// Low 24 bits: estimated CSS block height in px.
-    /// Bit 24: chunk contains `__RMD_NS__` namespace tokens.
-    /// Bit 25: chunk contains `data-rmd-island-code` code blocks.
+    /// Bit 24: chunk contains `__RHM_NS__` namespace tokens.
+    /// Bit 25: chunk contains `data-rhm-island-code` code blocks.
     pub meta: u32,
 }
 
@@ -1024,9 +1024,9 @@ fn emit_code_block(
 
     out.extend_from_slice(b"<div class=\"md-code-block\" data-code-mode=\"");
     out.extend_from_slice(if static_mode { b"static" } else { b"interactive" });
-    out.extend_from_slice(b"\" data-rmd-island-code=\"1\"");
+    out.extend_from_slice(b"\" data-rhm-island-code=\"1\"");
     if has_safe_lang {
-        out.extend_from_slice(b" data-rmd-lang=\"");
+        out.extend_from_slice(b" data-rhm-lang=\"");
         push_escaped_utf16(out, &norm_lang);
         out.push(b'"');
     }
@@ -1044,7 +1044,7 @@ fn emit_code_block(
             b"<span class=\"md-code-block-feedback\" data-state=\"idle\" role=\"status\" aria-live=\"polite\"><span class=\"md-code-block-feedback-text\"></span></span>",
         );
         out.extend_from_slice(
-            b"<button type=\"button\" class=\"md-code-block-copy\" data-rmd-appearance=\"custom\" data-copy-state=\"idle\" aria-label=\"",
+            b"<button type=\"button\" class=\"md-code-block-copy\" data-rhm-appearance=\"custom\" data-copy-state=\"idle\" aria-label=\"",
         );
         if locale_zh {
             out.extend_from_slice("复制代码".as_bytes());
@@ -1730,7 +1730,7 @@ pub fn build(
                             let cols = if has_cjk { 32 } else { 64 };
                             let lines = ((body.len() + cols - 1) / cols).min(8192);
                             if lines > 2 {
-                                tmp.extend_from_slice(b"<p data-rmd-prose-lines=\"");
+                                tmp.extend_from_slice(b"<p data-rhm-prose-lines=\"");
                                 push_u32_decimal(&mut tmp, lines as u32);
                                 tmp.extend_from_slice(b"\">");
                             } else {

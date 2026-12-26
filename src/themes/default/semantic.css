@@ -7,8 +7,8 @@
    The built-in default design lives here too. There is no separate
    default-named palette: the product design is the baseline for all themes. */
 
-@layer rmd.defaults {
-  .reactive-md-theme,
+@layer rhm.defaults {
+  .rhemlet-theme,
   .md-document {
     color-scheme: light;
 
@@ -189,11 +189,11 @@
   /* Legacy hosts and renderer-resolved modes share the same dark defaults.
      A resolved light document opts out of ancestor dark rules. Low specificity
      lets a scoped theme override tokens after this stylesheet. */
-  :where([data-theme="dark"] .reactive-md-theme,
+  :where([data-theme="dark"] .rhemlet-theme,
          [data-theme="dark"] .md-document,
-         .reactive-md-theme[data-theme="dark"],
+         .rhemlet-theme[data-theme="dark"],
          .md-document[data-theme="dark"]):not([data-color-scheme="light"]),
-         :where(.reactive-md-theme, .md-document)[data-color-scheme="dark"] {
+         :where(.rhemlet-theme, .md-document)[data-color-scheme="dark"] {
     color-scheme: dark;
 
     --paper: #141517;

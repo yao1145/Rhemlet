@@ -5,22 +5,22 @@ import { CliError, EXIT, errorText } from './errors.mjs';
 
 /** Artifact locations are always relative to the installed package root (bin/..). */
 export const ARTIFACTS = Object.freeze({
-  core: { relative: 'dist-library/reactive-md.js', label: 'core build' },
-  react: { relative: 'dist-library/reactive-md-react.js', label: 'React renderer build' },
-  css: { relative: 'dist-library/reactive-md.css', label: 'stylesheet build' },
-  minimalCss: { relative: 'dist-library/reactive-md-minimal.css', label: 'minimal stylesheet build' },
-  printCss: { relative: 'dist-library/reactive-md-print.css', label: 'print stylesheet build' },
-  standalone: { relative: 'dist-standalone/reactive-md-standalone.js', label: 'standalone runtime build' },
-  authoring: { relative: 'dist-library/reactive-md-authoring.js', label: 'authoring build' },
-  build: { relative: 'dist-library/reactive-md-build.js', label: 'build adapter build' },
-  mcp: { relative: 'dist-library/reactive-md-mcp.js', label: 'MCP server build' },
-  sdk: { relative: 'dist-library/reactive-md-sdk.js', label: 'SDK build' },
-  defaultPreset: { relative: 'dist-library/reactive-md-default-preset.js', label: 'default preset build' },
-  minimalPreset: { relative: 'dist-library/reactive-md-minimal-preset.js', label: 'minimal preset build' },
+  core: { relative: 'dist-library/rhemlet.js', label: 'core build' },
+  react: { relative: 'dist-library/rhemlet-react.js', label: 'React renderer build' },
+  css: { relative: 'dist-library/rhemlet.css', label: 'stylesheet build' },
+  minimalCss: { relative: 'dist-library/rhemlet-minimal.css', label: 'minimal stylesheet build' },
+  printCss: { relative: 'dist-library/rhemlet-print.css', label: 'print stylesheet build' },
+  standalone: { relative: 'dist-standalone/rhemlet-standalone.js', label: 'standalone runtime build' },
+  authoring: { relative: 'dist-library/rhemlet-authoring.js', label: 'authoring build' },
+  build: { relative: 'dist-library/rhemlet-build.js', label: 'build adapter build' },
+  mcp: { relative: 'dist-library/rhemlet-mcp.js', label: 'MCP server build' },
+  sdk: { relative: 'dist-library/rhemlet-sdk.js', label: 'SDK build' },
+  defaultPreset: { relative: 'dist-library/rhemlet-default-preset.js', label: 'default preset build' },
+  minimalPreset: { relative: 'dist-library/rhemlet-minimal-preset.js', label: 'minimal preset build' },
 });
 
 const BUILD_HINT = 'Run "npm run build" from a source checkout before building documents.';
-const REACT_HINT = 'Install "react@^19" and "react-dom@^19" in the project that installs reactive-md.';
+const REACT_HINT = 'Install "react@^19" and "react-dom@^19" in the project that installs rhemlet.';
 
 /** @param {string} packageRoot @param {keyof typeof ARTIFACTS} key */
 export const artifactPath = (packageRoot, key) => path.join(packageRoot, ARTIFACTS[key].relative);
@@ -29,18 +29,18 @@ export const artifactPath = (packageRoot, key) => path.join(packageRoot, ARTIFAC
 export async function readPackageInfo(packageRoot) {
   const file = path.join(packageRoot, 'package.json');
   const text = await readFile(file, 'utf8').catch((error) => {
-    throw new CliError(`Cannot read package metadata at "${file}": ${errorText(error)}. Reinstall reactive-md.`, EXIT.DOCUMENT, { cause: error });
+    throw new CliError(`Cannot read package metadata at "${file}": ${errorText(error)}. Reinstall rhemlet.`, EXIT.DOCUMENT, { cause: error });
   });
   let parsed;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new CliError(`Package metadata at "${file}" is not valid JSON: ${errorText(error)}. Reinstall reactive-md.`, EXIT.DOCUMENT, { cause: error });
+    throw new CliError(`Package metadata at "${file}" is not valid JSON: ${errorText(error)}. Reinstall rhemlet.`, EXIT.DOCUMENT, { cause: error });
   }
   if (!parsed || typeof parsed !== 'object' || typeof parsed.version !== 'string' || parsed.version === '') {
-    throw new CliError(`Package metadata at "${file}" does not declare a version. Reinstall reactive-md.`, EXIT.DOCUMENT);
+    throw new CliError(`Package metadata at "${file}" does not declare a version. Reinstall rhemlet.`, EXIT.DOCUMENT);
   }
-  return { name: typeof parsed.name === 'string' ? parsed.name : 'reactive-md', version: parsed.version };
+  return { name: typeof parsed.name === 'string' ? parsed.name : '@rhemlet/engine', version: parsed.version };
 }
 
 /** @param {string} packageRoot @param {keyof typeof ARTIFACTS} key */

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { localVersionSatisfies, LOCAL_ENGINE_VERSION } from 'reactive-md/sdk';
+import { localVersionSatisfies, LOCAL_ENGINE_VERSION } from '@rhemlet/engine/sdk';
 
 const args = process.argv.slice(2);
 assert.equal(args.length, 4, 'Expected <engine.tgz> <editor.tgz> <Editor dir> <Demo dir>');
@@ -28,7 +28,7 @@ function candidate(file, name, version, entries) {
   for (const entry of entries) {
     const value = manifest.exports[entry];
     const path = typeof value === 'string' ? value : value?.import;
-    const entryPath = name === 'reactive-md-sci-fi-theme' || entry === './styles.css'
+    const entryPath = name === 'rhemlet-sci-fi-theme' || entry === './styles.css'
       ? /^\.\/src\/[\w./-]+$/ : /^\.\/dist(?:-library)?\/[\w./-]+$/;
     assert.ok(typeof path === 'string' && entryPath.test(path)
       && !path.split('/').includes('..'), name + ' missing entry: ' + entry);
@@ -38,8 +38,8 @@ function candidate(file, name, version, entries) {
     vendor: 'vendor/' + name + '-' + version + '-' + digest.slice(0, 12) + '.tgz' };
 }
 
-const engine = candidate(engineFile, 'reactive-md', LOCAL_ENGINE_VERSION, ['./compiler', './compiler/v3.wasm', './sdk']);
-const editorPackage = candidate(editorFile, 'reactive-md-editor', json(join(editor, 'package.json')).version,
+const engine = candidate(engineFile, '@rhemlet/engine', LOCAL_ENGINE_VERSION, ['./compiler', './compiler/v3.wasm', './sdk']);
+const editorPackage = candidate(editorFile, '@rhemlet/editor', json(join(editor, 'package.json')).version,
   ['.', './codemirror']);
 
 function fixture(name) {
@@ -53,11 +53,11 @@ function fixture(name) {
   assert.ok(typeof enginePeer === 'string' && enginePeer.trim().length > 0, name + ' missing peerDependencies.' + engine.name);
   assert.ok(localVersionSatisfies(engine.version, enginePeer),
     name + ' peerDependencies.' + engine.name + ' (' + enginePeer + ') does not satisfy ' + engine.version);
-  const entries = name === 'reactive-md-discount-selector' ? ['.', './react'] : ['.', './styles.css'];
+  const entries = name === 'rhemlet-discount-selector' ? ['.', './react'] : ['.', './styles.css'];
   return candidate(archive, name, metadata.version, entries);
 }
-const fixtures = ['reactive-md-game-2048-package', 'reactive-md-tetris-package', 'reactive-md-sci-fi-theme',
-  'reactive-md-discount-selector'].map(fixture);
+const fixtures = ['rhemlet-game-2048-package', 'rhemlet-tetris-package', 'rhemlet-sci-fi-theme',
+  'rhemlet-discount-selector'].map(fixture);
 const editorManifest = JSON.parse(unpack(editorFile, 'package.json'));
 assert.equal(editorManifest.devDependencies[engine.name], 'file:' + engine.vendor);
 assert.equal(editorManifest.peerDependencies[engine.name], json(join(editor, 'package.json')).peerDependencies[engine.name]);
@@ -101,8 +101,8 @@ function consumer(directory, expectedName, dependencies) {
     }
   }
 }
-consumer(editor, 'reactive-md-editor', [['devDependencies', engine]]);
-consumer(demo, 'reactive-md-demo', [['dependencies', engine], ['dependencies', editorPackage],
+consumer(editor, '@rhemlet/editor', [['devDependencies', engine]]);
+consumer(demo, 'rhemlet-demo', [['dependencies', engine], ['dependencies', editorPackage],
   ...fixtures.map(item => ['devDependencies', item])]);
 console.log(JSON.stringify({ checks, incompatibleEnginePeers: peers }, null, 2));
 // Distinguish stale bytes (assertion failure) from exact, tested candidates

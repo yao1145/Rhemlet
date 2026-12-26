@@ -1,8 +1,8 @@
 import { createElement, useEffect } from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { createLocalRuntime } from 'reactive-md';
-import { createCompilerV3Session } from 'reactive-md/compiler/v3';
-import { LocalReactiveDocument, LocalDocumentView } from 'reactive-md/react';
+import { createLocalRuntime } from '@rhemlet/engine';
+import { createCompilerV3Session } from '@rhemlet/engine/compiler/v3';
+import { LocalReactiveDocument, LocalDocumentView } from '@rhemlet/engine/react';
 import { props } from './v2-hydration-input.mjs';
 
 const container = document.getElementById('root')!;
@@ -33,6 +33,6 @@ function Fixture() {
   return view;
 }
 
-hydrateRoot(container, createElement(Fixture), { identifierPrefix: 'rmd-v2-',
+hydrateRoot(container, createElement(Fixture), { identifierPrefix: 'rhm-v2-',
   onRecoverableError(error) { errors.push(String(error)); },
 });

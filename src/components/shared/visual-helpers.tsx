@@ -56,7 +56,7 @@ export function AxisTitleLabel({ text, max }: { text: string; max: number }) {
   const characters = Array.from(text);
   const shown = characters.length > max
     ? `${characters.slice(0, Math.max(1, max - 1)).join('')}…` : text;
-  return <tspan aria-label={text} data-rmd-overflow-text={shown !== text ? text : undefined}>{shown}</tspan>;
+  return <tspan aria-label={text} data-rhm-overflow-text={shown !== text ? text : undefined}>{shown}</tspan>;
 }
 
 export function chartDomain(values: number[], includeZero: boolean): { min: number; max: number } {

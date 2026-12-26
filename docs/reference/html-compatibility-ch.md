@@ -2,7 +2,7 @@
 
 **中文** · [English](html-compatibility-en.md)
 
-同一份文档可混排 Markdown、RMD 组件、表达式和基础 HTML。宿主独立控制三项能力。
+同一份文档可混排 Markdown、Rhemlet 组件、表达式和基础 HTML。宿主独立控制三项能力。
 
 | 选项 | 默认值 | 作用 |
 | --- | --- | --- |
@@ -20,7 +20,7 @@
 
 用成对的 `<javascript>` 声明代码。交互运行时恢复状态后，隔离 Worker 按源码顺序执行脚本。每个块有自己的词法作用域。通过 `await rmd.get(name)` 读取命名绑定，通过 `await rmd.set(name, value)` 写入单项，或通过 `await rmd.setMany(values)` 原子更新多项。写入沿用组件的约束和只读规则。
 
-通过计数器的 `action-id` 命名实例。调用 `rmd.handleAction(id, "increment", callback)` 接管该实例的增加动作。计数器还提供 `decrement` 和 `reset`。用 `rmd.observeAction` 观察动作，默认处理照常运行。替换脚本、撤销授权或卸载文档时清理会话。静态 HTML、PDF 和 hydration 的静态阶段使用给定的 RMD 状态。
+通过计数器的 `action-id` 命名实例。调用 `rmd.handleAction(id, "increment", callback)` 接管该实例的增加动作。计数器还提供 `decrement` 和 `reset`。用 `rmd.observeAction` 观察动作，默认处理照常运行。替换脚本、撤销授权或卸载文档时清理会话。静态 HTML、PDF 和 hydration 的静态阶段使用给定的 Rhemlet 状态。
 
 异步预览重新编译时，可用 `LocalDocumentView.authorScriptPaused` 暂停作者动作和绑定请求。确认脚本未变后恢复原会话。撤销计数器 `action-id` 的删除后，同一脚本会话可继续接管这个动作。
 
@@ -37,12 +37,12 @@
 | 代码 | `code`、`pre`、`pre` 内的 `code` |
 | 列表 | `ul`、`ol`、`li`，含 `ol[start]` |
 | 链接与图片 | `a`、`img`，沿用默认路径的 URL 策略 |
-| 原生表格 | `table`、`caption`、`colgroup`、`col`、`thead`、`tbody`、`tfoot`、`tr`、`th`、`td`，按正文结构与 ReactiveMD 表格区分 |
+| 原生表格 | `table`、`caption`、`colgroup`、`col`、`thead`、`tbody`、`tfoot`、`tr`、`th`、`td`，按正文结构与 Rhemlet 表格区分 |
 | 其他写法 | HTML 注释、命名及数字字符引用、HTML 大小写和空元素写法 |
 
-容器中的正文继续解析 Markdown、公式、插值和 ReactiveMD 控件；`code`、`pre` 中的内容按字面显示。`details` 复用现有折叠组件的主题和交互，支持富文本标题、嵌套和 `open`，静态模式展开正文。HTML 布尔属性按存在与否判断，因此 `open="false"` 仍表示展开；现有 ReactiveMD 组件的布尔值规则保持不变。
+容器中的正文继续解析 Markdown、公式、插值和 Rhemlet 控件；`code`、`pre` 中的内容按字面显示。`details` 复用现有折叠组件的主题和交互，支持富文本标题、嵌套和 `open`，静态模式展开正文。HTML 布尔属性按存在与否判断，因此 `open="false"` 仍表示展开；现有 Rhemlet 组件的布尔值规则保持不变。
 
-可运行示例见 [HTML 与 ReactiveMD](../../examples/local/html-compat.reactive.md)。
+可运行示例见 [HTML 与 Rhemlet](../../examples/local/html-compat.rmd)。
 
 `div`、`p` 和 `h1` 至 `h6` 支持静态 `align` 属性，取值为 `left`、`center`、`right` 或 `justify`，忽略大小写和首尾空白。例如：
 
@@ -59,7 +59,7 @@
 
 ## 两种表格写法
 
-`<table>` 的正文是 Markdown 表格时，继续使用 ReactiveMD 表格组件，保留搜索、排序、分页和行选择。正文出现原生表格结构时，解析为 HTML 表格，无需开启扩展 HTML，也不切换整篇文档的模式：
+`<table>` 的正文是 Markdown 表格时，继续使用 Rhemlet 表格组件，保留搜索、排序、分页和行选择。正文出现原生表格结构时，解析为 HTML 表格，无需开启扩展 HTML，也不切换整篇文档的模式：
 
 ```html
 <table>
@@ -78,13 +78,13 @@
 
 ### 原文回退
 
-成功转为惰性源码时发出 `local.html.fallback` 警告。未知 ReactiveMD 组件继续使用 `local.component.unknown`；致命编译失败仍返回 `ok: false`。宿主可以单独放行回退警告，同时保留对组件拼写错误的检查。详见[诊断契约](diagnostics-counting-ch.md#原生-html-安全回退)。
+成功转为惰性源码时发出 `local.html.fallback` 警告。未知 Rhemlet 组件继续使用 `local.component.unknown`；致命编译失败仍返回 `ok: false`。宿主可以单独放行回退警告，同时保留对组件拼写错误的检查。详见[诊断契约](diagnostics-counting-ch.md#原生-html-安全回退)。
 
-无法编译的局部原生 HTML 按原文显示，其余 Markdown、公式和控件继续工作。回退覆盖不支持的标签或属性、无效的原生表格，以及缺少完整结束标记的 HTML 片段。无法找到结束标签时，片段截至当前段落或外层 ReactiveMD 容器的结束标签。回退片段中的 Markdown、`{{ 表达式 }}`、组件和脚本均保留为文本。
+无法编译的局部原生 HTML 按原文显示，其余 Markdown、公式和控件继续工作。回退覆盖不支持的标签或属性、无效的原生表格，以及缺少完整结束标记的 HTML 片段。无法找到结束标签时，片段截至当前段落或外层 Rhemlet 容器的结束标签。回退片段中的 Markdown、`{{ 表达式 }}`、组件和脚本均保留为文本。
 
 ## 扩展 HTML 与导出
 
-已注册组件优先。比如 `<input bind="name">` 仍是 RMD 输入框，`details` 的正文继续支持 Markdown 和表达式。净化后的普通定义列表等结构直接进入文档，包含嵌入、作者脚本或样式的片段由沙箱承载。未获准的片段在原位置显示转义源码。
+已注册组件优先。比如 `<input bind="name">` 仍是 Rhemlet 输入框，`details` 的正文继续支持 Markdown 和表达式。净化后的普通定义列表等结构直接进入文档，包含嵌入、作者脚本或样式的片段由沙箱承载。未获准的片段在原位置显示转义源码。
 
 自包含嵌入可用经净化的 `srcdoc`。通过挂载参数 `allowedFrameOrigins` 开放精确的 HTTPS 来源。片段样式和脚本继续受对应开关管理，沙箱约束导航、表单和对父文档的访问。
 

@@ -90,7 +90,7 @@ export interface EditorChromeCopy {
 
 export const EDITOR_CHROME_COPY: Record<EditorLocale, EditorChromeCopy> = {
   en: {
-    sourceLabel: 'Reactive MD source',
+    sourceLabel: 'Rhemlet source',
     region: 'Source editor',
     previewRegion: 'Document preview',
     viewLabel: 'Editor view',
@@ -101,7 +101,7 @@ export const EDITOR_CHROME_COPY: Record<EditorLocale, EditorChromeCopy> = {
     preview: 'Preview',
   },
   zh: {
-    sourceLabel: 'Reactive MD 源码',
+    sourceLabel: 'Rhemlet 源码',
     region: '源码编辑器',
     previewRegion: '文档预览',
     viewLabel: '编辑器视图',

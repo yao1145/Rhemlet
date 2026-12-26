@@ -14,7 +14,7 @@ export interface MarkdownTreeFacts {
 interface FastRegion { from: number; to: number; plan: FastMarkdownPlan }
 interface CompactAnchor { at: number; kept: number; from: number; to: number }
 
-const FAST_BLOCK = 'rmdFastBlock';
+const FAST_BLOCK = 'rhmFastBlock';
 const CONTAINERS = new Set(['BulletList', 'OrderedList', 'Blockquote']);
 const LIST_START = /^([-+*]|\d{1,9}[.)]) /;
 const ITEM_AFTER_BLANKS = /[ \t]*(?:\r\n?|\n)(?:[ \t]*(?:\r\n?|\n))*[ \t]{0,3}(?:[-+*]|\d{1,9}[.)])(?:[ \t]|\r|\n|$)/y;

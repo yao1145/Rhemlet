@@ -5,7 +5,7 @@ import { build } from 'vite';
 
 const root = new URL('../', import.meta.url);
 const out = new URL('artifacts/compiler-v3/', root);
-const binary = 'compiler-v3/target/wasm32-unknown-unknown/release/reactive_md_compiler_v3.wasm';
+const binary = 'compiler-v3/target/wasm32-unknown-unknown/release/rhemlet_compiler_v3.wasm';
 // Updating the distributable is explicit. A checkout using only npm never
 // has to download Rust or mutate a tracked binary as part of its build.
 if (process.argv.includes('--update-prebuilt')) {
@@ -41,7 +41,7 @@ await build({
   configFile: false,
   publicDir: false,
   resolve,
-  define: { __RMD_V3_WASM__: JSON.stringify(await readFile(new URL(binary, root), 'base64')) },
+  define: { __RHM_V3_WASM__: JSON.stringify(await readFile(new URL(binary, root), 'base64')) },
   build: {
     emptyOutDir: false,
     outDir: fileURLToPath(out),
@@ -109,9 +109,9 @@ await build({
   configFile: false,
   publicDir: false,
   define: {
-    __RMD_V3_SDK_LIMIT__: JSON.stringify(tools.MAX_LOCAL_SDK_COMPONENTS),
-    __RMD_V3_MACRO_INPUT__: JSON.stringify(macroInput),
-    __RMD_V3_MACRO_KEY__: JSON.stringify(tools.sha256Utf16(macroInput)),
+    __RHM_V3_SDK_LIMIT__: JSON.stringify(tools.MAX_LOCAL_SDK_COMPONENTS),
+    __RHM_V3_MACRO_INPUT__: JSON.stringify(macroInput),
+    __RHM_V3_MACRO_KEY__: JSON.stringify(tools.sha256Utf16(macroInput)),
   },
   plugins: [{
     name: 'v3-deferred-validation',
@@ -148,9 +148,9 @@ await build({
   configFile: false,
   publicDir: false,
   define: {
-    __RMD_V3_DEFAULTS__: JSON.stringify(payload),
-    __RMD_V3_PROFILE__: JSON.stringify(JSON.stringify(profile)),
-    __RMD_DEFAULT_COMPONENT_KEY__: JSON.stringify(defaults.componentConfigKey),
+    __RHM_V3_DEFAULTS__: JSON.stringify(payload),
+    __RHM_V3_PROFILE__: JSON.stringify(JSON.stringify(profile)),
+    __RHM_DEFAULT_COMPONENT_KEY__: JSON.stringify(defaults.componentConfigKey),
   },
   plugins: [{
     name: 'v3-session-entry',

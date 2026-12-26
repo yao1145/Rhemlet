@@ -7,10 +7,10 @@
  * declared capability without executed evidence stays visibly missing.
  */
 
-export const LOCAL_COMPLIANCE_PROTOCOL = 'reactive-md-compliance/v1' as const;
-export const LOCAL_BEHAVIOR_SPEC_PROTOCOL = 'reactive-md-behavior-spec/v1' as const;
-export const LOCAL_REACT_SPEC_PROTOCOL = 'reactive-md-react-spec/v1' as const;
-export const LOCAL_BROWSER_SPEC_PROTOCOL = 'reactive-md-browser-spec/v1' as const;
+export const LOCAL_COMPLIANCE_PROTOCOL = 'rhemlet-compliance/v1' as const;
+export const LOCAL_BEHAVIOR_SPEC_PROTOCOL = 'rhemlet-behavior-spec/v1' as const;
+export const LOCAL_REACT_SPEC_PROTOCOL = 'rhemlet-react-spec/v1' as const;
+export const LOCAL_BROWSER_SPEC_PROTOCOL = 'rhemlet-browser-spec/v1' as const;
 
 /** Bounded spec budgets. */
 export const MAX_LOCAL_COMPLIANCE_CASES = 128;

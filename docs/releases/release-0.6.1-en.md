@@ -2,12 +2,12 @@
 
 **English** · [中文](release-0.6.1-ch.md)
 
-`reactive-md@0.6.1` replaces native MathML formula display with KaTeX. It updates both `latest` and `next`. Syntax revision `local-draft-2`, component protocol `component-protocol-2` and theme protocol `reactive-md-theme-1` stay unchanged.
+`@rhemlet/engine@0.6.1` replaces native MathML formula display with KaTeX. It updates both `latest` and `next`. Syntax revision `local-draft-2`, component protocol `component-protocol-2` and theme protocol `rhemlet-theme-1` stay unchanged.
 
 ```sh
-npm install reactive-md
+npm install @rhemlet/engine
 # or pin the version
-npm install reactive-md@0.6.1
+npm install @rhemlet/engine@0.6.1
 ```
 
 For offline installation, use the [npm tarball](https://registry.npmjs.org/reactive-md/-/reactive-md-0.6.1.tgz).
@@ -20,7 +20,7 @@ The standard stylesheet embeds 20 WOFF2 font faces. Preview, print and single-fi
 
 ## Compatibility
 
-Existing imports keep working. Load `reactive-md/styles.css` when using the unstyled React entry, or provide KaTeX styles and fonts in the host. The bundled renderer and fonts increase download size.
+Existing imports keep working. Load `@rhemlet/engine/styles.css` when using the unstyled React entry, or provide KaTeX styles and fonts in the host. The bundled renderer and fonts increase download size.
 
 `align` numbers rows automatically. Use `align*` or `aligned` for unnumbered alignment. Explicit `\tag` belongs in display formulas. Invalid or unsupported formulas now fall back to bounded source text for the whole formula, with a `local.math.display` warning at the source range.
 

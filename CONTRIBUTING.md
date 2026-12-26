@@ -2,17 +2,17 @@
 
 **English** · [中文](CONTRIBUTING-ch.md)
 
-This repository owns the ReactiveMD language engine, runtime, SDK and rendering adapters. The [editor](https://github.com/yao1145/ReactiveMD-Editor) and [Demo](https://github.com/yao1145/ReactiveMD-Demo) are separate projects. Read the [migration guide](docs/releases/release-0.8.0-en.md#repository-split-and-import-migration) and [syntax specification](docs/reference/local-interaction-syntax-en.md).
+This repository owns the Rhemlet language engine, runtime, SDK and rendering adapters. The [editor](https://github.com/yao1145/Rhemlet-Editor) and [Demo](https://github.com/yao1145/Rhemlet-Demo) are separate projects. Read the [migration guide](docs/releases/release-0.8.0-en.md#repository-split-and-import-migration) and [syntax specification](docs/reference/local-interaction-syntax-en.md).
 
 Use Node >=22.12 (CI uses Node24). Run npm ci, then npm run check. This checks types, builds the library, runs the retained regressions and verifies the actual package in a fresh consumer. Local changes need the directly affected checks; changes to compiler entry dependencies also need npm run test:compiler-entry.
 
-Keep public engine APIs independent of editor UI. Pure catalog, insertion and analysis services belong in reactive-md/authoring. Add focused regressions for behavior changes, preserve security/resource budgets and update public documentation. Keep package, syntax, state and theme versions separate.
+Keep public engine APIs independent of editor UI. Pure catalog, insertion and analysis services belong in @rhemlet/engine/authoring. Add focused regressions for behavior changes, preserve security/resource budgets and update public documentation. Keep package, syntax, state and theme versions separate.
 
 Do not commit generated dist directories, dependencies or credentials. Preserve unrelated edits. Describe behavior and actual validation in PRs. Release the engine through its manual OIDC workflow only when authorized; see [Releasing](#releasing). Demo deployment belongs to the Demo repository.
 
 ## Releasing
 
-The engine, editor and Demo release independently. `reactive-md` carries its own version; `reactive-md-editor` publishes from the editor repository and the Demo builds its own site artifact.
+The engine, editor and Demo release independently. `@rhemlet/engine` carries its own version; `@rhemlet/editor` publishes from the editor repository and the Demo builds its own site artifact.
 
 1. Confirm the branch, the intended diff, the target version and the registry state. Update package.json, package-lock.json, the changelog and the relevant compatibility notes. Package, syntax, protocol and theme versions move separately.
 2. Run npm ci, npm run check, npm run notices. Review the packed exports, declaration paths and notices. The public-package check installs the actual tarball in an independent consumer, so no editor or Demo checkout is needed.

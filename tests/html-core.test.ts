@@ -489,8 +489,8 @@ describe('author CSS parsing and scoping', () => {
         marginBlock: '1rem',
         color: 'red',
       });
-      expect(parseAuthorDeclarations('--rmd-accent: #24549a; -webkit-line-clamp: 2')).toEqual({
-        '--rmd-accent': '#24549a',
+      expect(parseAuthorDeclarations('--rhm-accent: #24549a; -webkit-line-clamp: 2')).toEqual({
+        '--rhm-accent': '#24549a',
         WebkitLineClamp: '2',
       });
     });
@@ -561,7 +561,7 @@ describe('author CSS parsing and scoping', () => {
   describe('author stylesheet scoping', () => {
     it('wraps the stylesheet in @scope with the document lower bound', () => {
       const scoped = scopeAuthorStyles('h2 { color: #24549a; }', '#root');
-      expect(scoped).toMatch(/^@scope \(#root\) to \(#root \[data-rmd-document\]\) \{/);
+      expect(scoped).toMatch(/^@scope \(#root\) to \(#root \[data-rhm-document\]\) \{/);
       expect(scoped).toContain('h2 {');
       expect(scoped).toContain('color: #24549a;');
       expect(scoped.trimEnd().endsWith('}')).toBe(true);
@@ -580,7 +580,7 @@ describe('author CSS parsing and scoping', () => {
         .later { margin-block: 1rem; }
       `;
       const scoped = scopeAuthorStyles(source, '#root.local-document');
-      expect(scoped).toMatch(/^@scope \(#root\.local-document\) to \(#root\.local-document \[data-rmd-document\]\)/);
+      expect(scoped).toMatch(/^@scope \(#root\.local-document\) to \(#root\.local-document \[data-rhm-document\]\)/);
       const order = ['h2, .title', '@media (prefers-color-scheme: dark)', '@supports (display: grid)', '.later'];
       const positions = order.map((token) => scoped.indexOf(token));
       expect(positions.every((position) => position > 0)).toBe(true);
@@ -683,7 +683,7 @@ describe('document declaration blocks', () => {
   });
 
   it('shares the leading region with the theme and version declarations', () => {
-    const source = '<!-- reactive-md: local-draft-4 -->\n<theme name="default">\n<css>a{color:red}</css>\n\n# Body';
+    const source = '<!-- rhemlet: local-draft-4 -->\n<theme name="default">\n<css>a{color:red}</css>\n\n# Body';
     const parsed = parseLocal(source);
     expect(parsed.diagnostics).toEqual([]);
     expect(parsed.theme).toBe('default');
@@ -820,7 +820,7 @@ describe('extended HTML subtrees', () => {
     expect(raw.value).toBe('<iframe title="嵌入样例" srcdoc="<p>嵌入样例</p>"></iframe>');
   });
 
-  it('keeps basic HTML and registered RMD components ahead of extended names', () => {
+  it('keeps basic HTML and registered Rhemlet components ahead of extended names', () => {
     const source = '<p>Basic</p>\n\n<section color="#123">Body</section>\n\n<input bind="n" label="N">';
     const parsed = parseLocal(source);
     expect(ofType(parsed.nodes, 'extendedHtmlRaw')).toEqual([]);

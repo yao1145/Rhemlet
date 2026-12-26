@@ -40,7 +40,7 @@ export async function readExpressionCompileOptions(contractPath) {
     if (error?.syscall) throw fsFailure('Cannot read document expression contract', contractPath, error);
     throw error;
   });
-  return contract?.protocol === 'reactive-md-document-expressions/v2'
+  return contract?.protocol === 'rhemlet-document-expressions/v2'
     ? { documentExpressionsV2: contract }
     : { documentExpressions: contract };
 }

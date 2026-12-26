@@ -26,9 +26,9 @@ await writeFile(path.join(consumer, 'package.json'), JSON.stringify({ private: t
 // Install the SDK artifact itself; the fixture shares existing React/Vite/test
 // tooling from its parent, without installing a second SDK or using TS aliases.
 run([npmCli, 'install', '--prefix', consumer, '--ignore-scripts', '--omit=dev', '--strict-peer-deps', '--no-audit', '--no-fund', '--offline', tarball]);
-const installed = path.join(consumer, 'node_modules/reactive-md');
+const installed = path.join(consumer, 'node_modules/@rhemlet/engine');
 const project = path.join(consumer, 'my-note');
-run([path.join(installed, 'bin/reactive-md.mjs'), 'init', 'component', project, '--name', 'my-note', '--id', 'acme/my-note',
+run([path.join(installed, 'bin/rhemlet.mjs'), 'init', 'component', project, '--name', 'my-note', '--id', 'acme/my-note',
   '--form', 'container', '--props', JSON.stringify({ label: { kind: 'string', default: 'Note' } }), '--yes']);
 const snippets = await Promise.all(['ch', 'en'].map(async lang => {
   const guide = await readFile(path.join(root, `docs/integration/component-development-${lang}.md`), 'utf8');
@@ -44,19 +44,19 @@ run([npmCli, 'run', 'build:preview'], project);
 checks.push('installed SDK CLI, guide JSX, declarations, package build and Node/SSR compliance');
 
 const dist = path.join(project, 'main/dist');
-const metadata = JSON.parse(await readFile(path.join(dist, 'reactive-md-export.json'), 'utf8'));
+const metadata = JSON.parse(await readFile(path.join(dist, 'rhemlet-export.json'), 'utf8'));
 assert.ok(!metadata.error, JSON.stringify(metadata));
 const script = await readFile(path.join(dist, metadata.scriptFile), 'utf8');
 assert.ok(script.length > 0);
-const core = await import(pathToFileURL(path.join(installed, 'dist-library/reactive-md.js')));
-const serverApi = await import(pathToFileURL(path.join(installed, 'dist-library/reactive-md-react-server.js')));
-const exportApi = await import(pathToFileURL(path.join(installed, 'dist-library/reactive-md-export.js')));
+const core = await import(pathToFileURL(path.join(installed, 'dist-library/rhemlet.js')));
+const serverApi = await import(pathToFileURL(path.join(installed, 'dist-library/rhemlet-react-server.js')));
+const exportApi = await import(pathToFileURL(path.join(installed, 'dist-library/rhemlet-export.js')));
 const { host } = await import(pathToFileURL(path.join(project, 'dist/node/host.js')));
-const source = await readFile(path.join(project, 'main/sample.reactive.md'), 'utf8');
+const source = await readFile(path.join(project, 'main/sample.rmd'), 'utf8');
 const compiled = core.compileLocal(source, host.compileOptions);
 assert.ok(compiled.ok, JSON.stringify(compiled.diagnostics));
 const runtime = core.createLocalRuntime(compiled.document);
-const css = await readFile(path.join(installed, 'dist-library/reactive-md.css'), 'utf8');
+const css = await readFile(path.join(installed, 'dist-library/rhemlet.css'), 'utf8');
 try {
   const rendered = serverApi.renderLocalStaticDocument({ document: compiled.document, runtime, reactConfig: host.reactConfig, resources: host.resources });
   assert.ok(rendered.ok, JSON.stringify(rendered.diagnostics));
@@ -84,7 +84,7 @@ try {
     await page.goto(server.resolvedUrls.local[0]);
     await page.locator('[data-my-note]').waitFor();
     assert.equal(await page.locator('[data-my-note]').evaluate(node => getComputedStyle(node).paddingTop), '12px');
-    assert.equal(await page.locator('style[data-reactive-md-host]').count(), 1);
+    assert.equal(await page.locator('style[data-rhemlet-host]').count(), 1);
     await page.getByRole('button', { name: 'Note', exact: true }).click();
     assert.equal(await page.locator('[data-my-note] p').count(), 0);
     await page.close();

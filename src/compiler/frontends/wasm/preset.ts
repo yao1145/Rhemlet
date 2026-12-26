@@ -4,7 +4,7 @@ import { readEmbedding } from '../../../local/configuration/embedding';
 import type { SinglePassDefaults as Checked } from '../../core/session/compiler';
 import { NO_PARSER_CAPABILITIES } from '../../../local/parsing/parser-capabilities';
 
-declare const __RMD_V3_DEFAULTS__: string;
+declare const __RHM_V3_DEFAULTS__: string;
 
 export function freezeManifest(value: unknown) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -32,7 +32,7 @@ export function expandSchemas(rows: PackedRow[], definitions: ReadonlyMap<string
 }
 
 export function coldDefaults(componentConfigKey: string): Checked {
-  const { schemas, ...data } = JSON.parse(__RMD_V3_DEFAULTS__) as Checked & { schemas: PackedRow[] };
+  const { schemas, ...data } = JSON.parse(__RHM_V3_DEFAULTS__) as Checked & { schemas: PackedRow[] };
   if (data.componentConfigKey !== componentConfigKey) throw new Error('Compiler V3 preset mismatch');
   const componentByName = new Map(data.registry.map(item => [item.name, item]));
   return {

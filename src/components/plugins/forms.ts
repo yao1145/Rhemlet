@@ -15,6 +15,6 @@ const views = {
   counter: CounterView,
   checklist: ChecklistView,
 };
-const preset = selectOfficialPreset('reactive-md/forms', Object.keys(views), [MINIMAL_PRESET_ID]);
+const preset = selectOfficialPreset('rhemlet/forms', Object.keys(views), [MINIMAL_PRESET_ID]);
 
 export default mountOfficialPreset(preset, views);

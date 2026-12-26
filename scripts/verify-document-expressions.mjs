@@ -11,10 +11,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { compileLocal, createLocalRuntime, createLocalStateFile, readLocalPrecompiled, serializeLocalPrecompiled, startLocalCompileWorker } from 'reactive-md';
-import { createLocalExportPlan, createLocalShareableHtml } from 'reactive-md/export';
-import { LocalDocumentView, LocalReactiveDocument } from 'reactive-md/react';
-import { getDefaultLocalConfig, LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL, negotiateLocalDocumentExpressions } from 'reactive-md/sdk';
+import { compileLocal, createLocalRuntime, createLocalStateFile, readLocalPrecompiled, serializeLocalPrecompiled, startLocalCompileWorker } from '@rhemlet/engine';
+import { createLocalExportPlan, createLocalShareableHtml } from '@rhemlet/engine/export';
+import { LocalDocumentView, LocalReactiveDocument } from '@rhemlet/engine/react';
+import { getDefaultLocalConfig, LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL, negotiateLocalDocumentExpressions } from '@rhemlet/engine/sdk';
 
 const source = '<number bind="price" label="Price" initial="4">\n<number bind="rate" label="Rate" initial="3">\n\nTotal: {{ subtotal(price + 1) }}';
 const declaration = body => negotiateLocalDocumentExpressions({
@@ -33,8 +33,8 @@ function render(result) {
 }
 
 function verifyCli() {
-  const bin = join(dirname(fileURLToPath(import.meta.resolve('reactive-md'))), '../bin/reactive-md.mjs');
-  const dir = mkdtempSync(join(tmpdir(), 'rmd-expression-cli-'));
+  const bin = join(dirname(fileURLToPath(import.meta.resolve('@rhemlet/engine'))), '../bin/rhemlet.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'rhm-expression-cli-'));
   const path = join(dir, 'declarations.json');
   const lint = (input, expected, enabled = true) => {
     const result = spawnSync(process.execPath, [bin, 'lint', '--json', ...(enabled ? ['--document-expressions', path] : []), '-'],
@@ -83,10 +83,10 @@ async function verifyBrowser(markup) {
   const quoteMarkup = render(discount);
   const saved = await serializeLocalPrecompiled(discount, declarations);
   assert.deepEqual(await readLocalPrecompiled(saved, quote.source, declarations), { ok: true, result: discount });
-  const dir = mkdtempSync(join(tmpdir(), 'rmd-quote-'));
-  const input = join(dir, 'quote.reactive.md');
+  const dir = mkdtempSync(join(tmpdir(), 'rhm-quote-'));
+  const input = join(dir, 'quote.rmd');
   const contract = join(dir, 'contract.json');
-  const bin = join(dirname(fileURLToPath(import.meta.resolve('reactive-md'))), '../bin/reactive-md.mjs');
+  const bin = join(dirname(fileURLToPath(import.meta.resolve('@rhemlet/engine'))), '../bin/rhemlet.mjs');
   writeFileSync(input, quote.source);
   writeFileSync(contract, JSON.stringify(declarations.documentExpressionsV2));
   for (const mode of ['static', 'interactive']) {
@@ -104,7 +104,7 @@ async function verifyBrowser(markup) {
     const [result] = await build({
       configFile: false, publicDir: false, logLevel: 'error',
       resolve: { dedupe: ['react', 'react-dom'], alias: Object.fromEntries(
-        ['reactive-md/react', 'reactive-md'].map(name => [name, fileURLToPath(import.meta.resolve(name))]),
+        ['@rhemlet/engine/react', '@rhemlet/engine'].map(name => [name, fileURLToPath(import.meta.resolve(name))]),
       ) },
       define: { 'process.env.NODE_ENV': JSON.stringify('production') },
       build: { write: false, lib: { entry: 'tests/browser/' + entry + '.mjs', formats: ['es'], fileName: () => 'test.js' },
@@ -181,7 +181,7 @@ async function verifyBrowser(markup) {
         await page.goto(pathToFileURL(join(dir, 'static.html')).href);
         await expect(page.locator('.local-interpolation')).toHaveText(['170', '170']);
         await page.goto(pathToFileURL(join(dir, 'interactive.html')).href);
-        await expect(page.locator('[data-reactive-md-compile]')).toHaveAttribute('data-reactive-md-compile', 'precompiled');
+        await expect(page.locator('[data-rhemlet-compile]')).toHaveAttribute('data-rhemlet-compile', 'precompiled');
         await exercise();
         assert.deepEqual(requests, []);
         console.log('PASS', name, 'discount SSR takeover, Worker, CLI static, offline pinned IR and slider 170 → 160');

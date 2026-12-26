@@ -10,7 +10,7 @@ import type { LocalNode } from '../../../local/types';
 import { normalizeFootnoteIdentifier } from '../../../local/parsing/footnotes';
 
 const MARKER_PREFIX = '![';
-const MARKER_SUFFIX = '](rmd-internal:placeholder)';
+const MARKER_SUFFIX = '](rhm-internal:placeholder)';
 const MARKDOWN_WHITESPACE = /^[ \t\r\n]*$/;
 const NODE_FIELDS = ['value', 'depth', 'ordered', 'start', 'checked', 'url', 'title', 'alt', 'lang', 'align'] as const;
 const MARKER_RE = new RegExp(`${MARK_BOUNDARY}?(${MARK_OPEN}[0-9]+${MARK_CLOSE})${MARK_BOUNDARY}?`, 'g');
@@ -162,14 +162,14 @@ export function createMarkdownConverter({
 
     function transform(raw: any, children?: LocalNode[]): LocalNode[] {
       const from = sourceAt(raw.position?.start?.offset ?? 0, start), to = sourceAt(raw.position?.end?.offset ?? masked.length, end);
-      if (raw.type === 'rmdFastBlock') {
+      if (raw.type === 'rhmFastBlock') {
         const plan = raw.plan as FastMarkdownPlan, base = raw.position.start.offset;
         fastPlans.add(plan);
         const overflow = plan.overflowAt(maxSyntaxNodes - readNodeCount());
         if (overflow) throw new LocalBudgetError('local.budget', `Syntax nodes exceed the limit of ${maxSyntaxNodes}.`,
           sourceAt(base + overflow.start, from), sourceAt(base + overflow.end, to), 'local.budget.nodes', { limit: maxSyntaxNodes }, maxSyntaxNodes + 1);
         const emitted = plan.emit((type, begin, finish, extra) => {
-          if (type !== 'rmdOpaque') return node(type, sourceAt(base + begin, from), sourceAt(base + finish, to), extra);
+          if (type !== 'rhmOpaque') return node(type, sourceAt(base + begin, from), sourceAt(base + finish, to), extra);
           const slot = markers.get(base + begin);
           if (!slot || slot.node.type !== 'interpolation' || slot.end !== base + finish || slot.marker !== extra?.value) throw new Error('Invalid interpolation placeholder');
           markers.delete(base + begin);
@@ -180,7 +180,7 @@ export function createMarkdownConverter({
       }
       if (raw.type === 'image') {
         const slot = markers.get(raw.position?.start?.offset);
-        if (slot && raw.position.end.offset === slot.end && raw.url === 'rmd-internal:placeholder' && raw.alt === slot.marker) {
+        if (slot && raw.position.end.offset === slot.end && raw.url === 'rhm-internal:placeholder' && raw.alt === slot.marker) {
           markers.delete(raw.position.start.offset);
           return slot.node.type === 'comment' ? [] : [slot.node];
         }

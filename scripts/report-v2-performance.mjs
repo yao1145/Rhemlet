@@ -41,7 +41,7 @@ for (const run of render.cases) {
   }
 }
 const fmt = values => values.map(x => x.toFixed(2)).join(' / ');
-const lines = ['## ReactiveMD V2 vs main (ms)', '',
+const lines = ['## Rhemlet V2 vs main (ms)', '',
   'main: ' + baselineReference + '; candidate: ' + candidateReference, '',
   'Each cell is P50 / P95. Frame is a scheduling proxy. Identical fixtures and machine; compare the distribution, not single runs.', '',
   '| Fixture | Metric | main | V2 | Watch |', '| --- | --- | ---: | ---: | --- |'];

@@ -2,37 +2,37 @@
 
 **中文** · [English](README.md)
 
-这些是 `local-draft-4` 的独立创作示例，说明见[本地交互语法规范](../../docs/reference/local-interaction-syntax-ch.md)。Playground 以[快速计算器](pricing.reactive.md)开始，随后是六个聚焦的[功能演示](showcase/README-ch.md)。组块分布在这六个场景中；诊断有独立的辅助菜单。宿主可通过[本地模式 API](../../docs/integration/local-integration-ch.md) 编译并渲染每份文档。
+这些是 `local-draft-4` 的独立创作示例，说明见[本地交互语法规范](../../docs/reference/local-interaction-syntax-ch.md)。Playground 以[快速计算器](pricing.rmd)开始，随后是六个聚焦的[功能演示](showcase/README-ch.md)。组块分布在这六个场景中；诊断有独立的辅助菜单。宿主可通过[本地模式 API](../../docs/integration/local-integration-ch.md) 编译并渲染每份文档。
 
 原有的十一个工作示例和一份故意损坏的诊断文档仍保留在本目录，中文版本在 [zh/](zh/)。六个功能演示位于 [showcase/](showcase/README-ch.md)，中文源码在 [showcase/zh/](showcase/zh/)。每个文件都可独立运行。控件、表达式和可视化都使用本地状态。
 
-新增的 [HTML 兼容示例](html-compat.reactive.md) 组合了富文本 disclosure、Markdown 和绑定计数器。启用作者 CSS、JavaScript 或扩展 HTML 前，请先阅读[临时 HTML 分流政策](../../docs/reference/html-compatibility-ch.md)。
+新增的 [HTML 兼容示例](html-compat.rmd) 组合了富文本 disclosure、Markdown 和绑定计数器。启用作者 CSS、JavaScript 或扩展 HTML 前，请先阅读[临时 HTML 分流政策](../../docs/reference/html-compatibility-ch.md)。
 
 ## 从简短示例开始
 
-[工作坊配方](recipes/workshop.reactive.md)（[中文](recipes/workshop-zh.reactive.md)）组合了跨字段校验、条件色调、数字聚合和生成表格行。规则与预算见[本地交互语法规范](../../docs/reference/local-interaction-syntax-ch.md)。
+[工作坊配方](recipes/workshop.rmd)（[中文](recipes/workshop-zh.rmd)）组合了跨字段校验、条件色调、数字聚合和生成表格行。规则与预算见[本地交互语法规范](../../docs/reference/local-interaction-syntax-ch.md)。
 
-[账单配方](recipes/invoice.reactive.md)（[中文](recipes/invoice-zh.reactive.md)）演示共享计算、常量、格式化和 UTC 日期差。[命名值与格式化](../../docs/reference/local-interaction-syntax-ch.md)解释其规则。
+[账单配方](recipes/invoice.rmd)（[中文](recipes/invoice-zh.rmd)）演示共享计算、常量、格式化和 UTC 日期差。[命名值与格式化](../../docs/reference/local-interaction-syntax-ch.md)解释其规则。
 
-从[套餐计算器](pricing.reactive.md)开始，然后选择一个[功能演示](showcase/README-ch.md)。如需最小的状态示例，请阅读最初的[计数器](counter.reactive.md)。如果你刚接触该语法，请阅读[新用户指南](../../docs/guides/local-guide-ch.md)。
+从[套餐计算器](pricing.rmd)开始，然后选择一个[功能演示](showcase/README-ch.md)。如需最小的状态示例，请阅读最初的[计数器](counter.rmd)。如果你刚接触该语法，请阅读[新用户指南](../../docs/guides/local-guide-ch.md)。
 
 ## 原有独立示例目录
 
 | 文件 | 内容 |
 | --- | --- |
-| [counter.reactive.md](counter.reactive.md) | 单行计数器，内置加、减和重置 |
-| [pricing.reactive.md](pricing.reactive.md) | 套餐计算器，参数在面板内联动 |
-| [comparison.reactive.md](comparison.reactive.md) | 并排比较、就地声明的开关、自行管理选择的标签页 |
-| [parameters.reactive.md](parameters.reactive.md) | 实时参数面板，含文本、日期和选项输入 |
-| [checklist.reactive.md](checklist.reactive.md) | 固定可勾选列表和增强表格 |
-| [charts.reactive.md](charts.reactive.md) | 由表格构建的图表，含 LaTeX 复利公式 |
-| [diagram.reactive.md](diagram.reactive.md) | 自动布局的交互图与曲线 |
-| [catalog.reactive.md](catalog.reactive.md) | 本地目录搜索、排序和分页 |
-| [planning.reactive.md](planning.reactive.md) | 时间线、计时器和分摊计算 |
-| [components.reactive.md](components.reactive.md) | 内容卡片、disclosure、标签页和提示组块 |
-| [gallery.reactive.md](gallery.reactive.md) | 常用输入、独立组块和原样展示的代码 |
-| [structured-samples.reactive.md](structured-samples.reactive.md) | 带阈值筛选、计算聚合、表格和图表的类型化数据集 |
-| [diagnostics.reactive.md](diagnostics.reactive.md) | 故意损坏的诊断示例 |
+| [counter.rmd](counter.rmd) | 单行计数器，内置加、减和重置 |
+| [pricing.rmd](pricing.rmd) | 套餐计算器，参数在面板内联动 |
+| [comparison.rmd](comparison.rmd) | 并排比较、就地声明的开关、自行管理选择的标签页 |
+| [parameters.rmd](parameters.rmd) | 实时参数面板，含文本、日期和选项输入 |
+| [checklist.rmd](checklist.rmd) | 固定可勾选列表和增强表格 |
+| [charts.rmd](charts.rmd) | 由表格构建的图表，含 LaTeX 复利公式 |
+| [diagram.rmd](diagram.rmd) | 自动布局的交互图与曲线 |
+| [catalog.rmd](catalog.rmd) | 本地目录搜索、排序和分页 |
+| [planning.rmd](planning.rmd) | 时间线、计时器和分摊计算 |
+| [components.rmd](components.rmd) | 内容卡片、disclosure、标签页和提示组块 |
+| [gallery.rmd](gallery.rmd) | 常用输入、独立组块和原样展示的代码 |
+| [structured-samples.rmd](structured-samples.rmd) | 带阈值筛选、计算聚合、表格和图表的类型化数据集 |
+| [diagnostics.rmd](diagnostics.rmd) | 故意损坏的诊断示例 |
 
 Playground 的示例索引维护在仓库的演示应用中。
 
@@ -59,7 +59,7 @@ Playground 的示例索引维护在仓库的演示应用中。
 
 ## 诊断示例的预期结果
 
-[diagnostics.reactive.md](diagnostics.reactive.md) 故意包含以下 9 类错误。编辑器应收集可恢复的独立诊断，整份文档不得激活交互。
+[diagnostics.rmd](diagnostics.rmd) 故意包含以下 9 类错误。编辑器应收集可恢复的独立诊断，整份文档不得激活交互。
 
 1. `seat` 未声明；消息可以建议已有的参数 `seats`。
 2. `seats` 有重复的显式初始值；两处来源都会被报告。
@@ -73,6 +73,6 @@ Playground 的示例索引维护在仓库的演示应用中。
 
 ## 检查入口
 
-`npm test` 检查解析、绑定、表达式、LaTeX、运行时和示例；`npm test (in ReactiveMD-Demo)` 检查 Playground 索引；`npm run check` 运行完整的 Node 端和浏览器门禁，包括实际 tarball 消费和 HTML 导出。各命令见[参与开发指南](../../CONTRIBUTING-ch.md)。
+`npm test` 检查解析、绑定、表达式、LaTeX、运行时和示例；`npm test (in Rhemlet-Demo)` 检查 Playground 索引；`npm run check` 运行完整的 Node 端和浏览器门禁，包括实际 tarball 消费和 HTML 导出。各命令见[参与开发指南](../../CONTRIBUTING-ch.md)。
 
 [六个场景](showcase/README-ch.md)包含全部 49 个标签名：Functions 中的区间、坐标和数值题；Forms 中的输入选项；Data 中的联动选择；Layout 中的跳转和正文颜色；Flow 中的分步引导和选择题；Checklists 中的待办和计时。独立 gallery 和交互演示源文件仍作为创作示例保留。

@@ -12,7 +12,7 @@ export { createLocalTraceId, emitLocalDiagnostic, emitLocalTrace } from './obser
 export type { LocalObserver, LocalTraceEvent } from './observability-core';
 
 export interface LocalDiagnosticReport {
-  schema: 'reactive-md-diagnostic/v1';
+  schema: 'rhemlet-diagnostic/v1';
   generatedAt: string;
   traceId?: string;
   package: { engine: string; sdk: string; syntax: string; component: string; theme: string; editor?: string; react?: string; vite?: string };
@@ -162,7 +162,7 @@ export function createDiagnosticReport(source: string, options: DiagnosticReport
   });
   const encoder = new TextEncoder();
   const report: LocalDiagnosticReport = {
-    schema: 'reactive-md-diagnostic/v1',
+    schema: 'rhemlet-diagnostic/v1',
     generatedAt: new Date().toISOString(),
     ...(safeTraceId ? { traceId: safeTraceId } : {}),
     package: {

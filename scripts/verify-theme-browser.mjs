@@ -17,7 +17,7 @@ try {
   const primary = page.locator('#primary article');
   const system = page.locator('#system article');
   await page.goto(`${server.resolvedUrls.local[0]}tests/browser/theme-fixture.html`);
-  await expect(primary).toHaveAttribute('data-rmd-theme', 'test-a');
+  await expect(primary).toHaveAttribute('data-rhm-theme', 'test-a');
   await check('nearest host mode, explicit light override and separate document scope', async () => {
     await expect.poll(() => page.evaluate(() => window.themeHarness.cleanDiagnosticCalls)).toBe(1);
     await expect(primary).toHaveAttribute('data-color-scheme', 'dark');
@@ -54,11 +54,11 @@ try {
   });
   await check('registration changes fall back and recover without state loss', async () => {
     await page.evaluate(() => window.themeHarness.registered(false));
-    await expect(primary).toHaveAttribute('data-rmd-theme', 'default');
+    await expect(primary).toHaveAttribute('data-rhm-theme', 'default');
     await expect(primary).toContainText('Count value: 3');
     await expect.poll(() => page.evaluate(() => window.themeHarness.diagnostics.map(item => item.code))).toContain('local.theme.missing');
     await page.evaluate(() => window.themeHarness.registered(true));
-    await expect(primary).toHaveAttribute('data-rmd-theme', 'test-a');
+    await expect(primary).toHaveAttribute('data-rhm-theme', 'test-a');
     await expect(primary).toContainText('Count value: 3');
   });
   await check('auto reacts to nearest ancestor attributes and OS preferences', async () => {

@@ -12,6 +12,6 @@ const views = {
   tooltip: TooltipView,
   validation: ValidationView,
 };
-const preset = selectOfficialPreset('reactive-md/navigation', Object.keys(views));
+const preset = selectOfficialPreset('rhemlet/navigation', Object.keys(views));
 
 export default mountOfficialPreset(preset, views);

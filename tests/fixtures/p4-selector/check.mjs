@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { createLocalRuntime, compileLocal, updateLocalRuntime } from 'reactive-md';
-import { analyzeLocalSource } from 'reactive-md/authoring';
-import { createCompilerV2CompileSession } from 'reactive-md/compiler/session';
-import { createCompilerV3Session } from 'reactive-md/compiler/v3';
-import { LocalDocumentView, createReactHost } from 'reactive-md/react';
-import { discountSelector } from 'reactive-md-discount-selector';
-import { discountSelectorReact } from 'reactive-md-discount-selector/react';
+import { createLocalRuntime, compileLocal, updateLocalRuntime } from '@rhemlet/engine';
+import { analyzeLocalSource } from '@rhemlet/engine/authoring';
+import { createCompilerV2CompileSession } from '@rhemlet/engine/compiler/session';
+import { createCompilerV3Session } from '@rhemlet/engine/compiler/v3';
+import { LocalDocumentView, createReactHost } from '@rhemlet/engine/react';
+import { discountSelector } from 'rhemlet-discount-selector';
+import { discountSelectorReact } from 'rhemlet-discount-selector/react';
 import { edits, host, options, sequence } from './shared.mjs';
 
 export function oracle(source, settings = options) {

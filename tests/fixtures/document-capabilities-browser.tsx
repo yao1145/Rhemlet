@@ -53,7 +53,7 @@ const precompiled = compile(SOURCE, actionPolicy);
 const first = createLocalRuntime(precompiled);
 const second = createLocalRuntime(precompiled);
 const pausedRuntime = createLocalRuntime(precompiled);
-const standaloneRuntime = await fetch('/dist-standalone/reactive-md-standalone.js').then(response => response.text());
+const standaloneRuntime = await fetch('/dist-standalone/rhemlet-standalone.js').then(response => response.text());
 const generator = { name: 'test', version: '1.0.0' };
 
 Object.assign(window, {
@@ -131,7 +131,7 @@ Object.assign(window, {
         runtimeScript: standaloneRuntime,
       });
       const tree = new DOMParser().parseFromString(html, 'text/html');
-      const script = tree.querySelector('script[type="application/reactive-md+json"]')!;
+      const script = tree.querySelector('script[type="application/rhemlet+json"]')!;
       const payload = JSON.parse(script.textContent!);
       delete payload.sourceSemantics;
       delete payload.compileOptions;

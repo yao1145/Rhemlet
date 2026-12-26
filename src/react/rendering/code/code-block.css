@@ -2,7 +2,7 @@
    Every selector stays inside .md-document so a host page keeps its own
    styles. Colors follow the document's light or dark theme. */
 
-@layer rmd.components {
+@layer rhm.components {
 
 .md-document .md-code-block {
   margin: var(--space-4) 0;

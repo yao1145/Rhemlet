@@ -8,8 +8,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const cli = path.join(root, 'bin', 'reactive-md.mjs');
-const standalone = path.join(root, 'dist-standalone', 'reactive-md-standalone.js');
+const cli = path.join(root, 'bin', 'rhemlet.mjs');
+const standalone = path.join(root, 'dist-standalone', 'rhemlet-standalone.js');
 const channel = process.env.PLAYWRIGHT_CHANNEL ?? 'msedge';
 
 const DOCUMENT_SOURCE = `# Shareable acceptance
@@ -63,7 +63,7 @@ function fileUrl(file) {
 }
 
 async function makeState(temp) {
-  const core = await import(pathToFileURL(path.join(root, 'dist-library', 'reactive-md.js')).href);
+  const core = await import(pathToFileURL(path.join(root, 'dist-library', 'rhemlet.js')).href);
   const compiled = core.compileLocal(DOCUMENT_SOURCE);
   assert.equal(compiled.ok, true, JSON.stringify(compiled.diagnostics));
   const runtime = core.createLocalRuntime(compiled.document);
@@ -222,7 +222,7 @@ async function browserChecks(temp) {
       assert.equal(await noJsPage.locator('.local-static').count(), 1);
       const html = await readFile(staticFile, 'utf8');
       assert.equal(/<script\b/.test(html), false);
-      assert.equal(html.includes('application/reactive-md+json'), false);
+      assert.equal(html.includes('application/rhemlet+json'), false);
       assert.match(await noJsPage.locator('.local-document').innerText(), /Ada/);
       await expect(noJsPage.locator('.local-math .katex-html')).toHaveCount(3);
       assert.equal(await noJsPage.evaluate(async () => {
@@ -236,15 +236,15 @@ async function browserChecks(temp) {
       const runtime = await readFile(standalone, 'utf8');
       const inlineRuntime = runtime.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
       const componentHtml = `<!doctype html><meta charset="utf-8">
-<reactive-md-doc id="wc" locale="en"></reactive-md-doc>
+<rhemlet-doc id="wc" locale="en"></rhemlet-doc>
 <div id="manual"></div>
 <script>${inlineRuntime}</script>
 <script>
 const wc = document.getElementById('wc');
 window.__states = [];
-wc.addEventListener('reactive-md-state-change', (event) => window.__states.push(event.detail.parameters));
+wc.addEventListener('rhemlet-state-change', (event) => window.__states.push(event.detail.parameters));
 wc.source = '<slider bind="n" label="Count" initial="2" min="0" max="10">\\n\\nValue: {{ n }}';
-const handle = ReactiveMD.mount(document.getElementById('manual'), {
+const handle = Rhemlet.mount(document.getElementById('manual'), {
   source: '<input bind="name" label="Name" initial="Standalone">'
 });
 window.__handle = handle;
@@ -254,11 +254,11 @@ window.__handle = handle;
       const page2 = await browser.newPage();
       attach(page2);
       await page2.goto(fileUrl(componentFile));
-      const slider = page2.locator('reactive-md-doc').getByRole('slider', { name: 'Count', exact: true });
+      const slider = page2.locator('rhemlet-doc').getByRole('slider', { name: 'Count', exact: true });
       await expect(slider).toHaveAttribute('aria-valuenow', '2', { timeout: 15000 });
       await expect(page2.locator('#manual').getByRole('textbox', { name: 'Name', exact: true })).toHaveValue('Standalone');
       const state = await page2.evaluate(() => window.__handle.getState());
-      assert.equal(state.format, 'reactive-md-state/v1');
+      assert.equal(state.format, 'rhemlet-state/v1');
       assert.equal(state.parameters.name, 'Standalone');
       await page2.evaluate(() => window.__handle.unmount());
       await expect(page2.locator('#manual')).toBeEmpty();
@@ -281,35 +281,35 @@ async function securityChecks(temp) {
   const media = path.join(temp, 'media');
   await mkdir(media, { recursive: true });
 
-  const remoteDoc = path.join(temp, 'remote.reactive.md');
+  const remoteDoc = path.join(temp, 'remote.rmd');
   await writeFile(remoteDoc, '![Remote](https://example.com/a.png)\n', 'utf8');
   assertExit(run(['build', remoteDoc, '-o', path.join(temp, 'remote.html')]), 5, 'remote image');
 
-  const traversalDoc = path.join(temp, 'nested', 'traversal.reactive.md');
+  const traversalDoc = path.join(temp, 'nested', 'traversal.rmd');
   await mkdir(path.dirname(traversalDoc), { recursive: true });
   await writeFile(traversalDoc, '![Escape](../outside.png)\n', 'utf8');
   assertExit(run(['build', traversalDoc, '-o', path.join(temp, 'traversal.html')]), 5, 'path traversal');
 
   const svgPath = path.join(media, 'vector.svg');
   await writeFile(svgPath, '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'utf8');
-  const svgDoc = path.join(temp, 'svg.reactive.md');
+  const svgDoc = path.join(temp, 'svg.rmd');
   await writeFile(svgDoc, '![Vector](media/vector.svg)\n', 'utf8');
   assertExit(run(['build', svgDoc, '-o', path.join(temp, 'svg.html')]), 5, 'svg image');
 
   const forgedPath = path.join(media, 'forged.png');
   await writeFile(forgedPath, 'not an image', 'utf8');
-  const forgedDoc = path.join(temp, 'forged.reactive.md');
+  const forgedDoc = path.join(temp, 'forged.rmd');
   await writeFile(forgedDoc, '![Forged](media/forged.png)\n', 'utf8');
   assertExit(run(['build', forgedDoc, '-o', path.join(temp, 'forged.html')]), 5, 'forged image');
 
-  const sharedDoc = path.join(temp, 'mismatch.reactive.md');
+  const sharedDoc = path.join(temp, 'mismatch.rmd');
   await writeFile(sharedDoc, '# Different\n', 'utf8');
   assertExit(run([
     'build', sharedDoc, '-o', path.join(temp, 'mismatch.html'),
     '--state-file', path.join(temp, 'selection.state.json'),
   ]), 3, 'state mismatch');
 
-  const injectionDoc = path.join(temp, 'injection.reactive.md');
+  const injectionDoc = path.join(temp, 'injection.rmd');
   await writeFile(
     injectionDoc,
     '# Injection\n\nLiteral `</script><script>window.__pwned = true</script>` text.\n',
@@ -324,7 +324,7 @@ async function securityChecks(temp) {
     'Document text must not close the runtime script element',
   );
 
-  const badDoc = path.join(temp, 'bad.reactive.md');
+  const badDoc = path.join(temp, 'bad.rmd');
   await writeFile(badDoc, '<slider bind="n">\n', 'utf8');
   const lint = run(['lint', badDoc, '--json']);
   assertExit(lint, 1, 'lint invalid document');
@@ -336,7 +336,7 @@ async function securityChecks(temp) {
 async function sizeBaseline() {
   const [js, css] = await Promise.all([
     readFile(standalone),
-    readFile(path.join(root, 'dist-standalone', 'reactive-md-standalone.css')),
+    readFile(path.join(root, 'dist-standalone', 'rhemlet-standalone.css')),
   ]);
   const sizes = {
     js: js.byteLength,
@@ -355,11 +355,11 @@ async function sizeBaseline() {
 
 let temp;
 try {
-  temp = await mkdtemp(path.join(os.tmpdir(), 'reactive-md-shareable-'));
+  temp = await mkdtemp(path.join(os.tmpdir(), 'rhemlet-shareable-'));
   const media = path.join(temp, 'media');
   await mkdir(media, { recursive: true });
   await writeFile(path.join(media, 'pixel.png'), PIXEL);
-  const document = path.join(temp, 'acceptance.reactive.md');
+  const document = path.join(temp, 'acceptance.rmd');
   await writeFile(document, DOCUMENT_SOURCE, 'utf8');
   const stateFile = await makeState(temp);
 
@@ -375,7 +375,7 @@ try {
   assertExit(run(['build', document, '-o', shared, '--state-file', stateFile]), 0, 'state build');
   assertExit(run(['build', document, '-o', omit, '--assets', 'omit']), 0, 'omit build');
 
-  const requiredDocument = path.join(temp, 'required.reactive.md');
+  const requiredDocument = path.join(temp, 'required.rmd');
   await writeFile(requiredDocument, [
     '<input bind="name" label="Name" required="true">',
     '<textarea bind="notes" label="Notes" required="true">',
@@ -391,11 +391,11 @@ try {
   const staticHtml = await readFile(staticFile, 'utf8');
   const omitHtml = await readFile(omit, 'utf8');
   assert.match(interactiveHtml, /data-render-mode="static"/);
-  assert.match(interactiveHtml, /application\/reactive-md\+json/);
+  assert.match(interactiveHtml, /application\/rhemlet\+json/);
   assert.match(interactiveHtml, /data:image\/png;base64,/);
   assert.ok(staticHtml.includes('data:image/png;base64,'));
   assert.equal(/<script\b/.test(staticHtml), false);
-  assert.equal(staticHtml.includes('application/reactive-md+json'), false);
+  assert.equal(staticHtml.includes('application/rhemlet+json'), false);
   assert.match(omitHtml, /Unsafe image rejected[\s\S]{0,80}Pixel/);
 
   await securityChecks(temp);
@@ -415,7 +415,7 @@ try {
 } finally {
   if (temp) {
     assert.equal(path.dirname(path.resolve(temp)), path.resolve(os.tmpdir()));
-    assert.ok(path.basename(temp).startsWith('reactive-md-shareable-'));
+    assert.ok(path.basename(temp).startsWith('rhemlet-shareable-'));
     await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 }

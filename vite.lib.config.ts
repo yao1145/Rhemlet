@@ -12,11 +12,11 @@ import { packComponentEntries, packedComponentInputs } from './scripts/pack-comp
 
 const pluginEntries = Object.fromEntries(
   ['standard', 'forms', 'network', 'navigation', 'data', 'chart', 'plot', 'diagram', 'gallery'].map((name) => [
-    `reactive-md-plugin-${name}`, fileURLToPath(new URL(`./src/components/plugins/${name}.ts`, import.meta.url)),
+    `rhemlet-plugin-${name}`, fileURLToPath(new URL(`./src/components/plugins/${name}.ts`, import.meta.url)),
   ]),
 );
 const reactPackEntries = Object.fromEntries(['controls', 'layout', 'data', 'visuals'].map(name => [
-  `reactive-md-react-pack-${name}`, fileURLToPath(new URL(`./src/components/packs/${name}.ts`, import.meta.url)),
+  `rhemlet-react-pack-${name}`, fileURLToPath(new URL(`./src/components/packs/${name}.ts`, import.meta.url)),
 ]));
 
 const compilerWasm = readFileSync(new URL('./compiler-v3/prebuilt.wasm', import.meta.url));
@@ -80,27 +80,27 @@ function buildSplitStyles(): { css: Record<string, string>; fonts: Map<string, B
     const entry = fileURLToPath(new URL(`./src/styles/${name}.css`, import.meta.url));
     const root = inlineCssFile(entry, fonts, { done: false });
     root.walkComments(comment => { comment.remove(); });
-    css[`reactive-md-${name}.css`] = root.toString();
+    css[`rhemlet-${name}.css`] = root.toString();
   }
   return { css, fonts };
 }
 
 export default defineConfig({
   define: {
-    __RMD_V3_WASM__: JSON.stringify(compilerWasm.toString('base64')),
-    __RMD_V3_INTEGRITY__: JSON.stringify('sha256-' + createHash('sha256').update(compilerWasm).digest('base64')),
+    __RHM_V3_WASM__: JSON.stringify(compilerWasm.toString('base64')),
+    __RHM_V3_INTEGRITY__: JSON.stringify('sha256-' + createHash('sha256').update(compilerWasm).digest('base64')),
   },
   plugins: [bundleAuthorWorker(), packVisualStyles(), packComponentEntries(), {
     name: 'default-component-key',
     config(config) {
       if (config.build?.watch) return;
-      return { define: { __RMD_DEFAULT_COMPONENT_KEY__: JSON.stringify(localComponentConfigKey()) } };
+      return { define: { __RHM_DEFAULT_COMPONENT_KEY__: JSON.stringify(localComponentConfigKey()) } };
     },
   }, {
     name: 'optional-print-css',
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'reactive-md-compiler-v3.wasm', source: compilerWasm });
-      this.emitFile({ type: 'asset', fileName: 'reactive-md-print.css', source: readFileSync(new URL('./src/print.css', import.meta.url), 'utf8') });
+      this.emitFile({ type: 'asset', fileName: 'rhemlet-compiler-v3.wasm', source: compilerWasm });
+      this.emitFile({ type: 'asset', fileName: 'rhemlet-print.css', source: readFileSync(new URL('./src/print.css', import.meta.url), 'utf8') });
       const split = buildSplitStyles();
       for (const [fileName, source] of Object.entries(split.css)) {
         this.emitFile({ type: 'asset', fileName, source });
@@ -116,55 +116,55 @@ export default defineConfig({
     outDir: 'dist-library',
     lib: {
       entry: {
-        'reactive-md-lite-worker': fileURLToPath(new URL('./src/lite-worker.ts', import.meta.url)),
-        'reactive-md-lite-server': fileURLToPath(new URL('./src/lite-server.ts', import.meta.url)),
-        'reactive-md-lite-standalone': fileURLToPath(new URL('./src/standalone/host.tsx', import.meta.url)),
-        'reactive-md-lite-compiler': fileURLToPath(new URL('./src/lite-compiler.ts', import.meta.url)),
+        'rhemlet-lite-worker': fileURLToPath(new URL('./src/lite-worker.ts', import.meta.url)),
+        'rhemlet-lite-server': fileURLToPath(new URL('./src/lite-server.ts', import.meta.url)),
+        'rhemlet-lite-standalone': fileURLToPath(new URL('./src/standalone/host.tsx', import.meta.url)),
+        'rhemlet-lite-compiler': fileURLToPath(new URL('./src/lite-compiler.ts', import.meta.url)),
         ...Object.fromEntries(['math', 'highlight', 'html', 'gfm', 'planner', 'compiler-v3', 'compiler-v3-external']
-          .map(name => ['reactive-md-plugin-' + name, fileURLToPath(new URL('./src/plugins/' + name + '.ts', import.meta.url))])),
-        'reactive-md-lite': fileURLToPath(new URL('./src/lite.tsx', import.meta.url)),
-        'reactive-md': fileURLToPath(new URL('./src/index.ts', import.meta.url)),
-        'reactive-md-observability': fileURLToPath(new URL('./src/observability.ts', import.meta.url)),
-        'reactive-md-worker-pool': fileURLToPath(new URL('./src/local/transport/worker-pool.ts', import.meta.url)),
-        'reactive-md-prepared-view': fileURLToPath(new URL('./src/react/prepared.tsx', import.meta.url)),
-        'reactive-md-worker-render': fileURLToPath(new URL('./src/react/worker-render.ts', import.meta.url)),
-        'reactive-md-react': fileURLToPath(new URL('./src/react/library.ts', import.meta.url)),
-        'reactive-md-react-runtime': fileURLToPath(new URL('./src/react/runtime/index.ts', import.meta.url)),
-        'reactive-md-runtime': fileURLToPath(new URL('./src/runtime-services/index.ts', import.meta.url)),
-        'reactive-md-runtime-browser': fileURLToPath(new URL('./src/runtime-services/browser/index.ts', import.meta.url)),
-        'reactive-md-code-highlights': fileURLToPath(new URL('./src/react/rendering/code/code-preparation.ts', import.meta.url)),
-        'reactive-md-react-unstyled': fileURLToPath(new URL('./src/react/index.ts', import.meta.url)),
-        'reactive-md-react-minimal': fileURLToPath(new URL('./src/react/minimal.tsx', import.meta.url)),
-        'reactive-md-react-packed': fileURLToPath(new URL('./src/react/packed.tsx', import.meta.url)),
-        'reactive-md-authoring': fileURLToPath(new URL('./src/authoring/index.ts', import.meta.url)),
-        'reactive-md-sdk': fileURLToPath(new URL('./src/sdk/index.ts', import.meta.url)),
-        'reactive-md-contracts': fileURLToPath(new URL('./src/contracts/index.ts', import.meta.url)),
-        'reactive-md-testing': fileURLToPath(new URL('./src/testing/index.ts', import.meta.url)),
-        'reactive-md-testing-react': fileURLToPath(new URL('./src/testing/react.tsx', import.meta.url)),
-        'reactive-md-testing-browser': fileURLToPath(new URL('./src/testing/browser.ts', import.meta.url)),
-        'reactive-md-default-preset': fileURLToPath(new URL('./src/presets/default.ts', import.meta.url)),
-        'reactive-md-default-packs': fileURLToPath(new URL('./src/presets/packs.ts', import.meta.url)),
-        'reactive-md-minimal-preset': fileURLToPath(new URL('./src/presets/minimal.ts', import.meta.url)),
-        'reactive-md-minimal-react-preset': fileURLToPath(new URL('./src/components/minimal-preset.ts', import.meta.url)),
+          .map(name => ['rhemlet-plugin-' + name, fileURLToPath(new URL('./src/plugins/' + name + '.ts', import.meta.url))])),
+        'rhemlet-lite': fileURLToPath(new URL('./src/lite.tsx', import.meta.url)),
+        'rhemlet': fileURLToPath(new URL('./src/index.ts', import.meta.url)),
+        'rhemlet-observability': fileURLToPath(new URL('./src/observability.ts', import.meta.url)),
+        'rhemlet-worker-pool': fileURLToPath(new URL('./src/local/transport/worker-pool.ts', import.meta.url)),
+        'rhemlet-prepared-view': fileURLToPath(new URL('./src/react/prepared.tsx', import.meta.url)),
+        'rhemlet-worker-render': fileURLToPath(new URL('./src/react/worker-render.ts', import.meta.url)),
+        'rhemlet-react': fileURLToPath(new URL('./src/react/library.ts', import.meta.url)),
+        'rhemlet-react-runtime': fileURLToPath(new URL('./src/react/runtime/index.ts', import.meta.url)),
+        'rhemlet-runtime': fileURLToPath(new URL('./src/runtime-services/index.ts', import.meta.url)),
+        'rhemlet-runtime-browser': fileURLToPath(new URL('./src/runtime-services/browser/index.ts', import.meta.url)),
+        'rhemlet-code-highlights': fileURLToPath(new URL('./src/react/rendering/code/code-preparation.ts', import.meta.url)),
+        'rhemlet-react-unstyled': fileURLToPath(new URL('./src/react/index.ts', import.meta.url)),
+        'rhemlet-react-minimal': fileURLToPath(new URL('./src/react/minimal.tsx', import.meta.url)),
+        'rhemlet-react-packed': fileURLToPath(new URL('./src/react/packed.tsx', import.meta.url)),
+        'rhemlet-authoring': fileURLToPath(new URL('./src/authoring/index.ts', import.meta.url)),
+        'rhemlet-sdk': fileURLToPath(new URL('./src/sdk/index.ts', import.meta.url)),
+        'rhemlet-contracts': fileURLToPath(new URL('./src/contracts/index.ts', import.meta.url)),
+        'rhemlet-testing': fileURLToPath(new URL('./src/testing/index.ts', import.meta.url)),
+        'rhemlet-testing-react': fileURLToPath(new URL('./src/testing/react.tsx', import.meta.url)),
+        'rhemlet-testing-browser': fileURLToPath(new URL('./src/testing/browser.ts', import.meta.url)),
+        'rhemlet-default-preset': fileURLToPath(new URL('./src/presets/default.ts', import.meta.url)),
+        'rhemlet-default-packs': fileURLToPath(new URL('./src/presets/packs.ts', import.meta.url)),
+        'rhemlet-minimal-preset': fileURLToPath(new URL('./src/presets/minimal.ts', import.meta.url)),
+        'rhemlet-minimal-react-preset': fileURLToPath(new URL('./src/components/minimal-preset.ts', import.meta.url)),
         ...pluginEntries,
         ...reactPackEntries,
         ...packedComponentInputs,
-        'reactive-md-export': fileURLToPath(new URL('./src/export/index.ts', import.meta.url)),
-        'reactive-md-react-server': fileURLToPath(new URL('./src/react/server.tsx', import.meta.url)),
-        'reactive-md-react-static': fileURLToPath(new URL('./src/react/rendering/document/LocalStaticDocumentView.tsx', import.meta.url)),
-        'reactive-md-react-static-server': fileURLToPath(new URL('./src/react/static-server.tsx', import.meta.url)),
-        'reactive-md-standalone-host': fileURLToPath(new URL('./src/standalone/library.ts', import.meta.url)),
-        'reactive-md-standalone-configured': fileURLToPath(new URL('./src/standalone/standard-host.ts', import.meta.url)),
-        'reactive-md-compiler': fileURLToPath(new URL('./src/compiler/index.ts', import.meta.url)),
-        'reactive-md-compiler-standard': fileURLToPath(new URL('./src/compiler/standard.ts', import.meta.url)),
-        'reactive-md-compiler-session': fileURLToPath(new URL('./src/compiler/session.ts', import.meta.url)),
-        'reactive-md-compiler-v2': fileURLToPath(new URL('./src/compiler/v2.ts', import.meta.url)),
-        'reactive-md-worker-client': fileURLToPath(new URL('./src/worker-client.ts', import.meta.url)),
-        'reactive-md-compiler-v3': fileURLToPath(new URL('./src/compiler/v3.ts', import.meta.url)),
-        'reactive-md-compiler-v3-external': fileURLToPath(new URL('./src/compiler/v3-external.ts', import.meta.url)),
-        'reactive-md-scan': fileURLToPath(new URL('./src/scan/index.ts', import.meta.url)),
+        'rhemlet-export': fileURLToPath(new URL('./src/export/index.ts', import.meta.url)),
+        'rhemlet-react-server': fileURLToPath(new URL('./src/react/server.tsx', import.meta.url)),
+        'rhemlet-react-static': fileURLToPath(new URL('./src/react/rendering/document/LocalStaticDocumentView.tsx', import.meta.url)),
+        'rhemlet-react-static-server': fileURLToPath(new URL('./src/react/static-server.tsx', import.meta.url)),
+        'rhemlet-standalone-host': fileURLToPath(new URL('./src/standalone/library.ts', import.meta.url)),
+        'rhemlet-standalone-configured': fileURLToPath(new URL('./src/standalone/standard-host.ts', import.meta.url)),
+        'rhemlet-compiler': fileURLToPath(new URL('./src/compiler/index.ts', import.meta.url)),
+        'rhemlet-compiler-standard': fileURLToPath(new URL('./src/compiler/standard.ts', import.meta.url)),
+        'rhemlet-compiler-session': fileURLToPath(new URL('./src/compiler/session.ts', import.meta.url)),
+        'rhemlet-compiler-v2': fileURLToPath(new URL('./src/compiler/v2.ts', import.meta.url)),
+        'rhemlet-worker-client': fileURLToPath(new URL('./src/worker-client.ts', import.meta.url)),
+        'rhemlet-compiler-v3': fileURLToPath(new URL('./src/compiler/v3.ts', import.meta.url)),
+        'rhemlet-compiler-v3-external': fileURLToPath(new URL('./src/compiler/v3-external.ts', import.meta.url)),
+        'rhemlet-scan': fileURLToPath(new URL('./src/scan/index.ts', import.meta.url)),
       },
-      formats: ['es'], fileName: (_format, name) => `${name}.js`, cssFileName: 'reactive-md',
+      formats: ['es'], fileName: (_format, name) => `${name}.js`, cssFileName: 'rhemlet',
     },
     rolldownOptions: {
       // Mafs imports KaTeX for its unused LaTeX component. Keep the typesetter

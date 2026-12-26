@@ -15,9 +15,9 @@ if (worker) {
   const [, , , version, file, auditRoute] = process.argv;
   const source = readFileSync(file, 'utf8');
   const consumer = process.env.RMD_V3_CONSUMER;
-  let specifier = 'reactive-md';
+  let specifier = '@rhemlet/engine';
   if (consumer) {
-    const directory = resolve(consumer, 'node_modules/reactive-md');
+    const directory = resolve(consumer, 'node_modules/@rhemlet/engine');
     const entry = JSON.parse(readFileSync(resolve(directory, 'package.json'), 'utf8')).exports['.'];
     specifier = pathToFileURL(resolve(directory, typeof entry === 'string' ? entry : entry.import)).href;
   }

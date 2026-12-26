@@ -16,8 +16,8 @@ async function bundle(label,library){
   await build({configFile:false,base:'./',logLevel:'error',worker:{format:'es'},resolve:{alias:[
     {find:'react-dom/client',replacement:'react-dom/profiling'},
     {find:'decode-named-character-reference',replacement:decode},
-    {find:/^reactive-md\/react$/,replacement:resolve(library,'reactive-md-react.js')},
-    {find:/^reactive-md$/,replacement:resolve(library,'reactive-md.js')},
+    {find:/^rhemlet\/react$/,replacement:resolve(library,'rhemlet-react.js')},
+    {find:/^rhemlet$/,replacement:resolve(library,'rhemlet.js')},
   ]},build:{outDir:resolve(dist,label),rollupOptions:{input:resolve('scripts/fixtures/editing-pipeline/browser.html')}}});
 }
 await bundle('before',baseline);

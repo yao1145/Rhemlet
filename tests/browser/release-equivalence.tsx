@@ -9,7 +9,7 @@ import {
 import { LocalDocumentView } from '../../src/react/rendering/document/LocalDocumentView';
 import { resolveLocalStateBaseline } from '../../src/shareable';
 import '../../src/styles.css';
-import source from './release-document.reactive.md?raw';
+import source from './release-document.rmd?raw';
 import baselineParameters from './release-baseline.json';
 
 interface StandaloneHandle {
@@ -30,7 +30,7 @@ interface ReleaseHarness {
 
 declare global {
   interface Window {
-    ReactiveMD: StandaloneModule;
+    Rhemlet: StandaloneModule;
     releaseHarness: ReleaseHarness;
   }
 }
@@ -48,7 +48,7 @@ if (!baseline.ok) {
 
 const viewDocument = baseline.baseline.document;
 const runtime = createLocalRuntime(viewDocument);
-const standalone = window.ReactiveMD.mount(document.getElementById('standalone')!, { source, state });
+const standalone = window.Rhemlet.mount(document.getElementById('standalone')!, { source, state });
 // The standalone IIFE owns a separate React copy. Give the host root its own
 // useId namespace so labels cannot resolve controls in the other React root.
 createRoot(document.getElementById('react')!, { identifierPrefix: 'release-reference-' }).render(
@@ -65,6 +65,6 @@ window.releaseHarness = {
     host.id = `imported-${++importedCount}`;
     host.className = 'imported-document';
     document.getElementById('imported')!.append(host);
-    return window.ReactiveMD.mount(host, { source, state: imported }).getState();
+    return window.Rhemlet.mount(host, { source, state: imported }).getState();
   },
 };

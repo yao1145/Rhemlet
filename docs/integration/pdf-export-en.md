@@ -8,7 +8,7 @@ Static PDF (`--format pdf`) prints the static HTML through Chromium. It uses the
 
 ## Requirements
 
-PDF export loads `reactive-md/pdf` on demand. Install the optional print engine in the project that runs the build:
+PDF export loads `@rhemlet/engine/pdf` on demand. Install the optional print engine in the project that runs the build:
 
 ```sh
 npm install playwright
@@ -20,9 +20,9 @@ HTML builds, `lint` and `migrate` do not need Playwright.
 ## CLI
 
 ```sh
-reactive-md build doc.reactive.md -o doc.pdf --format pdf
-reactive-md build doc.reactive.md -o doc.pdf --format pdf --pdf-margin 12mm
-reactive-md build doc.reactive.md -o doc.pdf --format pdf --pdf-paper Letter --pdf-landscape --pdf-background off
+rhemlet build doc.rmd -o doc.pdf --format pdf
+rhemlet build doc.rmd -o doc.pdf --format pdf --pdf-margin 12mm
+rhemlet build doc.rmd -o doc.pdf --format pdf --pdf-paper Letter --pdf-landscape --pdf-background off
 ```
 
 PDF builds use static mode. `--pdf-paper`, `--pdf-landscape`, `--pdf-margin` and `--pdf-background` control the page. `--state-file`, `--assets`, `--asset-root`, `--locale`, `--color-scheme`, `--title`, `--strict` and `--project-root` apply as in HTML builds. [Shareable documents and static export](shareable-export-en.md) covers the shared options and exit codes.
@@ -31,20 +31,20 @@ PDF builds use static mode. `--pdf-paper`, `--pdf-landscape`, `--pdf-margin` and
 
 ## Node API
 
-`renderLocalPdf(html, options)` from `reactive-md/pdf` returns PDF bytes for prepared static HTML. Options cover `format`, `landscape`, `margin`, `printBackground`, `strict` and `onDiagnostic`. The entry is listed in the [public API reference](../reference/public-api-en.md#reactive-mdpdf).
+`renderLocalPdf(html, options)` from `@rhemlet/engine/pdf` returns PDF bytes for prepared static HTML. Options cover `format`, `landscape`, `margin`, `printBackground`, `strict` and `onDiagnostic`. The entry is listed in the [public API reference](../reference/public-api-en.md#rhemletenginepdf).
 
 Prepare the HTML with `renderLocalStaticDocument` and `createShareableHtml`. [Shareable documents and static export](shareable-export-en.md) documents that pipeline.
 
 ## Print layout and visual parity
 
-`renderLocalPdf` disables Chromium's default headers and footers (`displayHeaderFooter: false`), clears `document.title`, and strips `reactive-md-*` and `generator` meta tags before printing. `reactive-md/print.css` clears all `@page` margin boxes (`content: ""`) while keeping `18mm 16mm` page margins, so browser print dialogs produce header- and footer-free pages as well.
+`renderLocalPdf` disables Chromium's default headers and footers (`displayHeaderFooter: false`), clears `document.title`, and strips `rhemlet-*` and `generator` meta tags before printing. `@rhemlet/engine/print.css` clears all `@page` margin boxes (`content: ""`) while keeping `18mm 16mm` page margins, so browser print dialogs produce header- and footer-free pages as well.
 
 Static HTML and PDF output match the default light-theme presentation across components:
 
 - **Form controls and disclosures**: sliders, range sliders, text/number/date fields, toggles, checkboxes, selects, segmented and pill choices, radio groups, multi-selects, checklists, counters, timers, coordinate planes, quizzes, disclosures/details, and Markdown task lists render as read-only visual elements without `<input>`, `<select>`, `<textarea>`, or `<button>` tags.
 - **Math and syntax-highlighted code**: KaTeX inline and display equations retain full SVG geometry (radicals, overbraces, extensible and chemistry arrows) and wrap long display equations to page width; fenced code blocks retain syntax-highlight colors and language headers while omitting copy buttons.
 - **Surfaces, visuals, and pagination**: `<card>`, `<alert>`, badges, charts, plots, timelines, and legend swatches print with their light-theme fills and palette (`print-color-adjust: exact`), while print rules keep control labels attached to fields and visual titles attached to their figures.
-- **Clean page content**: `prepareLocalPrintHtml` and `reactive-md/print.css` omit engine configuration/extension banners, compile or initialization error panels, unknown or unavailable component placeholders, component load notices, field/validation errors, and inline recovery source (`data-local-fallback`). Source blocks that carry the author's own content—HTML document source fallback (`data-html-fallback="document"`) and extended HTML fragment source (`data-extended-html="fallback"`)—are retained, as are author `<alert>`/`.md-alert` callouts and prose mentioning diagnostic names.
+- **Clean page content**: `prepareLocalPrintHtml` and `@rhemlet/engine/print.css` omit engine configuration/extension banners, compile or initialization error panels, unknown or unavailable component placeholders, component load notices, field/validation errors, and inline recovery source (`data-local-fallback`). Source blocks that carry the author's own content—HTML document source fallback (`data-html-fallback="document"`) and extended HTML fragment source (`data-extended-html="fallback"`)—are retained, as are author `<alert>`/`.md-alert` callouts and prose mentioning diagnostic names.
 
 ## Preview scope
 

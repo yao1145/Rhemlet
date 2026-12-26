@@ -105,10 +105,10 @@ function parseUnsafe(services: StandaloneServices, value: unknown): MountPayload
   const fail: Fail = (code, message) => { diagnostics.push(standaloneDiagnostic(code, message)); };
 
   if (!isPlainRecord(value)) {
-    return { ok: false, diagnostics: [standaloneDiagnostic('standalone.payload.shape', 'The reactive-md payload must be a JSON object.')] };
+    return { ok: false, diagnostics: [standaloneDiagnostic('standalone.payload.shape', 'The rhemlet payload must be a JSON object.')] };
   }
   if (value.version !== 1 && value.version !== 2) {
-    fail('standalone.payload.version', 'The reactive-md payload must use version 1 or 2.');
+    fail('standalone.payload.version', 'The rhemlet payload must use version 1 or 2.');
   }
   if (value.version === 2 && value.restoration === undefined) fail('standalone.payload.requirements', 'Version 2 requires restoration contracts.');
   if (value.version === 1 && (value.restoration !== undefined || value.resources !== undefined)) {
@@ -135,7 +135,7 @@ function parseUnsafe(services: StandaloneServices, value: unknown): MountPayload
   if (typeof hydrate !== 'boolean') fail('standalone.payload.hydrate', 'The payload hydrate flag must be a boolean.');
   if (!isPlainRecord(state)) fail('standalone.payload.state', 'The payload state must be a JSON object.');
   if (sourceSemantics !== undefined && sourceSemantics !== 'mixed-rmd-v1') {
-    fail('standalone.payload.source-semantics', 'Unsupported Reactive MD source semantics.');
+    fail('standalone.payload.source-semantics', 'Unsupported Rhemlet source semantics.');
   }
 
   const legacyOptions = sourceSemantics === undefined && isPlainRecord(value.compileOptions)
@@ -190,7 +190,7 @@ export function parsePayload(services: StandaloneServices, value: unknown): Moun
   } catch (error) {
     return {
       ok: false,
-      diagnostics: [standaloneDiagnostic('standalone.payload.invalid', `The reactive-md payload could not be read: ${errorText(error)}`)],
+      diagnostics: [standaloneDiagnostic('standalone.payload.invalid', `The rhemlet payload could not be read: ${errorText(error)}`)],
     };
   }
 }

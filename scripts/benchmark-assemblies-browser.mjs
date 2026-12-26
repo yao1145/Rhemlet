@@ -44,7 +44,7 @@ function buildExportAliases() {
     if (subpath === './package.json' || subpath === './notices') continue;
     const target = typeof spec === 'string' ? spec : spec?.import;
     if (typeof target !== 'string') continue;
-    const fullName = subpath === '.' ? 'reactive-md' : `reactive-md/${subpath.slice(2)}`;
+    const fullName = subpath === '.' ? '@rhemlet/engine' : `rhemlet/${subpath.slice(2)}`;
     if (fullName.includes('*')) {
       const pattern = `^${escapeRegExp(fullName).replace('\\*', '(.+)')}$`;
       const replacement = resolve(repoRoot, target).replace(/\\/g, '/').replace('*', '$1');
@@ -154,13 +154,13 @@ const moduleStartMs = performance.now();
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { createRMD } from 'reactive-md/lite';
-import 'reactive-md/styles/minimal.css';
+import { createRhemlet } from '@rhemlet/engine/lite';
+import '@rhemlet/engine/styles/minimal.css';
 
 async function run() {
   const source = window.__BENCH_SOURCE;
   const compileStartMs = performance.now();
-  const host = createRMD({ plugins: [] });
+  const host = createRhemlet({ plugins: [] });
   const session = host.createSession();
   const result = session.compile(source);
   const compileEndMs = performance.now();
@@ -216,17 +216,17 @@ const moduleStartMs = performance.now();
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { createRMD } from 'reactive-md/lite';
-import { gfm } from 'reactive-md/plugins/gfm';
-import { math } from 'reactive-md/plugins/math';
-import { highlight } from 'reactive-md/plugins/highlight';
-import { minimalReactPresetPackage } from 'reactive-md/presets/minimal/react';
-import 'reactive-md/styles/minimal.css';
+import { createRhemlet } from '@rhemlet/engine/lite';
+import { gfm } from '@rhemlet/engine/plugins/gfm';
+import { math } from '@rhemlet/engine/plugins/math';
+import { highlight } from '@rhemlet/engine/plugins/highlight';
+import { minimalReactPresetPackage } from '@rhemlet/engine/presets/minimal/react';
+import '@rhemlet/engine/styles/minimal.css';
 
 async function run() {
   const source = window.__BENCH_SOURCE;
   const compileStartMs = performance.now();
-  const host = createRMD({ plugins: [gfm, math, highlight, minimalReactPresetPackage] });
+  const host = createRhemlet({ plugins: [gfm, math, highlight, minimalReactPresetPackage] });
   const session = host.createSession();
   const result = session.compile(source);
   const compileEndMs = performance.now();
@@ -282,18 +282,18 @@ const moduleStartMs = performance.now();
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { createRMD } from 'reactive-md/lite';
-import { gfm } from 'reactive-md/plugins/gfm';
-import { math } from 'reactive-md/plugins/math';
-import { highlight } from 'reactive-md/plugins/highlight';
-import { compilerV3 } from 'reactive-md/plugins/compiler-v3';
-import { minimalReactPresetPackage } from 'reactive-md/presets/minimal/react';
-import 'reactive-md/styles/minimal.css';
+import { createRhemlet } from '@rhemlet/engine/lite';
+import { gfm } from '@rhemlet/engine/plugins/gfm';
+import { math } from '@rhemlet/engine/plugins/math';
+import { highlight } from '@rhemlet/engine/plugins/highlight';
+import { compilerV3 } from '@rhemlet/engine/plugins/compiler-v3';
+import { minimalReactPresetPackage } from '@rhemlet/engine/presets/minimal/react';
+import '@rhemlet/engine/styles/minimal.css';
 
 async function run() {
   const source = window.__BENCH_SOURCE;
   const compileStartMs = performance.now();
-  const host = createRMD({ plugins: [gfm, math, highlight, compilerV3, minimalReactPresetPackage] });
+  const host = createRhemlet({ plugins: [gfm, math, highlight, compilerV3, minimalReactPresetPackage] });
   const session = host.createSession({ backend: 'v3' });
   const result = session.compile(source);
   const compileEndMs = performance.now();
@@ -349,8 +349,8 @@ const moduleStartMs = performance.now();
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react/minimal';
-import 'reactive-md/styles/minimal.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react/minimal';
+import '@rhemlet/engine/styles/minimal.css';
 
 async function run() {
   const source = window.__BENCH_SOURCE;
@@ -410,8 +410,8 @@ const moduleStartMs = performance.now();
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react/unstyled';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react/unstyled';
+import '@rhemlet/engine/styles.css';
 
 async function run() {
   const source = window.__BENCH_SOURCE;
@@ -563,7 +563,7 @@ let server;
 let browser;
 try {
   // Confirm dist-library exists before building harnesses.
-  await readFile(resolve(distLibDir, 'reactive-md.js'), 'utf8');
+  await readFile(resolve(distLibDir, 'rhemlet.js'), 'utf8');
 
   const bundleSizes = {};
   for (const assembly of ASSEMBLIES) {

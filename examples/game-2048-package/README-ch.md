@@ -1,4 +1,4 @@
-# Reactive MD 2048 组件包
+# Rhemlet 2048 组件包
 
 **中文** · [English](README.md)
 
@@ -13,7 +13,7 @@
 
 ## 使用
 
-先在 ReactiveMD 仓库构建 SDK 和组件安装包：
+先在 Rhemlet 仓库构建 SDK 和组件安装包：
 
 ```sh
 npm run build:lib
@@ -25,16 +25,16 @@ npm pack ./examples/game-2048-package --ignore-scripts
 再在宿主项目中安装生成的两个 `.tgz`：
 
 ```sh
-npm install ../ReactiveMD/reactive-md-<version>.tgz ../ReactiveMD/reactive-md-game-2048-package-0.1.1.tgz
+npm install ../Rhemlet/rhemlet-engine-<version>.tgz ../Rhemlet/rhemlet-game-2048-package-0.1.1.tgz
 ```
 
-ReactiveMD、React 和 React DOM 声明为 peer dependencies，由宿主提供同一份实例。
+Rhemlet、React 和 React DOM 声明为 peer dependencies，由宿主提供同一份实例。
 
 使用公开入口装配宿主：
 
 ```tsx
-import { createReactHost } from 'reactive-md/react';
-import { game2048Package } from 'reactive-md-game-2048-package/react';
+import { createReactHost } from '@rhemlet/engine/react';
+import { game2048Package } from 'rhemlet-game-2048-package/react';
 
 export const host = createReactHost({ packages: [game2048Package] });
 export const { config, reactConfig } = host;
@@ -61,7 +61,7 @@ export const { config, reactConfig } = host;
 ## 在本仓库 Demo 中体验
 
 Demo 站点运行 `plugin/game-2048/` 下的本地副本；`vendor/` 中提交的 tarball 是安装包兼容性夹具。修改本包源码后，重新构建与打包，再按
-[Demo 候选包流程](https://github.com/yao1145/ReactiveMD-Demo/blob/main/docs/candidate-package-updates-ch.md)替换 vendor tarball、依赖路径和锁文件。
+[Demo 候选包流程](https://github.com/yao1145/Rhemlet-Demo/blob/main/docs/candidate-package-updates-ch.md)替换 vendor tarball、依赖路径和锁文件。
 
 ## 命令
 
@@ -83,7 +83,7 @@ npm run typecheck
 | `src/manifest.ts` | `<game-2048>` 的有界 JSON manifest。 |
 | `src/components.tsx` | React 与静态实现，以及宿主配置。 |
 | `src/component.css` | 组件结构与方块配色。 |
-| `sample/document.reactive.md` | 带显示、锁定与调试开关的示例文档。 |
+| `sample/document.rmd` | 带显示、锁定与调试开关的示例文档。 |
 | `scripts/build.mjs` | Node/SSR 入口、声明、载体页与离线导出。 |
 | `scripts/verify.mjs` | manifest、React/SSR 与浏览器合规套件。 |
 

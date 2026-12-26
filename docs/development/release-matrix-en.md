@@ -2,11 +2,11 @@
 
 **English** · [中文](release-matrix-ch.md)
 
-Run from a trusted ReactiveMD checkout. Install Node.js 22.12+, npm, Git, tar, Rust with the `wasm32-unknown-unknown` target, Playwright Chromium/Firefox/WebKit and a browser for the PDF tests. With cached dependencies you can set `npm_config_offline=true`.
+Run from a trusted Rhemlet checkout. Install Node.js 22.12+, npm, Git, tar, Rust with the `wasm32-unknown-unknown` target, Playwright Chromium/Firefox/WebKit and a browser for the PDF tests. With cached dependencies you can set `npm_config_offline=true`.
 
 ```sh
-node scripts/verify-release-matrix.mjs --prepare . ../ReactiveMD-Editor ../ReactiveMD-Demo
-node scripts/verify-release-matrix.mjs . ../ReactiveMD-Editor ../ReactiveMD-Demo
+node scripts/verify-release-matrix.mjs --prepare . ../Rhemlet-Editor ../Rhemlet-Demo
+node scripts/verify-release-matrix.mjs . ../Rhemlet-Editor ../Rhemlet-Demo
 ```
 
 Transfer and commit the candidate files **between these two commands**. Both commands pin the three HEADs and Git trees and build only in the printed temporary directory. Neither includes uncommitted edits, publishes a package or deploys the site.
@@ -39,7 +39,7 @@ The 50,416-character notebook has a fixed source digest. Each mode runs 21 pairs
 ## Checking an existing install
 
 ```sh
-node scripts/verify-consumer-candidates.mjs engine.tgz editor.tgz ../ReactiveMD-Editor ../ReactiveMD-Demo
+node scripts/verify-consumer-candidates.mjs engine.tgz editor.tgz ../Rhemlet-Editor ../Rhemlet-Demo
 ```
 
 Build the engine and install both consumers first. This read-only command checks names, versions, filenames, SHA-256, npm SHA-512, locks, duplicate instances, public entries and fixture resources. Exit 0 means success, 1 means a package or dependency mismatch, 2 means incompatible engine peers remain.

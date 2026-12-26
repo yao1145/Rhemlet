@@ -20,10 +20,10 @@ import type {
 } from '../sdk/document-expressions';
 
 /** Machine-readable format identifier for programmatic agent tool results. */
-export const LOCAL_AGENT_TOOLS_FORMAT = 'reactive-md-agent-tools/v1' as const;
+export const LOCAL_AGENT_TOOLS_FORMAT = 'rhemlet-agent-tools/v1' as const;
 
-/** Machine-readable format identifier for the ReactiveMD MCP server. */
-export const LOCAL_MCP_SERVER_FORMAT = 'reactive-md-mcp/v1' as const;
+/** Machine-readable format identifier for the Rhemlet MCP server. */
+export const LOCAL_MCP_SERVER_FORMAT = 'rhemlet-mcp/v1' as const;
 
 /** Supported MCP protocol revisions in preference order. */
 export const LOCAL_MCP_PROTOCOL_VERSIONS = ['2025-03-26', '2024-11-05'] as const;

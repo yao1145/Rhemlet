@@ -7,8 +7,8 @@ const views = {
   gallery: GalleryView,
   'gallery-item': GalleryItemView,
 };
-const preset = selectOfficialPreset('reactive-md/gallery', Object.keys(views));
+const preset = selectOfficialPreset('rhemlet/gallery', Object.keys(views));
 
 export default mountOfficialPreset(preset, views, [
-  { id: 'reactive-md/gallery.css', css: galleryCss },
+  { id: 'rhemlet/gallery.css', css: galleryCss },
 ]);

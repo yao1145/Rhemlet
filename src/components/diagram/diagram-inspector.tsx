@@ -114,19 +114,19 @@ export function DiagramInspector({
   return createPortal(
     <div
       id={id} ref={inspector.tooltipRef} role="dialog" aria-label={title} aria-modal="false"
-      className="rmd-diagram-tooltip" data-tone={tone}
+      className="rhm-diagram-tooltip" data-tone={tone}
       style={{ left: position.x, top: position.y, visibility: position.ready ? 'visible' : 'hidden' }}
       onPointerEnter={inspector.cancel} onPointerLeave={() => inspector.leave()}
       onFocus={inspector.cancel} onBlur={() => inspector.leave('focus')}
     >
-      <div className="rmd-diagram-tooltip-head">
-        <span className="rmd-diagram-tone-dot" />
+      <div className="rhm-diagram-tooltip-head">
+        <span className="rhm-diagram-tone-dot" />
         <strong>{title}</strong>
-        <button type="button" data-rmd-appearance="custom" className="rmd-diagram-tooltip-close" aria-label={closeLabel} onClick={inspector.close}>
+        <button type="button" data-rhm-appearance="custom" className="rhm-diagram-tooltip-close" aria-label={closeLabel} onClick={inspector.close}>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
         </button>
       </div>
-      <div id={`${id}-body`} className="rmd-diagram-tooltip-body">{children}</div>
+      <div id={`${id}-body`} className="rhm-diagram-tooltip-body">{children}</div>
     </div>,
     host,
   );

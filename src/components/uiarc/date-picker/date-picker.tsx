@@ -79,23 +79,23 @@ export function DatePicker({
   };
 
   return (
-    <div className={cx(styles.field, className)} ref={rootRef} onBlur={onBlur} data-rmd-component="date-picker" data-rmd-part="field">
-      <label className={styles.label} htmlFor={controlId} data-rmd-part="label">{label}</label>
-      <div className={styles.anchor} data-rmd-part="anchor">
-        <button {...buttonProps} ref={triggerRef} id={controlId} type="button" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} aria-describedby={described} aria-invalid={invalid || undefined} data-rmd-part="trigger" className={styles.trigger} onClick={() => (open ? dismiss(true) : show())} onKeyDown={onTriggerKeyDown}>
+    <div className={cx(styles.field, className)} ref={rootRef} onBlur={onBlur} data-rhm-component="date-picker" data-rhm-part="field">
+      <label className={styles.label} htmlFor={controlId} data-rhm-part="label">{label}</label>
+      <div className={styles.anchor} data-rhm-part="anchor">
+        <button {...buttonProps} ref={triggerRef} id={controlId} type="button" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} aria-describedby={described} aria-invalid={invalid || undefined} data-rhm-part="trigger" className={styles.trigger} onClick={() => (open ? dismiss(true) : show())} onKeyDown={onTriggerKeyDown}>
           <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />
           <span className={styles.srOnly}>{shown}</span>
-          <span className={styles.valueText} data-rmd-part="value" aria-hidden="true">
+          <span className={styles.valueText} data-rhm-part="value" aria-hidden="true">
             <AnimatePresence mode="popLayout" initial={false} custom={1}>
               <motion.span key={value ? time : "placeholder"} className={value ? styles.value : styles.placeholder} custom={value ? direction : -1} variants={reduce ? valueFade : valueRoll} initial="enter" animate="center" exit="exit">{shown}</motion.span>
             </AnimatePresence>
           </span>
-          <ChevronDown className={styles.chevron} data-rmd-part="chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
+          <ChevronDown className={styles.chevron} data-rhm-part="chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
         <AnimatePresence>
           {open && (
             <motion.div
-              ref={popoverRef} className={styles.popover} data-rmd-part="popover" role="dialog" data-rmd-date-popover=""
+              ref={popoverRef} className={styles.popover} data-rhm-part="popover" role="dialog" data-rhm-date-popover=""
               aria-label={calendarLabel ?? `${label} calendar`}
               onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); dismiss(true); } }}
               initial={reduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.95 }}
@@ -103,9 +103,9 @@ export function DatePicker({
               exit={{ opacity: 0, ...(reduce ? {} : { y: -6, scale: 0.97 }), transition: { duration: 0.14, ease: ease.standard } }}
             >
               <Calendar value={value} onChange={selectDate} month={month} onMonthChange={setMonth} minDate={minDate} maxDate={maxDate} disabledDates={disabledDates} locale={locale} showToday={showToday} todayLabel={todayLabel} previousMonthLabel={previousMonthLabel} nextMonthLabel={nextMonthLabel} />
-              <div className={styles.footer} data-rmd-part="footer">
-                <button type="button" data-rmd-part="clear" onClick={() => selectDate(undefined)} disabled={!value}>{clearLabel}</button>
-                <span className={styles.status} data-rmd-part="status">
+              <div className={styles.footer} data-rhm-part="footer">
+                <button type="button" data-rhm-part="clear" onClick={() => selectDate(undefined)} disabled={!value}>{clearLabel}</button>
+                <span className={styles.status} data-rhm-part="status">
                   <AnimatePresence initial={false}>
                     <motion.span key={time ?? "none"} variants={reduce ? valueFade : statusRise} initial="enter" animate="center" exit="exit">
                       {statusLabel ? statusLabel(formatted) : (formatted ? `Selected ${formatted}` : "Choose a day")}
@@ -117,7 +117,7 @@ export function DatePicker({
           )}
         </AnimatePresence>
       </div>
-      {description && <span id={hintId} className={styles.description} data-rmd-part="description">{description}</span>}
+      {description && <span id={hintId} className={styles.description} data-rhm-part="description">{description}</span>}
     </div>
   );
 }

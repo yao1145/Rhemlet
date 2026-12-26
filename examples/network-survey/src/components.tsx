@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { createReactHost, defineReactComponent, type LocalComponentContext } from 'reactive-md/react/minimal';
-import { defineLocalComponent } from 'reactive-md/sdk';
-import { minimalReactPresetPackage } from 'reactive-md/presets/minimal/react';
-import networkPreset from 'reactive-md/plugins/network';
+import { createReactHost, defineReactComponent, type LocalComponentContext } from '@rhemlet/engine/react/minimal';
+import { defineLocalComponent } from '@rhemlet/engine/sdk';
+import { minimalReactPresetPackage } from '@rhemlet/engine/presets/minimal/react';
+import networkPreset from '@rhemlet/engine/plugins/network';
 
 /**
  * Two independent components that subscribe to the same `results` channel.
@@ -257,7 +257,7 @@ export const voteTally = defineLocalComponent({
   id: 'example/network-survey-tally',
   name: 'vote-tally',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'leaf',
   props: {
     channel: { kind: 'string', default: 'results' },
@@ -280,7 +280,7 @@ export const voteFeed = defineLocalComponent({
   id: 'example/network-survey-feed',
   name: 'vote-feed',
   version: '1.0.0',
-  protocol: 'reactive-md-component/v1',
+  protocol: 'rhemlet-component/v1',
   form: 'leaf',
   props: {
     channel: { kind: 'string', default: 'results' },

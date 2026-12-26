@@ -114,8 +114,8 @@ for (const [name, entry] of Object.entries(entries)) {
 }
 
 const bundles = {
-  minimal: bundleFiles(path.join(dist, 'reactive-md-compiler.js')),
-  standard: bundleFiles(path.join(dist, 'reactive-md-compiler-standard.js')),
+  minimal: bundleFiles(path.join(dist, 'rhemlet-compiler.js')),
+  standard: bundleFiles(path.join(dist, 'rhemlet-compiler-standard.js')),
 };
 
 const report = {

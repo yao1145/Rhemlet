@@ -27,7 +27,7 @@ try {
 } finally {
   runtime.dispose();
 }
-await writeFile('dist/quote.reactive.md', source);
+await writeFile('dist/quote.rmd', source);
 if (options.documentExpressionsV2) {
   await writeFile('dist/declarations.json', JSON.stringify(options.documentExpressionsV2));
 }

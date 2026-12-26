@@ -3,9 +3,9 @@ import { loadMcp } from './package.mjs';
 import { validateProjectOptions } from './project-options.mjs';
 
 const HELP = {
-  en: `Usage: reactive-md mcp [options]
+  en: `Usage: rhemlet mcp [options]
 
-Start the ReactiveMD MCP JSON-RPC 2.0 server over stdio. Accepts
+Start the Rhemlet MCP JSON-RPC 2.0 server over stdio. Accepts
 newline-delimited and Content-Length framed messages on stdin and writes
 newline-delimited JSON-RPC responses on stdout.
 
@@ -23,9 +23,9 @@ Options:
 
 Exit codes: 0 success, 2 usage error, 3 server or project load error.
 `,
-  zh: `用法：reactive-md mcp [选项]
+  zh: `用法：rhemlet mcp [选项]
 
-通过 stdio 启动 ReactiveMD MCP JSON-RPC 2.0 服务。标准输入支持按行分隔和
+通过 stdio 启动 Rhemlet MCP JSON-RPC 2.0 服务。标准输入支持按行分隔和
 Content-Length 分帧消息，标准输出写入按行分隔的 JSON-RPC 响应。
 
 选项：
@@ -102,7 +102,7 @@ function parseMcpArgs(args) {
   return options;
 }
 
-/** `reactive-md mcp` */
+/** `rhemlet mcp` */
 export async function runMcp(args, { packageRoot, stdout, stderr }) {
   const options = parseMcpArgs(args);
   if (options.help) {

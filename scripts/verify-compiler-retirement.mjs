@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { exported, identify } from './compiler-soak-package.mjs';
 
-const { compileLocal, createLocalRuntime, startLocalCompileWorker } = await import(exported('reactive-md'));
+const { compileLocal, createLocalRuntime, startLocalCompileWorker } = await import(exported('@rhemlet/engine'));
 
 // Keep controls alive to model a host retaining a disposable. The named and
 // legacy documents should not be reachable solely through a retired control.

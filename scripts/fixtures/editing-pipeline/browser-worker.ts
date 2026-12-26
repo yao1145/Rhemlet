@@ -1,2 +1,2 @@
-import {startLocalCompileWorker} from 'reactive-md';
+import {startLocalCompileWorker} from '@rhemlet/engine';
 startLocalCompileWorker();

@@ -94,8 +94,8 @@ export function applyEmbedding(state: CompileState, profile: Embedding): void {
       }
       const definition = state.definitionsByName.get(name);
       const schema = state.schemaByName.get(name);
-      const staticIf = literal && definition?.id === 'reactive-md/if' && isStaticBool(node.attrs?.when);
-      const staticElseNode = literal && definition?.id === 'reactive-md/else' && staticElse.has(node.id);
+      const staticIf = literal && definition?.id === 'rhemlet/if' && isStaticBool(node.attrs?.when);
+      const staticElseNode = literal && definition?.id === 'rhemlet/else' && staticElse.has(node.id);
       if (!profile.allowInteractive && !staticIf && !staticElseNode) {
         const legacyStatic = schema?.legacyHost && !kernelValueBinding(schema) && (literal || hasLiteralComponentAttributes(node));
         if (definition?.capabilities.interactive || (!definition && node.type === 'hostComponent' && !legacyStatic)) {

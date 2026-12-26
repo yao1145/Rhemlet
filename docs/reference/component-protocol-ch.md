@@ -1,10 +1,10 @@
-# Reactive MD 组块协议
+# Rhemlet 组块协议
 
 **中文** · [English](component-protocol-en.md)
 
 协议修订 `component-protocol-3` · 适用语法 `local-draft-4` · 当前包版本 `0.12.2`
 
-Reactive MD 的组块就是语言中的组件。本协议规定组块在贡献、实现和验收中的共同契约，连接作者语法、编译器、运行时、React 参考适配器和机器验收数据。作者写文档时以[本地交互语法规范](../reference/local-interaction-syntax-ch.md)为准；宿主接入以[本地模式集成](../integration/local-integration-ch.md)为准；本文供贡献者、评审和测试使用。
+Rhemlet 的组块就是语言中的组件。本协议规定组块在贡献、实现和验收中的共同契约，连接作者语法、编译器、运行时、React 参考适配器和机器验收数据。作者写文档时以[本地交互语法规范](../reference/local-interaction-syntax-ch.md)为准；宿主接入以[本地模式集成](../integration/local-integration-ch.md)为准；本文供贡献者、评审和测试使用。
 
 | 想了解 | 阅读 |
 | --- | --- |
@@ -18,14 +18,14 @@ Reactive MD 的组块就是语言中的组件。本协议规定组块在贡献�
 
 ### CP-SCOPE-01 版本轴（现有）
 
-Reactive MD 分别维护以下版本轴：
+Rhemlet 分别维护以下版本轴：
 
 | 版本轴 | 当前值 | 决定什么 |
 | --- | --- | --- |
 | 包版本 | `0.5.2` | npm 发布、核心与 React 入口、升级兼容规则 |
 | 语法修订 | `local-draft-4` | 作者可以写出的标签、属性和表达式 |
 | 协议修订 | `component-protocol-3` | 组块贡献要求、验收门槛和机器数据语义 |
-| 主题协议 | `reactive-md-theme-1` | 主题登记、样式变量、深浅模式与主题验收 |
+| 主题协议 | `rhemlet-theme-1` | 主题登记、样式变量、深浅模式与主题验收 |
 
 协议修订独立于包版本和语法版本。一个包版本只接受一个语法修订。协议修订可以在不改变作者语法的前提下提高贡献和验收要求；语法修订变化也不必自动提升协议修订。
 
@@ -133,7 +133,7 @@ Reactive MD 分别维护以下版本轴：
 - final 编译时，严格模式对未闭合正文报告 `local.tag.unclosed`，`strict: false` 沿用未闭合容器的原文恢复。两种模式的流式快照都把未完成的正文按原文显示至快照末尾。宽松 final 模式对恢复区间内的正文仍执行长度限制。
 - React 渲染器把该值作为纯文本输出，交互、SSR 与离线/静态导出一致；不进入 `dangerouslySetInnerHTML`、Markdown 渲染器或 HTML 渲染器。宿主若自行把字符串插入 HTML，由宿主负责转义。
 - `analyzeLocalSource` 把正文视为不透明区间：不产生标签、属性、插值、绑定、注释或补全 token。catalog 报告 `bodyKind: 'raw'`；manifest 未提供 `authoring.insertText` 时合成 `<name>\n\n</name>`（正文必填时使用一行字面 `…` 占位）。
-- 版本身份不变：manifest 协议仍为 `reactive-md-component/v1`，协议修订仍为 `component-protocol-3`。旧读取端会拒绝未知结构规则，且没有默认组块声明 `raw-body`。
+- 版本身份不变：manifest 协议仍为 `rhemlet-component/v1`，协议修订仍为 `component-protocol-3`。旧读取端会拒绝未知结构规则，且没有默认组块声明 `raw-body`。
 
 ## 3. 名称、语法和属性
 
@@ -388,7 +388,7 @@ range-slider 和 coordinate 的每个数值槽位也独占拥有绑定；范围�
 
 ### CP-STYLE-01 全局样式与主题（现有）
 
-`reactive-md/styles.css` 是全局样式表，不通过 Shadow DOM 或 CSS Modules 隔离。宿主显式引入一次。主题变量声明在 `.md-document` 和 `.reactive-md-theme` 上。文档级主题选择、登记与深浅模式遵从[主题协议](../reference/theme-protocol-ch.md)；`colorScheme="auto"` 读取最近祖先的显式模式或系统偏好，兼容 `data-theme="dark|light"`。
+`@rhemlet/engine/styles.css` 是全局样式表，不通过 Shadow DOM 或 CSS Modules 隔离。宿主显式引入一次。主题变量声明在 `.md-document` 和 `.rhemlet-theme` 上。文档级主题选择、登记与深浅模式遵从[主题协议](../reference/theme-protocol-ch.md)；`colorScheme="auto"` 读取最近祖先的显式模式或系统偏好，兼容 `data-theme="dark|light"`。
 
 ### CP-STYLE-02 样式钩子不是 API（现有）
 
@@ -428,7 +428,7 @@ range-slider 和 coordinate 的每个数值槽位也独占拥有绑定；范围�
 
 ### CP-LIFE-04 SSR 与持久化范围（边界）
 
-静态 SSR 渲染由发布前的 packed 检查覆盖。单文件导出的静态首屏水合由 Playwright Chromium 和本地 Edge 覆盖；该路径之外的通用 SSR 水合未验证。文档状态只存在于当前实例内存中，没有 localStorage、Cookie、服务端写入或跨实例共享。持久化原始 `.reactive.md` 源码；公开参数还可以导出为经过校验的 `reactive-md-state/v1` 文件。不要持久化 `LocalDocument`、`LocalNode`、`node.id`、`LocalSnapshot` 或内部运行时键，它们跨版本不保证结构。
+静态 SSR 渲染由发布前的 packed 检查覆盖。单文件导出的静态首屏水合由 Playwright Chromium 和本地 Edge 覆盖；该路径之外的通用 SSR 水合未验证。文档状态只存在于当前实例内存中，没有 localStorage、Cookie、服务端写入或跨实例共享。持久化原始 `.rmd` 源码；公开参数还可以导出为经过校验的 `rhemlet-state/v1` 文件。不要持久化 `LocalDocument`、`LocalNode`、`node.id`、`LocalSnapshot` 或内部运行时键，它们跨版本不保证结构。
 
 ## 8. 安全与资源预算
 
@@ -485,7 +485,7 @@ range-slider 和 coordinate 的每个数值槽位也独占拥有绑定；范围�
 
 ### CP-CORE-01 入口分离（现有）
 
-`reactive-md` 核心入口提供 `compileLocal`、`createLocalRuntime`、表达式、LaTeX 和版本常量，不依赖 React，可在 Node 中运行。`reactive-md/react` 提供 `LocalReactiveDocument` 和 `LocalDocumentView`，要求 React 19。样式通过独立的 `reactive-md/styles.css` 引入。
+`@rhemlet/engine` 核心入口提供 `compileLocal`、`createLocalRuntime`、表达式、LaTeX 和版本常量，不依赖 React，可在 Node 中运行。`@rhemlet/engine/react` 提供 `LocalReactiveDocument` 和 `LocalDocumentView`，要求 React 19。样式通过独立的 `@rhemlet/engine/styles.css` 引入。
 
 ### CP-CORE-02 权威分层（现有）
 
@@ -516,7 +516,7 @@ range-slider 和 coordinate 的每个数值槽位也独占拥有绑定；范围�
 
 本修订描述组件贡献要求和第 14 节的旧宿主接口。`LOCAL_COMPONENTS` 是默认预设的内部兼容投影；`hostComponents` 为单次编译接受纯 schema 数据，并作为输入适配到统一内核，组件实现由宿主提供。
 
-[扩展 SDK](../integration/extension-sdk-ch.md)自 `reactive-md@0.8.0` 起提供，使用独立的 `reactive-md-component/v1` 数据契约和实例级配置，提供注册校验、React 实现绑定、编辑器目录、离线构建、版本恢复和公开合规工具。49 个默认渲染与结构组件采用同一公开契约。组件代码由宿主主动安装，文档声明不会装载代码。
+[扩展 SDK](../integration/extension-sdk-ch.md)自 `@rhemlet/engine@0.8.0` 起提供，使用独立的 `rhemlet-component/v1` 数据契约和实例级配置，提供注册校验、React 实现绑定、编辑器目录、离线构建、版本恢复和公开合规工具。49 个默认渲染与结构组件采用同一公开契约。组件代码由宿主主动安装，文档声明不会装载代码。
 
 ## 10. 兼容、名称治理、修订和迁移
 
@@ -562,7 +562,7 @@ range-slider 和 coordinate 的每个数值槽位也独占拥有绑定；范围�
 
 ### CP-COMPAT-06 可持久化内容（现有）
 
-只持久化原始 `.reactive.md` 源码和所用语法修订。`LocalDocument`、`LocalNode`、`node.id`、`initialState`、`LocalSnapshot` 和运行时参数状态都是当前运行时对象，跨版本不保证结构或字段含义。诊断的行号、列号和偏移量用于定位当前源码，不是持久化标识。
+只持久化原始 `.rmd` 源码和所用语法修订。`LocalDocument`、`LocalNode`、`node.id`、`initialState`、`LocalSnapshot` 和运行时参数状态都是当前运行时对象，跨版本不保证结构或字段含义。诊断的行号、列号和偏移量用于定位当前源码，不是持久化标识。
 
 ## 11. 验收矩阵
 
@@ -659,7 +659,7 @@ range-slider 和 coordinate 的每个数值槽位也独占拥有绑定；范围�
 
 第 14 节保留旧 schema 与 renderer 接口；新组件使用[扩展 SDK](../integration/extension-sdk-ch.md)的 manifest、实例配置和适配器。SDK 协议、组件版本、主题协议、恢复载荷与 `local-draft-4` 语法修订分别管理。
 
-manifest 与绑定测试使用 `reactive-md/testing`，渲染与生命周期证据分别使用 `testing/react` 和 `testing/browser`。组件仍须满足本协议的预算、可访问性与行为要求。宿主显式安装实现并负责其代码权限；SDK 校验契约和资源，不提供第三方代码沙箱。
+manifest 与绑定测试使用 `@rhemlet/engine/testing`，渲染与生命周期证据分别使用 `testing/react` 和 `testing/browser`。组件仍须满足本协议的预算、可访问性与行为要求。宿主显式安装实现并负责其代码权限；SDK 校验契约和资源，不提供第三方代码沙箱。
 
 ## 13. 新组块提案模板
 
@@ -763,7 +763,7 @@ React 视图把 `hostComponent` 节点分发给 `hostRenderer(node, data, ctx)`�
 | `component-protocol-2` | 2026-10-25 | 新增宿主组件扩展轴；作者语法仍为 `local-draft-2`。 |
 | `component-protocol-1` | 2026-10-23 | 初版；最初适用于 `local-draft-1` 和包版本 `0.3.0`，定义组块贡献、验收和扩展边界。现在适用于 `local-draft-2` 和 `0.4.0` 预览版，MUST 条款和机器格式不变。 |
 
-`raw-body` 容器（CP-MODEL-05）在 `component-protocol-3` 之后加入，未提升协议修订：该声明属于增量 SDK 与宿主数据，旧读取端会拒绝未知结构规则而不是误读，没有默认组块使用它，manifest 协议仍为 `reactive-md-component/v1`（`src/sdk/version.ts`）。
+`raw-body` 容器（CP-MODEL-05）在 `component-protocol-3` 之后加入，未提升协议修订：该声明属于增量 SDK 与宿主数据，旧读取端会拒绝未知结构规则而不是误读，没有默认组块使用它，manifest 协议仍为 `rhemlet-component/v1`（`src/sdk/version.ts`）。
 
 
 组块与状态规则见[本地交互语法规范](../reference/local-interaction-syntax-ch.md)，升级清单见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。

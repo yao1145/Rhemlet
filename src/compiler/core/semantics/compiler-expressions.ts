@@ -201,7 +201,7 @@ export function validateExpressions(
       }
       for (const name of fullRequired) {
         const info = attrs[name];
-        if (entry.node.literalAttributes && (entry.definition?.id === 'reactive-md/if' || entry.definition?.id === 'reactive-md/else')
+        if (entry.node.literalAttributes && (entry.definition?.id === 'rhemlet/if' || entry.definition?.id === 'rhemlet/else')
           && name === 'when' && typeof info?.value === 'boolean') continue;
         if (info && !singleFullInterpolation(info.raw)) {
           report('local.attribute.interpolation', { key: 'local.attribute.interpolation', params: { name, component: entry.name } }, info.offset, undefined);

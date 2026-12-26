@@ -59,7 +59,7 @@ else {
   const args=process.argv.slice(2),option=(name,fallback)=>args.includes(name)?args[args.indexOf(name)+1]:fallback;
   const filter=new RegExp(option('--case','.*')),iterations=Number(option('--iterations','15')),warmups=Number(option('--warmups','3'));
   assert.ok(Number.isInteger(iterations)&&iterations>0&&Number.isInteger(warmups)&&warmups>=0);
-  const variants=[{label:'after',module:'reactive-md'}];
+  const variants=[{label:'after',module:'@rhemlet/engine'}];
   if(args.includes('--before'))variants.unshift({label:'before',module:pathToFileURL(resolve(option('--before'))).href});
   const report={generatedAt:new Date().toISOString(),environment:{node:process.version,cpu:cpus()[0]?.model,platform:process.platform,arch:process.arch},iterations,warmups,variants,
     methodology:'Serial isolated Node processes with --expose-gc and default heap. Version order alternates by case. Timings include complete compileLocal result construction, exclude fixture generation, assertions, hashing and GC. Long-line cases use at most 5 samples and over-budget uses at most 3. Canonical full-result hashes must match. Peak RSS covers the whole child process. Work counters are aggregate parser-call work, measured separately through Vite SSR, not unique source coverage. No rendering.',results:[]};

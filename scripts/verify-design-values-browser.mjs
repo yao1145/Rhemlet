@@ -32,7 +32,7 @@ try{
   await page.evaluate(mode=>window.designValuesHarness.scheme(mode),scheme);
   await expect(baseline).toHaveAttribute('data-color-scheme',scheme);
   snapshots[scheme]=await baseline.evaluate(root=>{
-   const selectors=['.local-coordinate-surface','.rmd-chart-swatch','.rmd-diagram-zoom','.rmd-diagram-zoom button','.rmd-diagram-stage','.local-choice-list'];
+   const selectors=['.local-coordinate-surface','.rhm-chart-swatch','.rhm-diagram-zoom','.rhm-diagram-zoom button','.rhm-diagram-stage','.local-choice-list'];
    const props=['background-color','color','border-radius','box-shadow','filter'];
    const result=Object.fromEntries(selectors.map(s=>{const node=root.querySelector(s);const css=getComputedStyle(node);return[s,Object.fromEntries(props.map(p=>[p,css.getPropertyValue(p)]))];}));
    result.choiceThumb=getComputedStyle(root.querySelector('.local-choice-list'),'::before').boxShadow;
@@ -49,7 +49,7 @@ try{
    }
    await page.keyboard.press('Escape');await trigger.blur();
    const node=root.locator('[data-diagram-node]').first();await node.focus();
-   const inspector=root.locator('.rmd-diagram-tooltip');await expect(inspector).toBeVisible();
+   const inspector=root.locator('.rhm-diagram-tooltip');await expect(inspector).toBeVisible();
    const nodePaint=await inspector.evaluate(n=>({shadow:getComputedStyle(n).boxShadow,radius:getComputedStyle(n).borderRadius}));
    if(label==='baseline'){
     snapshots[scheme].inspector=nodePaint;
@@ -58,8 +58,8 @@ try{
    else if(!process.argv.includes('--record-baseline')){
     await expect(inspector).toHaveCSS('box-shadow','rgba(80, 30, 90, 0.4) 0px 7px 19px 0px');
     await expect(root.locator('.local-coordinate-surface')).toHaveCSS('border-radius','26px');
-    await expect(root.locator('.rmd-chart-swatch').first()).toHaveCSS('border-radius','5px');
-    await expect(root.locator('.rmd-diagram-zoom')).toHaveCSS('border-radius','11px');
+    await expect(root.locator('.rhm-chart-swatch').first()).toHaveCSS('border-radius','5px');
+    await expect(root.locator('.rhm-diagram-zoom')).toHaveCSS('border-radius','11px');
     await expect(inspector.locator('button')).toHaveCSS('border-radius','7px');
     const choiceShadow=await root.locator('.local-choice-list').evaluate(n=>getComputedStyle(n,'::before').boxShadow);
     assert.equal(choiceShadow,'rgba(100, 40, 120, 0.5) 0px 3px 5px 0px');

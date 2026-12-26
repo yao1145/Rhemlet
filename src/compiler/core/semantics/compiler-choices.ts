@@ -53,7 +53,7 @@ export function collectChoiceConstraints(
         if (keys) staticKeys.push(keys.filter(key => key !== ''));
         continue;
       }
-      if (!attrs.key || (entry.definition?.id === 'reactive-md/data-table' && !attrs.bind && !attrs.initial)) continue;
+      if (!attrs.key || (entry.definition?.id === 'rhemlet/data-table' && !attrs.bind && !attrs.initial)) continue;
       const rows = fullInterpolation(attrs.rows?.raw ?? '')?.expression;
       const keyColumn = usesGeneratedChart(entry.definition, attrs.rows)
         ? meaningful(entry.node.children).find(child => state.attrs.get(child.id)?.label?.raw.trim() === attrs.key.raw.trim())

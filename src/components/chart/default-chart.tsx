@@ -27,17 +27,17 @@ import {
   toggleSetIndex,
 } from '../shared/visual-helpers';
 
-const DIM_OPACITY = 'var(--rmd-chart-dim-opacity)';
+const DIM_OPACITY = 'var(--rhm-chart-dim-opacity)';
 const FALLBACK_WIDTH = 640;
-const LINE_WIDTH = 'var(--rmd-chart-line-width)';
-const HIGHLIGHT_LINE_WIDTH = 'max(var(--rmd-chart-line-width), var(--rmd-chart-line-highlight-width))';
-const POINT_STROKE_WIDTH = 'var(--rmd-chart-point-stroke-width)';
-const AREA_OPACITY = 'var(--rmd-chart-area-opacity)';
-const SURFACE_STROKE = 'var(--rmd-chart-mark-stroke, var(--surface))';
-const AXIS_FILL = 'var(--rmd-chart-axis, var(--chart-axis))';
-const GRID_STROKE = 'var(--rmd-chart-grid, var(--chart-grid))';
-const AXIS_TITLE_FILL = 'var(--rmd-chart-axis-title, var(--ink-soft))';
-const GUIDE_STROKE = 'var(--rmd-chart-guide, var(--line-strong))';
+const LINE_WIDTH = 'var(--rhm-chart-line-width)';
+const HIGHLIGHT_LINE_WIDTH = 'max(var(--rhm-chart-line-width), var(--rhm-chart-line-highlight-width))';
+const POINT_STROKE_WIDTH = 'var(--rhm-chart-point-stroke-width)';
+const AREA_OPACITY = 'var(--rhm-chart-area-opacity)';
+const SURFACE_STROKE = 'var(--rhm-chart-mark-stroke, var(--surface))';
+const AXIS_FILL = 'var(--rhm-chart-axis, var(--chart-axis))';
+const GRID_STROKE = 'var(--rhm-chart-grid, var(--chart-grid))';
+const AXIS_TITLE_FILL = 'var(--rhm-chart-axis-title, var(--ink-soft))';
+const GUIDE_STROKE = 'var(--rhm-chart-guide, var(--line-strong))';
 
 type ActiveSource = 'keyboard' | 'pointer';
 type ActiveState =
@@ -229,10 +229,10 @@ export function DefaultChart(props: DefaultChartProps) {
 
   const renderLegend = (label: string) => (
     <div
-      className="rmd-chart-legend"
+      className="rhm-chart-legend"
       role="group"
       aria-label={label}
-      data-rmd-part="legend"
+      data-rhm-part="legend"
       style={{ display: 'flex', flexWrap: 'wrap', minWidth: 0 }}
     >
       {legendItems.map((item) => {
@@ -246,8 +246,8 @@ export function DefaultChart(props: DefaultChartProps) {
           <button
             key={`legend-${item.index}-${item.label}`}
             type="button"
-            className={`rmd-chart-legend-item${off ? ' is-off' : ''}${focused === item.index ? ' is-highlighted' : ''}`}
-            data-rmd-appearance="custom"
+            className={`rhm-chart-legend-item${off ? ' is-off' : ''}${focused === item.index ? ' is-highlighted' : ''}`}
+            data-rhm-appearance="custom"
             data-series={item.index}
             aria-pressed={!off}
             aria-label={share === null ? undefined : `${item.label} ${share}`}
@@ -260,14 +260,14 @@ export function DefaultChart(props: DefaultChartProps) {
             onFocus={enter}
             onBlur={leave}
           >
-            <span className="rmd-chart-swatch" style={{ backgroundColor: item.color }} aria-hidden="true" />
+            <span className="rhm-chart-swatch" style={{ backgroundColor: item.color }} aria-hidden="true" />
             <span
-              className="rmd-chart-legend-label"
+              className="rhm-chart-legend-label"
               style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
             >
               {item.label}
             </span>
-            {share !== null ? <span className="rmd-chart-legend-share">{share}</span> : null}
+            {share !== null ? <span className="rhm-chart-legend-share">{share}</span> : null}
           </button>
         );
       })}
@@ -277,25 +277,25 @@ export function DefaultChart(props: DefaultChartProps) {
   const renderShell = (stage: ReactNode, emptyMessage: string | null, readoutText?: string) => (
     <div
       ref={rootRef}
-      className={`rmd-chart rmd-chart-${kind}`}
-      data-rmd-chart-kind={kind}
-      data-rmd-component="chart"
+      className={`rhm-chart rhm-chart-${kind}`}
+      data-rhm-chart-kind={kind}
+      data-rhm-component="chart"
       style={{ minWidth: 0, maxWidth: '100%' }}
     >
       {renderLegend(isSliceKind
         ? t('Legend, toggle items', '图例，可开关项')
         : t('Legend, toggle series', '图例，可开关系列'))}
       {emptyMessage ? (
-        <p className="rmd-chart-empty" role="status">{emptyMessage}</p>
+        <p className="rhm-chart-empty" role="status">{emptyMessage}</p>
       ) : (
         <div
-          className="rmd-chart-stage"
-          data-rmd-part="plot"
+          className="rhm-chart-stage"
+          data-rhm-part="plot"
           style={{
             position: 'relative',
             width: '100%',
             minWidth: 0,
-            '--rmd-chart-stage-aspect': `${width} / ${height}`,
+            '--rhm-chart-stage-aspect': `${width} / ${height}`,
           } as CSSProperties}
         >
           {stage}
@@ -303,10 +303,10 @@ export function DefaultChart(props: DefaultChartProps) {
       )}
       <div
         id={readoutId}
-        className={readoutText ? 'rmd-chart-readout' : 'local-visual-sr-only'}
+        className={readoutText ? 'rhm-chart-readout' : 'local-visual-sr-only'}
         aria-live={active?.source === 'keyboard' ? 'polite' : 'off'}
         aria-atomic="true"
-        data-rmd-part="readout"
+        data-rhm-part="readout"
       >
         {readoutText || (emptyMessage ? null : t('Use the arrow keys to move between data points.', '用方向键切换数据点。'))}
       </div>
@@ -323,21 +323,21 @@ export function DefaultChart(props: DefaultChartProps) {
     return (
       <div
         ref={tooltipRef}
-        className="rmd-chart-tooltip"
+        className="rhm-chart-tooltip"
         role="tooltip"
         style={{ left, top, position: 'absolute', maxWidth: 'calc(100% - 16px)', pointerEvents: 'none' }}
       >
-        <div className="rmd-chart-tooltip-title" style={{ overflowWrap: 'anywhere' }}>{titleText}</div>
+        <div className="rhm-chart-tooltip-title" style={{ overflowWrap: 'anywhere' }}>{titleText}</div>
         {lines.map((line) => (
-          <div className="rmd-chart-tooltip-row" key={line.key}>
-            <span className="rmd-chart-tooltip-label" style={{ overflowWrap: 'anywhere' }}>
-              <span className="rmd-chart-tooltip-dot" style={{ backgroundColor: line.color }} aria-hidden="true" />
+          <div className="rhm-chart-tooltip-row" key={line.key}>
+            <span className="rhm-chart-tooltip-label" style={{ overflowWrap: 'anywhere' }}>
+              <span className="rhm-chart-tooltip-dot" style={{ backgroundColor: line.color }} aria-hidden="true" />
               {line.label}
             </span>
-            <span className="rmd-chart-tooltip-value">{line.value}</span>
+            <span className="rhm-chart-tooltip-value">{line.value}</span>
           </div>
         ))}
-        {foot ? <div className="rmd-chart-tooltip-foot" style={{ overflowWrap: 'anywhere' }}>{foot}</div> : null}
+        {foot ? <div className="rhm-chart-tooltip-foot" style={{ overflowWrap: 'anywhere' }}>{foot}</div> : null}
       </div>
     );
   };
@@ -393,7 +393,7 @@ export function DefaultChart(props: DefaultChartProps) {
     const stage = (
       <>
         <svg
-          className="rmd-chart-svg"
+          className="rhm-chart-svg"
           width="100%"
           height={height}
           viewBox={`0 0 ${width} ${height}`}
@@ -431,7 +431,7 @@ export function DefaultChart(props: DefaultChartProps) {
                 stroke={SURFACE_STROKE}
                 strokeWidth={POINT_STROKE_WIDTH}
                 className={`local-visual-donut-slice${rowSelected(row) ? ' is-selected' : ''}`}
-                data-rmd-part="slice"
+                data-rhm-part="slice"
                 data-series={slice.index}
                 style={{
                   opacity: dimmed(slice.index),
@@ -624,10 +624,10 @@ export function DefaultChart(props: DefaultChartProps) {
     const cls = rowSelected(row) ? ' is-selected' : '';
     return (
       <g key={key}>
-        <circle className={`local-visual-hit${cls}`} data-rmd-part="hit" cx={cx} cy={cy} r={hitR} fill="transparent" data-series={pos} {...markProps(row, ariaLabel, onFocus)} />
+        <circle className={`local-visual-hit${cls}`} data-rhm-part="hit" cx={cx} cy={cy} r={hitR} fill="transparent" data-series={pos} {...markProps(row, ariaLabel, onFocus)} />
         <ChartMotionCircle
           className={`local-visual-point${cls}`}
-          data-rmd-part="point"
+          data-rhm-part="point"
           cx={cx}
           cy={cy}
           r={dotR}
@@ -657,14 +657,14 @@ export function DefaultChart(props: DefaultChartProps) {
           <ChartMotionRect
             key={`bar-${pos}-${row.index}`}
             className={`local-visual-bar${rowSelected(row) ? ' is-selected' : ''}`}
-            data-rmd-part="bar"
+            data-rhm-part="bar"
             x={bar.x}
             y={bar.y}
             width={bar.width}
             height={bar.height}
             rx={Math.min(4, bar.width / 2, bar.height / 2)}
             data-series={pos}
-            style={{ fill: seriesColor(pos), opacity: dimmed(pos), rx: `min(var(--rmd-chart-bar-radius), ${Math.min(bar.width, bar.height) / 2}px)` }}
+            style={{ fill: seriesColor(pos), opacity: dimmed(pos), rx: `min(var(--rhm-chart-bar-radius), ${Math.min(bar.width, bar.height) / 2}px)` }}
             {...markProps(row, t(`${seriesNames[pos]}, ${row.label}: ${text}`, `${seriesNames[pos]}，${row.label}：${text}`), () => activateState({ mode: 'bar', rowId: id, series: pos, source: 'keyboard' }))}
             onPointerEnter={activate}
             onPointerMove={activate}
@@ -687,7 +687,7 @@ export function DefaultChart(props: DefaultChartProps) {
             <ChartMotionPath
               key={`line-${pos}-${segment[0].row.index}`}
               className="local-visual-line"
-              data-rmd-part="line"
+              data-rhm-part="line"
               d={d}
               fill="none"
               data-series={pos}
@@ -704,7 +704,7 @@ export function DefaultChart(props: DefaultChartProps) {
               <ChartMotionPath
                 key={`area-${pos}-${first.row.index}`}
                 className="local-visual-area"
-                data-rmd-part="area"
+                data-rhm-part="area"
                 d={`M ${first.x} ${zeroY} ${segment.map(e => `L ${e.x} ${e.y}`).join(' ')} L ${last.x} ${zeroY} Z`}
                 data-series={pos}
                 style={{ fill: seriesColor(pos), fillOpacity: AREA_OPACITY, opacity: dimmed(pos) }}
@@ -748,7 +748,7 @@ export function DefaultChart(props: DefaultChartProps) {
   const stage = (
     <>
       <svg
-        className="rmd-chart-svg"
+        className="rhm-chart-svg"
         width="100%"
         height={height}
         viewBox={`0 0 ${width} ${height}`}
@@ -762,33 +762,33 @@ export function DefaultChart(props: DefaultChartProps) {
         <g aria-hidden="true">
           {yTicks.map((tick) => (
             <g key={`y-${tick}`}>
-              <line className="rmd-chart-grid" x1={plotLeft} x2={plotRight} y1={yOf(tick)} y2={yOf(tick)} style={{ stroke: GRID_STROKE, strokeWidth: 1 }} />
-              <text className="rmd-chart-axis-label" x={plotLeft - 7} y={yOf(tick)} textAnchor="end" dominantBaseline="central" style={{ fill: AXIS_FILL }}>
+              <line className="rhm-chart-grid" x1={plotLeft} x2={plotRight} y1={yOf(tick)} y2={yOf(tick)} style={{ stroke: GRID_STROKE, strokeWidth: 1 }} />
+              <text className="rhm-chart-axis-label" x={plotLeft - 7} y={yOf(tick)} textAnchor="end" dominantBaseline="central" style={{ fill: AXIS_FILL }}>
                 {formatAxisNumber(tick)}
               </text>
             </g>
           ))}
           {yDomain.min < 0 && yDomain.max > 0 ? (
-            <line className="rmd-chart-grid" x1={plotLeft} x2={plotRight} y1={zeroY} y2={zeroY} style={{ stroke: GUIDE_STROKE, strokeWidth: 1 }} />
+            <line className="rhm-chart-grid" x1={plotLeft} x2={plotRight} y1={zeroY} y2={zeroY} style={{ stroke: GUIDE_STROKE, strokeWidth: 1 }} />
           ) : null}
           <line x1={plotLeft} x2={plotRight} y1={plotBottom} y2={plotBottom} style={{ stroke: GUIDE_STROKE, strokeWidth: 1 }} />
           {xTicks.map((tick) => (
             <g key={tick.key}>
               <line x1={tick.x} x2={tick.x} y1={plotBottom} y2={plotBottom + 5} style={{ stroke: GUIDE_STROKE, strokeWidth: 1 }} />
-              <text className="rmd-chart-axis-label" x={tick.x} y={plotBottom + 19} textAnchor="middle" style={{ fill: AXIS_FILL }}>
+              <text className="rhm-chart-axis-label" x={tick.x} y={plotBottom + 19} textAnchor="middle" style={{ fill: AXIS_FILL }}>
                 {tick.label}
                 {tick.full !== tick.label ? <title>{tick.full}</title> : null}
               </text>
             </g>
           ))}
           {xLabel ? (
-            <text className="rmd-chart-axis-title" x={(plotLeft + plotRight) / 2} y={height - 3} textAnchor="middle" style={{ fill: AXIS_TITLE_FILL }}>
+            <text className="rhm-chart-axis-title" x={(plotLeft + plotRight) / 2} y={height - 3} textAnchor="middle" style={{ fill: AXIS_TITLE_FILL }}>
               {truncate(xLabel, Math.max(8, Math.floor((plotRight - plotLeft) / 12)))}
               <title>{xLabel}</title>
             </text>
           ) : null}
           {yLabel ? (
-            <text className="rmd-chart-axis-title" transform={`translate(12 ${(plotTop + plotBottom) / 2}) rotate(-90)`} textAnchor="middle" style={{ fill: AXIS_TITLE_FILL }}>
+            <text className="rhm-chart-axis-title" transform={`translate(12 ${(plotTop + plotBottom) / 2}) rotate(-90)`} textAnchor="middle" style={{ fill: AXIS_TITLE_FILL }}>
               {truncate(yLabel, Math.max(8, Math.floor(plotHeight / 12)))}
               <title>{yLabel}</title>
             </text>
@@ -798,9 +798,9 @@ export function DefaultChart(props: DefaultChartProps) {
         {lineMarks}
         {activeInfo ? (
           <g aria-hidden="true" pointerEvents="none">
-            <line className="rmd-chart-guide local-visual-guide" x1={activeInfo.guideX} x2={activeInfo.guideX} y1={plotTop} y2={plotBottom} />
+            <line className="rhm-chart-guide local-visual-guide" x1={activeInfo.guideX} x2={activeInfo.guideX} y1={plotTop} y2={plotBottom} />
             {activeInfo.guideY !== null ? (
-              <line className="rmd-chart-guide local-visual-guide" x1={plotLeft} x2={plotRight} y1={activeInfo.guideY} y2={activeInfo.guideY} />
+              <line className="rhm-chart-guide local-visual-guide" x1={plotLeft} x2={plotRight} y1={activeInfo.guideY} y2={activeInfo.guideY} />
             ) : null}
             {(kind === 'line' || kind === 'area') && active?.mode === 'column' && activeRow
               ? visibleSeries.map(pos => {

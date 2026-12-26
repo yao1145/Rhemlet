@@ -8,8 +8,8 @@ import { MAX_LOCAL_DIAGNOSTICS } from '../contracts/limits';
 import { componentStateKey, resolveDocumentId } from './identity';
 import { normalizeRandomState, type LocalRandomState } from './random';
 
-export const LOCAL_COMPONENT_STATE_FORMAT = 'reactive-md-component-state/v1' as const;
-export const LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT = 'reactive-md-component-state-document/v1' as const;
+export const LOCAL_COMPONENT_STATE_FORMAT = 'rhemlet-component-state/v1' as const;
+export const LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT = 'rhemlet-component-state-document/v1' as const;
 
 export const MAX_COMPONENT_STATE_BYTES = 16 * 1024;
 export const MAX_COMPONENT_STATE_TOTAL_BYTES = 256 * 1024;

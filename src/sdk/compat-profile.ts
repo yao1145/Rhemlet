@@ -55,18 +55,18 @@ export interface LocalCompatProfile {
 }
 
 /**
- * The only released SDK line that emitted `reactive-md-config/v1` is 0.7.0.
+ * The only released SDK line that emitted `rhemlet-config/v1` is 0.7.0.
  * Tags v0.5.x and v0.6.x predate the SDK configuration protocol, so they have
  * no v1 artifact identity to map.
  */
 export const LOCAL_COMPAT_PROFILES: readonly LocalCompatProfile[] = Object.freeze([
   Object.freeze({
-    name: 'reactive-md-config/v1@0.7.0',
+    name: 'rhemlet-config/v1@0.7.0',
     protocol: LOCAL_CONFIG_PROTOCOL,
     sdkRange: '0.7.0',
     targetProtocol: LOCAL_CONFIG_PROTOCOL_V2,
     targetSdkRange: '0.7.0',
-    preset: Object.freeze({ id: 'reactive-md/default', version: '0.7.0' }),
+    preset: Object.freeze({ id: 'rhemlet/default', version: '0.7.0' }),
     legacyKeys: Object.freeze([
       Object.freeze({ profile: LOCAL_CONFIG_PROTOCOL, algorithm: 'external-components/v1' as const }),
     ]),

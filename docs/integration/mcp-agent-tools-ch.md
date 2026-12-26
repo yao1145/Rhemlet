@@ -2,11 +2,11 @@
 
 **中文** · [English](mcp-agent-tools-en.md)
 
-`reactive-md/mcp` 提供仅限 Node 使用的 Agent 工具集和零运行时依赖的 stdio MCP JSON-RPC 2.0 服务。Node 工具构建在独立的 Node 构建配置中，浏览器、核心与 lite 产物均不包含该模块。
+`@rhemlet/engine/mcp` 提供仅限 Node 使用的 Agent 工具集和零运行时依赖的 stdio MCP JSON-RPC 2.0 服务。Node 工具构建在独立的 Node 构建配置中，浏览器、核心与 lite 产物均不包含该模块。
 
 ## 编程工具集
 
-调用 `createLocalAgentToolkit(defaults?)` 可在 Node 宿主、扩展或脚本中使用六个确定性工具。所有返回值均使用格式 `reactive-md-agent-tools/v1` 并保持 JSON 安全。
+调用 `createLocalAgentToolkit(defaults?)` 可在 Node 宿主、扩展或脚本中使用六个确定性工具。所有返回值均使用格式 `rhemlet-agent-tools/v1` 并保持 JSON 安全。
 
 | 方法 | 用途 |
 | --- | --- |
@@ -18,11 +18,11 @@
 | `applyEdits(input)` | 在 `expectedSourceDigest` 校验通过后应用不重叠文本编辑或诊断快速修复，并重新严格检查。 |
 
 ```ts
-import { createLocalAgentToolkit } from 'reactive-md/mcp';
+import { createLocalAgentToolkit } from '@rhemlet/engine/mcp';
 
 const toolkit = createLocalAgentToolkit({ preset: 'default', locale: 'zh' });
 const evalResult = await toolkit.evaluateDocument({
-  filePath: 'examples/local/structured-samples.reactive.md',
+  filePath: 'examples/local/structured-samples.rmd',
   steps: [
     { label: 't20', parameters: { threshold: 20 }, expressions: ['kept', 'average(values)'] },
     { label: 't31', parameters: { threshold: 31 }, expressions: ['kept', 'average(values)'] },
@@ -38,23 +38,23 @@ const evalResult = await toolkit.evaluateDocument({
 
 ## MCP 服务
 
-`createLocalMcpServer(options?)` 处理 `initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`、`resources/list` 与 `resources/read`，格式为 `reactive-md-mcp/v1`。支持的协议版本为 `2025-03-26` 与 `2024-11-05`。服务暴露对应工具集的六个工具，以及一个资源 `reactivemd://capabilities/manifest`。
+`createLocalMcpServer(options?)` 处理 `initialize`、`notifications/initialized`、`ping`、`tools/list`、`tools/call`、`resources/list` 与 `resources/read`，格式为 `rhemlet-mcp/v1`。支持的协议版本为 `2025-03-26` 与 `2024-11-05`。服务暴露对应工具集的六个工具，以及一个资源 `rhemlet://capabilities/manifest`。
 
 | MCP 工具 | 工具集方法 |
 | --- | --- |
-| `reactivemd_capabilities` | `capabilities` |
-| `reactivemd_check_document` | `checkDocument` |
-| `reactivemd_evaluate_document` | `evaluateDocument` |
-| `reactivemd_preflight_export` | `preflightExport` |
-| `reactivemd_import_dataset` | `importDataset` |
-| `reactivemd_apply_edits` | `applyEdits` |
+| `rhemlet_capabilities` | `capabilities` |
+| `rhemlet_check_document` | `checkDocument` |
+| `rhemlet_evaluate_document` | `evaluateDocument` |
+| `rhemlet_preflight_export` | `preflightExport` |
+| `rhemlet_import_dataset` | `importDataset` |
+| `rhemlet_apply_edits` | `applyEdits` |
 
 `startLocalMcpStdioServer(options?)` 在标准输入上同时支持按行分隔的 JSON-RPC 与 `Content-Length` 分帧消息，并在标准输出上写入按行分隔的 JSON-RPC 响应。
 
 ## CLI 命令
 
 ```sh
-reactive-md mcp --preset default --locale zh
+rhemlet mcp --preset default --locale zh
 ```
 
 CLI 支持 `--preset`、`--project-root`、`--theme-dir`、`--plugin-dir`、`--extensions`、`--document-expressions`、`--locale`、`--theme` 与 `--help`。命令保留原始 stdout 专门输出 JSON-RPC 响应，并将其他 `process.stdout.write` 输出重定向至 stderr。

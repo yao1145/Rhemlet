@@ -63,7 +63,7 @@ export function defineLocalStandaloneBundle(script: string, config: LocalConfig)
     script,
     seal: createLocalBundleManifest(script, installed),
     extensions: Object.freeze({
-      protocol: 'reactive-md-extensions/v1' as const,
+      protocol: 'rhemlet-extensions/v1' as const,
       components: Object.freeze(installed.registry.map((def) => Object.freeze({
         id: def.id, name: def.name, version: def.version, digest: localComponentDigest(def),
       }))),

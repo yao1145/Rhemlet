@@ -88,14 +88,14 @@ async function measure(name, entry, factory, source, iterations) {
 const iterations = Number(process.env.RMD_BENCH_ITERATIONS ?? 30);
 const minimal = await measure(
   'minimal',
-  path.join(dist, 'reactive-md-compiler.js'),
+  path.join(dist, 'rhemlet-compiler.js'),
   'createCompiler',
   markdown,
   iterations,
 );
 const standard = await measure(
   'standard',
-  path.join(dist, 'reactive-md-compiler-standard.js'),
+  path.join(dist, 'rhemlet-compiler-standard.js'),
   'createStandardCompiler',
   interactive,
   iterations,

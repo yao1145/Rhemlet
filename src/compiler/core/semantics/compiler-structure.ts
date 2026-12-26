@@ -411,8 +411,8 @@ export function validateComponentStructure(entry: Entry, state: CompileState): v
 
 /** `<else>` must directly follow an `<if>` or conditional `<else>` in the same container. */
 export function validateConditionalBranches(state: CompileState): void {
-  if (state.definitionsByName.get('if')?.id !== 'reactive-md/if'
-    || state.definitionsByName.get('else')?.id !== 'reactive-md/else') return;
+  if (state.definitionsByName.get('if')?.id !== 'rhemlet/if'
+    || state.definitionsByName.get('else')?.id !== 'rhemlet/else') return;
   const visit = (nodes: readonly LocalNode[]): void => {
     nodes.forEach((node, index) => {
       if (node.type === 'component' && node.name === 'else') {

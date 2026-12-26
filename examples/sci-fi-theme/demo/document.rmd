@@ -2,7 +2,7 @@
 
 # Orbital Transfer Console
 
-Hard-sci-fi design system · theme `sci-fi` · token set SF-01. Every control on this surface is a live Reactive MD binding; every border, label and signal colour is supplied by the theme.
+Hard-sci-fi design system · theme `sci-fi` · token set SF-01. Every control on this surface is a live Rhemlet binding; every border, label and signal colour is supplied by the theme.
 
 <badge tone="success">System nominal</badge> <badge tone="warning">Thermal watch</badge> <badge>Draft 3</badge>
 

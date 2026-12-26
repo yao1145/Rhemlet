@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ChangeEvent, type KeyboardEvent } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, type MotionStyle } from 'motion/react';
 import type { LocalComponentContext, LocalComponentContent } from '../../react/component-api';
-import { rmdMotion } from '../uiarc/rmd-motion';
+import { rhmMotion } from '../uiarc/rmd-motion';
 import { StaticCheckboxMark, disabledError, missingOptionsView, useOptionControl } from './options';
 import {
   FieldError,
@@ -69,7 +69,7 @@ export function ChoicesView(context: LocalComponentContext) {
 
   useEffect(() => {
     if (!segmented || reduceMotion) { choiceIndex.jump(activeIndex); return; }
-    const controls = animate(choiceIndex, activeIndex, rmdMotion.base);
+    const controls = animate(choiceIndex, activeIndex, rhmMotion.base);
     return () => controls.stop();
   }, [choiceIndex, reduceMotion, segmented, activeIndex]);
 
@@ -77,8 +77,8 @@ export function ChoicesView(context: LocalComponentContext) {
     return missingOptionsView(context, authorRoot(), 'local-choices', 'choices', label, t);
   }
 
-  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rmd-component': 'choices' };
-  const listAttrs = { 'data-rmd-part': 'list', 'data-rmd-segments': segmented ? '' : undefined };
+  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rhm-component': 'choices' };
+  const listAttrs = { 'data-rhm-part': 'list', 'data-rhm-segments': segmented ? '' : undefined };
 
   if (mode === 'static') {
     return (
@@ -97,8 +97,8 @@ export function ChoicesView(context: LocalComponentContext) {
               <span
                 key={option.content.id}
                 className={`local-choice${selected ? ' is-selected' : ''}`}
-                data-rmd-appearance="custom"
-                data-rmd-part="segment"
+                data-rhm-appearance="custom"
+                data-rhm-part="segment"
                 data-local-static-value={selected ? '' : undefined}
               >
                 <span className="local-choice-text">{view.renderInline(option.content.children, visible)}</span>
@@ -134,7 +134,7 @@ export function ChoicesView(context: LocalComponentContext) {
         aria-disabled={disabled || undefined}
         aria-invalid={validation.invalid || undefined}
         aria-describedby={validation.describedBy}
-        data-rmd-choices={segmented ? 'uiarc' : undefined}
+        data-rhm-choices={segmented ? 'uiarc' : undefined}
         {...listAttrs}
         style={segmented ? ({ '--pu-choice-index': choiceIndex } as MotionStyle) : undefined}
       >
@@ -150,8 +150,8 @@ export function ChoicesView(context: LocalComponentContext) {
               tabIndex={index === activeIndex ? 0 : -1}
               disabled={disabled}
               className={`local-choice${selected ? ' is-selected' : ''}`}
-              data-rmd-appearance="custom"
-              data-rmd-part="segment"
+              data-rhm-appearance="custom"
+              data-rhm-part="segment"
               onClick={() => write(option.value)}
               onKeyDown={(event) => onKeyDown(event, index)}
             >
@@ -178,7 +178,7 @@ export function RadioGroupView(context: LocalComponentContext) {
     return missingOptionsView(context, authorRoot(), 'local-radio-group', 'radio-group', label, t);
   }
 
-  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rmd-component': 'radio-group' };
+  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rhm-component': 'radio-group' };
   if (mode === 'static') {
     return (
       <div className="md-control local-radio-group local-static-control" {...rootProps} data-disabled={disabled || undefined} role="group" aria-label={label}>
@@ -232,7 +232,7 @@ export function ChecklistView(context: LocalComponentContext) {
   }
 
   const stateFor = (checked: boolean) => (checked ? t('Checked', '已勾选') : t('Unchecked', '未勾选'));
-  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rmd-component': 'checklist' };
+  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rhm-component': 'checklist' };
 
   if (mode === 'static') {
     return (
@@ -315,7 +315,7 @@ export function CounterView(context: LocalComponentContext) {
   const rootProps = {
     ...authorRoot(),
     className: mode === 'static' ? 'local-counter local-static-control' : 'local-counter',
-    role: 'group', 'aria-label': label, 'data-rmd-component': 'counter',
+    role: 'group', 'aria-label': label, 'data-rhm-component': 'counter',
   };
 
   if (mode === 'static') {
@@ -419,7 +419,7 @@ export function TimerView(context: LocalComponentContext) {
   const rootProps = {
     ...authorRoot(),
     className: mode === 'static' ? 'local-timer local-static-control' : 'local-timer',
-    role: 'group', 'aria-label': label, 'data-rmd-component': 'timer',
+    role: 'group', 'aria-label': label, 'data-rhm-component': 'timer',
   };
 
   if (mode === 'static') {
@@ -483,7 +483,7 @@ export function ProgressView(context: LocalComponentContext) {
   const color = localColor(content);
 
   return (
-    <div className="local-progress" data-rmd-component="progress" {...authorRoot(color ? ({ '--local-progress-color': color } as CSSProperties) : undefined)}>
+    <div className="local-progress" data-rhm-component="progress" {...authorRoot(color ? ({ '--local-progress-color': color } as CSSProperties) : undefined)}>
       <div className="local-progress-head">
         <span className="md-label">{label}</span>
         <span className="local-progress-value">{Math.round(percent)}%</span>
@@ -521,7 +521,7 @@ export function MultiSelectView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <div className="local-multi-select local-static-control" {...rootProps} role="group" aria-label={label} data-rmd-component="multi-select" data-disabled={disabled || undefined}>
+      <div className="local-multi-select local-static-control" {...rootProps} role="group" aria-label={label} data-rhm-component="multi-select" data-disabled={disabled || undefined}>
         <span className="md-label local-static-group-label">{label}</span>
         <div className="local-multi-list" role="group" aria-label={label}>
           {options.map((option) => {
@@ -556,7 +556,7 @@ export function MultiSelectView(context: LocalComponentContext) {
   };
 
   return (
-    <fieldset className="local-multi-select" {...rootProps} data-rmd-component="multi-select" disabled={disabled} aria-invalid={validation.invalid || undefined} aria-describedby={validation.describedBy}>
+    <fieldset className="local-multi-select" {...rootProps} data-rhm-component="multi-select" disabled={disabled} aria-invalid={validation.invalid || undefined} aria-describedby={validation.describedBy}>
       <legend className="md-label">{label}</legend>
       <div className="local-multi-toolbar">
         <input
@@ -625,7 +625,7 @@ export function QuizView(context: LocalComponentContext) {
   const rootProps = {
     ...authorRoot(),
     className: mode === 'static' ? 'local-quiz local-static-quiz local-static-control' : 'local-quiz',
-    role: 'group', 'aria-label': label, 'data-rmd-component': 'quiz',
+    role: 'group', 'aria-label': label, 'data-rhm-component': 'quiz',
   };
   if (mode === 'static') {
     return (

@@ -25,8 +25,8 @@ import { parseLocalComponentStateDocument, type LocalComponentStateDocument } fr
 import { normalizeDocumentId } from './runtime-services/identity';
 
 /** Version of the single-file HTML envelope, not of the document syntax. */
-export const SHAREABLE_HTML_FORMAT = 'reactive-md-html/v1' as const;
-export const SHAREABLE_HTML_FORMAT_V2 = 'reactive-md-html/v2' as const;
+export const SHAREABLE_HTML_FORMAT = 'rhemlet-html/v1' as const;
+export const SHAREABLE_HTML_FORMAT_V2 = 'rhemlet-html/v2' as const;
 
 export type ShareableHtmlMode = 'interactive' | 'static';
 export type ShareableAssetMode = 'inline' | 'omit';
@@ -130,13 +130,13 @@ function envelopePolicy(interactive: boolean, policy: LocalHtmlPolicy): string {
 }
 
 function checkSnapshotCapabilities(markup: string, policy: LocalHtmlPolicy): void {
-  if ((policy.enableCss && policy.enableExtendedHtml) || !/data-(?:rmd-(?:snapshot|author)-css|extended-html)/i.test(markup)) return;
+  if ((policy.enableCss && policy.enableExtendedHtml) || !/data-(?:rhm-(?:snapshot|author)-css|extended-html)/i.test(markup)) return;
   const pending: DefaultTreeAdapterTypes.ChildNode[] = [...parseFragment(markup).childNodes];
   while (pending.length) {
     const node = pending.pop()!;
     if (!defaultTreeAdapter.isElementNode(node)) continue;
     for (const { name, value } of node.attrs) {
-      if (!policy.enableCss && (name === 'data-rmd-snapshot-css' || (node.tagName === 'style' && name === 'data-rmd-author-css'))) {
+      if (!policy.enableCss && (name === 'data-rhm-snapshot-css' || (node.tagName === 'style' && name === 'data-rhm-author-css'))) {
         throw new TypeError('Render staticMarkup with author CSS disabled before exporting with enableCss: false.');
       }
       if (!policy.enableExtendedHtml && name === 'data-extended-html' && (value === 'direct' || value === 'sandbox')) {
@@ -177,27 +177,27 @@ export const resolveLocalStateBaseline = (
 const EXPORT_SHELL_CSS = `
 :root { color-scheme: light; background: #f5f7fb; }
 html, body { margin: 0; }
-body.reactive-md-export {
+body.rhemlet-export {
   min-height: 100vh;
   padding: clamp(16px, 4vw, 48px);
   background: #f5f7fb;
   color: #17233d;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-.reactive-md-export-root { max-width: 840px; margin: 0 auto; }
-.reactive-md-export-root .md-document { background-color: transparent; }
+.rhemlet-export-root { max-width: 840px; margin: 0 auto; }
+.rhemlet-export-root .md-document { background-color: transparent; }
 @media screen {
-  :root:has(.reactive-md-export-root .md-document[data-color-scheme="dark"]),
-  body.reactive-md-export:has(.md-document[data-color-scheme="dark"]) {
+  :root:has(.rhemlet-export-root .md-document[data-color-scheme="dark"]),
+  body.rhemlet-export:has(.md-document[data-color-scheme="dark"]) {
     color-scheme: dark;
     background: #141517;
     color: #f5f7fb;
   }
 }
 @media print {
-  :root, html, body.reactive-md-export { background: #fff !important; }
-  body.reactive-md-export { min-height: 0; padding: 0 !important; }
-  .reactive-md-export-root { max-width: none !important; margin: 0 !important; }
+  :root, html, body.rhemlet-export { background: #fff !important; }
+  body.rhemlet-export { min-height: 0; padding: 0 !important; }
+  .rhemlet-export-root { max-width: none !important; margin: 0 !important; }
 }
 `;
 
@@ -213,7 +213,7 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
       throw new TypeError('Document expressions require a matching compiled source, declaration contract and dependencies.');
     }
   }
-  const targetId = options.targetId ?? 'reactive-md-document';
+  const targetId = options.targetId ?? 'rhemlet-document';
   if (!TARGET_ID.test(targetId)) {
     throw new TypeError('targetId must start with a letter and contain only letters, digits, underscores or hyphens.');
   }
@@ -273,7 +273,7 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
   const lang = locale === 'zh' ? 'zh-CN' : 'en';
   const colorScheme = options.colorScheme === 'light' || options.colorScheme === 'dark' ? options.colorScheme : 'auto';
   const assets = options.assets === 'omit' ? 'omit' : 'inline';
-  const generator = options.generator ?? { name: 'reactive-md', version: 'unknown' };
+  const generator = options.generator ?? { name: 'rhemlet', version: 'unknown' };
   const images = embeddedImages(options.images);
   const imageCount = Number.isSafeInteger(options.imageCount) && (options.imageCount ?? 0) > 0
     ? String(options.imageCount)
@@ -309,14 +309,14 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
   }
 
   const payloadScript = interactive
-    ? `<script type="application/reactive-md+json" data-reactive-md-auto>${serializeForScript(payload)}</script>
+    ? `<script type="application/rhemlet+json" data-rhemlet-auto>${serializeForScript(payload)}</script>
 <script>${escapeInlineScript(script)}</script>`
     : '';
   const notices = options.notices?.trim()
-    ? `<template id="reactive-md-notices"><pre>${escapeHtml(options.notices)}</pre></template>`
+    ? `<template id="rhemlet-notices"><pre>${escapeHtml(options.notices)}</pre></template>`
     : '';
   const extensionMetadata = !interactive && options.extensions
-    ? `<template id="reactive-md-extensions">${escapeHtml(JSON.stringify(options.extensions))}</template>`
+    ? `<template id="rhemlet-extensions">${escapeHtml(JSON.stringify(options.extensions))}</template>`
     : '';
 
   return `<!doctype html>
@@ -327,17 +327,17 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="${escapeMeta(envelopePolicy(interactive, optionCheck.html))}">
 <meta name="generator" content="${escapeMeta(`${generator.name} ${generator.version}`)}">
-<meta name="reactive-md-html-format" content="${options.restoration ? SHAREABLE_HTML_FORMAT_V2 : SHAREABLE_HTML_FORMAT}">
-<meta name="reactive-md-syntax" content="${escapeMeta(options.state.syntax)}">
-<meta name="reactive-md-output" content="${mode}">
-<meta name="reactive-md-state" content="${escapeMeta(options.state.sourceDigest)}">
-<meta name="reactive-md-images" content="${assets}">
-<meta name="reactive-md-image-count" content="${imageCount}">
-<title>${escapeHtml(options.title || 'Reactive MD document')}</title>
+<meta name="rhemlet-html-format" content="${options.restoration ? SHAREABLE_HTML_FORMAT_V2 : SHAREABLE_HTML_FORMAT}">
+<meta name="rhemlet-syntax" content="${escapeMeta(options.state.syntax)}">
+<meta name="rhemlet-output" content="${mode}">
+<meta name="rhemlet-state" content="${escapeMeta(options.state.sourceDigest)}">
+<meta name="rhemlet-images" content="${assets}">
+<meta name="rhemlet-image-count" content="${imageCount}">
+<title>${escapeHtml(options.title || 'Rhemlet document')}</title>
 <style>${escapeStyle(options.css)}${EXPORT_SHELL_CSS}</style>
 </head>
-<body class="reactive-md-export">
-<div id="${targetId}" class="reactive-md-export-root">${options.staticMarkup}</div>
+<body class="rhemlet-export">
+<div id="${targetId}" class="rhemlet-export-root">${options.staticMarkup}</div>
 ${payloadScript}
 ${extensionMetadata}
 ${notices}

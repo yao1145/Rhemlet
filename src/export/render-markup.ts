@@ -9,7 +9,7 @@ export interface UnavailableExtensionMarkup {
   readonly detail?: string;
 }
 
-const ERROR_ATTRIBUTE = 'data-rmd-extension-error';
+const ERROR_ATTRIBUTE = 'data-rhm-extension-error';
 const ERROR_FLAG_ATTRIBUTE = 'data-local-extension-error';
 const HOST_COMPONENT_ATTRIBUTE = 'data-local-host-component';
 const SDK_UNAVAILABLE_CLASS = 'local-sdk-unavailable';

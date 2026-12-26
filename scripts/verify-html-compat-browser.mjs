@@ -203,9 +203,9 @@ try {
     await page.keyboard.press('Escape');
     await expect(image).toBeFocused();
 
-    await page.evaluate(() => window.setHtmlCase('## Back to ReactiveMD\n\n<counter label="Count">'));
+    await page.evaluate(() => window.setHtmlCase('## Back to Rhemlet\n\n<counter label="Count">'));
     await expect(page.locator('iframe')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Back to ReactiveMD' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Back to Rhemlet' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Count increase', exact: true })).toBeVisible();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     assert.deepEqual(errors, []);

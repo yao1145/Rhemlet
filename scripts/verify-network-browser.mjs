@@ -36,7 +36,7 @@ function networkEndpoints(server) {
   // Reuse Vite's loopback WebSocket upgrade. After the handshake, exchange
   // the adapter's default JSON frames on the dedicated test connection.
   server.ws.on('connection', (socket, request) => {
-    if (!new URL(request.url, 'http://localhost').searchParams.has('rmd-network-test')) return;
+    if (!new URL(request.url, 'http://localhost').searchParams.has('rhm-network-test')) return;
     sockets.add(socket);
     socket.once('close', () => sockets.delete(socket));
     socket.on('message', (raw) => {
@@ -54,7 +54,7 @@ function networkEndpoints(server) {
 
 async function checkHttpAndSse(page) {
   const button = page.getByRole('button', { name: 'Send', exact: true });
-  const feedback = page.locator('[data-rmd-component="submit-button"]').getByRole('status');
+  const feedback = page.locator('[data-rhm-component="submit-button"]').getByRole('status');
   const authorization = page.getByRole('button', { name: 'Toggle authorization' });
   const first = page.getByLabel('First count');
   const second = page.getByLabel('Second count');
@@ -288,7 +288,7 @@ async function checkSurveyReplay(browser) {
     await page.goto(base);
     const tally = page.locator('[data-survey-tally]');
     const button = page.getByRole('button', { name: '提交回答' });
-    const feedback = page.locator('[data-rmd-component="submit-button"]').getByRole('status');
+    const feedback = page.locator('[data-rhm-component="submit-button"]').getByRole('status');
     await expect(tally).toHaveAttribute('data-survey-yes', '3');
     await expect(page.getByText(/已有\s*4\s*人投票/)).toBeVisible();
     await button.click();
@@ -341,7 +341,7 @@ const server = await createServer({
   root: fileURLToPath(new URL('..', import.meta.url)),
   configFile: false,
   optimizeDeps: { entries: [fixture] },
-  plugins: [{ name: 'rmd-network-test', configureServer: networkEndpoints }],
+  plugins: [{ name: 'rhm-network-test', configureServer: networkEndpoints }],
   server: { host: '127.0.0.1', port: 0 },
 });
 let browser;
@@ -362,7 +362,7 @@ try {
   const endpoint = new URL(base);
   endpoint.protocol = 'ws:';
   endpoint.searchParams.set('token', server.config.webSocketToken);
-  endpoint.searchParams.set('rmd-network-test', '1');
+  endpoint.searchParams.set('rhm-network-test', '1');
   await withDeadline('WebSocket', checkWebSocket(page, endpoint.href));
   console.log('PASS local WebSocket endpoint and acknowledgement routing');
 

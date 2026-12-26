@@ -1,15 +1,15 @@
-# ReactiveMD
+# Rhemlet
 
-[![npm version](https://img.shields.io/npm/v/reactive-md?logo=npm&logoColor=white&color=cb3837)](https://www.npmjs.com/package/reactive-md)
-[![MIT license](https://img.shields.io/github/license/yao1145/ReactiveMD?color=168579)](LICENSE)
-[![CI](https://img.shields.io/github/actions/workflow/status/yao1145/ReactiveMD/ci.yml?branch=main&label=CI)](https://github.com/yao1145/ReactiveMD/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/%40rhemlet%2Fengine?logo=npm&logoColor=white&color=cb3837)](https://www.npmjs.com/package/@rhemlet/engine)
+[![MIT license](https://img.shields.io/github/license/yao1145/Rhemlet?color=168579)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/yao1145/Rhemlet/ci.yml?branch=main&label=CI)](https://github.com/yao1145/Rhemlet/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
 [简体中文](README-ch.md) · [Playground](https://yaozi.raricy.com/) · [Examples](examples/local/README.md) · [Docs](docs/README.md) · [Quick Start](#quick-start)
 
 **Interactive Markdown documents that run on the reader's device.**
 
-ReactiveMD (RMD) extends Markdown with input controls, expressions and interactive components. A single document can combine prose, calculations, charts, tables, diagrams and quizzes. Interactions run locally in the browser. Readers can open a self-contained HTML export offline without an account, a server or a build step.
+Rhemlet extends Markdown with input controls, expressions and interactive components. A single document can combine prose, calculations, charts, tables, diagrams and quizzes. Interactions run locally in the browser. Readers can open a self-contained HTML export offline without an account, a server or a build step.
 
 https://github.com/user-attachments/assets/5624cdd9-ddaf-4c3b-a132-f22d32fdfb2a
 
@@ -23,11 +23,11 @@ Open the [interactive lesson](https://yaozi.raricy.com/?example=classroom) in th
 
 ### CLI
 
-Save the [wave example](#human-friendly--markdown-syntax-and-expressions) as `wave.reactive.md`, then run these commands with Node.js 22.12 or later.
+Save the [wave example](#human-friendly--markdown-syntax-and-expressions) as `wave.rmd`, then run these commands with Node.js 22.12 or later.
 
 ```sh
-npm install reactive-md
-npx reactive-md build wave.reactive.md -o wave.html
+npm install @rhemlet/engine
+npx rhemlet build wave.rmd -o wave.html
 ```
 
 The CLI generates an interactive HTML file by default. The `--mode static` option produces a static snapshot. [Export guide](docs/integration/shareable-export-en.md)
@@ -35,17 +35,17 @@ The CLI generates an interactive HTML file by default. The `--mode static` optio
 <details>
 <summary><strong>React 19 integration</strong></summary>
 
-Install `reactive-md` in a React 19 project.
+Install `@rhemlet/engine` in a React 19 project.
 
 ```sh
-npm install reactive-md
+npm install @rhemlet/engine
 ```
 
 `LocalReactiveDocument` accepts Markdown source through its `source` prop and manages compilation and rendering.
 
 ```tsx
-import { LocalReactiveDocument } from 'reactive-md/react'
-import 'reactive-md/styles.css'
+import { LocalReactiveDocument } from '@rhemlet/engine/react'
+import '@rhemlet/engine/styles.css'
 
 export function Article({ source }: { source: string }) {
   return <LocalReactiveDocument source={source} />
@@ -58,7 +58,7 @@ export function Article({ source }: { source: string }) {
 
 ## Human-friendly · Markdown syntax and expressions
 
-RMD uses HTML-style tags for components and double braces for expressions. In this example, a single frequency parameter drives both the cycle count in the text and the sine wave in the plot.
+Rhemlet uses HTML-style tags for components and double braces for expressions. In this example, a single frequency parameter drives both the cycle count in the text and the sine wave in the plot.
 
 ```markdown
 # Wave lab
@@ -78,19 +78,19 @@ $$ y = \sin(2\pi f x) $$
 
 ## Reactive · Shared state and interactive views
 
-When an input changes, ReactiveMD recalculates dependent expressions and updates the views that use them. Changing the frequency from 2 Hz to 3 Hz updates the cycle count from 4 to 6 and redraws the curve.
+When an input changes, Rhemlet recalculates dependent expressions and updates the views that use them. Changing the frequency from 2 Hz to 3 Hz updates the cycle count from 4 to 6 and redraws the curve.
 
 [![Markdown beside a live preview. As frequency rises from 1 to 5 Hz, the sentence and sine wave show 2 to 10 cycles.](demonstration/assets/wave.gif)](https://yaozi.raricy.com/)
 
 ### Interactive timelines
 
-`<timeline>` renders a Markdown table as a schedule. Each bar shows a task’s start time and duration. Hovering over a task or focusing it with the keyboard reveals its notes. [Timeline example](examples/local/planning.reactive.md)
+`<timeline>` renders a Markdown table as a schedule. Each bar shows a task’s start time and duration. Hovering over a task or focusing it with the keyboard reveals its notes. [Timeline example](examples/local/planning.rmd)
 
 ![Focusing each task reveals its notes below the timeline. Drafting and collecting references overlap.](demonstration/assets/timeline.gif)
 
 ### Interactive diagrams
 
-`<diagram>` supports dynamic node labels and selectable nodes. Labels can display input values and calculated results. Selecting a node updates a bound parameter that other parts of the document can use to display the corresponding explanation. [Diagram example](examples/local/showcase/flow.reactive.md)
+`<diagram>` supports dynamic node labels and selectable nodes. Labels can display input values and calculated results. Selecting a node updates a bound parameter that other parts of the document can use to display the corresponding explanation. [Diagram example](examples/local/showcase/flow.rmd)
 
 ![The three nodes update with the headcount. Selecting a node reveals how the estimate is calculated.](demonstration/assets/diagram.gif)
 
@@ -98,35 +98,35 @@ When an input changes, ReactiveMD recalculates dependent expressions and updates
 
 ### Interactive courseware
 
-Mathematical notation, function plots and quizzes can share a single lesson. The Fourier series example compares a square wave with its partial sums. Two sliders control the number of terms and the point at which the sum is evaluated. [Fourier series example](examples/local/scenarios/classroom.reactive.md)
+Mathematical notation, function plots and quizzes can share a single lesson. The Fourier series example compares a square wave with its partial sums. Two sliders control the number of terms and the point at which the sum is evaluated. [Fourier series example](examples/local/scenarios/classroom.rmd)
 
 ![The orange Fourier sum approaches the blue square wave as the term count rises from one to eight. Moving the probe updates the sum.](demonstration/assets/fourier.gif)
 
 ### Streaming AI responses
 
-Chat applications can preview RMD as a model generates it. Once generation finishes, embedded controls and calculations run locally. In this simulated stream, changing the participant count recalculates the estimate without another model request. [Streaming example](examples/integration/streaming/main.js) · [Chat integration](examples/integration/chat-session/index.mjs)
+Chat applications can preview Rhemlet as a model generates it. Once generation finishes, embedded controls and calculations run locally. In this simulated stream, changing the participant count recalculates the estimate without another model request. [Streaming example](examples/integration/streaming/main.js) · [Chat integration](examples/integration/chat-session/index.mjs)
 
 ![A simulated streamed reply becomes a working estimate. Increasing attendance from 8 to 12 updates the total from $800 to $1,200.](demonstration/assets/quote.gif)
 
 ### Data analysis and visualization
 
-A typed dataset can supply multiple charts, tables and summary values. In the traffic report, one date filter updates the monthly trends, the share of visits by source and the total visit count across 12 months of sample data. [Traffic report example](examples/local/recipes/traffic.reactive.md) · [Budget calculator](examples/local/minimal-budget.reactive.md)
+A typed dataset can supply multiple charts, tables and summary values. In the traffic report, one date filter updates the monthly trends, the share of visits by source and the total visit count across 12 months of sample data. [Traffic report example](examples/local/recipes/traffic.rmd) · [Budget calculator](examples/local/minimal-budget.rmd)
 
 ![A slider expands the reporting period from 3 to 12 months. Monthly visits and traffic shares update for search, social and direct traffic.](demonstration/assets/report.gif)
 
 ### Custom themes
 
-ReactiveMD supports custom themes for typography, colors, spacing and component styles. Once the host registers a theme, authors can select it at the top of a document with a declaration such as `<theme name="sci-fi">`. [Theme protocol](docs/reference/theme-protocol-en.md) · [Sci-Fi demo](https://yaozi.raricy.com/?example=sci-fi-theme) · [Theme source](examples/sci-fi-theme/README.md)
+Rhemlet supports custom themes for typography, colors, spacing and component styles. Once the host registers a theme, authors can select it at the top of a document with a declaration such as `<theme name="sci-fi">`. [Theme protocol](docs/reference/theme-protocol-en.md) · [Sci-Fi demo](https://yaozi.raricy.com/?example=sci-fi-theme) · [Theme source](examples/sci-fi-theme/README.md)
 
 [![Increasing the crew size updates the supply route and costs. The Billing tab shows savings when annual billing is enabled.](demonstration/assets/sci-fi.gif)](https://yaozi.raricy.com/?example=sci-fi-theme)
 
 ### Custom component plugins
 
-ReactiveMD supports custom component plugins that add new tags to Markdown. Developers declare properties and bindings in a manifest and implement the component in React. Once the host registers the plugin, authors can use its tags alongside built-in components. [Plugin development guide](docs/integration/component-development-en.md)
+Rhemlet supports custom component plugins that add new tags to Markdown. Developers declare properties and bindings in a manifest and implement the component in React. Once the host registers the plugin, authors can use its tags alongside built-in components. [Plugin development guide](docs/integration/component-development-en.md)
 
 <a href="https://yaozi.raricy.com/?example=network-questionnaire"><img width="49%" src="demonstration/assets/bitcoin.png" alt="BTC/USDT quote card with 24-hour high, low and turnover"></a> <a href="https://yaozi.raricy.com/?example=games"><img width="49%" src="demonstration/assets/2048.png" alt="2048 board with score and directional controls"></a>
 
-- **[Bitcoin plugin](https://yaozi.raricy.com/?example=network-questionnaire)** — `<bitcoin>` streams BTC/USDT quotes over a WebSocket connection provided by the host. [Plugin source](https://github.com/yao1145/ReactiveMD-Demo/tree/main/plugin/bitcoin)
+- **[Bitcoin plugin](https://yaozi.raricy.com/?example=network-questionnaire)** — `<bitcoin>` streams BTC/USDT quotes over a WebSocket connection provided by the host. [Plugin source](https://github.com/yao1145/Rhemlet-Demo/tree/main/plugin/bitcoin)
 - **[2048 plugin](https://yaozi.raricy.com/?example=games)** — `<game-2048>` maintains game state and handles keyboard and touch input. [Plugin source](examples/game-2048-package/README.md)
 
 ## Portable · Data import and document export
@@ -149,7 +149,7 @@ On the Component mix document, median full compilation time fell **81.2%** acros
 
 ### Full-document processing
 
-ReactiveMD compiled the novel in **4.79 ms** and the study notes in **20.61 ms** at P50. The chart groups tools by output. ReactiveMD produces an interactive document, remark-parse builds a Markdown AST, and MDX generates JavaScript. Markdown-it and Marked provide Markdown-to-HTML baselines.
+Rhemlet compiled the novel in **4.79 ms** and the study notes in **20.61 ms** at P50. The chart groups tools by output. Rhemlet produces an interactive document, remark-parse builds a Markdown AST, and MDX generates JavaScript. Markdown-it and Marked provide Markdown-to-HTML baselines.
 
 [![Circles show novel timings and diamonds show study notes. AST and component pipelines are grouped separately from HTML baselines.](demonstration/assets/markdown-comparison.png)](docs/development/performance-overview-en.md#full-document-processing)
 
@@ -159,15 +159,15 @@ Across 50 single-character replacements in the middle of a 273,631-character nov
 
 [![Cumulative full and incremental compile times over 50 edits, followed by per-edit latency distributions for six paths on a log scale. Dark vertical lines show P95.](demonstration/assets/editing.png)](docs/development/performance-overview-en.md#single-character-edits)
 
-**Browser scheduling.** ReactiveMD can compile asynchronously in a Web Worker. In Edge, the P95 frame interval was 16.8 ms in the isolated Worker test and 216.7 ms in the React test page with a controlled textarea and preview. The latter delivered one final preview for 50 inputs. [Test setup, results and limitations](docs/development/performance-overview-en.md#local-comparison)
+**Browser scheduling.** Rhemlet can compile asynchronously in a Web Worker. In Edge, the P95 frame interval was 16.8 ms in the isolated Worker test and 216.7 ms in the React test page with a controlled textarea and preview. The latter delivered one final preview for 50 inputs. [Test setup, results and limitations](docs/development/performance-overview-en.md#local-comparison)
 
 ## Ecosystem
 
 | Project | Role | Entry point |
 | --- | --- | --- |
-| [ReactiveMD](https://github.com/yao1145/ReactiveMD) | Markdown compiler, runtime, React renderer and export tools | [`reactive-md`](https://www.npmjs.com/package/reactive-md) |
-| [ReactiveMD Editor](https://github.com/yao1145/ReactiveMD-Editor) | CodeMirror 6 editor with highlighting, completion and diagnostics | [`reactive-md-editor`](https://www.npmjs.com/package/reactive-md-editor) |
-| [ReactiveMD Playground](https://github.com/yao1145/ReactiveMD-Demo) | Browser-based editor, example library and live preview | [Open Playground](https://yaozi.raricy.com/) |
+| [Rhemlet](https://github.com/yao1145/Rhemlet) | Markdown compiler, runtime, React renderer and export tools | [`@rhemlet/engine`](https://www.npmjs.com/package/@rhemlet/engine) |
+| [Rhemlet Editor](https://github.com/yao1145/Rhemlet-Editor) | CodeMirror 6 editor with highlighting, completion and diagnostics | [`@rhemlet/editor`](https://www.npmjs.com/package/@rhemlet/editor) |
+| [Rhemlet Playground](https://github.com/yao1145/Rhemlet-Demo) | Browser-based editor, example library and live preview | [Open Playground](https://yaozi.raricy.com/) |
 
 ## Documentation
 
@@ -177,4 +177,4 @@ Across 50 single-character replacements in the middle of a 273,631-character nov
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
-<h2 align="center"><a href="https://yaozi.raricy.com/">Ready to explore? Try ReactiveMD!</a></h2>
+<h2 align="center"><a href="https://yaozi.raricy.com/">Ready to explore? Try Rhemlet!</a></h2>

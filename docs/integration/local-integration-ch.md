@@ -6,19 +6,19 @@
 
 ## 运行环境与入口
 
-ReactiveMD 支持混排基础 HTML、Markdown 与组件。宿主分别授权作者样式、脚本与扩展 HTML。参见 [HTML 兼容](../reference/html-compatibility-ch.md)。
+Rhemlet 支持混排基础 HTML、Markdown 与组件。宿主分别授权作者样式、脚本与扩展 HTML。参见 [HTML 兼容](../reference/html-compatibility-ch.md)。
 
 | 入口 | 内容 | 依赖 |
 | --- | --- | --- |
-| `reactive-md` | `compileLocal`、`createLocalRuntime`、表达式与数学工具 | 不依赖 React |
-| `reactive-md/react` | `LocalReactiveDocument`、`LocalDocumentView` | React 19 |
-| `reactive-md/styles.css` | 组件、主题和文档样式 | 由宿主显式引入 |
+| `@rhemlet/engine` | `compileLocal`、`createLocalRuntime`、表达式与数学工具 | 不依赖 React |
+| `@rhemlet/engine/react` | `LocalReactiveDocument`、`LocalDocumentView` | React 19 |
+| `@rhemlet/engine/styles.css` | 组件、主题和文档样式 | 由宿主显式引入 |
 
 包只提供 ESM。Node.js 22.12+ 可用于开发和 Node 端编译、运行。本地浏览器检查使用 Edge；静态 SSR 由 packed 检查覆盖；完整矩阵见[版本与兼容性](../compatibility/compatibility-ch.md)。可复制的项目见[独立接入示例](../../examples/integration/README.md)。单文件 HTML、状态文件与独立浏览器运行时见[可分享文档与静态导出](shareable-export-ch.md)。
 
 ## React
 
-在已安装 Reactive MD 的宿主中安装 React；使用 TypeScript 时再安装对应类型包：
+在已安装 Rhemlet 的宿主中安装 React；使用 TypeScript 时再安装对应类型包：
 
 ```sh
 npm install react@19 react-dom@19
@@ -26,8 +26,8 @@ npm install --save-dev @types/react@19 @types/react-dom@19
 ```
 
 ```tsx
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 
 const source = `# 费用估算
 
@@ -48,7 +48,7 @@ export function Article() {
 | `source` | `string` | `LocalReactiveDocument` | 源码变化时重新编译，并在现有运行时中采用新文档，迁移仍符合契约的参数值；影响编译语义的宿主选项变化或文档无法采用时创建新运行时，旧实例状态不保留。见[源码变化时保留参数](#源码变化时保留参数) |
 | `sourcePhase` | `'streaming' \| 'final'` | `LocalReactiveDocument` | 标记源码是否仍在生成，默认 `final`。`streaming` 期间文档以只读静态模式呈现并暂缓副作用交互；与 `strict` 独立。宿主也可设置 `compileOptions.sourcePhase`，两者同时提供时以 prop 为准。见[流式源码编译](#流式源码编译) |
 | `onTransientDiagnostics` | `(diagnostics: Diagnostic[]) => void` | `LocalReactiveDocument` | 接收流式快照中的可修复问题，不进入 `onDiagnostics`；完成时若曾上报，最后回调一次空数组。省略时忽略暂态问题 |
-| `compileOptions` | `LocalCompileOptions` | `LocalReactiveDocument` | 单次编译预算、HTML 能力开关和宿主组件 schema；省略时使用默认 ReactiveMD 模式 |
+| `compileOptions` | `LocalCompileOptions` | `LocalReactiveDocument` | 单次编译预算、HTML 能力开关和宿主组件 schema；省略时使用默认 Rhemlet 模式 |
 | `document` | `LocalDocument` | `LocalDocumentView` | 已编译文档；由宿主编译一次 |
 | `runtime` | `LocalRuntime` | `LocalDocumentView` | 宿主创建并负责销毁 |
 | `onDiagnostics` | `(diagnostics: Diagnostic[]) => void` | 两者 | 接收编译诊断和控件写入被拒绝时的运行时诊断 |
@@ -95,7 +95,7 @@ export function Article() {
 持续编辑同一份文档时，复用一个 `createLocalCompileSession()`，让未变化的顶层块保留解析与编译产物：
 
 ```ts
-import { createLocalCompileSession } from 'reactive-md';
+import { createLocalCompileSession } from '@rhemlet/engine';
 
 const session = createLocalCompileSession();
 session.compile('第一段 **文字**。\n\n第二段。');
@@ -153,7 +153,7 @@ type LocalSourcePhase = 'streaming' | 'final';
 ### 会话、调度器与 Worker
 
 ```ts
-import { LocalCompileScheduler, createLocalCompileSession } from 'reactive-md';
+import { LocalCompileScheduler, createLocalCompileSession } from '@rhemlet/engine';
 
 const session = createLocalCompileSession();
 const partial = session.compile(snapshot, options, 'streaming');
@@ -196,8 +196,8 @@ scheduler.schedule(completedSource, options, undefined, 'final');
 
 ```tsx
 import { useState } from 'react';
-import type { Diagnostic, LocalSourcePhase } from 'reactive-md';
-import { LocalReactiveDocument } from 'reactive-md/react';
+import type { Diagnostic, LocalSourcePhase } from '@rhemlet/engine';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
 
 export function StreamedArticle({ source, phase }: {
   source: string;
@@ -231,7 +231,7 @@ export function StreamedArticle({ source, phase }: {
 
 流式编译不改变文档的安全模型：
 
-- 模型传输、凭据、请求重试和取消都由宿主负责。ReactiveMD 只接收文本快照，不连接模型服务，不为流式能力新增网络请求或代码执行。
+- 模型传输、凭据、请求重试和取消都由宿主负责。Rhemlet 只接收文本快照，不连接模型服务，不为流式能力新增网络请求或代码执行。
 - `streaming` 不会打开作者 HTML、脚本、CSS 或其他语言能力；这些仍由宿主通过显式编译选项授予。确定性安全、配置、版本和预算错误仍是最终失败。
 - 流式期间副作用组件按静态模式暂缓，避免未完成内容触发提交、订阅或其他外部操作；`final` 后才恢复正式交互。宿主仍应执行自己的权限、CSP 和不可信内容策略。
 
@@ -244,7 +244,7 @@ export function StreamedArticle({ source, phase }: {
 `strict` 控制单次编译、`compileLocal`、编辑会话和 Worker 的结构恢复行为。默认值为 `true`；省略和显式 `undefined` 使用相同默认值。其他非布尔值是配置错误。
 
 ```ts
-import { createStandardCompiler } from 'reactive-md/compiler/standard';
+import { createStandardCompiler } from '@rhemlet/engine/compiler/standard';
 
 const compiler = createStandardCompiler({ strict: false });
 const result = compiler.compile(`前文。
@@ -279,7 +279,7 @@ if (result.status === 'recovered') {
 
 ### HTML 与 details
 
-宽松模式在已确定的局部 HTML 片段内使用 parse5 处理省略标签、错配和合成节点。修复继续服从原有元素、属性和 URL 策略，`strict: false` 不授予脚本、CSS 或扩展 HTML 权限。修复后的片段产生一条 `local.html.repair` warning。无法保留混合 RMD 归属和源范围的片段整体显示为文本，并产生一条 `local.html.literal` warning。合成节点带有 `synthetic` 与 `syntheticBoundary`，不会虚构原始标签位置。
+宽松模式在已确定的局部 HTML 片段内使用 parse5 处理省略标签、错配和合成节点。修复继续服从原有元素、属性和 URL 策略，`strict: false` 不授予脚本、CSS 或扩展 HTML 权限。修复后的片段产生一条 `local.html.repair` warning。无法保留混合 Rhemlet 归属和源范围的片段整体显示为文本，并产生一条 `local.html.literal` warning。合成节点带有 `synthetic` 与 `syntheticBoundary`，不会虚构原始标签位置。
 
 两种模式均支持以下无空行写法：
 
@@ -303,7 +303,7 @@ if (result.status === 'recovered') {
 ## 核心 API
 
 ```ts
-import { compileLocal, createLocalRuntime } from 'reactive-md';
+import { compileLocal, createLocalRuntime } from '@rhemlet/engine';
 
 const result = compileLocal(source);
 if (result.ok) {
@@ -324,7 +324,7 @@ if (result.ok) {
 
 ### `compileLocal(source: string, options?: LocalCompileOptions)`
 
-`source` 是 `.reactive.md` 原文。返回值是联合类型：
+`source` 是 `.rmd` 原文。返回值是联合类型：
 
 - 成功：`{ ok: true; document: LocalDocument; diagnostics: Diagnostic[] }`
 - 失败：`{ ok: false; diagnostics: Diagnostic[] }`
@@ -334,7 +334,7 @@ if (result.ok) {
 宿主可以为单次编译设置语法节点预算：
 
 ```ts
-import { compileLocal, type LocalCompileOptions } from 'reactive-md';
+import { compileLocal, type LocalCompileOptions } from '@rhemlet/engine';
 
 const options: LocalCompileOptions = {
   limits: { maxSyntaxNodes: 50_000 },
@@ -356,7 +356,7 @@ const result = compileLocal(source, options);
 
 ```tsx
 // Server Component；ClientDocument 是宿主的 'use client' 包装组件。
-import { compileLocal } from 'reactive-md';
+import { compileLocal } from '@rhemlet/engine';
 import ClientDocument from './ClientDocument';
 
 export default function Page() {
@@ -371,7 +371,7 @@ export default function Page() {
 宿主可以为单次编译登记组件，不改变作者语法修订。schema 声明 `form`，并可声明标量绑定：
 
 ```ts
-import { compileLocal, type LocalHostComponentSchema } from 'reactive-md';
+import { compileLocal, type LocalHostComponentSchema } from '@rhemlet/engine';
 
 const hostComponents: LocalHostComponentSchema[] = [
   {
@@ -388,7 +388,7 @@ const result = compileLocal(source, { hostComponents });
 
 不传 `hostComponents` 时，这些标签仍是未知标签并按原文降级。名称必须是唯一的小写 kebab-case，且不得复用 49 个作者标签名、P0 HTML 标签名或 `theme`；一次最多接受 32 个 schema。`pattern` 只接受线性时间安全的正则子集（拒绝反向引用、环视、命名组、嵌套量词和被量词修饰的分支）。schema 不合法返回 `local.options.invalid`，作者写出的属性不合法返回 `local.host.attribute`。一个合法宿主节点计为一个语法节点。
 
-`form` 为 `leaf`、`inline` 或 `container`；inline 和 container 使用成对标签，正文按普通 Markdown 与 ReactiveMD 规则编译，container renderer 可通过 `ctx.render()` 渲染子节点。`binding` 可选，接受 `string`、`number`、`boolean`，可声明静态 `min`、`max`、`step`、`options`、`initialRule` 和 `exclusive`。带绑定的宿主组件隐式接受 `bind`、`initial` 和动态 `disabled`，并与内置控件共享绑定族；例如宿主评分控件可与 `<number>` 共用同一个值。
+`form` 为 `leaf`、`inline` 或 `container`；inline 和 container 使用成对标签，正文按普通 Markdown 与 Rhemlet 规则编译，container renderer 可通过 `ctx.render()` 渲染子节点。`binding` 可选，接受 `string`、`number`、`boolean`，可声明静态 `min`、`max`、`step`、`options`、`initialRule` 和 `exclusive`。带绑定的宿主组件隐式接受 `bind`、`initial` 和动态 `disabled`，并与内置控件共享绑定族；例如宿主评分控件可与 `<number>` 共用同一个值。
 
 ```markdown
 <host-rating bind="rating" label="课程评分">
@@ -409,14 +409,14 @@ renderer 接收 `(node, data, ctx)`。`ctx` 在渲染上下文之外提供 `valu
 
 ### 版本查看与迁移
 
-三个纯函数在不创建运行时的情况下检查和迁移源码，均从 `reactive-md` 导出：
+三个纯函数在不创建运行时的情况下检查和迁移源码，均从 `@rhemlet/engine` 导出：
 
 ```ts
 import {
   checkLocalUpgrade,
   inspectLocalSourceVersion,
   migrateLocalSource,
-} from 'reactive-md';
+} from '@rhemlet/engine';
 
 const info = inspectLocalSourceVersion(source);
 const check = checkLocalUpgrade(source, { fromVersion: 'local-draft-1' });
@@ -483,12 +483,12 @@ if (diagnostics.length) {
 
 ### 状态导出与导入
 
-`exportLocalState(runtime, generator?)` 把公开参数写入 `reactive-md-state/v1` 文件。文件在 `sourceDigest` 中记录文档身份，在 `syntax` 中记录语言修订，并可带生成器名称和版本。`snapshot().state` 中的匿名 `@` 绑定不会写入，因此原始快照不应作为长期协议保存。CLI 和独立浏览器运行时使用的格式见[可分享文档与静态导出](shareable-export-ch.md#起始参数与状态文件)。
+`exportLocalState(runtime, generator?)` 把公开参数写入 `rhemlet-state/v1` 文件。文件在 `sourceDigest` 中记录文档身份，在 `syntax` 中记录语言修订，并可带生成器名称和版本。`snapshot().state` 中的匿名 `@` 绑定不会写入，因此原始快照不应作为长期协议保存。CLI 和独立浏览器运行时使用的格式见[可分享文档与静态导出](shareable-export-ch.md#起始参数与状态文件)。
 
 `importLocalState(runtime, input, options?)` 接受序列化 JSON 或已解析的文件。它解析载荷，校验源码摘要、语法修订和完整的公开参数集合，验证每个值后再应用；导入失败时返回诊断且运行时状态不变。`options.maxLength` 限制序列化载荷的字节数，默认 1 MiB。
 
 ```ts
-import { exportLocalState, importLocalState } from 'reactive-md';
+import { exportLocalState, importLocalState } from '@rhemlet/engine';
 
 const file = exportLocalState(runtime, { name: 'my-host', version: '1.0.0' });
 const saved = JSON.stringify(file);
@@ -508,7 +508,7 @@ import {
   compileLocal,
   createLocalRuntime,
   planLocalStateRetention,
-} from 'reactive-md';
+} from '@rhemlet/engine';
 
 const next = compileLocal(nextSource);
 if (!next.ok) throw new Error('先修复编译诊断');
@@ -538,7 +538,7 @@ Worker 由宿主提供：用你的打包工具创建 worker 入口，并保留 `
 
 ```ts
 // compile.worker.ts
-import { startLocalCompileWorker } from 'reactive-md';
+import { startLocalCompileWorker } from '@rhemlet/engine';
 
 startLocalCompileWorker();
 ```
@@ -547,7 +547,7 @@ startLocalCompileWorker();
 
 ```ts
 // main.ts
-import { LocalCompileScheduler } from 'reactive-md';
+import { LocalCompileScheduler } from '@rhemlet/engine';
 
 const scheduler = new LocalCompileScheduler({
   createWorker: () => new Worker(new URL('./compile.worker.ts', import.meta.url), { type: 'module' }),
@@ -574,7 +574,7 @@ scheduler.schedule(source);
 - `LocalExpressionError`：包含 `code` 和 `offset`。
 - `compileLatex(source: string)`：返回带 `source`、`dependencies` 和 `evaluate(x, env, budget?)` 的对象；失败抛出带 `code`、`offset` 的错误。
 - `samplePlot(expression, env, min, max, samples = 200, sharedBudget?)`：返回 `{ points: { x: number; y: number | null }[]; endpoint: number | null }`；范围、采样数或预算无效时抛出。
-- 状态文件：`exportLocalState`、`importLocalState`、`createLocalStateFile`、`parseLocalState`、`resolveLocalState`、`applyLocalState` 和 `serializeLocalState`；`LOCAL_STATE_FORMAT` 为 `'reactive-md-state/v1'`。
+- 状态文件：`exportLocalState`、`importLocalState`、`createLocalStateFile`、`parseLocalState`、`resolveLocalState`、`applyLocalState` 和 `serializeLocalState`；`LOCAL_STATE_FORMAT` 为 `'rhemlet-state/v1'`。
 - 源码修订：`inspectLocalSourceVersion`、`checkLocalUpgrade` 和 `migrateLocalSource`；`LocalUpgradeOptions` 配置源修订和语义变化许可。
 - 参数保留：`planLocalStateRetention` 和 `applyLocalStateRetention`。
 - 后台编译：`LocalCompileScheduler`、`LOCAL_COMPILE_DELAY_MS` 和 `startLocalCompileWorker`。
@@ -603,7 +603,7 @@ scheduler.schedule(source);
 图片默认不加载，包括相对路径图片，避免文档自动向宿主接口或外部站点发起请求。宿主可以通过 `urlPolicy` 明确允许图片来源；`LocalReactiveDocument` 和 `LocalDocumentView` 都接受这一属性。链接默认保留安全协议检查。
 
 ```tsx
-import type { LocalUrlPolicy } from 'reactive-md/react';
+import type { LocalUrlPolicy } from '@rhemlet/engine/react';
 
 const urlPolicy: LocalUrlPolicy = (raw, kind) => {
   if (kind === 'link') return true;
@@ -629,12 +629,12 @@ const urlPolicy: LocalUrlPolicy = (raw, kind) => {
 
 ## 主题与样式作用域
 
-`reactive-md/styles.css` 是一份全局样式表，不通过 Shadow DOM 或 CSS Modules 隔离。宿主应显式引入一次；`reactive-md/react` 的库构建把样式提取到该文件，不会在导入 JavaScript 时自动注入。
+`@rhemlet/engine/styles.css` 是一份全局样式表，不通过 Shadow DOM 或 CSS Modules 隔离。宿主应显式引入一次；`@rhemlet/engine/react` 的库构建把样式提取到该文件，不会在导入 JavaScript 时自动注入。
 
 - 样式选择器以 `.md-document`、`.local-document` 和 `.md-*`、`.local-*` 类名为主。组件渲染的文档根节点是 `.md-document.local-document`。
-- 主题变量声明在 `.md-document` 和 `.reactive-md-theme` 上，包括 `--ink`、`--surface`、`--line`、`--blue`、`--teal`、`--danger`、`--radius-*` 和字体变量。在库样式之后用 `.my-article .md-document { --blue: #245c98; }` 等规则覆盖；文档根节点自带默认值，只在祖先容器上设置变量不会覆盖根节点上的同名值。
+- 主题变量声明在 `.md-document` 和 `.rhemlet-theme` 上，包括 `--ink`、`--surface`、`--line`、`--blue`、`--teal`、`--danger`、`--radius-*` 和字体变量。在库样式之后用 `.my-article .md-document { --blue: #245c98; }` 等规则覆盖；文档根节点自带默认值，只在祖先容器上设置变量不会覆盖根节点上的同名值。
 - 文档开头可写 `<theme name="default">`，省略时选择 `default`。自定义主题通过 `themes` 登记；完整要求见[主题协议](../reference/theme-protocol-ch.md)。
-- `colorScheme` 可强制深浅模式；默认 `auto` 跟随最近祖先的 `data-color-scheme` 或兼容的 `data-theme`，再跟随系统偏好。文档根节点输出独立的 `data-rmd-theme` 和已解析的 `data-color-scheme`。
+- `colorScheme` 可强制深浅模式；默认 `auto` 跟随最近祖先的 `data-color-scheme` 或兼容的 `data-theme`，再跟随系统偏好。文档根节点输出独立的 `data-rhm-theme` 和已解析的 `data-color-scheme`。
 - 文档默认 `max-width: 720px` 且水平居中。需要铺满宿主容器时，在自己的作用域内覆盖 `.md-document` 的宽度和边距。
 - 主题优先覆盖公共变量；组件外层 `.md-*`、`.local-*` 类和语义状态属性可用于主题样式。内部节点排列不属于扩展接口；兼容要求见主题协议。
 - 两个 React 组件都不接受 `className` 或 `style`。需要局部覆盖时，用宿主自己的包裹元素限定作用域。
@@ -654,15 +654,15 @@ const urlPolicy: LocalUrlPolicy = (raw, kind) => {
 ## 版本固定与升级
 
 - 在 0.x 阶段固定准确的包版本，并提交 lockfile。`^0.3.0` 只允许补丁版本，但生产接入仍建议写死版本或固定 tarball 的 SHA256。
-- 用一个包版本同时提供核心和 React 入口；不要混用不同版本的 `reactive-md` 和 `reactive-md/react`。
-- 在应用配置或文档元数据中记录 `LOCAL_SYNTAX_VERSION`，与持久化的 `.reactive.md` 源码一起保存。语法修订变化时按[版本与兼容性](../compatibility/compatibility-ch.md)迁移。
+- 用一个包版本同时提供核心和 React 入口；不要混用不同版本的 `@rhemlet/engine` 和 `@rhemlet/engine/react`。
+- 在应用配置或文档元数据中记录 `LOCAL_SYNTAX_VERSION`，与持久化的 `.rmd` 源码一起保存。语法修订变化时按[版本与兼容性](../compatibility/compatibility-ch.md)迁移。
 - 升级后重新编译自有文档，检查 `result.diagnostics`、渲染结果和浏览器交互。不要依赖诊断 `message` 的文本。
 
 ## 不提供的功能
 
-基础 HTML 与 RMD 混排，作者能力由宿主独立授权。参见 [HTML 兼容](../reference/html-compatibility-ch.md)。自动状态持久化、不受限的网络或存储调用、Vue、React 18 和 CommonJS 仍不在当前接口范围内。宿主数据使用显式只读声明，状态导出与导入由宿主调用。
+基础 HTML 与 Rhemlet 混排，作者能力由宿主独立授权。参见 [HTML 兼容](../reference/html-compatibility-ch.md)。自动状态持久化、不受限的网络或存储调用、Vue、React 18 和 CommonJS 仍不在当前接口范围内。宿主数据使用显式只读声明，状态导出与导入由宿主调用。
 
-[扩展 SDK](extension-sdk-ch.md)自 `reactive-md@0.8.0` 起提供自定义组件和主题包注册，开发流程见[组件插件开发指南](../integration/component-development-ch.md)。`LocalReactiveDocument` 在普通源码编辑中尝试采用新文档并保留兼容绑定；切换独立文档时更换 React `key`，或由宿主管理文档与运行时。
+[扩展 SDK](extension-sdk-ch.md)自 `@rhemlet/engine@0.8.0` 起提供自定义组件和主题包注册，开发流程见[组件插件开发指南](../integration/component-development-ch.md)。`LocalReactiveDocument` 在普通源码编辑中尝试采用新文档并保留兼容绑定；切换独立文档时更换 React `key`，或由宿主管理文档与运行时。
 
 组块、颜色、槽位状态与迁移规则见[交互语法规范](../reference/local-interaction-syntax-ch.md)，升级清单见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。
 

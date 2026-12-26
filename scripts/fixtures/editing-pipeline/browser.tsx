@@ -1,9 +1,9 @@
 import React,{Profiler,Suspense,startTransition,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import * as Library from 'reactive-md';
-import {LocalDocumentView,LocalReactiveDocument} from 'reactive-md/react';
-import type {LocalCompileOutcome,LocalCompileWorker} from 'reactive-md';
-import type {LocalCompileOptions,LocalRuntime} from 'reactive-md';
+import * as Library from '@rhemlet/engine';
+import {LocalDocumentView,LocalReactiveDocument} from '@rhemlet/engine/react';
+import type {LocalCompileOutcome,LocalCompileWorker} from '@rhemlet/engine';
+import type {LocalCompileOptions,LocalRuntime} from '@rhemlet/engine';
 import '../../../src/react/rendering/document/local.css';
 
 const probe:any={requests:[],responses:[],commits:[],inputToFrame:[],inputToPreview:[],outcomes:[],modes:[],longTasks:[],ready:false,compiledSource:null,renderedSource:null,runtimeCreations:0};

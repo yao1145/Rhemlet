@@ -47,7 +47,7 @@ function finalizeConfig(
   defaults: readonly LocalComponentDefinition[],
   profiles: readonly LocalCompatProfile[],
   legacyKey?: string,
-  legacyKeyProfile = 'reactive-md-config/v1',
+  legacyKeyProfile = 'rhemlet-config/v1',
 ): LocalConfig {
   const resolved = resolveLocalAssembly(assembly, { legacyProfiles: defaults.length > 0 ? profiles : [] });
   const legacyKeys = [
@@ -92,7 +92,7 @@ export function readCompilerConfig(
   }
   validateCompatProfileComponents(profile, defaults);
   const components = readComponents(value.components, defaults);
-  if (components.some((c) => c.replaces !== undefined)) fail('config', 'replaces is not supported by reactive-md-config/v1.');
+  if (components.some((c) => c.replaces !== undefined)) fail('config', 'replaces is not supported by rhemlet-config/v1.');
   const assembly = makeAssembly(presetFor(defaults, profile.preset), components);
   const legacyKey = defaults.length > 0 ? localLegacyV1Key(profile.preset, components) : undefined;
   return finalizeConfig(assembly, defaults, profiles, legacyKey, legacyRule.profile);

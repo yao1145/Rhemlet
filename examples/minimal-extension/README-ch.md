@@ -1,8 +1,8 @@
-# Reactive MD 最小扩展模板
+# Rhemlet 最小扩展模板
 
 **中文** · [English](README.md)
 
-一个可以直接复制运行的扩展：一个评分卡片组件、一个 Vite 预览页、Node/SSR 检查和单文件离线导出。全部导入来自公开的 `reactive-md` 入口，不依赖 Demo 仓库。
+一个可以直接复制运行的扩展：一个评分卡片组件、一个 Vite 预览页、Node/SSR 检查和单文件离线导出。全部导入来自公开的 `@rhemlet/engine` 入口，不依赖 Demo 仓库。
 
 完整的编写流程见[扩展作者教程](../../docs/integration/extension-tutorial-ch.md)。需要主题、编译后类型声明和浏览器合规套件时，改用[组件包模板](../component-package/README-ch.md)。
 
@@ -32,10 +32,10 @@ npm install
 npm run preview
 ```
 
-模板声明 `reactive-md@^0.8.0`，请把范围调整为要验证的发布版本。测试尚未发布的候选版本时，把 `npm install` 换成当前源码打包的引擎 tarball：
+模板声明 `rhemlet@^0.8.0`，请把范围调整为要验证的发布版本。测试尚未发布的候选版本时，把 `npm install` 换成当前源码打包的引擎 tarball：
 
 ```sh
-npm install ../reactive-md-<version>.tgz
+npm install ../rhemlet-engine-<version>.tgz
 ```
 
 该命令同时安装 `react`、`react-dom` 和开发依赖；常规安装直接运行 `npm install`。打开 Vite 打印的地址（默认 `http://localhost:5173`），页面显示示例文档和评分卡。
@@ -48,7 +48,7 @@ npm install ../reactive-md-<version>.tgz
 | `src/preview.tsx` | 用 `LocalReactiveDocument` 挂载示例文档。 |
 | `src/source.ts` | 以 `?raw` 导入示例文档。 |
 | `index.html` | Vite 预览页，挂载 `src/preview.tsx`。 |
-| `sample/document.reactive.md` | 示例文档；评分卡与内置 `<number>` 共享 `score`。 |
+| `sample/document.rmd` | 示例文档；评分卡与内置 `<number>` 共享 `score`。 |
 | `scripts/build.mjs` | 用 Vite 把 `src/extension.tsx` 编译为 `dist/node/entry.mjs`。 |
 | `scripts/test-node.mjs` | 运行 manifest、绑定、静态与 SSR 合规检查。 |
 | `scripts/export.mjs` | 构建 standalone bundle，写出 `dist/interactive.html`。 |
@@ -71,7 +71,7 @@ npm run typecheck  # tsc --noEmit
 
 - CSS 资源：在 manifest 加 `styles: ['example/rating-card.css']`，在导出脚本的 `resources` 和 `allowlist` 中提供该文件。
 - 主题：用 `defineLocalTheme` 定义主题，放入 `createLocalConfig({ themes: [theme] })`，文档用 `<theme name="...">` 选择。
-- 浏览器套件：增加 `reactive-md/testing/browser` 与 Playwright 依赖，加载 `dist/interactive.html`，在断网上下文中覆盖挂载、编辑、隐藏、禁用、重置、错误隔离与卸载。组件包模板给出了可复制的完整写法。
+- 浏览器套件：增加 `@rhemlet/engine/testing/browser` 与 Playwright 依赖，加载 `dist/interactive.html`，在断网上下文中覆盖挂载、编辑、隐藏、禁用、重置、错误隔离与卸载。组件包模板给出了可复制的完整写法。
 
 ## 限制
 

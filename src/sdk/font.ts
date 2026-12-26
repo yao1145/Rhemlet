@@ -23,10 +23,10 @@ export function defineLocalFont(input: LocalFontInput): LocalFontRegistration {
   if (!source || source[0] !== input.source || source[2].length % 4 !== 0) {
     throw new TypeError('defineLocalFont accepts a base64 data URL for WOFF or WOFF2.');
   }
-  const family = `rmd-host-font-${localHash(input.source)}`;
+  const family = `rhm-host-font-${localHash(input.source)}`;
   const fonts = readLocalFontAliases({ [input.alias]: family }, 'fonts')!;
   const resource = Object.freeze({
-    id: `reactive-md/fonts/${family}.css`,
+    id: `rhemlet/fonts/${family}.css`,
     css: `@font-face { font-family: "${family}"; src: url("${input.source}") format("${source[1]}"); font-display: swap; }`,
   });
   return Object.freeze({ fonts, resource });

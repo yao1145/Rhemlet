@@ -4,13 +4,13 @@
 
 P4 example: [Check a stateful plugin with the discount selector](p4-plugins-en.md) covers prop inference, migrations, lifecycle events and independent installation.
 
-The extension SDK has shipped since `reactive-md@0.8.0` for public extensions and unified default components; `0.12.2` keeps it at the same `0.7.0` contract. Install the current published package; use a source-built tarball only when testing unreleased changes.
+The extension SDK has shipped since `@rhemlet/engine@0.8.0` for public extensions and unified default components; `0.12.2` keeps it at the same `0.7.0` contract. Install the current published package; use a source-built tarball only when testing unreleased changes.
 
 ```sh
-npm install reactive-md@0.12.2
+npm install @rhemlet/engine@0.12.2
 ```
 
-The registry package contains `reactive-md/build`, `reactive-md/testing` and the other phase-three entries. The consumer checks install the published package outside the repository, so the public import surface is exercised as published rather than through source aliases. SDK version ranges name `^0.7.0`.
+The registry package contains `@rhemlet/engine/build`, `@rhemlet/engine/testing` and the other phase-three entries. The consumer checks install the published package outside the repository, so the public import surface is exercised as published rather than through source aliases. SDK version ranges name `^0.7.0`.
 
 Component manifests and instance configuration are plain data. React implementations remain explicitly imported host code. The compiler, Worker, authoring tools, build adapter and exporter use the same validated configuration.
 
@@ -22,12 +22,12 @@ Source-built candidates support [standalone expression extensions](expression-ex
 ## Define and register a component
 
 ```tsx
-import { createLocalConfig, defineLocalComponent } from 'reactive-md/sdk';
-import { createReactConfig, defineReactComponent, LocalReactiveDocument } from 'reactive-md/react';
+import { createLocalConfig, defineLocalComponent } from '@rhemlet/engine/sdk';
+import { createReactConfig, defineReactComponent, LocalReactiveDocument } from '@rhemlet/engine/react';
 
 const note = defineLocalComponent({
   id: 'example/note', name: 'note-box', version: '1.0.0',
-  protocol: 'reactive-md-component/v1', form: 'container',
+  protocol: 'rhemlet-component/v1', form: 'container',
   props: { title: { kind: 'string', default: 'Note' } },
   children: { kind: 'markdown' },
   capabilities: { interactive: true, static: true, ssr: true, offline: true },
@@ -48,7 +48,7 @@ export function Reader({ source }: { source: string }) {
 }
 ```
 
-The default preset remains enabled. `reactive-md/presets/default` exports `defaultPreset` for explicit configuration. Its 49 components pass the public validator and share compilation and rendering with external components. Registration rejects name overrides.
+The default preset remains enabled. `@rhemlet/engine/presets/default` exports `defaultPreset` for explicit configuration. Its 49 components pass the public validator and share compilation and rendering with external components. Registration rejects name overrides.
 
 Registration validates identities, names, protocol, dependencies and budgets, then copies and freezes the data. `readLocalConfig` revalidates serialized configuration and recomputes its semantic key. React implementations must match their registered manifests.
 
@@ -68,7 +68,7 @@ The main slot is `bindings.value`. Read through `ctx.bindings.value.get()` and w
 
 The context also exposes `instance`, `mode`, `visible`, `disabled`, `resetToken` and `report`. Components use React effect cleanup for resources and observe `resetToken` for local UI state. Static rendering receives read-only binding handles.
 
-React descendant render failures produce a placeholder and diagnostics. `reactive-md/react/server` provides `renderLocalStaticDocument`, a strict adapter that checks SSR capability and returns markup or structured diagnostics. Event and asynchronous failures use the React SDK error-reporting helpers.
+React descendant render failures produce a placeholder and diagnostics. `@rhemlet/engine/react/server` provides `renderLocalStaticDocument`, a strict adapter that checks SSR capability and returns markup or structured diagnostics. Event and asynchronous failures use the React SDK error-reporting helpers.
 
 Use this server adapter's markup as the offline export's `staticMarkup`. It retains React text boundaries for static-first standalone hydration. Supply the same `resources` to server rendering and export when components declare required styles.
 
@@ -104,11 +104,11 @@ The React context exposes public content projections through `content` and `chil
 
 ## Authoring
 
-Pass `{ config }` to `compileLocal`, `completeLocalSource` and other authoring services. `createLocalComponentCatalog(config, locale)` from `reactive-md/authoring` derives the insertion catalog from the same manifests. Paired components receive closing-tag completion.
+Pass `{ config }` to `compileLocal`, `completeLocalSource` and other authoring services. `createLocalComponentCatalog(config, locale)` from `@rhemlet/engine/authoring` derives the insertion catalog from the same manifests. Paired components receive closing-tag completion.
 
 ```ts
-import { compileLocal, completeLocalSource } from 'reactive-md';
-import { createLocalComponentCatalog, insertLocalComponent, validateLocalComponentInsertTemplates } from 'reactive-md/authoring';
+import { compileLocal, completeLocalSource } from '@rhemlet/engine';
+import { createLocalComponentCatalog, insertLocalComponent, validateLocalComponentInsertTemplates } from '@rhemlet/engine/authoring';
 
 const result = compileLocal(source, { config });
 const candidates = completeLocalSource(source, offset, { config });
@@ -122,14 +122,14 @@ Manifest-derived catalog entries and tag authoring data expose `bodyKind: 'markd
 
 ## Theme packages and composition
 
-`defineLocalTheme`, `composeLocalTheme` and `collectLocalThemeCss` define, combine and collect independent theme packages. A theme package is plain data: identity, protocol `reactive-md-theme-1`, both light and dark color schemes, and bounded inline CSS resources. Every selector is scoped to `[data-rmd-theme="name"]`. Component structural styles remain independent of theme enhancements and use shared semantic variables.
+`defineLocalTheme`, `composeLocalTheme` and `collectLocalThemeCss` define, combine and collect independent theme packages. A theme package is plain data: identity, protocol `rhemlet-theme-1`, both light and dark color schemes, and bounded inline CSS resources. Every selector is scoped to `[data-rhm-theme="name"]`. Component structural styles remain independent of theme enhancements and use shared semantic variables.
 
 ```ts
-import { defineLocalTheme, composeLocalTheme, collectLocalThemeCss } from 'reactive-md/sdk';
+import { defineLocalTheme, composeLocalTheme, collectLocalThemeCss } from '@rhemlet/engine/sdk';
 
 const paper = defineLocalTheme({
   id: 'example/paper', name: 'paper', version: '1.0.0',
-  protocol: 'reactive-md-theme-1', colorSchemes: ['light', 'dark'],
+  protocol: 'rhemlet-theme-1', colorSchemes: ['light', 'dark'],
   css: [{ id: 'example/paper.css', css: paperCss }],
 });
 const highContrast = composeLocalTheme({
@@ -149,7 +149,7 @@ Components declare required resource ids through `styles`; the host supplies cor
 
 ## Build a standalone bundle
 
-`reactive-md/build` is a Node adapter. It reads only modules the host names explicitly, so third-party code stays a host-installed dependency. Names or URLs in a document never trigger a download.
+`@rhemlet/engine/build` is a Node adapter. It reads only modules the host names explicitly, so third-party code stays a host-installed dependency. Names or URLs in a document never trigger a download.
 
 ### Host entry module
 
@@ -175,7 +175,7 @@ The entry module is also bundled for the browser, so its top-level code must sta
 ### Preflight and build
 
 ```ts
-import { preflightLocalStandaloneBuild, buildLocalStandaloneBundle } from 'reactive-md/build';
+import { preflightLocalStandaloneBuild, buildLocalStandaloneBundle } from '@rhemlet/engine/build';
 
 const preflight = await preflightLocalStandaloneBuild({
   entry: './build-host.mjs',
@@ -202,7 +202,7 @@ const bundle = await buildLocalStandaloneBundle({ entry: './build-host.mjs', the
 | `assets` | Inlined CSS, font and image files with path, MIME and digest. |
 | `css` | Concatenated resource CSS. |
 | `notices` | Formatted notice text. |
-| `manifest` | Full build manifest, protocol `reactive-md-build/v1`. |
+| `manifest` | Full build manifest, protocol `rhemlet-build/v1`. |
 
 The build manifest records `sdkVersion`, `configKey`, `format: 'iife'`, the script digest and byte length, resource identities, inlined assets, component requirements, every installed theme and notice entries. Keep it with archived bundles for external verification.
 
@@ -232,8 +232,8 @@ Vite 8 is an optional peer dependency. The adapter imports `vite` only when a bu
 Register source aliases in `createReactHost({ fonts })`. Use the same host's `compileOptions` in the editor and `reactConfig` in the renderer. In a Vite host entry, `defineLocalFont` takes the inline data URL of a WOFF or WOFF2 file and returns an alias map and a stylesheet resource.
 
 ```ts
-import { defineLocalFont } from 'reactive-md/sdk';
-import { createReactHost } from 'reactive-md/react';
+import { defineLocalFont } from '@rhemlet/engine/sdk';
+import { createReactHost } from '@rhemlet/engine/react';
 import brandSource from './Brand.woff2?inline';
 
 const brand = defineLocalFont({ alias: 'brand', source: brandSource });
@@ -247,15 +247,15 @@ Authors use `<text font="brand" size="20">Heading</text>`. Load `host.css` in a 
 
 A theme can add aliases through the `fonts` option of `defineLocalTheme` or the `fonts` field of `theme.json` in directory mode. For example, map `display` to `Paper Display` and declare that family in the theme's `@font-face`. The directory loader inlines relative font files, and the SDK rewrites the alias to the scoped family name.
 
-The selected theme wins when it and the host register the same alias. Use lowercase kebab-case aliases. The names `sans`, `serif` and `mono` refer to the theme's font tokens. Directory-mode Vite hosts can also register host-wide aliases with `reactiveMd({ fonts: { display: 'Georgia' } })`.
+The selected theme wins when it and the host register the same alias. Use lowercase kebab-case aliases. The names `sans`, `serif` and `mono` refer to the theme's font tokens. Directory-mode Vite hosts can also register host-wide aliases with `rhemlet({ fonts: { display: 'Georgia' } })`.
 
 ## Offline export and the bundle seal
 
-`defineLocalStandaloneBundle(script, config)` binds a trusted host-built script to the installed manifest set. The seal uses protocol `reactive-md-bundle/v1` and records the SDK version, configuration key, script digest and every theme contract digest.
+`defineLocalStandaloneBundle(script, config)` binds a trusted host-built script to the installed manifest set. The seal uses protocol `rhemlet-bundle/v1` and records the SDK version, configuration key, script digest and every theme contract digest.
 
 ```ts
-import { createLocalExportPlan, createLocalShareableHtml } from 'reactive-md/export';
-import { buildLocalStandaloneBundle } from 'reactive-md/build';
+import { createLocalExportPlan, createLocalShareableHtml } from '@rhemlet/engine/export';
+import { buildLocalStandaloneBundle } from '@rhemlet/engine/build';
 
 const bundle = await buildLocalStandaloneBundle({ entry: './build-host.mjs' });
 // `buildLocalStandaloneBundle` already returns a compatible bundle plus resources.
@@ -276,22 +276,22 @@ const html = createLocalShareableHtml({
 
 `createLocalExportPlan` checks target capabilities, component identities and versions, semantic digests, theme selection and style resources before any output or state serialization. It also revalidates carried component definitions and the requirements for every external component the document uses. Targets are `static`, `ssr` and `offline`. An offline target requires a bundle script, validates the bundle's extension requirements and seal, checks that the bundle includes every component the document requires, and compares the selected theme against the sealed themes.
 
-`createLocalShareableHtml` requires `staticMarkup` from `renderLocalStaticDocument` and rejects markup containing an unavailable extension placeholder. It embeds configuration, requirements, styles and the optional runtime script, and records `reactive-md-restore/v1` requirements for the next host.
+`createLocalShareableHtml` requires `staticMarkup` from `renderLocalStaticDocument` and rejects markup containing an unavailable extension placeholder. It embeds configuration, requirements, styles and the optional runtime script, and records `rhemlet-restore/v1` requirements for the next host.
 
 The standalone entry imports the host's implementations and calls `mountAll`:
 
 ```ts
-import { mountAll } from 'reactive-md/standalone';
+import { mountAll } from '@rhemlet/engine/standalone';
 import { reactConfig } from './extensions';
 
 mountAll(document, { reactConfig });
 ```
 
-Bundle this entry into an IIFE before export. The generated build entry also exports `mountReactiveMD` and `unmountReactiveMD`, and checks the baked configuration key before mounting. Document requirements never trigger code downloads.
+Bundle this entry into an IIFE before export. The generated build entry also exports `mountRhemlet` and `unmountRhemlet`, and checks the baked configuration key before mounting. Document requirements never trigger code downloads.
 
 ## Restoration and versions
 
-SDK exports use a v2 HTML payload that records `reactive-md-restore/v1` requirements. Plain exports keep the existing v1 default behavior. The `reactive-md-state/v1` parameter file is unchanged.
+SDK exports use a v2 HTML payload that records `rhemlet-restore/v1` requirements. Plain exports keep the existing v1 default behavior. The `rhemlet-state/v1` parameter file is unchanged.
 
 `createLocalRestorationRequirements(document, config, target, resources)` records the SDK range (`^0.7.0`), configuration key, source digest, target, the components the document actually uses with version, range and contract digest, the selected theme, and style resource digests.
 
@@ -301,7 +301,7 @@ A version range may allow an upgrade. A changed component contract still require
 
 ## Compliance testing
 
-`reactive-md/testing` is framework-neutral and has no React, DOM or browser dependency. `reactive-md/testing/react` adds static and SSR execution through React. `reactive-md/testing/browser` runs a portable browser scenario, with an optional Playwright adapter.
+`@rhemlet/engine/testing` is framework-neutral and has no React, DOM or browser dependency. `@rhemlet/engine/testing/react` adds static and SSR execution through React. `@rhemlet/engine/testing/browser` runs a portable browser scenario, with an optional Playwright adapter.
 
 The core entry validates manifests and executes real compiler and runtime behavior:
 
@@ -310,11 +310,11 @@ import {
   createLocalComplianceReport,
   runLocalBehaviorCompliance,
   runLocalManifestCompliance,
-} from 'reactive-md/testing';
+} from '@rhemlet/engine/testing';
 
 const manifest = runLocalManifestCompliance(rating);
 const behavior = runLocalBehaviorCompliance({
-  protocol: 'reactive-md-behavior-spec/v1',
+  protocol: 'rhemlet-behavior-spec/v1',
   component: 'rating',
   source: '<rating bind="score" label="Score" max="5" initial="3">',
   writes: [
@@ -334,13 +334,13 @@ Manifest cases re-read the definition, check key-order stability, defaults, requ
 `runLocalReactCompliance` executes static rendering, two strict SSR passes and an optional server error probe:
 
 ```ts
-import { runLocalReactCompliance } from 'reactive-md/testing/react';
+import { runLocalReactCompliance } from '@rhemlet/engine/testing/react';
 
 const react = runLocalReactCompliance({
   config, reactConfig, resources,
   component: 'rating',
   spec: {
-    protocol: 'reactive-md-react-spec/v1',
+    protocol: 'rhemlet-react-spec/v1',
     source,
     staticMarkupIncludes: ['data-rating-static'],
     ssrMarkupIncludes: ['data-rating-static'],
@@ -357,13 +357,13 @@ Browser compliance takes a driver and a bounded spec. `createPlaywrightBrowserDr
 import {
   createPlaywrightBrowserDriver,
   runLocalBrowserCompliance,
-} from 'reactive-md/testing/browser';
+} from '@rhemlet/engine/testing/browser';
 
 const context = await browser.newContext({ offline: true, viewport: { width: 1280, height: 900 } });
 const browser = await runLocalBrowserCompliance({
   driver: createPlaywrightBrowserDriver(context),
   spec: {
-    protocol: 'reactive-md-browser-spec/v1',
+    protocol: 'rhemlet-browser-spec/v1',
     url: 'file:///path/to/interactive.html',
     offline: true,
     cases: [
@@ -388,7 +388,7 @@ The [extension author tutorial](../integration/extension-tutorial-en.md) starts 
 The [component package template](../../examples/component-package/README.md) is a complete external consumer. It defines a rating control, a Markdown note container, a package theme and an inlined SVG, then runs the public compliance tools against the installed tarball.
 
 ```sh
-cd ../reactive-md-component-package
+cd ../rhemlet-component-package
 npm install
 npm run build
 npm test

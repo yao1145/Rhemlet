@@ -2,11 +2,11 @@
 
 **English** · [中文](mcp-agent-tools-ch.md)
 
-`reactive-md/mcp` provides a Node-only agent toolkit and a zero-dependency MCP JSON-RPC 2.0 server over stdio. Node tooling lives in the separate Node build config, so browser, core, and lite bundles exclude it.
+`@rhemlet/engine/mcp` provides a Node-only agent toolkit and a zero-dependency MCP JSON-RPC 2.0 server over stdio. Node tooling lives in the separate Node build config, so browser, core, and lite bundles exclude it.
 
 ## Programmatic toolkit
 
-Call `createLocalAgentToolkit(defaults?)` to access six deterministic tools from Node hosts, extensions, or automated scripts. Every result uses format `reactive-md-agent-tools/v1` and returns JSON-safe data.
+Call `createLocalAgentToolkit(defaults?)` to access six deterministic tools from Node hosts, extensions, or automated scripts. Every result uses format `rhemlet-agent-tools/v1` and returns JSON-safe data.
 
 | Method | Purpose |
 | --- | --- |
@@ -18,11 +18,11 @@ Call `createLocalAgentToolkit(defaults?)` to access six deterministic tools from
 | `applyEdits(input)` | Applies non-overlapping text edits or a diagnostic quick fix guarded by `expectedSourceDigest`, then re-checks strictly. |
 
 ```ts
-import { createLocalAgentToolkit } from 'reactive-md/mcp';
+import { createLocalAgentToolkit } from '@rhemlet/engine/mcp';
 
 const toolkit = createLocalAgentToolkit({ preset: 'default', locale: 'en' });
 const evalResult = await toolkit.evaluateDocument({
-  filePath: 'examples/local/structured-samples.reactive.md',
+  filePath: 'examples/local/structured-samples.rmd',
   steps: [
     { label: 't20', parameters: { threshold: 20 }, expressions: ['kept', 'average(values)'] },
     { label: 't31', parameters: { threshold: 31 }, expressions: ['kept', 'average(values)'] },
@@ -38,23 +38,23 @@ Filtered `LocalTable` values serialize as `{ kind: 'table', columns, rows }` and
 
 ## MCP server
 
-`createLocalMcpServer(options?)` handles `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, and `resources/read` with format `reactive-md-mcp/v1`. Supported protocol revisions are `2025-03-26` and `2024-11-05`. The server exposes six tools mapped to the toolkit and one resource: `reactivemd://capabilities/manifest`.
+`createLocalMcpServer(options?)` handles `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `resources/list`, and `resources/read` with format `rhemlet-mcp/v1`. Supported protocol revisions are `2025-03-26` and `2024-11-05`. The server exposes six tools mapped to the toolkit and one resource: `rhemlet://capabilities/manifest`.
 
 | MCP tool | Toolkit method |
 | --- | --- |
-| `reactivemd_capabilities` | `capabilities` |
-| `reactivemd_check_document` | `checkDocument` |
-| `reactivemd_evaluate_document` | `evaluateDocument` |
-| `reactivemd_preflight_export` | `preflightExport` |
-| `reactivemd_import_dataset` | `importDataset` |
-| `reactivemd_apply_edits` | `applyEdits` |
+| `rhemlet_capabilities` | `capabilities` |
+| `rhemlet_check_document` | `checkDocument` |
+| `rhemlet_evaluate_document` | `evaluateDocument` |
+| `rhemlet_preflight_export` | `preflightExport` |
+| `rhemlet_import_dataset` | `importDataset` |
+| `rhemlet_apply_edits` | `applyEdits` |
 
 `startLocalMcpStdioServer(options?)` accepts both newline-delimited JSON-RPC and `Content-Length` framed messages on stdin and writes newline-delimited JSON-RPC responses on stdout.
 
 ## CLI command
 
 ```sh
-reactive-md mcp --preset default --locale en
+rhemlet mcp --preset default --locale en
 ```
 
 The CLI supports `--preset`, `--project-root`, `--theme-dir`, `--plugin-dir`, `--extensions`, `--document-expressions`, `--locale`, `--theme`, and `--help`. It reserves the original stdout stream for JSON-RPC responses and redirects incidental `process.stdout.write` output to stderr.

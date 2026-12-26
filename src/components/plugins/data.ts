@@ -11,8 +11,8 @@ const views = {
   table: TableView,
   timeline: TimelineView,
 };
-const preset = selectOfficialPreset('reactive-md/data', Object.keys(views));
+const preset = selectOfficialPreset('rhemlet/data', Object.keys(views));
 
 export default mountOfficialPreset(preset, views, [
-  { id: 'reactive-md/visuals.css', css: visualsCss },
+  { id: 'rhemlet/visuals.css', css: visualsCss },
 ]);

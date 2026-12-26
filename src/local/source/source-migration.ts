@@ -45,7 +45,7 @@ const DRAFT4_TAGS = new Set(['else', 'dataset']);
 const DRAFT2_TO_4_TAGS = new Set(['external', ...DRAFT4_TAGS]);
 const BIND_ATTRS = ['bind', 'bind-start', 'bind-end', 'bind-x', 'bind-y'] as const;
 const ACCEPTED_SOURCES = new Set(['local-draft-1', 'local-draft-2', 'local-draft-3', LOCAL_SYNTAX_VERSION]);
-const CURRENT_DECLARATION = `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} -->`;
+const CURRENT_DECLARATION = `<!-- rhemlet: ${LOCAL_SYNTAX_VERSION} -->`;
 
 function versionInfo(parsed: ParsedLocal): LocalSourceVersion {
   const diagnostics = parsed.diagnostics.filter(item => item.code.startsWith('local.version.')

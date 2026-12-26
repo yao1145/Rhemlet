@@ -55,8 +55,8 @@ export function EmptyOptions({
     <div
       {...authorRoot}
       className={`md-control ${className} local-empty-options`}
-      data-rmd-component={component}
-      data-rmd-empty-options=""
+      data-rhm-component={component}
+      data-rhm-empty-options=""
       aria-disabled="true"
     >
       <span className="md-label">{label}</span>

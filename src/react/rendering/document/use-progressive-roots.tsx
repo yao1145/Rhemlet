@@ -36,7 +36,7 @@ export function useProgressiveRoots(env: RenderEnv, doc: LocalDocument, enabled:
     let active = true, frame = 0;
     const finish = () => { if (!active) return; active = false; cancelAnimationFrame(frame); observer?.disconnect(); flushSync(() => setCompleted(doc)); };
     const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => { if (entries.some(e => e.isIntersecting)) finish(); });
-    for (const gap of root.querySelectorAll(':scope > [data-rmd-deferred]')) observer?.observe(gap);
+    for (const gap of root.querySelectorAll(':scope > [data-rhm-deferred]')) observer?.observe(gap);
     frame = requestAnimationFrame(() => { if (active) startTransition(() => setCompleted(doc)); });
     const listeners: [EventTarget, string, EventListener, boolean?][] = [
       [window, 'beforeprint', finish], [window, 'hashchange', finish], [root, 'rmd:reveal', finish],
@@ -58,7 +58,7 @@ export function useProgressiveRoots(env: RenderEnv, doc: LocalDocument, enabled:
     if (index % PAGE && !ready.has(index - 1)) return null;
     let end = index + 1;
     while (end < doc.nodes.length && end % PAGE && !ready.has(end)) end++;
-    return <div key={`deferred:${index}`} aria-hidden="true" data-rmd-deferred={index - (index % PAGE)}
+    return <div key={`deferred:${index}`} aria-hidden="true" data-rhm-deferred={index - (index % PAGE)}
       style={{ height: (end - index) * PLACEHOLDER_ROW_PX, overflowAnchor: 'none' }} />;
   };
 }

@@ -11,7 +11,7 @@
 | `components/` | Built-in renderers, controls, and React plugin assemblies. |
 | `export/` | Export plans and rendering for static, SSR, and offline targets, plus component state restoration and print preparation. |
 | `export-assets/` | Access to the packaged CSS, standalone runtime, notices, and package metadata for export consumers. |
-| `contracts/` | Pure cross-stage types and helpers shared by the SDK, the language core, and components. Depends on no other engine layer and is published as `reactive-md/contracts`. |
+| `contracts/` | Pure cross-stage types and helpers shared by the SDK, the language core, and components. Depends on no other engine layer and is published as `@rhemlet/engine/contracts`. |
 | `local/` | Language implementation, including parsing, semantic compilation, incremental sessions, Worker transport, evaluation, and document runtime. React views live in `react/rendering/`. See the [local source map](local/README.md). |
 | `presets/` | Default and minimal compiler component presets and optional component packs. |
 | `react/` | Public React views, SSR, host and component adapters, localization, document rendering under `rendering/`, and React runtime bindings. |
@@ -58,7 +58,7 @@ Run `npm run check:boundaries` after moving a module across layers.
 ## Where to make changes
 
 - Syntax and semantic behavior belong in `local/`. Compiler capability selection belongs in `compiler/`, with the normal package root also providing the full local compile API.
-- Component contracts belong in `sdk/`, preset composition in `presets/`, and built-in implementations in `components/`. Editor consumers use `reactive-md/authoring`.
+- Component contracts belong in `sdk/`, preset composition in `presets/`, and built-in implementations in `components/`. Editor consumers use `@rhemlet/engine/authoring`.
 - Types shared across stages belong in `contracts/`. Default preset and runtime wiring belongs in `assemblies/`; `local/` must stay independent of React, components, and the default preset.
 - Follow the export pipeline from `export/` for document preparation to `shareable.ts` for HTML packaging, `standalone/` for running interactive exports, or `pdf.ts` for printing.
 - Import internal modules directly. Use the public subpaths declared in [package.json](../package.json) across repositories. The [library build configuration](../vite.lib.config.ts) and [build-tool configuration](../vite.build.config.ts) map those entry points to source.

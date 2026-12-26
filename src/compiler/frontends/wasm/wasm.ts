@@ -77,7 +77,7 @@ export class WasmParser {
       || api.record_size?.() !== RECORD_WORDS * Uint32Array.BYTES_PER_ELEMENT
       || api.island_desc_size?.() !== ISLAND_DESC_WORDS * Uint32Array.BYTES_PER_ELEMENT
       || REQUIRED_EXPORTS.some(name => typeof api[name] !== 'function')) {
-      throw new Error('Incompatible ReactiveMD compiler V3 module');
+      throw new Error('Incompatible Rhemlet compiler V3 module');
     }
     this.api = api;
   }

@@ -17,7 +17,7 @@ assert.equal(!!flags.engine, !!flags.editor, 'Supply both --engine <tgz> and --e
 if (flags.selector || flags.functions) assert.ok(flags.engine, 'Extensions need a candidate pair');
 if (flags.browser) assert.ok(['chromium', 'firefox', 'webkit'].includes(flags.browser));
 const source = fileURLToPath(new URL('../examples/p4-consumers/', import.meta.url));
-const project = flags.output ? resolve(flags.output) : mkdtempSync(join(tmpdir(), 'rmd-p4-consumers-'));
+const project = flags.output ? resolve(flags.output) : mkdtempSync(join(tmpdir(), 'rhm-p4-consumers-'));
 assert.ok(!project.startsWith(source), 'Choose a directory outside the example');
 if (flags.output) mkdirSync(project); // refuse a populated directory or stale install
 console.log('P4 consumer:', project);
@@ -52,11 +52,11 @@ const npm = (name, args) => {
   }
 };
 const archives = {
-  'reactive-md': { path: flags.engine, version: '0.11.0', sha256: '338716b2661ade9f5bb1d2a84ca3ac9087112bf40ff566b8b105a83be6d70043' },
-  'reactive-md-editor': { path: flags.editor, version: '0.4.0', sha256: '6a25ef77fb6f6a93fdf1368e4088c9754f36bc1d1b67e7aa20e9c9e050372fd0' },
+  '@rhemlet/engine': { path: flags.engine, version: '0.11.0', sha256: '338716b2661ade9f5bb1d2a84ca3ac9087112bf40ff566b8b105a83be6d70043' },
+  '@rhemlet/editor': { path: flags.editor, version: '0.4.0', sha256: '6a25ef77fb6f6a93fdf1368e4088c9754f36bc1d1b67e7aa20e9c9e050372fd0' },
 };
 
-if (flags.selector) archives['reactive-md-discount-selector'] = { path: flags.selector };
+if (flags.selector) archives['rhemlet-discount-selector'] = { path: flags.selector };
 
 function checkArchive(pkg, name, item) {
   let file;
@@ -112,10 +112,10 @@ function verifyTree(pkg) {
     expected.resolved = lock[path].resolved;
     expected.peers = info.peerDependencies;
   }
-  const entries = ['react', 'react-dom/client', 'react-dom/server', 'reactive-md', 'reactive-md/react',
-    'reactive-md/compiler/v3-external', 'reactive-md/compiler/v3.wasm', 'reactive-md/styles.css',
-    'reactive-md-editor', 'reactive-md-editor/styles.css'];
-  if (flags.selector) entries.push('reactive-md-discount-selector', 'reactive-md-discount-selector/react');
+  const entries = ['react', 'react-dom/client', 'react-dom/server', '@rhemlet/engine', '@rhemlet/engine/react',
+    '@rhemlet/engine/compiler/v3-external', '@rhemlet/engine/compiler/v3.wasm', '@rhemlet/engine/styles.css',
+    '@rhemlet/editor', '@rhemlet/editor/styles.css'];
+  if (flags.selector) entries.push('rhemlet-discount-selector', 'rhemlet-discount-selector/react');
   const urls = JSON.parse(run(process.execPath, ['--input-type=module', '-e',
     'console.log(JSON.stringify(' + JSON.stringify(entries) + '.map(id => import.meta.resolve(id))))']));
   report.entries = {};
@@ -142,12 +142,12 @@ try {
   const declarations = flags.functions ? ' --document-expressions dist/declarations.json' : '';
   if (flags.functions) {
     copyFileSync(join(source, 'extras/functions.mjs'), join(project, 'quote.mjs'));
-    const command = 'reactive-md build dist/quote.reactive.md' + declarations;
+    const command = 'rhemlet build dist/quote.rmd' + declarations;
     pkg.scripts.export = command + ' --mode static -o dist/static.html && ' + command + ' -o dist/offline.html';
   }
   if (flags.selector) {
     cpSync(join(source, 'extras/selector'), join(project, 'selector'), { recursive: true });
-    const command = 'reactive-md build dist/selector.reactive.md --project-root selector' + declarations;
+    const command = 'rhemlet build dist/selector.rmd --project-root selector' + declarations;
     pkg.scripts['export:selector'] = command + ' --mode static -o dist/selector-static.html && '
       + command + ' -o dist/selector-interactive.html';
     const index = join(project, 'index.html');

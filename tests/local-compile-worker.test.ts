@@ -123,7 +123,7 @@ describe('LocalCompileScheduler', () => {
 
   it.each(['\n', '\r\n'])('retains authored macro syntax across literal V3 edits (%j)', eol => {
     const initial = [
-      '<!-- reactive-md: local-draft-4 + macros -->',
+      '<!-- rhemlet: local-draft-4 + macros -->',
       '<theme name="default">',
       '# 读数',
       'Before',
@@ -1078,7 +1078,7 @@ describe('startLocalCompileWorker', () => {
     const scope = createScope();
     const control = startLocalCompileWorker(scope);
     const source = [
-      '<!-- reactive-md: local-draft-4 + macros -->',
+      '<!-- rhemlet: local-draft-4 + macros -->',
       '<number bind="seed" label="Seed">',
       '<use macro="counter" start="{{ seed }}">',
       '<macro name="counter" params="start">',

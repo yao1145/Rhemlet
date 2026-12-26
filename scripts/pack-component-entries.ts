@@ -12,9 +12,9 @@ const packs = { controls: controlsPack, layout: layoutPack, data: dataPack, visu
 type PackName = keyof typeof packs;
 const local = (path: string) => normalizePath(fileURLToPath(new URL(`../src/${path}`, import.meta.url)));
 const prefix = local('components/packs/.generated/');
-const virtual = '\0rmd-pack-entry/';
+const virtual = '\0rhm-pack-entry/';
 const manifestName = 'style-manifest';
-const publicCss = 'reactive-md/presets/default/packs/css/';
+const publicCss = '@rhemlet/engine/presets/default/packs/css/';
 
 const defaultViewModules: Record<PackName, string> = {
   controls: 'controls/controls.tsx', layout: 'layout/layout.tsx', data: 'shared/data-visuals.tsx', visuals: 'shared/visuals.tsx',
@@ -31,8 +31,8 @@ const componentEntries = Object.entries(packs).flatMap(([pack, preset]) => prese
 })));
 
 export const packedComponentInputs = Object.fromEntries([
-  ...componentEntries.map(({ name }) => [`reactive-md-react-component-${name}`, `${prefix}${name}`]),
-  ['reactive-md-pack-style-manifest', `${prefix}${manifestName}`],
+  ...componentEntries.map(({ name }) => [`rhemlet-react-component-${name}`, `${prefix}${name}`]),
+  ['rhemlet-pack-style-manifest', `${prefix}${manifestName}`],
 ]);
 
 function expandCss(file: string): string {
@@ -57,7 +57,7 @@ function source(path: string): StyleSource {
 }
 
 function visual(group: Parameters<typeof visualPackCss>[0]): StyleSource {
-  return { importId: `virtual:rmd-visual-styles/${group}`, read: () => visualPackCss(group) };
+  return { importId: `virtual:rhm-visual-styles/${group}`, read: () => visualPackCss(group) };
 }
 
 const styles: Readonly<Record<string, StyleSource>> = {
@@ -70,12 +70,12 @@ const styles: Readonly<Record<string, StyleSource>> = {
   'chart': source('components/chart/chart.css'),
   'diagram': source('components/diagram/diagram.css'),
   'mafs-core': { importId: 'mafs/core.css?inline', read: () => expandCss(fileURLToPath(import.meta.resolve('mafs/core.css'))),
-    wrap: css => `@layer rmd.reset { ${css} }` },
+    wrap: css => `@layer rhm.reset { ${css} }` },
   'mafs': source('components/plot/mafs.css'),
 };
 
 function resourceName(id: string): string {
-  const match = /^reactive-md\/([\w-]+)\.css$/.exec(id);
+  const match = /^rhemlet\/([\w-]+)\.css$/.exec(id);
   if (!match || !Object.hasOwn(styles, match[1])) throw new Error(`Unknown pack style resource ${id}.`);
   return match[1];
 }
@@ -113,7 +113,7 @@ export function packComponentEntries(): Plugin {
     if (catalog) return catalog;
     const css = new Map<string, string>();
     const resources = Object.fromEntries(Object.entries(styles).map(([name, style]) => {
-      const id = `reactive-md/${name}.css`;
+      const id = `rhemlet/${name}.css`;
       const text = style.read();
       const wrapped = style.wrap ? style.wrap(text) : text;
       css.set(id, wrapped);
@@ -132,7 +132,7 @@ export function packComponentEntries(): Plugin {
     return catalog;
   }
   return {
-    name: 'reactive-md-pack-entries',
+    name: 'rhemlet-pack-entries',
     enforce: 'pre',
     buildStart() { catalog = undefined; },
     resolveId(id) {
@@ -148,9 +148,9 @@ export function packComponentEntries(): Plugin {
     },
     generateBundle() {
       const { css, manifest } = styleCatalog();
-      for (const [id, text] of css) this.emitFile({ type: 'asset', fileName: `rmd-pack-resource-${resourceName(id)}.css`,
+      for (const [id, text] of css) this.emitFile({ type: 'asset', fileName: `rhm-pack-resource-${resourceName(id)}.css`,
         source: `${LOCAL_STYLE_LAYER_ORDER}\n${text}\n` });
-      for (const [name, pack] of Object.entries(manifest.packs)) this.emitFile({ type: 'asset', fileName: `rmd-pack-${name}.css`,
+      for (const [name, pack] of Object.entries(manifest.packs)) this.emitFile({ type: 'asset', fileName: `rhm-pack-${name}.css`,
         source: `${LOCAL_STYLE_LAYER_ORDER}\n${pack.resources.map(id => css.get(id)).join('\n')}\n` });
       for (const { name } of componentEntries) this.emitFile({ type: 'asset', fileName: `types/components/entries/${name}.d.ts`,
         source: "import type { LocalReactPresetPackage } from '../../react/package-core.js';\ndeclare const component: LocalReactPresetPackage;\nexport default component;\n" });

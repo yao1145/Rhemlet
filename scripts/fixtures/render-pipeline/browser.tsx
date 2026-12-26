@@ -1,16 +1,16 @@
 import React,{Profiler,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ReactiveMarkdownEditor} from 'reactive-md/editor';
+import {ReactiveMarkdownEditor} from '@rhemlet/engine/editor';
 import {LocalPreview} from '../../../demo/src/App';
 import {useLocalCompilation} from '../../../demo/src/use-local-compilation';
 import {PreviewStateSession} from '../../../demo/src/preview-state';
 import '../../../src/theme.css';
 import '../../../src/react/rendering/document/local.css';
-import 'reactive-md/editor/styles.css';
+import '@rhemlet/engine/editor/styles.css';
 
 const probe:any={ready:false,events:[],reactPhases:[],reactRenders:[],editorRenders:[],outcomes:[],responses:[],mutations:[],renderedSource:'',articleReplacements:0,errors:[]};
 (window as any).renderProbe=probe;
-(globalThis as any).__rmdReactPhase=(name:string,start:number,duration:number)=>probe.reactPhases.push({name,start,duration});
+(globalThis as any).__rhmReactPhase=(name:string,start:number,duration:number)=>probe.reactPhases.push({name,start,duration});
 function mark(name:string,detail:any={}){const at=performance.now();probe.events.push({name,at,...detail});performance.mark('rmd:'+name,{detail});return at;}
 const NativeWorker=window.Worker;
 class MeasuredWorker extends NativeWorker{

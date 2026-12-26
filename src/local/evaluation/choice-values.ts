@@ -1,7 +1,7 @@
 import type { LocalValue } from '../types';
 
 const DYNAMIC_OPTION_IDS = new Set([
-  'reactive-md/select', 'reactive-md/choices', 'reactive-md/radio-group', 'reactive-md/multi-select',
+  'rhemlet/select', 'rhemlet/choices', 'rhemlet/radio-group', 'rhemlet/multi-select',
 ]);
 
 type ChoiceComponent = { readonly id: string; readonly replaces?: unknown } | undefined;
@@ -11,11 +11,11 @@ export function usesDynamicOptions(component: ChoiceComponent): boolean {
 }
 
 export function usesGeneratedChart(component: ChoiceComponent, rows: unknown): boolean {
-  return component?.id === 'reactive-md/chart' && component.replaces === undefined && rows !== undefined;
+  return component?.id === 'rhemlet/chart' && component.replaces === undefined && rows !== undefined;
 }
 
 export function usesGeneratedSelection(component: ChoiceComponent, rows: unknown): boolean {
-  return (component?.id === 'reactive-md/data-table' && component.replaces === undefined)
+  return (component?.id === 'rhemlet/data-table' && component.replaces === undefined)
     || usesGeneratedChart(component, rows);
 }
 

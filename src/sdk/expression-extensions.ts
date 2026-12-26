@@ -4,7 +4,7 @@ import { BUILTIN_SET, RESERVED_NAMES, VALID_KINDS, type LocalExpressionFunction 
 import { isLocalVersion, localVersionSatisfies, LOCAL_SDK_VERSION } from './version';
 
 export type { LocalExpressionFunction };
-export const LOCAL_EXPRESSION_EXTENSIONS_PROTOCOL = 'reactive-md-expression-extensions/v1' as const;
+export const LOCAL_EXPRESSION_EXTENSIONS_PROTOCOL = 'rhemlet-expression-extensions/v1' as const;
 
 export interface LocalExpressionExtensionOffer {
   readonly target: 'expression';

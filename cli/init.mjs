@@ -12,9 +12,9 @@ const SCAFFOLD_PACKAGE_VERSION = '0.1.0';
 // Kept in sync with package.json and src/sdk/version.ts by scripts/check-versions.mjs.
 const SCAFFOLD_ENGINE_VERSION = '0.12.2';
 const SCAFFOLD_SDK_VERSION = '0.7.0';
-const SCAFFOLD_COMPONENT_PROTOCOL = 'reactive-md-component/v1';
-const SCAFFOLD_PRESET_PROTOCOL = 'reactive-md-preset/v1';
-const SCAFFOLD_REACT_PRESET_PROTOCOL = 'reactive-md-react-preset/v1';
+const SCAFFOLD_COMPONENT_PROTOCOL = 'rhemlet-component/v1';
+const SCAFFOLD_PRESET_PROTOCOL = 'rhemlet-preset/v1';
+const SCAFFOLD_REACT_PRESET_PROTOCOL = 'rhemlet-react-preset/v1';
 const MAX_NAME_LENGTH = 128;
 const MAX_ID_LENGTH = 160;
 const MAX_PROPS = 64;
@@ -29,8 +29,8 @@ const PROP_KEYS = new Set([
   'pattern', 'min', 'max', 'integer', 'positive', 'color', 'coerce', 'description',
 ]);
 const PROP_FLAGS = ['required', 'static', 'dynamic', 'nullable', 'integer', 'positive', 'color'];
-const SHARED_PEERS = { 'reactive-md': `^${SCAFFOLD_ENGINE_VERSION}`, react: '^19.0.0', 'react-dom': '^19.0.0' };
-const INSTALL_CMDS = `npm install reactive-md@${SCAFFOLD_ENGINE_VERSION} react@^19 react-dom@^19\nnpm install`;
+const SHARED_PEERS = { '@rhemlet/engine': `^${SCAFFOLD_ENGINE_VERSION}`, react: '^19.0.0', 'react-dom': '^19.0.0' };
+const INSTALL_CMDS = `npm install @rhemlet/engine@${SCAFFOLD_ENGINE_VERSION} react@^19 react-dom@^19\nnpm install`;
 const tsConfig = (extra, include) => jsonFile({
   compilerOptions: {
     target: 'ES2022', lib: ['ES2022', 'DOM', 'DOM.Iterable'], module: 'ESNext', moduleResolution: 'Bundler',
@@ -272,9 +272,9 @@ const scaffoldPackageJson = ({ name, version, description, files, exports, scrip
 
 function readmeSource(plan) {
   const tag = sampleTag(plan);
-  return `# ${pascalCase(plan.name)} Reactive MD component
+  return `# ${pascalCase(plan.name)} Rhemlet component
 
-A minimal component package scaffolded by \`reactive-md init component\`.
+A minimal component package scaffolded by \`rhemlet init component\`.
 
 ## Edit these files
 
@@ -314,12 +314,12 @@ theme, regardless of stylesheet order:
 }
 \`\`\`
 
-Set \`data-rmd-appearance="custom"\` to opt one element out of the shared button
+Set \`data-rhm-appearance="custom"\` to opt one element out of the shared button
 skin. Its component then owns all interaction states. The element keeps theme
 variables such as \`--accent\`, \`--surface\` and \`--ink\`:
 
 \`\`\`html
-<button type="button" data-rmd-appearance="custom">Custom</button>
+<button type="button" data-rhm-appearance="custom">Custom</button>
 \`\`\`
 
 Native buttons outside \`.md-document\` are not styled.
@@ -356,9 +356,9 @@ Cards, badges and other public UI share the theme too:
 \`\`\`
 
 Shared classes provide appearance. Behavior, ARIA, focus order and positioning
-stay with your component or page. \`data-rmd-appearance="custom"\` opts one
+stay with your component or page. \`data-rhm-appearance="custom"\` opts one
 element out of the shared skin and keeps the theme variables available. Set
-\`data-rmd-density="compact"\` or \`"comfortable"\` on the document root or a
+\`data-rhm-density="compact"\` or \`"comfortable"\` on the document root or a
 subtree to resize controls and table cells.
 
 ### Inline components
@@ -369,7 +369,7 @@ block containers; the field classes work on spans.
 
 ## Install
 
-Reactive MD ${SCAFFOLD_ENGINE_VERSION} includes the extension SDK. Install the published package
+Rhemlet ${SCAFFOLD_ENGINE_VERSION} includes the extension SDK. Install the published package
 together with the React peers, then install the remaining development
 dependencies:
 
@@ -388,7 +388,7 @@ npm run export    # preview build exported through the public Vite API
 npm run typecheck
 \`\`\`
 
-The preview imports \`host\` from \`virtual:reactive-md/host\` and passes
+The preview imports \`host\` from \`virtual:rhemlet/host\` and passes
 \`host.reactConfig\` to \`LocalReactiveDocument\`. The Vite plugin bundles the
 component, its CSS and its dependencies.
 
@@ -409,7 +409,7 @@ ${tag}
 Declared capabilities: ${plan.capabilities.join(', ')}.
 
 \`npm test\` proves static and SSR rendering in Node. Interactive and offline
-evidence needs a browser run; connect \`reactive-md/testing/browser\` in CI for
+evidence needs a browser run; connect \`@rhemlet/engine/testing/browser\` in CI for
 that.
 `;
 }
@@ -419,21 +419,21 @@ function renderPresetFiles(plan) {
   return [
     ['.gitignore', 'node_modules/\ndist/\n*.tgz\n'],
     ['package.json', scaffoldPackageJson({
-      name: `reactive-md-${name}-preset`,
+      name: `rhemlet-${name}-preset`,
       version,
-      description: `A Reactive MD preset package for ${name}.`,
+      description: `A Rhemlet preset package for ${name}.`,
       files: ['src', 'dist', 'README.md'],
       exports: {
         '.': { types: './src/preset.d.ts', import: './src/preset.js' },
         './react': { types: './src/react.d.ts', import: './src/react.js' },
         './package.json': './package.json',
       },
-      scripts: { typecheck: 'tsc --noEmit', check: 'reactive-md check .', export: 'node scripts/build-export.mjs' },
+      scripts: { typecheck: 'tsc --noEmit', check: 'rhemlet check .', export: 'node scripts/build-export.mjs' },
       devDependencies: { typescript: '^7.0.0' },
     })],
-    ['README.md', `# ${pascalCase(name)} Reactive MD preset
+    ['README.md', `# ${pascalCase(name)} Rhemlet preset
 
-A minimal preset package scaffolded by \`reactive-md init preset\`.
+A minimal preset package scaffolded by \`rhemlet init preset\`.
 
 ## Edit these files
 
@@ -468,7 +468,7 @@ ${INSTALL_CMDS}
 ## Use in a host
 
 \`\`\`ts
-import { createReactHost } from 'reactive-md/react';
+import { createReactHost } from '@rhemlet/engine/react';
 import { reactPreset } from './src/react.js';
 
 export const host = createReactHost({ presets: [reactPreset] });
@@ -477,13 +477,13 @@ export const host = createReactHost({ presets: [reactPreset] });
 Preset id: \`${id}\`. Version: \`${version}\`.
 `],
     ['tsconfig.json', tsConfig({ allowJs: true, checkJs: true }, ['src'])],
-    ['src/preset.js', `import { defineLocalPreset } from 'reactive-md/sdk';
+    ['src/preset.js', `import { defineLocalPreset } from '@rhemlet/engine/sdk';
 
 /**
  * Pure semantic preset. Component declarations are ordinary manifests created
  * with defineLocalComponent; keep this entry free of React and CSS imports.
  */
-/** @type {import('reactive-md/sdk').LocalPresetPackage} */
+/** @type {import('@rhemlet/engine/sdk').LocalPresetPackage} */
 export const preset = defineLocalPreset({
   protocol: '${SCAFFOLD_PRESET_PROTOCOL}',
   id: ${JSON.stringify(id)},
@@ -493,8 +493,8 @@ export const preset = defineLocalPreset({
 
 export default preset;
 `],
-    ['src/preset.d.ts', declSource('LocalPresetPackage', 'preset', 'reactive-md/sdk')],
-    ['src/react.js', `import { defineReactPreset } from 'reactive-md/react';
+    ['src/preset.d.ts', declSource('LocalPresetPackage', 'preset', '@rhemlet/engine/sdk')],
+    ['src/react.js', `import { defineReactPreset } from '@rhemlet/engine/react';
 import preset from './preset.js';
 
 /**
@@ -509,12 +509,12 @@ export const reactPreset = defineReactPreset({
 
 export default reactPreset;
 `],
-    ['src/react.d.ts', declSource('LocalReactPresetPackage', 'reactPreset', 'reactive-md/react')],
+    ['src/react.d.ts', declSource('LocalReactPresetPackage', 'reactPreset', '@rhemlet/engine/react')],
     ['scripts/build-export.mjs', `import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readLocalConfig } from 'reactive-md/sdk';
-import { createReactHost } from 'reactive-md/react';
+import { readLocalConfig } from '@rhemlet/engine/sdk';
+import { createReactHost } from '@rhemlet/engine/react';
 import reactPreset from '../src/react.js';
 
 // Compose the public host APIs and write the export identity the package
@@ -558,11 +558,11 @@ function renderFiles(plan) {
   const mode = capabilities.includes('interactive') ? 'interactive' : 'static';
 
   return [
-    ['.gitignore', 'node_modules/\ndist/\n.reactive-md/\n*.tgz\n'],
+    ['.gitignore', 'node_modules/\ndist/\n.rhemlet/\n*.tgz\n'],
     ['package.json', scaffoldPackageJson({
-      name: `reactive-md-${name}-component`,
+      name: `rhemlet-${name}-component`,
       version: SCAFFOLD_PACKAGE_VERSION,
-      description: `A <${name}> component package for Reactive MD.`,
+      description: `A <${name}> component package for Rhemlet.`,
       files: ['dist', `src/${name}.css`, 'README.md'],
       exports: {
         '.': { types: './dist/types/src/manifest.d.ts', import: './dist/node/manifest.js' },
@@ -573,7 +573,7 @@ function renderFiles(plan) {
       scripts: {
         dev: 'vite', build: 'node scripts/build.mjs', 'build:preview': 'vite build', preview: 'vite preview',
         typecheck: 'tsc --noEmit', test: 'node scripts/build.mjs && node scripts/verify.mjs',
-        check: 'reactive-md check .', export: 'node scripts/build-export.mjs',
+        check: 'rhemlet check .', export: 'node scripts/build-export.mjs',
       },
       devDependencies: {
         '@types/node': '^22.0.0', '@types/react': '^19.0.0', '@types/react-dom': '^19.0.0',
@@ -589,16 +589,16 @@ function renderFiles(plan) {
     })],
     ['vite.config.ts', `import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import { reactiveMd } from 'reactive-md/vite';
+import { rhemlet } from '@rhemlet/engine/vite';
 
 const root = fileURLToPath(new URL('./main', import.meta.url));
 
 export default defineConfig({
   root,
-  plugins: [reactiveMd()],
+  plugins: [rhemlet()],
 });
 `],
-    ['extensions.ts', `import { createReactHost } from 'reactive-md/react';
+    ['extensions.ts', `import { createReactHost } from '@rhemlet/engine/react';
 import { componentPackage } from './src/${name}.js';
 
 export const host = createReactHost({ packages: [componentPackage] });
@@ -614,19 +614,19 @@ export default host;
     <title>${title} preview</title>
   </head>
   <body>
-    <main id="reactive-md-document"></main>
+    <main id="rhemlet-document"></main>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>
 `],
     ['main/main.tsx', `import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
-import { host } from 'virtual:reactive-md/host';
-import sample from './sample.reactive.md?raw';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
+import { host } from 'virtual:rhemlet/host';
+import sample from './sample.rmd?raw';
 
-const target = document.getElementById('reactive-md-document');
-if (!target) throw new Error('Missing #reactive-md-document.');
+const target = document.getElementById('rhemlet-document');
+if (!target) throw new Error('Missing #rhemlet-document.');
 
 const mode: 'interactive' | 'static' = '${mode}';
 
@@ -634,14 +634,14 @@ createRoot(target).render(
   <LocalReactiveDocument source={sample} reactConfig={host.reactConfig} mode={mode} />,
 );
 `],
-    ['main/sample.reactive.md', `# ${title} preview
+    ['main/sample.rmd', `# ${title} preview
 
-This preview serves \`main/sample.reactive.md\` through the Vite plugin.
+This preview serves \`main/sample.rmd\` through the Vite plugin.
 The component below is discovered in \`main/plugin/${name}/index.ts\`.
 
 ${preview}
 `],
-    ['src/manifest.ts', `import { defineLocalComponent } from 'reactive-md/sdk';
+    ['src/manifest.ts', `import { defineLocalComponent } from '@rhemlet/engine/sdk';
 
 /**
  * Pure-data manifest. It has no React or CSS imports, so Node consumers can
@@ -670,7 +670,7 @@ export default manifest;
   defineReactComponentPackage,
   type LocalComponentContext,
   type LocalComponentValue,
-} from 'reactive-md/react';
+} from '@rhemlet/engine/react';
 import { manifest } from './manifest.js';
 import css from './${name}.css?inline';
 
@@ -733,7 +733,7 @@ export default componentPackage;
   min-height: 2.25rem;
 }
 `],
-    ['src/env.d.ts', '/// <reference types="vite/client" />\n/// <reference types="reactive-md/vite/client" />\n'],
+    ['src/env.d.ts', '/// <reference types="vite/client" />\n/// <reference types="@rhemlet/engine/vite/client" />\n'],
     ['scripts/build.mjs', `import { spawnSync } from 'node:child_process';
 import { readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -742,7 +742,7 @@ import { build } from 'vite';
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = path.join(root, 'dist');
-const external = [/^reactive-md(?:\\/|$)/, /^react(?:\\/|$)/, /^react-dom(?:\\/|$)/];
+const external = [/^rhemlet(?:\\/|$)/, /^react(?:\\/|$)/, /^react-dom(?:\\/|$)/];
 
 if (!path.isAbsolute(dist) || path.relative(root, dist) !== 'dist') throw new Error('Invalid build output directory.');
 await rm(dist, { recursive: true, force: true });
@@ -781,8 +781,8 @@ if (tsc.status !== 0) {
 }
 console.log('Built dist/node and dist/types.');
 `],
-    ['scripts/verify.mjs', `import { createLocalComplianceReport, runLocalManifestCompliance } from 'reactive-md/testing';
-import { runLocalReactCompliance } from 'reactive-md/testing/react';
+    ['scripts/verify.mjs', `import { createLocalComplianceReport, runLocalManifestCompliance } from '@rhemlet/engine/testing';
+import { runLocalReactCompliance } from '@rhemlet/engine/testing/react';
 import { manifest } from '../dist/node/manifest.js';
 import { host } from '../dist/node/host.js';
 
@@ -796,7 +796,7 @@ const reactSuite = runLocalReactCompliance({
   resources: host.resources,
   component,
   spec: {
-    protocol: 'reactive-md-react-spec/v1',
+    protocol: 'rhemlet-react-spec/v1',
     source,
     staticMarkupIncludes: [${JSON.stringify(`data-${name}`)}],
     ssrMarkupIncludes: [${JSON.stringify(`data-${name}`)}],
@@ -826,20 +826,20 @@ if (nodeCapabilities.length === 0) {
     ['scripts/build-export.mjs', `import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
-import { reactiveMd } from 'reactive-md/vite';
+import { rhemlet } from '@rhemlet/engine/vite';
 
 // The preview build is the package export: the Vite plugin writes
-// main/dist/reactive-md-export.json together with the standalone runtime.
+// main/dist/rhemlet-export.json together with the standalone runtime.
 const root = path.resolve(fileURLToPath(new URL('../main', import.meta.url)));
 
-await build({ root, configFile: false, plugins: [reactiveMd()] });
+await build({ root, configFile: false, plugins: [rhemlet()] });
 console.log('Exported ${name} preview assets through the public Vite API.');
 `],
   ];
 }
 
 async function prepareScaffoldTarget(directories, kind) {
-  if (!directories.length) throw usageError(`Missing ${kind} directory. Usage: reactive-md init ${kind} <directory>.`);
+  if (!directories.length) throw usageError(`Missing ${kind} directory. Usage: rhemlet init ${kind} <directory>.`);
   if (directories.length > 1) throw usageError(`Expected one ${kind} directory, received ${directories.length}.`);
   const targetPath = path.resolve(requireText(directories[0], 'directory'));
   try {
@@ -902,7 +902,7 @@ async function writeScaffoldFiles(targetPath, files, packageRoot) {
   }
 }
 
-const loadInitSdk = () => import(new URL('../dist-library/reactive-md-sdk.js', import.meta.url).href);
+const loadInitSdk = () => import(new URL('../dist-library/rhemlet-sdk.js', import.meta.url).href);
 
 async function runScaffold(kind, directories, options, context, collect, validate, buildFiles, nextCmd) {
   const targetPath = await prepareScaffoldTarget(directories, kind);
@@ -919,19 +919,19 @@ async function runScaffold(kind, directories, options, context, collect, validat
   catch (error) { throw usageError(`Invalid ${kind}: ${errorText(error)}`); }
   await writeScaffoldFiles(targetPath, buildFiles(plan), context.packageRoot);
   context.stdout.write(`Created ${kind} scaffold "${plan.name}" in "${targetPath}".\n`);
-  context.stdout.write(`Next: install the Reactive MD tarball, then run "${nextCmd}".\n`);
+  context.stdout.write(`Next: install the Rhemlet tarball, then run "${nextCmd}".\n`);
   return EXIT.OK;
 }
 
 export async function runInit(argv, context) {
-  const { positionals, options } = parseOptions(argv, INIT_SPEC, 'Run "reactive-md init --help" for usage.');
+  const { positionals, options } = parseOptions(argv, INIT_SPEC, 'Run "rhemlet init --help" for usage.');
   if (options.help) { context.stdout.write(initHelp(parseLocale(options.locale))); return EXIT.OK; }
-  if (!positionals.length) throw usageError('Missing init target. Usage: reactive-md init <component|preset> <directory>.');
+  if (!positionals.length) throw usageError('Missing init target. Usage: rhemlet init <component|preset> <directory>.');
   const [target, ...directories] = positionals;
 
   if (target === 'preset') {
     for (const key of ['form', 'props', 'capabilities']) {
-      if (options[key] !== undefined) throw usageError(`Option "--${key}" is only supported by "reactive-md init component".`);
+      if (options[key] !== undefined) throw usageError(`Option "--${key}" is only supported by "rhemlet init component".`);
     }
     return runScaffold(
       'preset', directories, options, context,
@@ -944,8 +944,8 @@ export async function runInit(argv, context) {
       'npm run check',
     );
   }
-  if (target !== 'component') throw usageError(`Unknown init target "${target}". Usage: reactive-md init <component|preset> <directory>.`);
-  if (options.version !== undefined) throw usageError('Option "--version" is only supported by "reactive-md init preset".');
+  if (target !== 'component') throw usageError(`Unknown init target "${target}". Usage: rhemlet init <component|preset> <directory>.`);
+  if (options.version !== undefined) throw usageError('Option "--version" is only supported by "rhemlet init preset".');
 
   return runScaffold(
     'component', directories, options, context,

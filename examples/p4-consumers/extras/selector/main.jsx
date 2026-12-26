@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ReactiveMarkdownEditor } from 'reactive-md-editor';
-import { createReactHost, LocalReactiveDocument } from 'reactive-md/react';
-import discountPreset from 'reactive-md-discount-selector/react';
-import 'reactive-md-editor/styles.css';
-import 'reactive-md/styles.css';
+import { ReactiveMarkdownEditor } from '@rhemlet/editor';
+import { createReactHost, LocalReactiveDocument } from '@rhemlet/engine/react';
+import discountPreset from 'rhemlet-discount-selector/react';
+import '@rhemlet/editor/styles.css';
+import '@rhemlet/engine/styles.css';
 import { options, source } from '../quote.mjs';
 
 const host = createReactHost({ presets: ['default', discountPreset] });
@@ -15,7 +15,7 @@ function App() {
   const [draft, setDraft] = useState(initial);
   function download() {
     const link = document.createElement('a');
-    link.download = 'selector.reactive.md';
+    link.download = 'selector.rmd';
     link.href = URL.createObjectURL(new Blob([draft], { type: 'text/markdown;charset=utf-8' }));
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);

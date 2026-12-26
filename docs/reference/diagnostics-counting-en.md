@@ -9,7 +9,7 @@ This page defines the diagnostics contract, text-length units and resource-budge
 The machine fields of `Diagnostic` are `code`, `severity`, `range`, `line` and `column`. Its `message` contains default English display text. Hosts call `formatLocalDiagnostic(diagnostic, 'zh')` or `'en'` for localized messages; the editor and CLI use the same function. Optional template identifiers and parameters support localization. Unknown host diagnostics use their original `message`, subject to the display-length limit.
 
 ```ts
-import { compileLocal, formatLocalDiagnostic } from 'reactive-md';
+import { compileLocal, formatLocalDiagnostic } from '@rhemlet/engine';
 
 const result = compileLocal(source);
 for (const diagnostic of result.diagnostics) {
@@ -30,7 +30,7 @@ When the diagnostic limit is reached, new warnings may be omitted; a new error t
 | Outcome | Machine contract | Host action |
 | --- | --- | --- |
 | Native HTML converted to inert source | `code: 'local.html.fallback'`, `severity: 'warning'` | The affected HTML is already literal text; this warning can be allowed explicitly |
-| Unknown ReactiveMD component, such as `<slidr />` | `code: 'local.component.unknown'` | Report or reject according to the host's component policy |
+| Unknown Rhemlet component, such as `<slidr />` | `code: 'local.component.unknown'` | Report or reject according to the host's component policy |
 | Fatal compilation failure | `result.ok === false`, with an `error` diagnostic | Reject the compilation; rendering source text does not change this outcome |
 
 The fallback code covers unsupported native tags, attributes, malformed fragments and native tables in both compilation routes. It does not mean the entire document has no other problems. Capability stripping, such as removing disabled scripts from native HTML, retains `local.html.capability`; it is not source fallback. Existing codes remain registered, but hosts should use the dedicated code for this allowance:

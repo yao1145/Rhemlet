@@ -2,23 +2,23 @@
 
 **English** · [中文](author-tools-ch.md)
 
-The CLI and the React-free `reactive-md/authoring` entry ship with `reactive-md`. The function APIs below require reactive-md 0.11.1. To work from this repository, build the package first:
+The CLI and the React-free `@rhemlet/engine/authoring` entry ship with `@rhemlet/engine`. The function APIs below require @rhemlet/engine 0.11.1. To work from this repository, build the package first:
 
 ```sh
 npm ci
 npm run build
-npm run lint -- examples/local/planning.reactive.md
+npm run lint -- examples/local/planning.rmd
 ```
 
 ## Command line
 
-The package provides `reactive-md lint`. Pass one or more document paths, or `-` to read stdin:
+The package provides `rhemlet lint`. Pass one or more document paths, or `-` to read stdin:
 
 ```sh
-reactive-md lint "my document.reactive.md" other.reactive.md
-reactive-md lint --json --warnings-as-errors document.reactive.md
-reactive-md lint --locale zh document.reactive.md
-cat document.reactive.md | reactive-md lint -
+rhemlet lint "my document.rmd" other.rmd
+rhemlet lint --json --warnings-as-errors document.rmd
+rhemlet lint --locale zh document.rmd
+cat document.rmd | rhemlet lint -
 ```
 
 Text output includes the file, line, column, severity and diagnostic code. JSON output is an array of `{ file, ok, diagnostics }` reports. Diagnostics use the compiler's original UTF-16 source ranges and one-based line/column positions. The command reads documents without changing them.
@@ -39,7 +39,7 @@ The core entry exposes DOM-independent functions:
 import {
   analyzeLocalSource, completeLocalSource,
   renameLocalBinding, formatLocalSource,
-} from 'reactive-md/authoring';
+} from '@rhemlet/engine/authoring';
 
 const analysis = analyzeLocalSource(source, compileOptions);
 const suggestions = completeLocalSource(source, cursorOffset, compileOptions);
@@ -62,10 +62,10 @@ Use the preview's negotiated document contract. A missing argument in this examp
 ```js
 import {
   negotiateLocalDocumentExpressions, LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2,
-} from 'reactive-md/sdk';
+} from '@rhemlet/engine/sdk';
 import {
   analyzeLocalSource, localSignatureAt, localQuickFixForDiagnostic,
-} from 'reactive-md/authoring';
+} from '@rhemlet/engine/authoring';
 
 const documentExpressions = negotiateLocalDocumentExpressions({
   target: 'document', protocols: [LOCAL_DOCUMENT_EXPRESSIONS_PROTOCOL_V2],
@@ -97,6 +97,6 @@ Run `npm run dev` and choose **Show source**. The source editor provides highlig
 
 ## Host editor configuration
 
-The `reactive-md/authoring` entry also exports `LOCAL_COMPONENTS`, `getLocalComponent`, `getNativeComponentCatalog`, `renderNativeSnippet`, `insertTemplate` and their types. It loads without React or CSS. Pass the preview's `LocalCompileOptions` to each function's compile-options parameter; omitted options keep the existing defaults. This includes host schemas, HTML mode, resource limits and `markdownBreaks`.
+The `@rhemlet/engine/authoring` entry also exports `LOCAL_COMPONENTS`, `getLocalComponent`, `getNativeComponentCatalog`, `renderNativeSnippet`, `insertTemplate` and their types. It loads without React or CSS. Pass the preview's `LocalCompileOptions` to each function's compile-options parameter; omitted options keep the existing defaults. This includes host schemas, HTML mode, resource limits and `markdownBreaks`.
 
 For the complete export list, see the [authoring tools section of the public API reference](../reference/public-api-en.md#authoring-tools).

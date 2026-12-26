@@ -9,172 +9,172 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "paths": {
-      "reactive-md": [
+      "@rhemlet/engine": [
         "./src/index.ts"
       ],
-      "reactive-md/lite": [
+      "@rhemlet/engine/lite": [
         "./src/lite.tsx"
       ],
-      "reactive-md/lite/worker": ["./src/lite-worker.ts"],
-      "reactive-md/lite/server": ["./src/lite-server.ts"],
-      "reactive-md/lite/standalone": ["./src/standalone/host.tsx"],
-      "reactive-md/lite/compiler": ["./src/lite-compiler.ts"],
-      "reactive-md/plugins/math": ["./src/plugins/math.ts"],
-      "reactive-md/plugins/highlight": ["./src/plugins/highlight.ts"],
-      "reactive-md/plugins/html": ["./src/plugins/html.ts"],
-      "reactive-md/plugins/gfm": ["./src/plugins/gfm.ts"],
-      "reactive-md/plugins/planner": ["./src/plugins/planner.ts"],
-      "reactive-md/plugins/compiler-v3": ["./src/plugins/compiler-v3.ts"],
-      "reactive-md/plugins/compiler-v3-external": ["./src/plugins/compiler-v3-external.ts"],
-      "reactive-md/plugins/standard": ["./src/components/plugins/standard.ts"],
-      "reactive-md/plugins/standard/controls": ["./src/components/packs/controls.ts"],
-      "reactive-md/plugins/standard/layout": ["./src/components/packs/layout.ts"],
-      "reactive-md/plugins/standard/data": ["./src/components/packs/data.ts"],
-      "reactive-md/plugins/standard/visuals": ["./src/components/packs/visuals.ts"],
-      "reactive-md/plugins/forms": ["./src/components/plugins/forms.ts"],
-      "reactive-md/plugins/network": ["./src/components/plugins/network.ts"],
-      "reactive-md/plugins/navigation": ["./src/components/plugins/navigation.ts"],
-      "reactive-md/plugins/data": ["./src/components/plugins/data.ts"],
-      "reactive-md/plugins/chart": ["./src/components/plugins/chart.ts"],
-      "reactive-md/plugins/plot": ["./src/components/plugins/plot.ts"],
-      "reactive-md/plugins/diagram": ["./src/components/plugins/diagram.ts"],
-      "reactive-md/plugins/gallery": ["./src/components/plugins/gallery.ts"],
-      "reactive-md/compiler": [
+      "@rhemlet/engine/lite/worker": ["./src/lite-worker.ts"],
+      "@rhemlet/engine/lite/server": ["./src/lite-server.ts"],
+      "@rhemlet/engine/lite/standalone": ["./src/standalone/host.tsx"],
+      "@rhemlet/engine/lite/compiler": ["./src/lite-compiler.ts"],
+      "@rhemlet/engine/plugins/math": ["./src/plugins/math.ts"],
+      "@rhemlet/engine/plugins/highlight": ["./src/plugins/highlight.ts"],
+      "@rhemlet/engine/plugins/html": ["./src/plugins/html.ts"],
+      "@rhemlet/engine/plugins/gfm": ["./src/plugins/gfm.ts"],
+      "@rhemlet/engine/plugins/planner": ["./src/plugins/planner.ts"],
+      "@rhemlet/engine/plugins/compiler-v3": ["./src/plugins/compiler-v3.ts"],
+      "@rhemlet/engine/plugins/compiler-v3-external": ["./src/plugins/compiler-v3-external.ts"],
+      "@rhemlet/engine/plugins/standard": ["./src/components/plugins/standard.ts"],
+      "@rhemlet/engine/plugins/standard/controls": ["./src/components/packs/controls.ts"],
+      "@rhemlet/engine/plugins/standard/layout": ["./src/components/packs/layout.ts"],
+      "@rhemlet/engine/plugins/standard/data": ["./src/components/packs/data.ts"],
+      "@rhemlet/engine/plugins/standard/visuals": ["./src/components/packs/visuals.ts"],
+      "@rhemlet/engine/plugins/forms": ["./src/components/plugins/forms.ts"],
+      "@rhemlet/engine/plugins/network": ["./src/components/plugins/network.ts"],
+      "@rhemlet/engine/plugins/navigation": ["./src/components/plugins/navigation.ts"],
+      "@rhemlet/engine/plugins/data": ["./src/components/plugins/data.ts"],
+      "@rhemlet/engine/plugins/chart": ["./src/components/plugins/chart.ts"],
+      "@rhemlet/engine/plugins/plot": ["./src/components/plugins/plot.ts"],
+      "@rhemlet/engine/plugins/diagram": ["./src/components/plugins/diagram.ts"],
+      "@rhemlet/engine/plugins/gallery": ["./src/components/plugins/gallery.ts"],
+      "@rhemlet/engine/compiler": [
         "./src/compiler/index.ts"
       ],
-      "reactive-md/compiler/standard": [
+      "@rhemlet/engine/compiler/standard": [
         "./src/compiler/standard.ts"
       ],
-      "reactive-md/compiler/session": [
+      "@rhemlet/engine/compiler/session": [
         "./src/compiler/session.ts"
       ],
-      "reactive-md/compiler/v2": [
+      "@rhemlet/engine/compiler/v2": [
         "./src/compiler/v2.ts"
       ],
-      "reactive-md/compiler/v3": [
+      "@rhemlet/engine/compiler/v3": [
         "./src/compiler/v3.ts"
       ],
-      "reactive-md/compiler/v3-external": [
+      "@rhemlet/engine/compiler/v3-external": [
         "./src/compiler/v3-external.ts"
       ],
-      "reactive-md/worker-client": [
+      "@rhemlet/engine/worker-client": [
         "./src/worker-client.ts"
       ],
-      "reactive-md/worker-pool": [
+      "@rhemlet/engine/worker-pool": [
         "./src/local/transport/worker-pool.ts"
       ],
-      "reactive-md/scan": [
+      "@rhemlet/engine/scan": [
         "./src/scan/index.ts"
       ],
-      "reactive-md/react": [
+      "@rhemlet/engine/react": [
         "./src/react/index.ts"
       ],
-      "reactive-md/react/prepared": [
+      "@rhemlet/engine/react/prepared": [
         "./src/react/prepared.tsx"
       ],
-      "reactive-md/react/worker-render": [
+      "@rhemlet/engine/react/worker-render": [
         "./src/react/worker-render.ts"
       ],
-      "reactive-md/react/runtime": [
+      "@rhemlet/engine/react/runtime": [
         "./src/react/runtime/index.ts"
       ],
-      "reactive-md/react/static": [
+      "@rhemlet/engine/react/static": [
         "./src/react/rendering/document/LocalStaticDocumentView.tsx"
       ],
-      "reactive-md/react/static/server": [
+      "@rhemlet/engine/react/static/server": [
         "./src/react/static-server.tsx"
       ],
-      "reactive-md/react/packed": [
+      "@rhemlet/engine/react/packed": [
         "./src/react/packed.tsx"
       ],
-      "reactive-md/react/minimal": [
+      "@rhemlet/engine/react/minimal": [
         "./src/react/minimal.tsx"
       ],
-      "reactive-md/react/code-highlights": [
+      "@rhemlet/engine/react/code-highlights": [
         "./src/react/rendering/code/code-preparation.ts"
       ],
-      "reactive-md/runtime": [
+      "@rhemlet/engine/runtime": [
         "./src/runtime-services/index.ts"
       ],
-      "reactive-md/runtime/browser": [
+      "@rhemlet/engine/runtime/browser": [
         "./src/runtime-services/browser/index.ts"
       ],
-      "reactive-md/observability": [
+      "@rhemlet/engine/observability": [
         "./src/observability.ts"
       ],
-      "reactive-md/react/server": [
+      "@rhemlet/engine/react/server": [
         "./src/react/server.tsx"
       ],
-      "reactive-md/react/unstyled": [
+      "@rhemlet/engine/react/unstyled": [
         "./src/react/index.ts"
       ],
-      "reactive-md/sdk": [
+      "@rhemlet/engine/sdk": [
         "./src/sdk/index.ts"
       ],
-      "reactive-md/contracts": [
+      "@rhemlet/engine/contracts": [
         "./src/contracts/index.ts"
       ],
-      "reactive-md/presets/default": [
+      "@rhemlet/engine/presets/default": [
         "./src/presets/default.ts"
       ],
-      "reactive-md/presets/default/packs": [
+      "@rhemlet/engine/presets/default/packs": [
         "./src/presets/packs.ts"
       ],
-      "reactive-md/presets/default/packs/react/controls": [
+      "@rhemlet/engine/presets/default/packs/react/controls": [
         "./src/components/packs/controls.ts"
       ],
-      "reactive-md/presets/default/packs/react/layout": [
+      "@rhemlet/engine/presets/default/packs/react/layout": [
         "./src/components/packs/layout.ts"
       ],
-      "reactive-md/presets/default/packs/react/data": [
+      "@rhemlet/engine/presets/default/packs/react/data": [
         "./src/components/packs/data.ts"
       ],
-      "reactive-md/presets/default/packs/react/visuals": [
+      "@rhemlet/engine/presets/default/packs/react/visuals": [
         "./src/components/packs/visuals.ts"
       ],
-      "reactive-md/presets/minimal": [
+      "@rhemlet/engine/presets/minimal": [
         "./src/presets/minimal.ts"
       ],
-      "reactive-md/presets/minimal/react": [
+      "@rhemlet/engine/presets/minimal/react": [
         "./src/components/minimal-preset.ts"
       ],
-      "reactive-md/build": [
+      "@rhemlet/engine/build": [
         "./src/build/index.ts"
       ],
-      "reactive-md/testing": [
+      "@rhemlet/engine/testing": [
         "./src/testing/index.ts"
       ],
-      "reactive-md/testing/react": [
+      "@rhemlet/engine/testing/react": [
         "./src/testing/react.tsx"
       ],
-      "reactive-md/testing/browser": [
+      "@rhemlet/engine/testing/browser": [
         "./src/testing/browser.ts"
       ],
-      "reactive-md/export": [
+      "@rhemlet/engine/export": [
         "./src/export/index.ts"
       ],
-      "reactive-md/export-assets": [
+      "@rhemlet/engine/export-assets": [
         "./src/export-assets/index.ts"
       ],
-      "reactive-md/pdf": [
+      "@rhemlet/engine/pdf": [
         "./src/pdf.ts"
       ],
-      "reactive-md/standalone": [
+      "@rhemlet/engine/standalone": [
         "./src/standalone/library.ts"
       ],
-      "reactive-md/standalone/host": [
+      "@rhemlet/engine/standalone/host": [
         "./src/standalone/standard-host.ts"
       ],
-      "reactive-md/authoring": [
+      "@rhemlet/engine/authoring": [
         "./src/authoring/index.ts"
       ],
-      "reactive-md/mcp": [
+      "@rhemlet/engine/mcp": [
         "./src/mcp/index.ts"
       ],
-      "reactive-md/vite": [
+      "@rhemlet/engine/vite": [
         "./src/vite/index.ts"
       ],
-      "reactive-md/vite/client": [
+      "@rhemlet/engine/vite/client": [
         "./src/vite/client.d.ts"
       ]
     },

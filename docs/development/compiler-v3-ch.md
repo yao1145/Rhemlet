@@ -7,7 +7,7 @@ Compiler V3 是 0.11 线 SDK、编译会话与 Worker 的默认前端。它在 R
 ## 后端选择
 
 ```ts
-import { compileLocal, createLocalCompileSession } from 'reactive-md';
+import { compileLocal, createLocalCompileSession } from '@rhemlet/engine';
 
 const auto = compileLocal(source); // 同步，不引入 Promise
 const js = compileLocal(source, undefined, { backend: 'v2' });
@@ -26,7 +26,7 @@ try {
 }
 ```
 
-`backend` 是宿主策略，不写入语法、IR、组件指纹或作者配置。省略、`auto` 和 `v3` 优先尝试 Rust/Wasm，失败后改用 JavaScript；`v2` 从一开始就走 JavaScript。需要包里不含 Wasm 字节时，使用 `reactive-md/compiler/v2` 的 `createCompilerV2CompileSession` 或 `startCompilerV2Worker`；仅给默认入口传 `v2` 可以避免实例化，但不移除包内字节。
+`backend` 是宿主策略，不写入语法、IR、组件指纹或作者配置。省略、`auto` 和 `v3` 优先尝试 Rust/Wasm，失败后改用 JavaScript；`v2` 从一开始就走 JavaScript。需要包里不含 Wasm 字节时，使用 `@rhemlet/engine/compiler/v2` 的 `createCompilerV2CompileSession` 或 `startCompilerV2Worker`；仅给默认入口传 `v2` 可以避免实例化，但不移除包内字节。
 
 共享编译核心见 [src/compiler/README.md](../../src/compiler/README.md)。[JavaScript 前端](../../src/compiler/frontends/javascript/compiler.ts)和 [Wasm 前端](../../src/compiler/frontends/wasm/index.ts)分别提供文档解析器；Wasm 先投影语法记录，遇到不支持的结构时在同一会话转交共享语法。两条路径复用增量编辑、语义和快照发布。
 
@@ -119,7 +119,7 @@ flowchart LR
 
 长篇 Markdown 首次调用中位数快 4.33 倍（含导入 2.29 倍）；全组件快 2.59 倍（含导入 1.71 倍）。全组件默认组导入中位数为 135.45 ms，高于调用本身。
 
-**兼容路径反例。** 909 码元的原生 HTML 与 ReactiveMD 混合文档无法使用 Rust 块记录。每组 61 个新进程中，JavaScript 首次调用 77.92 / 83.10，默认 83.67 / 87.69；含导入 198.57 / 205.86 → 203.18 / 210.58。短文只借用索引，收益不足以抵消初始化开销。需要稳定短 HTML 冷启动的宿主可显式选择 JavaScript；没有针对该样本的字符串特判。
+**兼容路径反例。** 909 码元的原生 HTML 与 Rhemlet 混合文档无法使用 Rust 块记录。每组 61 个新进程中，JavaScript 首次调用 77.92 / 83.10，默认 83.67 / 87.69；含导入 198.57 / 205.86 → 203.18 / 210.58。短文只借用索引，收益不足以抵消初始化开销。需要稳定短 HTML 冷启动的宿主可显式选择 JavaScript；没有针对该样本的字符串特判。
 
 ### 增量会话
 
@@ -182,7 +182,7 @@ flowchart LR
 npm ci
 npm run check
 $env:RMD_V3_CONSUMER = '<Consumer directory>'
-npm run test:compiler-v3 -- examples/local/html-compat.reactive.md
+npm run test:compiler-v3 -- examples/local/html-compat.rmd
 npm run test:pdf
 npm run test:streaming:browser
 npm run test:static-embed:browser
@@ -197,7 +197,7 @@ $env:PLAYWRIGHT_ENGINE = 'chromium'
 $env:RMD_V3_RAW = '1'
 $env:RMD_V3_BROWSER_ROUNDS = '21'
 npm run test:compiler-v3:browser
-node scripts/benchmark-dispatch.mjs 21 examples/local/html-compat.reactive.md
+node scripts/benchmark-dispatch.mjs 21 examples/local/html-compat.rmd
 ```
 
 `benchmark-dispatch.mjs` 也接受多份自选文档。编辑回放要求标题、控件标签、公式与引用位置匹配；持有下表夹具时，按实际路径执行 `node scripts/benchmark-compiler-v3-edits.mjs 21 macro.md mixed.md demo.md`。本地长文与原始输出不在仓库中。
@@ -209,6 +209,6 @@ node scripts/benchmark-dispatch.mjs 21 examples/local/html-compat.reactive.md
 | `mixed.md` | `7072d91f151d98a90f12ab24af3f7bdcecaddb69b9601c8e069b8a798656b9bd` | `e5875c05ae88fc87` |
 | `demo.md` | `a2a4b9ca9ca35ff85aa2c264bccf2972a174c41b6d29211ac719a48e9f65a80d` | `9d1e577f6d0f093f` |
 | `table.md` | `075b16ef486db9708a39e1efbaf42c7471f0d7780b8d5adc91fc05b7e43f9924` | `fc141267167450c4` |
-| `html-compat.reactive.md` | `3b202dbfbeb4018ca5fe620357a43c633e0d37817ea5f5bfb7f56069ea0df61d` | `a8a15fca77e6df40` |
+| `html-compat.rmd` | `3b202dbfbeb4018ca5fe620357a43c633e0d37817ea5f5bfb7f56069ea0df61d` | `a8a15fca77e6df40` |
 
 引擎包 SHA-256：`e051f43cc5173ca1f3b1caf1116d08b7fc4ba98bbb30b7bbe15f92ebf3cb9481`。编辑器包 SHA-256：`5262a856ba0bb12a2abec6d120ffb3f57ebd9d3fa13cd7c0d1b0228d8a6786f7`。摘要对应上述提交的打包快照。

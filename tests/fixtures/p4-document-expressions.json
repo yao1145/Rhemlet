@@ -2,7 +2,7 @@
   "offer": {
     "target": "document",
     "protocols": [
-      "reactive-md-document-expressions/v2"
+      "rhemlet-document-expressions/v2"
     ],
     "sdkRange": "^0.7.0",
     "functions": [

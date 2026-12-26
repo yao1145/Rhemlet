@@ -11,7 +11,7 @@ export interface LocalResourceRequirement { readonly id: string; readonly digest
 export interface LocalVersionedComponentRequirement extends LocalComponentRequirement { readonly range: string }
 export interface LocalThemeRequirement { readonly id: string; readonly name: string; readonly version: string; readonly digest: string }
 export interface LocalRestorationRequirements {
-  readonly protocol: 'reactive-md-restore/v1';
+  readonly protocol: 'rhemlet-restore/v1';
   readonly sdk: string;
   readonly configKey: string;
   readonly sourceDigest: string;
@@ -22,7 +22,7 @@ export interface LocalRestorationRequirements {
   readonly assembly?: LocalAssemblyIdentity;
 }
 export interface LocalStandaloneBundleManifest {
-  readonly protocol: 'reactive-md-bundle/v1';
+  readonly protocol: 'rhemlet-bundle/v1';
   readonly sdkVersion: string;
   readonly configKey: string;
   readonly scriptDigest: string;
@@ -36,7 +36,7 @@ export { localExportContentDigest, localThemeContractDigest } from './restoratio
 export function createLocalBundleManifest(script: string, config: LocalConfig): LocalStandaloneBundleManifest {
   const installed = readLocalConfig(config);
   return Object.freeze({
-    protocol: 'reactive-md-bundle/v1',
+    protocol: 'rhemlet-bundle/v1',
     sdkVersion: LOCAL_SDK_VERSION,
     configKey: installed.key,
     scriptDigest: localHash(script),

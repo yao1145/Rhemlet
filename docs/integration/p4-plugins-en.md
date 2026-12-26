@@ -6,7 +6,7 @@ Start with the [discount selector](../../examples/p4-discount-selector/README.md
 
 ## Compiler and host responsibilities
 
-- The [component declaration](../../examples/p4-discount-selector/src/definition.ts) uses `reactive-md/sdk`. Declare props with `as const satisfies LocalComponentDefinition['props']`, then call `defineLocalComponent<typeof props>(...)`. This lets `defineReactComponent` infer prop names, scalars and enums. Dynamic evaluation can still return null. Ordinary declarations can retain the wider types.
+- The [component declaration](../../examples/p4-discount-selector/src/definition.ts) uses `@rhemlet/engine/sdk`. Declare props with `as const satisfies LocalComponentDefinition['props']`, then call `defineLocalComponent<typeof props>(...)`. This lets `defineReactComponent` infer prop names, scalars and enums. Dynamic evaluation can still return null. Ordinary declarations can retain the wider types.
 - The package root exports a semantic preset. Send the assembled plain data in `host.config` to the Worker. The React host imports the `/react` preset and calls `createReactHost({ presets: ['default', preset] })` for its `reactConfig`. Services, callbacks and React code stay on the host. Register the same preset on the server and client. Static export shows the current rate. Interactive offline export needs the plugin implementation in its bundle.
 - The numeric binding owns the current percentage (an integer from 0 to 100). Only the previous percentage and change count belong to component state. Give each document a distinct `documentId`, use stable and unique `state-key` values and enable `stableComponentKeys` for reorders. Source positions are not identities. Duplicate keys cannot read shared history. Removed components cannot write through retired callbacks.
 
@@ -25,11 +25,11 @@ mkdir artifacts
 npm run build
 npm pack --ignore-scripts --pack-destination artifacts
 cd examples/p4-discount-selector
-npm install --no-save --package-lock=false --strict-peer-deps --ignore-scripts ../../artifacts/reactive-md-0.12.2.tgz react@19.3.1 react-dom@19.3.1
+npm install --no-save --package-lock=false --strict-peer-deps --ignore-scripts ../../artifacts/rhemlet-engine-0.12.2.tgz react@19.3.1 react-dom@19.3.1
 npm run check
 npm pack --ignore-scripts --pack-destination ../../artifacts
 cd ../..
-node scripts/verify-p4-plugins.mjs artifacts/reactive-md-0.12.2.tgz artifacts/reactive-md-discount-selector-0.1.0.tgz
+node scripts/verify-p4-plugins.mjs artifacts/rhemlet-engine-0.12.2.tgz artifacts/rhemlet-discount-selector-0.1.0.tgz
 ```
 
 The script installs both archives in an independent directory with strict peers. It compares JS, Wasm and real Worker documents, diagnostics and author analysis. It checks no-script content, takeover, reorders, duplicates, deletion and restoration, document isolation and StrictMode. See `artifacts/p4-plugins/report.json`.
@@ -38,8 +38,8 @@ For prolonged checks replace the path below with a consumer that has strictly in
 
 ```powershell
 $env:RMD_SELECTOR_EDITS = '10000'
-node --expose-gc scripts/verify-p4-plugins.mjs artifacts/reactive-md-0.12.2.tgz artifacts/reactive-md-discount-selector-0.1.0.tgz
+node --expose-gc scripts/verify-p4-plugins.mjs artifacts/rhemlet-engine-0.12.2.tgz artifacts/rhemlet-discount-selector-0.1.0.tgz
 $env:RMD_V3_CONSUMER = (Resolve-Path ../installed-consumer).Path
 node scripts/verify-compiler-stability.mjs artifacts/p4-soak lifecycle churn distinct repeat browser shift long
-node scripts/summarize-p4-soak.mjs artifacts/p4-soak artifacts/p4-plugins/report.json artifacts/reactive-md-0.12.2.tgz
+node scripts/summarize-p4-soak.mjs artifacts/p4-soak artifacts/p4-plugins/report.json artifacts/rhemlet-engine-0.12.2.tgz
 ```

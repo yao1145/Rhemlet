@@ -2,37 +2,37 @@
 
 **English** · [中文](README-ch.md)
 
-These are standalone authoring examples for `local-draft-4`, described in the [local interaction syntax specification](../../docs/reference/local-interaction-syntax-en.md). The Playground starts with a [quick calculator](pricing.reactive.md), followed by six focused [feature tours](showcase/README.md). Components are distributed across these six scenarios; diagnostics has an auxiliary menu. Hosts can compile and render every document through the [local mode API](../../docs/integration/local-integration-en.md).
+These are standalone authoring examples for `local-draft-4`, described in the [local interaction syntax specification](../../docs/reference/local-interaction-syntax-en.md). The Playground starts with a [quick calculator](pricing.rmd), followed by six focused [feature tours](showcase/README.md). Components are distributed across these six scenarios; diagnostics has an auxiliary menu. Hosts can compile and render every document through the [local mode API](../../docs/integration/local-integration-en.md).
 
 The original eleven working examples and one intentionally broken diagnostics document remain in this directory, with Chinese versions in [zh/](zh/). The six feature tours live in [showcase/](showcase/README.md), with Chinese sources in [showcase/zh/](showcase/zh/). Each file runs independently. Controls, expressions and visualizations use local state.
 
-The new [HTML compatibility example](html-compat.reactive.md) combines rich disclosures, Markdown and a bound counter. See the [temporary HTML routing policy](../../docs/reference/html-compatibility-en.md) before enabling author CSS, JavaScript or extended HTML.
+The new [HTML compatibility example](html-compat.rmd) combines rich disclosures, Markdown and a bound counter. See the [temporary HTML routing policy](../../docs/reference/html-compatibility-en.md) before enabling author CSS, JavaScript or extended HTML.
 
 ## Start with the short examples
 
-The [workshop recipe](recipes/workshop.reactive.md) ([中文](recipes/workshop-zh.reactive.md)) combines cross-field validation, conditional tones, numeric aggregates and generated table rows. See the [local interaction syntax specification](../../docs/reference/local-interaction-syntax-en.md) for rules and budgets.
+The [workshop recipe](recipes/workshop.rmd) ([中文](recipes/workshop-zh.rmd)) combines cross-field validation, conditional tones, numeric aggregates and generated table rows. See the [local interaction syntax specification](../../docs/reference/local-interaction-syntax-en.md) for rules and budgets.
 
-The [invoice recipe](recipes/invoice.reactive.md) ([中文](recipes/invoice-zh.reactive.md)) demonstrates shared calculations, constants, formatting and UTC date differences. The [local interaction syntax specification](../../docs/reference/local-interaction-syntax-en.md) explains its rules.
+The [invoice recipe](recipes/invoice.rmd) ([中文](recipes/invoice-zh.rmd)) demonstrates shared calculations, constants, formatting and UTC date differences. The [local interaction syntax specification](../../docs/reference/local-interaction-syntax-en.md) explains its rules.
 
-Start with the [plan calculator](pricing.reactive.md), then choose a [feature tour](showcase/README.md). For the smallest possible state example, read the original [counter](counter.reactive.md). If you are new to the syntax, read the [new user guide](../../docs/guides/local-guide-en.md).
+Start with the [plan calculator](pricing.rmd), then choose a [feature tour](showcase/README.md). For the smallest possible state example, read the original [counter](counter.rmd). If you are new to the syntax, read the [new user guide](../../docs/guides/local-guide-en.md).
 
 ## Original standalone catalog
 
 | File | Contents |
 | --- | --- |
-| [counter.reactive.md](counter.reactive.md) | One-line counter with built-in plus, minus and reset |
-| [pricing.reactive.md](pricing.reactive.md) | Plan calculator with parameters linked inside a panel |
-| [comparison.reactive.md](comparison.reactive.md) | Side-by-side comparison, a switch declared in place, tabs that manage their own selection |
-| [parameters.reactive.md](parameters.reactive.md) | Live parameter panel with text, date and choice inputs |
-| [checklist.reactive.md](checklist.reactive.md) | Fixed checkable list and an enhanced table |
-| [charts.reactive.md](charts.reactive.md) | Charts built from tables, with a compound-interest formula in LaTeX |
-| [diagram.reactive.md](diagram.reactive.md) | Auto-laid-out interactive diagram and curves |
-| [catalog.reactive.md](catalog.reactive.md) | Local catalog search, sorting and paging |
-| [planning.reactive.md](planning.reactive.md) | Timeline, timer and bill-splitting calculation |
-| [components.reactive.md](components.reactive.md) | Content cards, disclosures, tabs and hint components |
-| [gallery.reactive.md](gallery.reactive.md) | Common inputs, standalone components and code shown as-is |
-| [structured-samples.reactive.md](structured-samples.reactive.md) | Typed dataset with threshold filtering, computed aggregates, table and chart |
-| [diagnostics.reactive.md](diagnostics.reactive.md) | Intentionally broken diagnostics example |
+| [counter.rmd](counter.rmd) | One-line counter with built-in plus, minus and reset |
+| [pricing.rmd](pricing.rmd) | Plan calculator with parameters linked inside a panel |
+| [comparison.rmd](comparison.rmd) | Side-by-side comparison, a switch declared in place, tabs that manage their own selection |
+| [parameters.rmd](parameters.rmd) | Live parameter panel with text, date and choice inputs |
+| [checklist.rmd](checklist.rmd) | Fixed checkable list and an enhanced table |
+| [charts.rmd](charts.rmd) | Charts built from tables, with a compound-interest formula in LaTeX |
+| [diagram.rmd](diagram.rmd) | Auto-laid-out interactive diagram and curves |
+| [catalog.rmd](catalog.rmd) | Local catalog search, sorting and paging |
+| [planning.rmd](planning.rmd) | Timeline, timer and bill-splitting calculation |
+| [components.rmd](components.rmd) | Content cards, disclosures, tabs and hint components |
+| [gallery.rmd](gallery.rmd) | Common inputs, standalone components and code shown as-is |
+| [structured-samples.rmd](structured-samples.rmd) | Typed dataset with threshold filtering, computed aggregates, table and chart |
+| [diagnostics.rmd](diagnostics.rmd) | Intentionally broken diagnostics example |
 
 The Playground example index is maintained in the repository's demo application.
 
@@ -59,7 +59,7 @@ In parameters, the conditional checklist sits outside the panel: its existing ch
 
 ## Expected results of the diagnostics example
 
-[diagnostics.reactive.md](diagnostics.reactive.md) intentionally contains the following 9 error classes. The editor should collect recoverable, independent diagnostics, and the document as a whole must not activate interactions.
+[diagnostics.rmd](diagnostics.rmd) intentionally contains the following 9 error classes. The editor should collect recoverable, independent diagnostics, and the document as a whole must not activate interactions.
 
 1. `seat` is not declared; the message can suggest the existing parameter `seats`.
 2. `seats` has a duplicate explicit initial; both sources are reported.
@@ -73,6 +73,6 @@ In parameters, the conditional checklist sits outside the panel: its existing ch
 
 ## Check entry points
 
-`npm test` checks parsing, bindings, expressions, LaTeX, the runtime and examples; `npm test (in ReactiveMD-Demo)` checks the Playground index; `npm run check` runs the complete Node-side and browser gate, including real-tarball consumption and HTML export. See the [contributing guide](../../CONTRIBUTING.md) for individual commands.
+`npm test` checks parsing, bindings, expressions, LaTeX, the runtime and examples; `npm test (in Rhemlet-Demo)` checks the Playground index; `npm run check` runs the complete Node-side and browser gate, including real-tarball consumption and HTML export. See the [contributing guide](../../CONTRIBUTING.md) for individual commands.
 
 The [six scenarios](showcase/README.md) include all 49 tag names: intervals, coordinates and numeric questions in Functions; input choices in Forms; linked selection in Data; jumps and prose colors in Layout; guided steps and choice questions in Flow; todos and timing in Checklists. The standalone gallery and interaction-tour sources remain available as authoring examples.

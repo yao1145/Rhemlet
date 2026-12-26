@@ -1,10 +1,10 @@
-# Reactive MD component protocol
+# Rhemlet component protocol
 
 **English** · [中文](component-protocol-ch.md)
 
 Protocol revision `component-protocol-3` · applicable syntax `local-draft-4` · current package version `0.12.2`
 
-Components are the building blocks of the Reactive MD language. This protocol defines the shared contract for contribution, implementation and acceptance, connecting author syntax, the compiler, the runtime, the React reference adapter and machine conformance data. Authors writing documents follow the [local interaction syntax specification](../reference/local-interaction-syntax-en.md); hosts integrating follow [local mode integration](../integration/local-integration-en.md); this document is for contributors, reviewers and tests.
+Components are the building blocks of the Rhemlet language. This protocol defines the shared contract for contribution, implementation and acceptance, connecting author syntax, the compiler, the runtime, the React reference adapter and machine conformance data. Authors writing documents follow the [local interaction syntax specification](../reference/local-interaction-syntax-en.md); hosts integrating follow [local mode integration](../integration/local-integration-en.md); this document is for contributors, reviewers and tests.
 
 | To learn about | Read |
 | --- | --- |
@@ -18,14 +18,14 @@ Components are the building blocks of the Reactive MD language. This protocol de
 
 ### CP-SCOPE-01 Version axes (existing)
 
-Reactive MD maintains the following independent version axes:
+Rhemlet maintains the following independent version axes:
 
 | Version axis | Current value | Determines |
 | --- | --- | --- |
 | Package version | `0.5.2` | npm release, core and React entries, upgrade compatibility rules |
 | Syntax revision | `local-draft-4` | Tags, attributes and expressions authors can write |
 | Protocol revision | `component-protocol-3` | Component contribution requirements, acceptance gates and machine data semantics |
-| Theme protocol | `reactive-md-theme-1` | Theme registration, style variables, color schemes and theme acceptance |
+| Theme protocol | `rhemlet-theme-1` | Theme registration, style variables, color schemes and theme acceptance |
 
 The protocol revision is independent of the package version and syntax version. One package version accepts only one syntax revision. A protocol revision may raise contribution and acceptance requirements without changing author syntax; a syntax revision change does not automatically require a protocol revision.
 
@@ -133,7 +133,7 @@ A container component may declare `structure: { rule: 'raw-body', label: ..., mi
 - Final compilation reports `local.tag.unclosed` for an unclosed body in strict mode and uses unclosed-container recovery with `strict: false`. Streaming shows the unfinished body as raw text through the end of the snapshot in either mode. The length limit also applies when loose final compilation recovers the unfinished body as source text.
 - The React renderer emits the value as plain text, identically in interactive, SSR and offline/static output. It never enters `dangerouslySetInnerHTML`, a Markdown renderer or an HTML renderer. A host that inserts the string into its own HTML owns that escaping.
 - `analyzeLocalSource` treats the body as opaque: no tag, attribute, interpolation, binding, comment or completion token comes from it. The catalog reports `bodyKind: 'raw'` and synthesizes `<name>\n\n</name>` (a required body uses a literal `…` line) unless the manifest supplies `authoring.insertText`.
-- Identity is unchanged: the manifest protocol stays `reactive-md-component/v1` and the protocol revision stays `component-protocol-3`. Older readers reject an unknown structure rule, and no default component declares `raw-body`.
+- Identity is unchanged: the manifest protocol stays `rhemlet-component/v1` and the protocol revision stays `component-protocol-3`. Older readers reject an unknown structure rule, and no default component declares `raw-body`.
 
 ## 3. Names, syntax and attributes
 
@@ -389,7 +389,7 @@ The machine conformance data of this protocol does not cover browser behavior su
 
 ### CP-STYLE-01 Global styles and themes (existing)
 
-`reactive-md/styles.css` is a global stylesheet, not isolated through Shadow DOM or CSS Modules. The host imports it explicitly once. Theme variables are declared on `.md-document` and `.reactive-md-theme`. Document selection, registration and color schemes follow the [theme protocol](../reference/theme-protocol-en.md). `colorScheme="auto"` reads the nearest explicit ancestor preference or the system, retaining support for `data-theme="dark|light"`.
+`@rhemlet/engine/styles.css` is a global stylesheet, not isolated through Shadow DOM or CSS Modules. The host imports it explicitly once. Theme variables are declared on `.md-document` and `.rhemlet-theme`. Document selection, registration and color schemes follow the [theme protocol](../reference/theme-protocol-en.md). `colorScheme="auto"` reads the nearest explicit ancestor preference or the system, retaining support for `data-theme="dark|light"`.
 
 ### CP-STYLE-02 Style hooks are not an API (existing)
 
@@ -429,7 +429,7 @@ Each `LocalReactiveDocument` instance creates an independent runtime and state. 
 
 ### CP-LIFE-04 SSR and persistence scope (boundary)
 
-Static SSR rendering is covered by the pre-release packed check. Single-file export static-first hydration is covered in Playwright Chromium and local Edge; general SSR hydration outside that path is unverified. Document state exists only in the current instance's memory; there is no localStorage, cookie, server write or cross-instance sharing. Persist the original `.reactive.md` source; public parameters may also be exported as a validated `reactive-md-state/v1` file. Do not persist `LocalDocument`, `LocalNode`, `node.id`, `LocalSnapshot` or internal runtime keys, whose structure is not guaranteed across versions.
+Static SSR rendering is covered by the pre-release packed check. Single-file export static-first hydration is covered in Playwright Chromium and local Edge; general SSR hydration outside that path is unverified. Document state exists only in the current instance's memory; there is no localStorage, cookie, server write or cross-instance sharing. Persist the original `.rmd` source; public parameters may also be exported as a validated `rhemlet-state/v1` file. Do not persist `LocalDocument`, `LocalNode`, `node.id`, `LocalSnapshot` or internal runtime keys, whose structure is not guaranteed across versions.
 
 ## 8. Security and resource budgets
 
@@ -486,7 +486,7 @@ This language does not provide a sandbox for trusted host extension code. Hosts 
 
 ### CP-CORE-01 Entry separation (existing)
 
-The `reactive-md` core entry provides `compileLocal`, `createLocalRuntime`, expressions, LaTeX and version constants, does not depend on React, and can run in Node. `reactive-md/react` provides `LocalReactiveDocument` and `LocalDocumentView` and requires React 19. Styles are imported through the separate `reactive-md/styles.css`.
+The `@rhemlet/engine` core entry provides `compileLocal`, `createLocalRuntime`, expressions, LaTeX and version constants, does not depend on React, and can run in Node. `@rhemlet/engine/react` provides `LocalReactiveDocument` and `LocalDocumentView` and requires React 19. Styles are imported through the separate `@rhemlet/engine/styles.css`.
 
 ### CP-CORE-02 Authority layering (existing)
 
@@ -517,7 +517,7 @@ Components that reuse public rules need a definition, implementation and registr
 
 This revision describes contribution requirements and the legacy host interface in section 14. `LOCAL_COMPONENTS` is an internal compatibility projection of the default preset. `hostComponents` accepts plain schema data for one compilation and adapts it to the shared kernel, with implementations supplied by the host.
 
-The source tree's [extension SDK](../integration/extension-sdk-en.md) has shipped since `reactive-md@0.8.0` and uses a separate `reactive-md-component/v1` data contract and instance configuration for registration validation, React implementations, editor catalogs, offline builds, versioned restoration and public compliance tools. All 49 default rendered and structural components use this contract. Hosts explicitly install component code; document declarations never load it.
+The source tree's [extension SDK](../integration/extension-sdk-en.md) has shipped since `@rhemlet/engine@0.8.0` and uses a separate `rhemlet-component/v1` data contract and instance configuration for registration validation, React implementations, editor catalogs, offline builds, versioned restoration and public compliance tools. All 49 default rendered and structural components use this contract. Hosts explicitly install component code; document declarations never load it.
 
 ## 10. Compatibility, name governance, revisions and migration
 
@@ -563,7 +563,7 @@ Editorial changes do not raise the protocol revision. Protocol revisions can shi
 
 ### CP-COMPAT-06 Persistable content (existing)
 
-Persist only the original `.reactive.md` source and the syntax revision used. `LocalDocument`, `LocalNode`, `node.id`, `initialState`, `LocalSnapshot` and runtime parameter state are current runtime objects, and their structure or field meanings are not guaranteed across versions. Diagnostic line numbers, columns and offsets locate the current source and are not persistence identifiers.
+Persist only the original `.rmd` source and the syntax revision used. `LocalDocument`, `LocalNode`, `node.id`, `initialState`, `LocalSnapshot` and runtime parameter state are current runtime objects, and their structure or field meanings are not guaranteed across versions. Diagnostic line numbers, columns and offsets locate the current source and are not persistence identifiers.
 
 ## 11. Acceptance matrix
 
@@ -660,7 +660,7 @@ The current implementation covers parsing, declarations, compilation, runtime, R
 
 Section 14 retains the legacy schema and renderer interfaces. New components use the [extension SDK](../integration/extension-sdk-en.md) manifest, instance configuration and adapters. The SDK protocol, component versions, theme protocol, restoration payload and `local-draft-4` syntax revision are managed separately.
 
-Use `reactive-md/testing` for manifest and binding checks, and `testing/react` and `testing/browser` for rendering and lifecycle evidence. Components must meet this protocol's budget, accessibility and behavior requirements. Hosts install implementations explicitly and control their code permissions; SDK contract and resource validation does not sandbox third-party code.
+Use `@rhemlet/engine/testing` for manifest and binding checks, and `testing/react` and `testing/browser` for rendering and lifecycle evidence. Components must meet this protocol's budget, accessibility and behavior requirements. Hosts install implementations explicitly and control their code permissions; SDK contract and resource validation does not sandbox third-party code.
 
 ## 13. New component proposal template
 
@@ -765,7 +765,7 @@ Portable machine cases remain `examples/conformance/component-protocol-1.json`, 
 | `component-protocol-2` | 2026-10-25 | Added the host component extension axis; author syntax remains `local-draft-2`. |
 | `component-protocol-1` | 2026-10-23 | Initial version; originally applied to `local-draft-1` and package version `0.3.0`, defining component contribution, acceptance and extension boundaries. It now applies to `local-draft-2` and the `0.4.0` preview release without changing its MUST clauses or machine format. |
 
-`raw-body` containers (CP-MODEL-05) were added after `component-protocol-3` without raising the revision. The declaration is additive SDK and host data, an unknown structure rule is rejected rather than misread, no default component uses it, and the manifest protocol remains `reactive-md-component/v1` (`src/sdk/version.ts`).
+`raw-body` containers (CP-MODEL-05) were added after `component-protocol-3` without raising the revision. The declaration is additive SDK and host data, an unknown structure rule is rejected rather than misread, no default component uses it, and the manifest protocol remains `rhemlet-component/v1` (`src/sdk/version.ts`).
 
 
 For component tags, color options, slot state and migration rules, see the [local interaction syntax specification](../reference/local-interaction-syntax-en.md); for the upgrade checklist, see [0.4.0 release and migration](../releases/release-0.4.0-en.md).

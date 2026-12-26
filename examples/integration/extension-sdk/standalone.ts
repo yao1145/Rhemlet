@@ -1,4 +1,4 @@
-import { mountAll } from 'reactive-md/standalone';
+import { mountAll } from '@rhemlet/engine/standalone';
 import { reactConfig } from './extensions';
 
 // Built by the host into an IIFE before creating the offline HTML.

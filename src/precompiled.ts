@@ -9,8 +9,8 @@ import { LOCAL_ENGINE_VERSION } from './sdk/version';
 import { LOCAL_SYNTAX_VERSION, type LocalCompileOptions, type LocalCompileResult } from './local/types';
 import { localWorkerOptionsKey } from './compiler/transport/worker-job';
 
-export const LOCAL_PRECOMPILED_FORMAT = 'reactive-md-ir/v1' as const;
-export const OFFLINE_IR_PIN = '__RMD_OFFLINE_IR_SHA256_V1_4AEFE7316D__';
+export const LOCAL_PRECOMPILED_FORMAT = 'rhemlet-ir/v1' as const;
+export const OFFLINE_IR_PIN = '__RHM_OFFLINE_IR_SHA256_V1_4AEFE7316D__';
 
 type Success = Extract<LocalCompileResult, { ok: true }>;
 type Miss = 'version' | 'source' | 'registry' | 'options' | 'corrupt';

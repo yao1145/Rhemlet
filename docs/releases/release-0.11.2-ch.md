@@ -1,4 +1,4 @@
-# ReactiveMD 0.11.2
+# Rhemlet 0.11.2
 
 **中文** · [English](release-0.11.2-en.md)
 
@@ -11,7 +11,7 @@
 如果使用内置作者分析 Worker，请搭配对应的引擎和编辑器：
 
 ```sh
-npm install reactive-md@0.11.2 reactive-md-editor@0.4.1 react@^19.0.0 react-dom@^19.0.0
+npm install @rhemlet/engine@0.11.2 @rhemlet/editor@0.4.1 react@^19.0.0 react-dom@^19.0.0
 ```
 
 页面与 Worker 资源应一起部署。升级引擎后，重新生成预编译文档与独立 HTML。语法修订仍是 `local-draft-4`。从 0.11.0 升级时，也请参阅 [0.11.1 迁移说明](release-0.11.1-ch.md)。

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { createLocalCompileSession } from 'reactive-md';
+import { createLocalCompileSession } from '@rhemlet/engine';
 import { fixture } from './benchmark-compiler-stress.mjs';
 assert.ok(global.gc,'Run with --expose-gc');
 const session=createLocalCompileSession(),source=fixture('paragraphs',5000).trimEnd();

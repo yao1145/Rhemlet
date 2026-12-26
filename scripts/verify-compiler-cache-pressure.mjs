@@ -4,8 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { exported, identify } from './compiler-soak-package.mjs';
 
-const { createLocalCompileSession } = await import(exported('reactive-md'));
-const { createCompilerV2CompileSession } = await import(exported('reactive-md/compiler/v2'));
+const { createLocalCompileSession } = await import(exported('@rhemlet/engine'));
+const { createCompilerV2CompileSession } = await import(exported('@rhemlet/engine/compiler/v2'));
 
 // Adversarial small input: exceed the semantic LRU before halfway, then
 // continue to insert misses and verify that eviction preserves semantics.

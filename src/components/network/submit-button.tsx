@@ -11,7 +11,7 @@ import type { ComponentNetwork } from '../../runtime-services/network';
  * and sends it through a host-enabled channel name without embedding endpoints.
  */
 export const submitButtonDefinition = defineLocalComponent({
-  id: 'reactive-md/submit-button',
+  id: 'rhemlet/submit-button',
   name: 'submit-button',
   version: LOCAL_SDK_VERSION,
   protocol: LOCAL_COMPONENT_PROTOCOL,
@@ -29,7 +29,7 @@ export const submitButtonDefinition = defineLocalComponent({
     { kind: 'dynamic-constraints', attributes: ['disabled'] },
   ],
   capabilities: { interactive: true, static: true, ssr: true, offline: true },
-  styles: ['reactive-md/network.css'],
+  styles: ['rhemlet/network.css'],
   authoring: {
     title: { en: 'Submit button', zh: '提交按钮' },
     description: {
@@ -106,7 +106,7 @@ export function SubmitButtonView(context: LocalComponentContext) {
 
   if (mode === 'static') {
     return (
-      <span {...authorRoot()} className="local-submit-button local-submit-button-static" data-rmd-static-submit="" aria-disabled="true" hidden={!visible || undefined}>
+      <span {...authorRoot()} className="local-submit-button local-submit-button-static" data-rhm-static-submit="" aria-disabled="true" hidden={!visible || undefined}>
         {staticText(label)}
       </span>
     );
@@ -185,7 +185,7 @@ export function SubmitButtonView(context: LocalComponentContext) {
 
   const statusId = `${domId}-submit-status`;
   return (
-    <div {...authorRoot()} className="local-submit-button-control" data-rmd-component="submit-button" data-field={status?.field} hidden={!visible || undefined}>
+    <div {...authorRoot()} className="local-submit-button-control" data-rhm-component="submit-button" data-field={status?.field} hidden={!visible || undefined}>
       <button type="button" className="md-button md-button-primary local-submit-button" disabled={context.disabled || busy || unavailable !== undefined} aria-busy={busy || undefined} aria-describedby={statusId} onClick={click}>
         {label}
       </button>

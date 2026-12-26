@@ -117,7 +117,7 @@ export function context(target, session) {
         metrics: response.metrics,
         sentAt: epoch(),
       };
-      return target.postMessage({ ...response, __rmdP4Trace: detail });
+      return target.postMessage({ ...response, __rhmP4Trace: detail });
     },
   };
 }

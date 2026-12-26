@@ -1,7 +1,7 @@
 /* Markdown image zoom. Every selector stays inside a document root so the
    published stylesheet never styles a host image, button or overlay. */
 
-@layer rmd.components {
+@layer rhm.components {
 
 .md-document img.md-image[data-zoomable="true"] {
   cursor: zoom-in;

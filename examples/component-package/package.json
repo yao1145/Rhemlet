@@ -1,9 +1,9 @@
 {
-  "name": "reactive-md-component-package-template",
+  "name": "rhemlet-component-package-template",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Copyable Reactive MD component and theme package with Node, SSR and browser compliance checks.",
+  "description": "Copyable Rhemlet component and theme package with Node, SSR and browser compliance checks.",
   "license": "MIT",
   "files": ["dist/node", "dist/types", "src/component.css", "src/theme.css", "src/assets", "NOTICES.md", "README.md", "README-ch.md"],
   "exports": {
@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "reactive-md": "^0.8.0",
+    "@rhemlet/engine": "^0.8.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

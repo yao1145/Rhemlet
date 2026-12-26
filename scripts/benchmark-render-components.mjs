@@ -88,23 +88,23 @@ function fixture(kind, count) {
         selector: '.local-data-table', expect: count, text: 'Feb' };
     case 'slider':
       return { source: repeat(count, index => control('slider', index, ' initial="2" min="0" max="100"')),
-        selector: '[data-rmd-slider="arc"]', expect: count, text: `slider ${count - 1}` };
+        selector: '[data-rhm-slider="arc"]', expect: count, text: `slider ${count - 1}` };
     case 'number':
       return { source: repeat(count, index => control('number', index, ' initial="2" min="0" max="100"')),
-        selector: '[data-rmd-component="number"]', expect: count, text: `number ${count - 1}` };
+        selector: '[data-rhm-component="number"]', expect: count, text: `number ${count - 1}` };
     case 'input':
       return { source: repeat(count, index => control('input', index, ` initial="value ${index}"`)),
-        selector: '[data-rmd-component="input"]', expect: count, text: `input ${count - 1}` };
+        selector: '[data-rhm-component="input"]', expect: count, text: `input ${count - 1}` };
     case 'select':
       return { source: repeat(count, index => `${control('select', index, ' initial="a"')}\n` +
           '<option value="a">Alpha</option>\n<option value="b">Beta</option>\n</select>'),
         selector: '.local-select', expect: count, text: `select ${count - 1}` };
     case 'toggle':
       return { source: repeat(count, index => control('toggle', index, ' initial="true"')),
-        selector: '[data-rmd-component="toggle"]', expect: count, text: `toggle ${count - 1}` };
+        selector: '[data-rhm-component="toggle"]', expect: count, text: `toggle ${count - 1}` };
     case 'checkbox':
       return { source: repeat(count, index => control('checkbox', index)),
-        selector: '[data-rmd-component="checkbox"]', expect: count, text: `checkbox ${count - 1}` };
+        selector: '[data-rhm-component="checkbox"]', expect: count, text: `checkbox ${count - 1}` };
     case 'date':
       return { source: repeat(count, index => control('date', index)),
         selector: '.local-date', expect: count };
@@ -138,7 +138,7 @@ function fixture(kind, count) {
     case 'table':
       return { source: `<table label="Table" page-size="${count}" searchable="false" sortable="false">\n` +
           `| Item | Cost |\n| --- | ---: |\n${tableBody(count, index => `| Item ${index} | ${index} |`)}\n</table>`,
-        selector: '[data-rmd-component="table"]', expect: 1, text: `Item ${count - 1}` };
+        selector: '[data-rhm-component="table"]', expect: 1, text: `Item ${count - 1}` };
     case 'timeline':
       return { source: `<timeline title="Timeline">\n| Task | Start | Duration |\n| --- | ---: | ---: |\n` +
           `${tableBody(count, index => `| Task ${index} | ${index} | 1 |`)}\n</timeline>`,
@@ -157,12 +157,12 @@ function fixture(kind, count) {
         selector: '.local-visual-diagram', expect: count, text: `diagram ${count - 1}` };
     case 'coordinate':
       return { source: repeat(count, index => `<coordinate label="coordinate ${index}" bind-x="x${index}" bind-y="y${index}" initial-x="1" initial-y="2">`),
-        selector: '[data-rmd-component="coordinate"]', expect: count };
+        selector: '[data-rhm-component="coordinate"]', expect: count };
     case 'gallery':
       return { source: repeat(count, index => `<gallery label="gallery ${index}" item-width="180">\n` +
           `<gallery-item label="Shot ${index}">\n\nCaption body.\n\n</gallery-item>\n` +
           `<gallery-item label="Detail ${index}">\n\nMore text.\n\n</gallery-item>\n</gallery>`),
-        selector: '.rmd-gallery', expect: count, text: `gallery ${count - 1}` };
+        selector: '.rhm-gallery', expect: count, text: `gallery ${count - 1}` };
     default:
       throw new Error(`Unknown fixture ${kind}`);
   }
@@ -231,7 +231,7 @@ async function bundleCompiler(rolldown, checkout, input, name, directory) {
 
 async function validate() {
   const { rolldown } = await import('rolldown');
-  const directory = await mkdtemp(join(tmpdir(), 'rmd-render-components-'));
+  const directory = await mkdtemp(join(tmpdir(), 'rhm-render-components-'));
   try {
     const referenceFile = await bundleCompiler(rolldown, baseline ?? candidate,
       'src/local/compilation/compiler.ts', 'default-compile-reference', directory);
@@ -258,7 +258,7 @@ if (process.argv.includes('--validate')) {
 
 if (process.argv.includes('--compile')) {
   const { rolldown } = await import('rolldown');
-  const directory = await mkdtemp(join(tmpdir(), 'rmd-component-compile-'));
+  const directory = await mkdtemp(join(tmpdir(), 'rhm-component-compile-'));
   try {
     async function compiler(checkout, name, version) {
       if (version === 'v2') {
@@ -437,19 +437,19 @@ async function measure(browser, origin, version, scenario) {
       const trigger = page.getByRole('combobox', { name: 'select 0' });
       await trigger.focus();
       await trigger.press('b');
-      const shown = trigger.locator('[data-rmd-part="value"]');
+      const shown = trigger.locator('[data-rhm-part="value"]');
       await shown.getByText('Beta').waitFor();
       await trigger.press('ArrowDown');
       await page.getByRole('option', { name: 'Alpha' }).click();
       await shown.getByText('Alpha').waitFor();
     }
     if (scenario.id === 'date-1') {
-      const trigger = page.locator('.local-date [data-rmd-part="trigger"]');
+      const trigger = page.locator('.local-date [data-rhm-part="trigger"]');
       await trigger.press('ArrowDown');
       await page.getByRole('dialog', { name: 'date 0 calendar' }).waitFor();
       await page.keyboard.press('Escape');
       await page.waitForFunction(() =>
-        document.querySelector('.local-date [data-rmd-part="trigger"]')?.getAttribute('aria-expanded') === 'false');
+        document.querySelector('.local-date [data-rhm-part="trigger"]')?.getAttribute('aria-expanded') === 'false');
     }
     if (scenario.id === 'date-300') {
       const picker = page.getByLabel('date 0', { exact: true });
@@ -487,7 +487,7 @@ const versions = baseline
   : [{ key: 'candidate', root: candidate, version: 'v2' }];
 
 const temporaryRoot = resolve(tmpdir());
-const directory = await mkdtemp(join(temporaryRoot, 'rmd-render-components-'));
+const directory = await mkdtemp(join(temporaryRoot, 'rhm-render-components-'));
 const server = createServer(async (request, response) => {
   const file = resolve(directory, '.' + new URL(request.url, 'http://localhost').pathname);
   if (!file.startsWith(directory + sep)) return response.writeHead(404).end();
@@ -505,7 +505,7 @@ let browser;
 try {
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, 'index.html'),
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>ReactiveMD component benchmark</title><div id="root"></div><script type="module" src="/bench.js"></script></html>');
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Rhemlet component benchmark</title><div id="root"></div><script type="module" src="/bench.js"></script></html>');
   for (const version of versions) await bundle(directory, version.root, version.key, version.version);
   await new Promise((done, reject) => server.once('error', reject).listen(0, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${server.address().port}`;

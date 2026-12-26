@@ -77,11 +77,11 @@ export function StaticExternalSlot({ slot, render, resolver, trace, report, posi
         }]);
       } catch { /* host isolation */ }
     }
-    return <span data-rmd-external-slot={slot.name} data-local-host-reason="error" role="note">{localize(slot.locale, 'Content unavailable', '内容暂不可用')}</span>;
+    return <span data-rhm-external-slot={slot.name} data-local-host-reason="error" role="note">{localize(slot.locale, 'Content unavailable', '内容暂不可用')}</span>;
   }
   return resolver
     ? <DeferredExternalSlot slot={slot} resolver={resolver} trace={trace} report={report} position={position} />
-    : <span data-rmd-external-slot={slot.name}>{localize(slot.locale, 'Content unavailable', '内容暂不可用')}</span>;
+    : <span data-rhm-external-slot={slot.name}>{localize(slot.locale, 'Content unavailable', '内容暂不可用')}</span>;
 }
 
 function DeferredExternalSlot({ slot, resolver, trace, report, position }: Omit<SlotProps, 'render'> & { resolver: LocalStaticExternalResolver }) {
@@ -105,7 +105,7 @@ function DeferredExternalSlot({ slot, resolver, trace, report, position }: Omit<
     return <>{trace?.observer?.onTrace && <RenderLifecycle trace={trace} component={definition} />}<state.component {...slot} /></>;
   }
   return (
-    <span data-rmd-external-slot={slot.name} data-rmd-component-load={state.status} role="status">
+    <span data-rhm-external-slot={slot.name} data-rhm-component-load={state.status} role="status">
       {message}{!loading && <button type="button" onClick={() => loader.retry(definition, trace)}>{localize(slot.locale, 'Retry', '重试')}</button>}
     </span>
   );

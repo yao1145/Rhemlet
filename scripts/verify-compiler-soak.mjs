@@ -6,10 +6,10 @@ import { setImmediate as turn } from 'node:timers/promises';
 import { cpus } from 'node:os';
 import { exported, identify } from './compiler-soak-package.mjs';
 
-const { LocalCompileScheduler, createLocalRuntime, updateLocalRuntime, startLocalCompileWorker } = await import(exported('reactive-md'));
-const { createCompilerV2CompileSession } = await import(exported('reactive-md/compiler/v2'));
-const { analyzeLocalSource } = await import(exported('reactive-md/authoring'));
-const { createLocalConfig, defineLocalComponent } = await import(exported('reactive-md/sdk'));
+const { LocalCompileScheduler, createLocalRuntime, updateLocalRuntime, startLocalCompileWorker } = await import(exported('@rhemlet/engine'));
+const { createCompilerV2CompileSession } = await import(exported('@rhemlet/engine/compiler/v2'));
+const { analyzeLocalSource } = await import(exported('@rhemlet/engine/authoring'));
+const { createLocalConfig, defineLocalComponent } = await import(exported('@rhemlet/engine/sdk'));
 
 // node --expose-gc scripts/verify-compiler-soak.mjs [edits=10000] [output] [distinct|repeat|shift|prose]
 // A single transport and document across the entire measured run. Force GC
@@ -59,7 +59,7 @@ function workerMain() {
 function fixture(corpus) {
   const probe = defineLocalComponent({
     id: 'soak/state-probe', name: 'state-probe', version: '1.0.0', form: 'leaf',
-    protocol: 'reactive-md-component/v1', props: { 'state-key': { kind: 'string' } },
+    protocol: 'rhemlet-component/v1', props: { 'state-key': { kind: 'string' } },
     capabilities: { interactive: true, static: true, ssr: true, offline: true },
   });
   const config = createLocalConfig({ components: [probe] });

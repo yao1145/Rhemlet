@@ -1,4 +1,4 @@
-import { negotiateLocalDocumentExpressions } from 'reactive-md/sdk';
+import { negotiateLocalDocumentExpressions } from '@rhemlet/engine/sdk';
 
 export const source = [
   '<number bind="price" label="Price" initial="200">',
@@ -9,7 +9,7 @@ export const source = [
 ].join('\r\n');
 
 export const offer = {
-  target: 'document', protocols: ['reactive-md-document-expressions/v2'], sdkRange: '^0.7.0',
+  target: 'document', protocols: ['rhemlet-document-expressions/v2'], sdkRange: '^0.7.0',
   functions: [{
     name: 'discount', version: '1.0.0',
     parameters: [{ name: 'price', kind: 'number' }, { name: 'rate', kind: 'number' }],

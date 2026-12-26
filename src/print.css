@@ -1,4 +1,4 @@
-@layer rmd.reset, rmd.defaults, rmd.components, rmd.themes, rmd.overrides;
+@layer rhm.reset, rhm.defaults, rhm.components, rhm.themes, rhm.overrides;
 
 /* Optional print styles for local documents. Import after styles.css.
    Interactive documents keep their visual controls on paper (sliders,
@@ -23,7 +23,7 @@
   @bottom-right-corner { content: ""; }
 }
 
-@layer rmd.overrides {
+@layer rhm.overrides {
 
 @media print {
   .md-document,
@@ -64,7 +64,7 @@
     --pu-chip-bg: #f7f6f4 !important;
     --pu-chip-selected-bg: #eef3fe !important;
     --pu-rail-track: #e6e4e3 !important;
-    --rmd-uiarc-check-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2018%2018'%3E%3Cpath%20d='M4.25%209.25%207.25%2012.25%2013.75%205.75'%20fill='none'%20stroke='%23ffffff'%20stroke-width='1.75'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+    --rhm-uiarc-check-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2018%2018'%3E%3Cpath%20d='M4.25%209.25%207.25%2012.25%2013.75%205.75'%20fill='none'%20stroke='%23ffffff'%20stroke-width='1.75'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E") !important;
     --info: #1f5ae8 !important;
     --info-soft: #eef3fe !important;
     --info-line: #cad9f9 !important;
@@ -154,8 +154,8 @@
     .local-steps-prev,
     .local-steps-next,
     [data-radix-popper-content-wrapper],
-    [data-rmd-date-popover],
-    input[data-rmd-native-proxy],
+    [data-rhm-date-popover],
+    input[data-rhm-native-proxy],
     .local-tooltip:not(.local-static-tooltip) .local-tooltip-bubble
   ) {
     display: none !important;
@@ -167,7 +167,7 @@
     overflow: visible !important;
   }
 
-  :where(.md-document :is(input, select, textarea):not([data-rmd-appearance="custom"], [type="checkbox"], [type="radio"], [type="range"])) {
+  :where(.md-document :is(input, select, textarea):not([data-rhm-appearance="custom"], [type="checkbox"], [type="radio"], [type="range"])) {
     box-shadow: none;
     background-color: transparent;
     color: var(--ink);
@@ -208,8 +208,8 @@
     progress,
     meter,
     .md-task-checkbox,
-    [data-rmd-slider="arc"],
-    [data-rmd-slider="arc"] *,
+    [data-rhm-slider="arc"],
+    [data-rhm-slider="arc"] *,
     .local-choice,
     .local-coordinate-surface,
     .local-coordinate-svg,
@@ -223,7 +223,7 @@
     print-color-adjust: exact;
   }
 
-  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rmd-appearance="custom"]) {
+  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rhm-appearance="custom"]) {
     -webkit-appearance: none;
     appearance: none;
     box-sizing: border-box;
@@ -245,7 +245,7 @@
     box-shadow: none;
   }
 
-  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rmd-appearance="custom"]):checked {
+  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rhm-appearance="custom"]):checked {
     border-color: transparent;
     background-color: var(--control-selected);
     background-image: radial-gradient(
@@ -256,7 +256,7 @@
     background-position: right center;
   }
 
-  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rmd-appearance="custom"]):indeterminate {
+  .md-document input[type="checkbox"]:is(.md-switch, [role="switch"]):not([data-rhm-appearance="custom"]):indeterminate {
     background-color: var(--control-track);
     background-image:
       linear-gradient(
@@ -275,7 +275,7 @@
     background-size: 20px 20px, 20px 20px;
   }
 
-  .md-document input[type="range"]:not([data-rmd-appearance="custom"]) {
+  .md-document input[type="range"]:not([data-rhm-appearance="custom"]) {
     -webkit-appearance: none;
     appearance: none;
     block-size: var(--control-height);
@@ -283,53 +283,53 @@
     accent-color: var(--control-selected);
   }
 
-  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-webkit-slider-runnable-track {
-    height: var(--rmd-native-range-track-height, var(--space-2));
-    border-radius: var(--rmd-native-range-track-radius, var(--radius-pill));
-    background: var(--rmd-native-range-track-background, var(--control-track));
+  .md-document input[type="range"]:not([data-rhm-appearance="custom"])::-webkit-slider-runnable-track {
+    height: var(--rhm-native-range-track-height, var(--space-2));
+    border-radius: var(--rhm-native-range-track-radius, var(--radius-pill));
+    background: var(--rhm-native-range-track-background, var(--control-track));
   }
 
-  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-webkit-slider-thumb {
+  .md-document input[type="range"]:not([data-rhm-appearance="custom"])::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     box-sizing: border-box;
-    inline-size: var(--rmd-native-range-thumb-width);
-    block-size: var(--rmd-native-range-thumb-height);
+    inline-size: var(--rhm-native-range-thumb-width);
+    block-size: var(--rhm-native-range-thumb-height);
     margin-top: calc(
-      (var(--rmd-native-range-track-height, var(--space-2)) - var(--rmd-native-range-thumb-height)) / 2
+      (var(--rhm-native-range-track-height, var(--space-2)) - var(--rhm-native-range-thumb-height)) / 2
     );
-    border: var(--rmd-native-range-thumb-border-width) solid
-      var(--rmd-native-range-thumb-border-color, color-mix(in srgb, var(--ink) 18%, var(--line)));
-    border-radius: var(--rmd-native-range-thumb-radius);
-    background: var(--rmd-native-range-thumb-background, var(--control-thumb));
+    border: var(--rhm-native-range-thumb-border-width) solid
+      var(--rhm-native-range-thumb-border-color, color-mix(in srgb, var(--ink) 18%, var(--line)));
+    border-radius: var(--rhm-native-range-thumb-radius);
+    background: var(--rhm-native-range-thumb-background, var(--control-thumb));
     box-shadow: none;
   }
 
-  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-moz-range-track {
-    height: var(--rmd-native-range-track-height, var(--space-2));
+  .md-document input[type="range"]:not([data-rhm-appearance="custom"])::-moz-range-track {
+    height: var(--rhm-native-range-track-height, var(--space-2));
     border: 0;
-    border-radius: var(--rmd-native-range-track-radius, var(--radius-pill));
-    background: var(--rmd-native-range-track-background, var(--control-track));
+    border-radius: var(--rhm-native-range-track-radius, var(--radius-pill));
+    background: var(--rhm-native-range-track-background, var(--control-track));
   }
 
-  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-moz-range-progress {
-    height: var(--rmd-native-range-track-height, var(--space-2));
-    border-radius: var(--rmd-native-range-track-radius, var(--radius-pill));
-    background: var(--rmd-native-range-fill-background, var(--accent));
+  .md-document input[type="range"]:not([data-rhm-appearance="custom"])::-moz-range-progress {
+    height: var(--rhm-native-range-track-height, var(--space-2));
+    border-radius: var(--rhm-native-range-track-radius, var(--radius-pill));
+    background: var(--rhm-native-range-fill-background, var(--accent));
   }
 
-  .md-document input[type="range"]:not([data-rmd-appearance="custom"])::-moz-range-thumb {
+  .md-document input[type="range"]:not([data-rhm-appearance="custom"])::-moz-range-thumb {
     box-sizing: border-box;
-    inline-size: var(--rmd-native-range-thumb-width);
-    block-size: var(--rmd-native-range-thumb-height);
-    border: var(--rmd-native-range-thumb-border-width) solid
-      var(--rmd-native-range-thumb-border-color, color-mix(in srgb, var(--ink) 18%, var(--line)));
-    border-radius: var(--rmd-native-range-thumb-radius);
-    background: var(--rmd-native-range-thumb-background, var(--control-thumb));
+    inline-size: var(--rhm-native-range-thumb-width);
+    block-size: var(--rhm-native-range-thumb-height);
+    border: var(--rhm-native-range-thumb-border-width) solid
+      var(--rhm-native-range-thumb-border-color, color-mix(in srgb, var(--ink) 18%, var(--line)));
+    border-radius: var(--rhm-native-range-thumb-radius);
+    background: var(--rhm-native-range-thumb-background, var(--control-thumb));
     box-shadow: none;
   }
 
-  .md-document progress:not([data-rmd-appearance="custom"]) {
+  .md-document progress:not([data-rhm-appearance="custom"]) {
     -webkit-appearance: none;
     appearance: none;
     block-size: var(--space-2);
@@ -339,23 +339,23 @@
     background: var(--control-track);
   }
 
-  .md-document progress:not([data-rmd-appearance="custom"])::-webkit-progress-bar {
+  .md-document progress:not([data-rhm-appearance="custom"])::-webkit-progress-bar {
     border: 0;
     border-radius: var(--radius-pill);
     background: var(--control-track);
   }
 
-  .md-document progress:not([data-rmd-appearance="custom"])::-webkit-progress-value {
+  .md-document progress:not([data-rhm-appearance="custom"])::-webkit-progress-value {
     border-radius: var(--radius-pill);
     background: var(--accent);
   }
 
-  .md-document progress:not([data-rmd-appearance="custom"])::-moz-progress-bar {
+  .md-document progress:not([data-rhm-appearance="custom"])::-moz-progress-bar {
     border-radius: var(--radius-pill);
     background: var(--accent);
   }
 
-  .md-document meter:not([data-rmd-appearance="custom"]) {
+  .md-document meter:not([data-rhm-appearance="custom"]) {
     block-size: var(--space-2);
     border: 0;
     border-radius: var(--radius-pill);
@@ -363,28 +363,28 @@
     background: var(--control-track);
   }
 
-  .md-document meter:not([data-rmd-appearance="custom"])::-webkit-meter-bar {
+  .md-document meter:not([data-rhm-appearance="custom"])::-webkit-meter-bar {
     border: 0;
     border-radius: var(--radius-pill);
     background: var(--control-track);
   }
 
-  .md-document meter:not([data-rmd-appearance="custom"])::-webkit-meter-optimum-value {
+  .md-document meter:not([data-rhm-appearance="custom"])::-webkit-meter-optimum-value {
     border-radius: var(--radius-pill);
     background: var(--success);
   }
 
-  .md-document meter:not([data-rmd-appearance="custom"])::-webkit-meter-suboptimum-value {
+  .md-document meter:not([data-rhm-appearance="custom"])::-webkit-meter-suboptimum-value {
     border-radius: var(--radius-pill);
     background: var(--warning);
   }
 
-  .md-document meter:not([data-rmd-appearance="custom"])::-webkit-meter-even-less-good-value {
+  .md-document meter:not([data-rhm-appearance="custom"])::-webkit-meter-even-less-good-value {
     border-radius: var(--radius-pill);
     background: var(--danger);
   }
 
-  .md-document meter:not([data-rmd-appearance="custom"])::-moz-meter-bar {
+  .md-document meter:not([data-rhm-appearance="custom"])::-moz-meter-bar {
     border-radius: var(--radius-pill);
   }
 
@@ -446,9 +446,9 @@
     .local-math svg,
     .local-static-check-icon,
     .local-chevron,
-    [data-rmd-part="trigger"] svg,
-    [data-rmd-part="chevron"] svg,
-    [data-rmd-part="chevron"],
+    [data-rhm-part="trigger"] svg,
+    [data-rhm-part="chevron"] svg,
+    [data-rhm-part="chevron"],
     .md-control svg,
     .local-static-control svg
   ) {
@@ -492,7 +492,7 @@
   .md-document :is(h1, h2, h3, h4, h5, h6, .local-panel-title, .md-card-title,
     .local-tabs-label, .local-accordion-label, .local-disclosure-heading,
     .local-steps-label, .local-static-tab-label, .local-visual-title,
-    .rmd-gallery-head, .rmd-gallery-title) {
+    .rhm-gallery-head, .rhm-gallery-title) {
     break-after: avoid;
     page-break-after: avoid;
   }
@@ -598,18 +598,18 @@
     .local-extension-error,
     .local-inactive,
     [data-local-extension-error],
-    [data-rmd-extension-error],
+    [data-rhm-extension-error],
     [data-local-fallback],
     .local-error,
     .component-error,
     .local-host-unavailable,
     .local-component-loading,
-    [data-rmd-component-load],
-    [data-rmd-external-slot],
+    [data-rhm-component-load],
+    [data-rhm-external-slot],
     .field-error,
     .local-validation-hint,
-    .reactive-md-standalone-error,
-    [data-reactive-md-error]
+    .rhemlet-standalone-error,
+    [data-rhemlet-error]
   ) {
     display: none !important;
   }

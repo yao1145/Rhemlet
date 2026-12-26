@@ -54,7 +54,7 @@ function BooleanControlView(context: LocalComponentContext, spec: BooleanControl
   const validation = useValidationField(context);
   const checked = currentValue(context) === true;
   const stateLabel = checked ? t(spec.onEn, spec.onZh) : t(spec.offEn, spec.offZh);
-  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rmd-component': spec.component };
+  const rootProps = { ...authorRoot(accentStyle(localColor(content))), 'data-rhm-component': spec.component };
 
   if (mode === 'static') {
     return (

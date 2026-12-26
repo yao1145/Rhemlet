@@ -36,7 +36,7 @@ export type {
 } from './project-host';
 
 /** Version of the build manifest, independent from SDK and document revisions. */
-export const LOCAL_BUILD_PROTOCOL = 'reactive-md-build/v1' as const;
+export const LOCAL_BUILD_PROTOCOL = 'rhemlet-build/v1' as const;
 
 export interface LocalStandaloneBuildOptions extends LocalBuildHostOptions {
   /** Theme names to collect; defaults to every installed theme. */

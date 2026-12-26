@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { setImmediate as turn } from 'node:timers/promises';
-import { analyzeLocalSource, renameLocalBinding } from 'reactive-md/authoring';
-import { createCompilerV3Session } from 'reactive-md/compiler/v3';
-import { createLocalRuntime } from 'reactive-md';
+import { analyzeLocalSource, renameLocalBinding } from '@rhemlet/engine/authoring';
+import { createCompilerV3Session } from '@rhemlet/engine/compiler/v3';
+import { createLocalRuntime } from '@rhemlet/engine';
 import { oracle } from './check.mjs';
 import { edits, options } from './shared.mjs';
 

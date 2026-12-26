@@ -10,8 +10,8 @@ export default defineConfig({
   resolve: { alias: { 'decode-named-character-reference': fileURLToPath(import.meta.resolve('decode-named-character-reference')) } },
   define: {
     'process.env.NODE_ENV': JSON.stringify('production'),
-    __RMD_V3_WASM__: JSON.stringify(readFileSync(new URL('./compiler-v3/prebuilt.wasm', import.meta.url)).toString('base64')),
-    __RMD_DEFAULT_COMPONENT_KEY__: JSON.stringify(localComponentConfigKey()),
+    __RHM_V3_WASM__: JSON.stringify(readFileSync(new URL('./compiler-v3/prebuilt.wasm', import.meta.url)).toString('base64')),
+    __RHM_DEFAULT_COMPONENT_KEY__: JSON.stringify(localComponentConfigKey()),
   },
   build: {
     outDir: 'dist-standalone',
@@ -22,10 +22,10 @@ export default defineConfig({
     sourcemap: false,
     lib: {
       entry: fileURLToPath(new URL('./src/standalone/index.tsx', import.meta.url)),
-      name: 'ReactiveMD',
+      name: 'Rhemlet',
       formats: ['iife'],
-      fileName: () => 'reactive-md-standalone.js',
-      cssFileName: 'reactive-md-standalone',
+      fileName: () => 'rhemlet-standalone.js',
+      cssFileName: 'rhemlet-standalone',
     },
   },
 });

@@ -1,7 +1,7 @@
-import { compileLocal } from 'reactive-md';
-import { createReactHost } from 'reactive-md/react/packed';
-import card from 'reactive-md/presets/default/packs/react/component/card';
-import conditional from 'reactive-md/presets/default/packs/react/component/if';
+import { compileLocal } from '@rhemlet/engine';
+import { createReactHost } from '@rhemlet/engine/react/packed';
+import card from '@rhemlet/engine/presets/default/packs/react/component/card';
+import conditional from '@rhemlet/engine/presets/default/packs/react/component/if';
 
 const source = `# Read-only embed
 

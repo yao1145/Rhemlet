@@ -17,7 +17,7 @@ import {
   useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type MouseEvent as ReactMouseEvent, type ReactNode,
 } from 'react';
-import type { RMDViewServices } from '../../../engine-plugins';
+import type { RhemletViewServices } from '../../../engine-plugins';
 import { intersectCapabilityPolicy } from '../../../local/configuration/capability-policy';
 import { DEFAULT_MAX_LOCAL_SYNTAX_NODES, MAX_LOCAL_DIAGNOSTICS } from '../../../contracts/limits';
 import { assertExtensionProps, LocalViewContext, type RenderEnv } from './view-render-context';
@@ -101,7 +101,7 @@ export interface LocalReactiveDocumentProps extends SharedDocumentProps {
   compileOptions?: LocalCompileOptions;
 }
 
-export type BaseConfigProps = { readonly getBaseConfig: () => LocalReactConfig; readonly views: RMDViewServices };
+export type BaseConfigProps = { readonly getBaseConfig: () => LocalReactConfig; readonly views: RhemletViewServices };
 type LocalDocumentViewCoreProps = LocalDocumentViewProps & BaseConfigProps & { readonly networkScope?: string | symbol };
 
 const EMPTY_SNAPSHOT: LocalSnapshot = { revision: 0, state: {} };
@@ -194,11 +194,11 @@ function LocalDocumentViewHtml({ views, document, capabilityGrants, mode = 'inte
     return <LocalHtmlSourceFallback source={document.source} mode={renderedMode} />;
   }
   return (
-    <article className={`md-document local-document reactive-md-native-document${renderedMode === 'static' ? ' local-static' : ''}`}
-      data-source-mode="html" data-render-mode={renderedMode} data-rmd-snapshot-css={policy.enableCss ? '' : undefined}>
+    <article className={`md-document local-document rhemlet-native-document${renderedMode === 'static' ? ' local-static' : ''}`}
+      data-source-mode="html" data-render-mode={renderedMode} data-rhm-snapshot-css={policy.enableCss ? '' : undefined}>
       <iframe
         key={`${Number(policy.enableCss)}${Number(policy.enableJavaScript)}${Number(policy.enableExtendedHtml)}:${document.source}`}
-        className="reactive-md-native-frame" title={localize(locale, 'HTML document', 'HTML 文档')}
+        className="rhemlet-native-frame" title={localize(locale, 'HTML document', 'HTML 文档')}
         sandbox={views.html?.sandbox(policy)} referrerPolicy="no-referrer" srcDoc={result.markup}
         style={{ display: 'block', width: '100%', minHeight: '60vh', border: 0, background: '#fff', colorScheme: 'light' }}
       />
@@ -338,7 +338,7 @@ function LocalDocumentViewLocal({
     if (!sameControlRevision(previous, document)
       || !document.nodes.some(({ range }, i) => range.start !== previous.nodes[i].range.start || range.end !== previous.nodes[i].range.end)) return;
     for (let el = root.firstElementChild; el; el = el.nextElementSibling) {
-      const id = el.getAttribute('data-rmd-source-node');
+      const id = el.getAttribute('data-rhm-source-node');
       const node = id && localRuntimeNode(runtime, id);
       if (node) syncSourceRange(el, node);
     }
@@ -348,15 +348,15 @@ function LocalDocumentViewLocal({
     if (!sourceNavigation || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const origin = event.target;
     if (!(origin instanceof Element) || origin.closest(INTERACTIVE_TARGET)) return;
-    const target = origin.closest<HTMLElement>('[data-rmd-source-start]');
+    const target = origin.closest<HTMLElement>('[data-rhm-source-start]');
     if (!target || !rootRef.current?.contains(target)) return;
     const selection = typeof window === 'undefined' ? null : window.getSelection();
     if (selection?.toString().trim() && selection.anchorNode && rootRef.current?.contains(selection.anchorNode)) return;
-    const start = Number(target.dataset.rmdSourceStart), end = Number(target.dataset.rmdSourceEnd);
+    const start = Number(target.dataset.rhmSourceStart), end = Number(target.dataset.rhmSourceEnd);
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) return;
-    const componentName = target.dataset.rmdSourceComponent;
+    const componentName = target.dataset.rhmSourceComponent;
     sourceNavigation({
-      range: { start, end }, nodeId: target.dataset.rmdSourceNode ?? '', nodeType: target.dataset.rmdSourceType ?? '',
+      range: { start, end }, nodeId: target.dataset.rhmSourceNode ?? '', nodeType: target.dataset.rhmSourceType ?? '',
       ...(componentName ? { componentName } : {}),
     });
   }, [rootRef, sourceNavigation]);
@@ -427,20 +427,20 @@ function LocalDocumentViewLocal({
       <article
         ref={rootRef}
         className={`md-document local-document${renderedMode === 'static' ? ' local-static' : ''}`}
-        lang={locale === 'zh' ? 'zh-CN' : 'en'} data-rmd-theme={theme.name} data-rmd-document=""
-        data-rmd-progressive={deferred ? 'pending' : undefined} data-rmd-snapshot-css={hasAuthorStyles ? '' : undefined}
+        lang={locale === 'zh' ? 'zh-CN' : 'en'} data-rhm-theme={theme.name} data-rhm-document=""
+        data-rhm-progressive={deferred ? 'pending' : undefined} data-rhm-snapshot-css={hasAuthorStyles ? '' : undefined}
         data-color-scheme={resolvedScheme} data-render-mode={renderedMode}
-        data-rmd-long-prose={isLongProse ? '' : undefined} data-rmd-dense-sliders={denseSliders}
+        data-rhm-long-prose={isLongProse ? '' : undefined} data-rhm-dense-sliders={denseSliders}
         style={{ colorScheme: resolvedScheme }} onClick={sourceNavigation ? handleSourceClick : undefined}
         aria-label={renderedMode === 'static' ? t('Static document', '静态文档') : t('Interactive document', '交互文档')}
       >
         {trace?.observer?.onTrace && <RenderLifecycle trace={trace} />}
-        {sourceRules && <style data-rmd-author-css="" dangerouslySetInnerHTML={{ __html: sourceRules }} />}
+        {sourceRules && <style data-rhm-author-css="" dangerouslySetInnerHTML={{ __html: sourceRules }} />}
         <LocalFontAliasesContext.Provider value={fontAliases}>
           <LocalViewContext.Provider value={contextValue}>
             {!recoverRenderErrors && extensionDiagnostics.length > 0 && (
               <div className="local-extension-error" role="alert" data-local-extension-error=""
-                data-rmd-extension-error={extensionDiagnostics.map(d => d.message).join('; ')}>
+                data-rhm-extension-error={extensionDiagnostics.map(d => d.message).join('; ')}>
                 {extensionDiagnostics.map((d, i) => <p key={`${d.code}-${i}`}>{d.message}</p>)}
               </div>
             )}

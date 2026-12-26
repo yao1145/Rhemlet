@@ -1,6 +1,6 @@
 {
-  "name": "@reactive-md-internal/mafs-resize",
-  "version": "9.0.0+rmd-adapter.1",
+  "name": "@rhemlet-internal/mafs-resize",
+  "version": "9.0.0+rhm-adapter.1",
   "private": true,
   "type": "module",
   "license": "MIT",

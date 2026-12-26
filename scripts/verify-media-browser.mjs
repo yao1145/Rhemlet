@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
 
-const server = await createServer({configFile:false, appType:'mpa', server:{host:'127.0.0.1',port:0}, optimizeDeps:{exclude:['reactive-md']}});
+const server = await createServer({configFile:false, appType:'mpa', server:{host:'127.0.0.1',port:0}, optimizeDeps:{exclude:['@rhemlet/engine']}});
 let browser;
 try {
   await server.listen();

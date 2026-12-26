@@ -9,7 +9,7 @@ This page covers explicit source revisions, how the compiler treats them, and th
 A source declares its revision with one HTML comment on its own line:
 
 ```markdown
-<!-- reactive-md: local-draft-4 -->
+<!-- rhemlet: local-draft-4 -->
 ```
 
 The directive belongs to the document prologue, before the `<theme>` declaration and before any body content. A BOM, blank lines and ordinary Markdown comments may precede it. Exactly one directive is allowed.
@@ -35,10 +35,10 @@ Readers built before this declaration existed, including `0.3.1`, treat the comm
 
 ## Inspect the declared revision
 
-`inspectLocalSourceVersion` is exported from `reactive-md` and does not compile or create a runtime:
+`inspectLocalSourceVersion` is exported from `@rhemlet/engine` and does not compile or create a runtime:
 
 ```ts
-import { inspectLocalSourceVersion } from 'reactive-md';
+import { inspectLocalSourceVersion } from '@rhemlet/engine';
 
 const info = inspectLocalSourceVersion(source);
 // {
@@ -61,7 +61,7 @@ An unversioned source reports `declaredVersion: null`, `effectiveVersion: 'local
 ## Check an upgrade
 
 ```ts
-import { checkLocalUpgrade } from 'reactive-md';
+import { checkLocalUpgrade } from '@rhemlet/engine';
 
 const check = checkLocalUpgrade(source);
 // {
@@ -91,7 +91,7 @@ An unversioned historical document requires `fromVersion: 'local-draft-1'`, `'lo
 ## Migrate source
 
 ```ts
-import { migrateLocalSource } from 'reactive-md';
+import { migrateLocalSource } from '@rhemlet/engine';
 
 const result = migrateLocalSource(oldSource, { fromVersion: 'local-draft-1' });
 // {
@@ -138,16 +138,16 @@ With that option, migration proceeds and returns a warning for each affected con
 
 Completed checklist styling is a documented compatibility exception. The visual change alone does not block migration and is not treated as a core runtime-semantic failure.
 
-Migration changes the source digest. Existing `reactive-md-state/v1` files then fail digest validation, so export a fresh state file after migrating. Migration never rewrites state files.
+Migration changes the source digest. Existing `rhemlet-state/v1` files then fail digest validation, so export a fresh state file after migrating. Migration never rewrites state files.
 
 ## CLI
 
 ```sh
-reactive-md migrate doc.reactive.md
-reactive-md migrate - --from local-draft-1 -o doc.reactive.md
-reactive-md migrate doc.reactive.md --check
-reactive-md migrate doc.reactive.md --check --json
-reactive-md migrate old.reactive.md --from local-draft-1 --accept-semantic-changes -o new.reactive.md
+rhemlet migrate doc.rmd
+rhemlet migrate - --from local-draft-1 -o doc.rmd
+rhemlet migrate doc.rmd --check
+rhemlet migrate doc.rmd --check --json
+rhemlet migrate old.rmd --from local-draft-1 --accept-semantic-changes -o new.rmd
 ```
 
 | Option | Meaning |

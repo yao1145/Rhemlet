@@ -2,7 +2,7 @@
 
 **English** · [中文](performance-overview-ch.md)
 
-This document records the current ReactiveMD performance baseline from the 2026-12-25 run on the uniform Linux server, covering cross-assembly browser cold start and LCP, three real long documents (Compiler V3), 45 compiler stress cases, 24 block-edit types, Worker transport, runtime updates, sustained editing memory, and a dedicated inline Base64 image budget and LCP matrix. Historical summaries remain in `benchmarks/` and are referenced in the milestone table at the end.
+This document records the current Rhemlet performance baseline from the 2026-12-25 run on the uniform Linux server, covering cross-assembly browser cold start and LCP, three real long documents (Compiler V3), 45 compiler stress cases, 24 block-edit types, Worker transport, runtime updates, sustained editing memory, and a dedicated inline Base64 image budget and LCP matrix. Historical summaries remain in `benchmarks/` and are referenced in the milestone table at the end.
 
 ## Local comparison
 
@@ -14,7 +14,7 @@ Node.js ran each API synchronously with its default settings after imports and s
 
 | AST and component pipelines | Output | Novel | Study notes |
 | --- | --- | ---: | ---: |
-| ReactiveMD 0.12.1 · `compileLocal` | Interactive document | 4.79 / 8.32 | 20.61 / 30.73 |
+| Rhemlet 0.12.1 · `compileLocal` | Interactive document | 4.79 / 8.32 | 20.61 / 30.73 |
 | remark-parse 11.0.0 · unified 11.0.5 `parse` | mdast | 80.41 / 108.03 | 124.90 / 168.16 |
 | @mdx-js/mdx 3.1.1 · `compileSync` | JavaScript module source | 88.36 / 122.85 | Incompatible syntax |
 
@@ -31,8 +31,8 @@ Each revision replaces one UTF-16 code unit at offset 136815 in the 273,631-unit
 
 | AST and component pipelines | Total (ms) | P50 (ms) | P95 (ms) |
 | --- | ---: | ---: | ---: |
-| ReactiveMD · reused session | 56.77 | 1.08 | 1.47 |
-| ReactiveMD · full compile | 256.18 | 4.71 | 8.51 |
+| Rhemlet · reused session | 56.77 | 1.08 | 1.47 |
+| Rhemlet · full compile | 256.18 | 4.71 | 8.51 |
 | remark-parse | 4,551.42 | 89.79 | 118.58 |
 | @mdx-js/mdx | 4,927.42 | 94.10 | 126.85 |
 
@@ -47,14 +47,14 @@ Headless Edge 135 on the same machine ran 10 warm-ups and 50 edits per path. The
 
 | Execution path | Result P95 (ms) | Frame interval P95 (ms) |
 | --- | ---: | ---: |
-| ReactiveMD · incremental session on main thread | 1.3 | 16.8 |
-| ReactiveMD · LocalCompileScheduler, Worker, zero delay | 3.3 | 16.8 |
-| ReactiveMD · full compile on main thread | 5.5 | 16.8 |
+| Rhemlet · incremental session on main thread | 1.3 | 16.8 |
+| Rhemlet · LocalCompileScheduler, Worker, zero delay | 3.3 | 16.8 |
+| Rhemlet · full compile on main thread | 5.5 | 16.8 |
 | remark-parse · main thread | 38.0 | 33.4 |
 | HTML baseline · markdown-it on main thread | 5.1 | 16.8 |
 | HTML baseline · Marked on main thread | 8.7 | 16.8 |
 
-The [React editing fixture](https://github.com/yao1145/ReactiveMD/blob/a75a02899a56e9b5f8fb6c367233fc86675e6547/scripts/fixtures/editing-pipeline/browser.tsx) includes a controlled textarea, 20 ms scheduler delay, Worker, React preview, profiling and message instrumentation. At 1440 × 1000, the driver replaced one character with `setRangeText`, dispatched an input event and waited 100 ms after each dispatch. The first and last input starts were 9.52 seconds apart. Across 91 consecutive frame intervals, P95 reached **216.7 ms**. Input handler to next callback P95 was **198.2 ms**. The scheduler delivered one final result matching the last revision. A per-edit preview P95 cannot be estimated from one update. This measures the instrumented fixture as a whole and does not isolate the cost of individual components or measure the CodeMirror editor.
+The [React editing fixture](https://github.com/yao1145/Rhemlet/blob/a75a02899a56e9b5f8fb6c367233fc86675e6547/scripts/fixtures/editing-pipeline/browser.tsx) includes a controlled textarea, 20 ms scheduler delay, Worker, React preview, profiling and message instrumentation. At 1440 × 1000, the driver replaced one character with `setRangeText`, dispatched an input event and waited 100 ms after each dispatch. The first and last input starts were 9.52 seconds apart. Across 91 consecutive frame intervals, P95 reached **216.7 ms**. Input handler to next callback P95 was **198.2 ms**. The scheduler delivered one final result matching the last revision. A per-edit preview P95 cannot be estimated from one update. This measures the instrumented fixture as a whole and does not isolate the cost of individual components or measure the CodeMirror editor.
 
 ### Component mix by release
 
@@ -66,20 +66,20 @@ The [React editing fixture](https://github.com/yao1145/ReactiveMD/blob/a75a02899
 | 0.11.3 | 12.06 / 20.60 | 1.54 / 6.32 |
 | 0.12.1 | 10.39 / 19.08 | 1.29 / 2.92 |
 
-**Node.js sampling.** Base inputs match the [recorded hashes](../../benchmarks/performance-real-long-docs-2026-12-22.json). Full-document runs insert `\n\nRevision NN.` at UTF-16 offsets 136906, 84018 and 24972 for the novel, notes and component mix. NN runs from 00 to 59. Single-character edits use U+4E00 through U+4E3B in order. Calls run serially, rotating the first tool each round and reversing order every full rotation. The component mix benchmark used a separate process with 12 warm-ups and 48 samples. The other Node.js tests used 10 warm-ups and 50 samples, with one additional MDX compatibility check per full-document fixture. Percentiles use nearest rank. The harness checks nonempty output and verifies that RMD returns the current source with zero diagnostics.
+**Node.js sampling.** Base inputs match the [recorded hashes](../../benchmarks/performance-real-long-docs-2026-12-22.json). Full-document runs insert `\n\nRevision NN.` at UTF-16 offsets 136906, 84018 and 24972 for the novel, notes and component mix. NN runs from 00 to 59. Single-character edits use U+4E00 through U+4E3B in order. Calls run serially, rotating the first tool each round and reversing order every full rotation. The component mix benchmark used a separate process with 12 warm-ups and 48 samples. The other Node.js tests used 10 warm-ups and 50 samples, with one additional MDX compatibility check per full-document fixture. Percentiles use nearest rank. The harness checks nonempty output and verifies that Rhemlet returns the current source with zero diagnostics.
 
 ## 1. Measurement environment and methodology
 
 Starting 2026-12-20, the performance matrix runs serially on a dedicated Linux server (`rocky`) to reduce desktop background variance.
 
 - **Environment**: Rocky Linux x64, Intel Xeon Processor (Skylake, IBRS), 4 vCPUs, 3.6 GiB RAM, Node v22.23.5, headless Chromium 156.0.8078.4, 1440×1000 viewport.
-- **Build under test**: `reactive-md 0.12.2` (commit `dc67f3d`, adding LCP and Worker/prepared rendering decoupling, inline Base64 image budget isolation and source reuse, PDF/print parity, and the capabilities manifest and CLI APIs to the 2026-12-22 baseline).
+- **Build under test**: `@rhemlet/engine 0.12.2` (commit `dc67f3d`, adding LCP and Worker/prepared rendering decoupling, inline Base64 image budget isolation and source reuse, PDF/print parity, and the capabilities manifest and CLI APIs to the 2026-12-22 baseline).
 - **Condensed summaries**: [cross-assembly cold start](../../benchmarks/performance-assemblies-2026-12-25.json), [real long documents V3](../../benchmarks/performance-real-long-docs-2026-12-25.json), [10-stage full matrix](../../benchmarks/performance-overview-2026-12-25.json), and [LCP and inline Base64](../../benchmarks/performance-lcp-base64-2026-12-25.json).
 - **Methodology**: Node stress cases run in isolated child processes (1 GiB old-space cap). Default counts are 3 warmups / 15 samples; browser Worker uses 2 warmups / 5 samples; cross-assembly cold start uses 1 warmup / 9 interleaved fresh contexts; real long documents use 1 warmup / 7 fresh contexts. P95 uses nearest rank. Default `compileLocal(source)` caches the latest default-assembly snapshot and returns an independent plain copy on identical source, so "First ms" measures cold compilation in a fresh process while "Steady median" measures repeated calls; `-raised` cases pass explicit limits and recompile every call. RSS is the process high-water mark; post-GC heap is retained heap. Single-core throughput on this server is lower than the earlier Windows desktop, so absolute timings are not directly compared across machines.
 
 ## 2. Cross-assembly browser cold start
 
-Library production bundle sizes (`npm run test:lite-size`, React externalized, Vite minified): `reactive-md/lite` **266.65 KiB** gzip, `reactive-md/lite/compiler` **202.80 KiB** gzip, and `reactive-md/react/minimal` **522.64 KiB** gzip.
+Library production bundle sizes (`npm run test:lite-size`, React externalized, Vite minified): `@rhemlet/engine/lite` **266.65 KiB** gzip, `@rhemlet/engine/lite/compiler` **202.80 KiB** gzip, and `@rhemlet/engine/react/minimal` **522.64 KiB** gzip.
 
 Full application Vite production bundles (including React and ReactDOM) served over local HTTP into fresh Chromium contexts (60-section article, 9 interleaved rounds; `lite-empty` uses a component-free reactive document, while the other four use the same document with `<panel>`, `<slider>`, `<number>`, `<toggle>`, GFM tables, KaTeX math, and code fences):
 
@@ -99,9 +99,9 @@ Measured on the three real long documents in `test_docs/` with `backend: 'v3'` a
 
 | Document | Bytes / UTF-16 chars | Node cold / session first (ms) | Node warm edit P50 / P95 (ms) | Route / edit route | Node peak RSS (MiB) | Browser first DOM P50 (ms) | Browser full DOM P50 / P95 (ms) | Browser two frames P50 / P95 (ms) | First interaction P50 (ms) |
 | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| `Long doc.reactive.md` | 803 KB / 273,631 | 30.2 / 18.2 | 3.0 / 4.2 | `rust-blocks` / `shared-edit` | 193.0 | 104.8 | 182.1 / 193.4 | 193.8 / 216.3 | — |
-| `Long md.reactive.md` | 238 KB / 164,774 | 116.0 / 118.7 | 13.8 / 26.3 | `rust-blocks` / `presentation` | 212.2 | 112.6 | 248.9 / 267.2 | 289.0 / 306.0 | — |
-| `Multi conponents.reactive.md` | 108 KB / 49,840 | 185.6 / 102.1 | 3.5 / 4.7 | `rust-blocks` / `presentation` | 195.3 | 254.6 | 505.4 / 563.1 | 642.7 / 728.6 | 24.4 |
+| `Long doc.rmd` | 803 KB / 273,631 | 30.2 / 18.2 | 3.0 / 4.2 | `rust-blocks` / `shared-edit` | 193.0 | 104.8 | 182.1 / 193.4 | 193.8 / 216.3 | — |
+| `Long md.rmd` | 238 KB / 164,774 | 116.0 / 118.7 | 13.8 / 26.3 | `rust-blocks` / `presentation` | 212.2 | 112.6 | 248.9 / 267.2 | 289.0 / 306.0 | — |
+| `Multi conponents.rmd` | 108 KB / 49,840 | 185.6 / 102.1 | 3.5 / 4.7 | `rust-blocks` / `presentation` | 195.3 | 254.6 | 505.4 / 563.1 | 642.7 / 728.6 | 24.4 |
 
 ## 4. Full compilation and extreme inputs (45 cases)
 
@@ -182,7 +182,7 @@ Each target block sits in the middle of 1,000 ordinary paragraphs, measured in i
 | Expression paragraph (20 interpolations) | 1.66 | 10.73 | 10.92 / 23.04 | incremental | 2000 |
 | Slider initial value edit | 0.44 | 8.13 | 11.96 / 23.79 | incremental | 1998 |
 | Panel body (50 paragraphs) | 2.24 | 10.05 | 3.56 / 14.34 | incremental | 2000 |
-| ReactiveMD table (20×4) | 2.15 | 11.10 | 3.64 / 4.35 | incremental | 2000 |
+| Rhemlet table (20×4) | 2.15 | 11.10 | 3.64 / 4.35 | incremental | 2000 |
 | Bar chart data (20 rows) | 2.52 | 10.66 | 9.97 / 17.75 | incremental | 2000 |
 | Plot formula (1 curve) | 2.30 | 9.48 | 9.66 / 16.66 | incremental | 2000 |
 | Diagram node body (20 nodes) | 1.42 | 8.16 | 11.87 / 20.85 | incremental | 1998 |

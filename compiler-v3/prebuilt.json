@@ -1,6 +1,6 @@
 {
   "abi": 10,
   "recordBytes": 28,
-  "sourceSha256": "4480d222eded2a08de32ba1151f3527e2459fd5d93120adeeaaad4e1ed5a08f0",
-  "wasmSha256": "10f95f18bfa4ee843823cf4b663a0fc210074f517fb87caae3a451b816fa74d7"
+  "sourceSha256": "ae6767209037a81e869060241ca519a2ebd3e4fd19e046e81903fa723164cd22",
+  "wasmSha256": "0fa05470669c6ec77eae5ef8149cb4f5b361124f7c8bd52dc0e248ab55663a2f"
 }

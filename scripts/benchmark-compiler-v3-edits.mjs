@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { createLocalConfig } from 'reactive-md/sdk';
-import { createLocalCompileSession } from 'reactive-md/compiler/session';
-import { createCompilerV2CompileSession } from 'reactive-md/compiler/v2';
+import { createLocalConfig } from '@rhemlet/engine/sdk';
+import { createLocalCompileSession } from '@rhemlet/engine/compiler/session';
+import { createCompilerV2CompileSession } from '@rhemlet/engine/compiler/v2';
 const rounds = Number(process.argv[2] ?? 21);
 assert.ok(Number.isSafeInteger(rounds) && rounds > 0);
 const paths = process.argv.slice(3);
@@ -17,7 +17,7 @@ if (!paths.length) paths.push(references ? 'generated:references' : 'artifacts/m
 const server = await createServer({
   configFile: false, server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true },
-  resolve: { alias: { 'reactive-md/sdk': fileURLToPath(import.meta.resolve('reactive-md/sdk')) } },
+  resolve: { alias: { '@rhemlet/engine/sdk': fileURLToPath(import.meta.resolve('@rhemlet/engine/sdk')) } },
 });
 let options;
 try {

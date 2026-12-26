@@ -7,10 +7,10 @@ import { setImmediate as turn } from 'node:timers/promises';
 import { isMainThread, parentPort, Worker } from 'node:worker_threads';
 import { exported, identify } from './compiler-soak-package.mjs';
 
-const { LocalCompileScheduler, createLocalRuntime, startLocalCompileWorker } = await import(exported('reactive-md'));
-const { createCompilerV2CompileSession } = await import(exported('reactive-md/compiler/v2'));
-const { analyzeLocalSource } = await import(exported('reactive-md/authoring'));
-const { negotiateLocalDocumentExpressions: negotiate } = await import(exported('reactive-md/sdk'));
+const { LocalCompileScheduler, createLocalRuntime, startLocalCompileWorker } = await import(exported('@rhemlet/engine'));
+const { createCompilerV2CompileSession } = await import(exported('@rhemlet/engine/compiler/v2'));
+const { analyzeLocalSource } = await import(exported('@rhemlet/engine/authoring'));
+const { negotiateLocalDocumentExpressions: negotiate } = await import(exported('@rhemlet/engine/sdk'));
 assert.equal(typeof globalThis.gc, 'function', 'Use node --expose-gc');
 
 async function sample() {

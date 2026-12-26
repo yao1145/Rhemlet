@@ -6,7 +6,7 @@
 const DATA_IMAGE = /^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+={0,2}$/i;
 
 /** Attribute marking a mounted document root that bounds nested `@scope` rules. */
-export const LOCAL_AUTHOR_DOCUMENT_MARKER = '[data-rmd-document]';
+export const LOCAL_AUTHOR_DOCUMENT_MARKER = '[data-rhm-document]';
 
 const UNSAFE_VALUE_TOKENS = [
   '@import', 'expression(', 'javascript:', 'vbscript:',

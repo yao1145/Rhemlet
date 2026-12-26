@@ -1,12 +1,12 @@
-# Reactive MD local interaction syntax specification
+# Rhemlet local interaction syntax specification
 
 **English** · [中文](local-interaction-syntax-ch.md)
 
-Syntax identifier: `local-draft-4`, 2026-11-30. If this is your first time with the syntax, read the [beginner guide](../guides/local-guide-en.md) first; this document is the complete specification. Hosts select local interaction mode through `compileLocal` and `LocalReactiveDocument`, see [integration notes](../integration/local-integration-en.md). See [Versions and compatibility](../compatibility/compatibility-en.md) for package version relationships, 0.x compatibility rules and migration, and [Source revisions and migration](../compatibility/source-versioning-en.md) for the optional revision directive and `reactive-md migrate`. Complete examples are in the [example index](../../examples/local/README.md).
+Syntax identifier: `local-draft-4`, 2026-11-30. If this is your first time with the syntax, read the [beginner guide](../guides/local-guide-en.md) first; this document is the complete specification. Hosts select local interaction mode through `compileLocal` and `LocalReactiveDocument`, see [integration notes](../integration/local-integration-en.md). See [Versions and compatibility](../compatibility/compatibility-en.md) for package version relationships, 0.x compatibility rules and migration, and [Source revisions and migration](../compatibility/source-versioning-en.md) for the optional revision directive and `rhemlet migrate`. Complete examples are in the [example index](../../examples/local/README.md).
 
 ## 1. Positioning and scope
 
-The default document path accepts the [P0 HTML](html-compatibility-en.md#p0-html-in-the-default-mode) subset; see [Partial HTML compatibility](html-compatibility-en.md) for the author CSS, JavaScript and extended HTML switches. When any author capability is enabled, the temporary routing policy sends the entire source to the native HTML path and stops Markdown and ReactiveMD interpretation.
+The default document path accepts the [P0 HTML](html-compatibility-en.md#p0-html-in-the-default-mode) subset; see [Partial HTML compatibility](html-compatibility-en.md) for the author CSS, JavaScript and extended HTML switches. When any author capability is enabled, the temporary routing policy sends the entire source to the native HTML path and stops Markdown and Rhemlet interpretation.
 
 Named values, formatting and date functions, cross-field validation, conditional tones, arrays, bounded table-row generation, generated chart rows, column display formats and dynamic selector options are part of this revision: [5.4 Named values](#54-named-values), [5.5 Formatting, strings and dates](#55-formatting-strings-and-dates), [5.6 Arrays and aggregates](#56-arrays-and-aggregates), [4.4 Cross-field validation](#44-cross-field-validation), [6 Inputs and parameter panels](#6-inputs-and-parameter-panels) for dynamic options, [7.2 Conditional tones](#72-conditional-tones), [9.3 Charts](#93-charts) and [9.5 Generated tables](#95-generated-tables).
 
@@ -14,13 +14,13 @@ Named values, formatting and date functions, cross-field validation, conditional
 
 See [Diagnostics and counting rules](diagnostics-counting-en.md) for source positions, text lengths and resource units. String `len()` and text-control length constraints count Unicode code points.
 
-Reactive MD is for local interactive documents: authors write Markdown and place input controls; when readers adjust parameters, related text, formulas, charts and diagrams update immediately.
+Rhemlet is for local interactive documents: authors write Markdown and place input controls; when readers adjust parameters, related text, formulas, charts and diagrams update immediately.
 
 The base language requires only two connection rules: `bind` names an input, and `{{ expression }}` reads it elsewhere. Components handle their own selection, expansion, search, sorting, timing and reset.
 
 This revision does not include external service calls, form submission, asynchronous resources, named actions, event handlers, programmable collection edits, general loop templates or arbitrary scripts. Legacy `state/data/computed/actions` configuration blocks are not part of this syntax. Expressions can produce string or numeric arrays; checklist and multi-select components produce string arrays. Tables can use prose Markdown or bounded local row generation through `data-table`; charts accept the same generated rows through `<column>` children.
 
-By default a document only keeps in-memory state for the current instance. Reopening starts from initial values; persistence is not part of the author syntax. No language version declaration, component import or YAML is required. A document may optionally declare its revision with one `<!-- reactive-md: local-draft-4 -->` line in the prologue, before the theme and body; unversioned documents use the current revision. See [Source revisions and migration](../compatibility/source-versioning-en.md). Hosts should explicitly select draft parsing mode and must not guess by mixing old and new syntax.
+By default a document only keeps in-memory state for the current instance. Reopening starts from initial values; persistence is not part of the author syntax. No language version declaration, component import or YAML is required. A document may optionally declare its revision with one `<!-- rhemlet: local-draft-4 -->` line in the prologue, before the theme and body; unversioned documents use the current revision. See [Source revisions and migration](../compatibility/source-versioning-en.md). Hosts should explicitly select draft parsing mode and must not guess by mixing old and new syntax.
 
 Documents may select a theme with `<theme name="default">` before the body; omission uses `default`. This is static metadata, not a component. Custom themes must be registered by the host and support both color schemes; see the [theme protocol](theme-protocol-en.md).
 
@@ -108,7 +108,7 @@ Unknown components, unknown attributes, wrong positions or wrong attribute types
 
 Prose such as `Array<T>`, `Map<string, number>`, `x<y` and currency `$5` or `$10` stays text. Complete formulas still use `$...$` or `$$...$$`; an unmatched single dollar sign stays literal.
 
-The default path accepts the [P0 HTML subset](html-compatibility-en.md#p0-html-in-the-default-mode): text formatting, headings, containers, disclosures, quotations, code, lists, links and images. It produces controlled nodes and reuses the current theme and renderer. Ordinary single newlines remain Markdown soft breaks. Under the temporary routing policy, enabling author CSS, JavaScript or extended HTML sends the entire source to native HTML and stops Markdown and ReactiveMD interpretation.
+The default path accepts the [P0 HTML subset](html-compatibility-en.md#p0-html-in-the-default-mode): text formatting, headings, containers, disclosures, quotations, code, lists, links and images. It produces controlled nodes and reuses the current theme and renderer. Ordinary single newlines remain Markdown soft breaks. Under the temporary routing policy, enabling author CSS, JavaScript or extended HTML sends the entire source to native HTML and stops Markdown and Rhemlet interpretation.
 
 Reference a footnote with `[^note]` and define it with `[^note]: Note text`. Continuation paragraphs, lists and code blocks use Markdown indentation. Definitions support Markdown and the basic HTML above. Notes appear at the end in first-reference order; repeated references share a number and each has a return link. Identifiers are case-insensitive and the first duplicate definition wins. Undefined references stay literal; unused definitions stay hidden. Controls and interpolations inside notes remain text and create no bindings or executable expressions.
 
@@ -634,7 +634,7 @@ progress is a void component; label/value are required, max defaults to 100, and
 
 ### 9.1 Shared data rules
 
-The ReactiveMD table, chart and timeline components each contain one Markdown table, except a chart that declares `rows` and uses generated columns, see [9.3 Charts](#93-charts). Headers are non-empty and unique, and every row has the same number of columns; cells may contain interpolation. The first column is usually a label, and other columns read types according to the component.
+The Rhemlet table, chart and timeline components each contain one Markdown table, except a chart that declares `rows` and uses generated columns, see [9.3 Charts](#93-charts). Headers are non-empty and unique, and every row has the same number of columns; cells may contain interpolation. The first column is usually a label, and other columns read types according to the component.
 
 `<table>` also accepts a native HTML table body. Body structure selects the syntax; both share the rendering styles. HTML tables support merged cells and add no table interactions by default. See [HTML table compatibility](html-compatibility-en.md#two-table-syntaxes).
 
@@ -760,7 +760,7 @@ An empty array displays the headers and an empty-state message: the `empty` text
 
 ### 10.1 Display and plotting
 
-KaTeX typesets formulas with bundled math fonts, producing visual HTML and MathML for assistive technology. Fonts are inlined in the standard stylesheet so previews, printing and exported single-file HTML work offline. Hosts using `reactive-md/react/unstyled` must load `reactive-md/styles.css` or supply KaTeX styles and fonts. Formula display and plot evaluation are handled separately.
+KaTeX typesets formulas with bundled math fonts, producing visual HTML and MathML for assistive technology. Fonts are inlined in the standard stylesheet so previews, printing and exported single-file HTML work offline. Hosts using `@rhemlet/engine/react/unstyled` must load `@rhemlet/engine/styles.css` or supply KaTeX styles and fonts. Formula display and plot evaluation are handled separately.
 
 Prose accepts `$...$` or `\(...\)` for inline math, and `$$...$$` or `\[...\]` for display formulas. Dollar-delimited inline math pairs on the same line and permits leading or trailing whitespace, as in `$ x $`, `$x $` and `$ x$`. Its content must include a non-whitespace character. Currency text such as `$5 and $10` stays literal; use `\$` for an explicit literal dollar sign. Backslash-delimited formulas may contain whitespace and span lines. For example, write `\(\frac{a}{b}\)` in a sentence or `\[x^2 + 1\]` as a display formula. Unclosed math delimiters are errors; an unmatched single dollar sign stays literal. Code, comments and Markdown destinations keep these delimiters literal; escape the opening backslash or use code to show an example in prose.
 
@@ -846,7 +846,7 @@ Matrices, sums, integrals, derivatives and custom macros are not in the computab
 
 A single Latin letter maps to a same-name bind, for example `a` maps to `bind="a"`. Adjacent plain letters mean multiplication: `abx` is a×b×x.
 
-Multi-letter names are written as `\mathrm{amplitude}` and read as `bind="amplitude"` as a whole. This is a Reactive MD naming convention; the command must contain a complete valid bind name, with no spaces or interpolation.
+Multi-letter names are written as `\mathrm{amplitude}` and read as `bind="amplitude"` as a whole. This is a Rhemlet naming convention; the command must contain a complete valid bind name, with no spaces or interpolation.
 
 `\alpha`, `\beta`, `\gamma`, `\theta`, `\omega`, `\lambda`, `\mu` and `\sigma` map to same-name English binds. Other Greek parameters use `\mathrm{name}` for explicit references in the first version; `\pi` is fixed as the circle constant.
 
@@ -938,7 +938,7 @@ These rules cover compiler, runtime and browser acceptance. See the [example ind
 
 ## 14. Host components (host extension)
 
-Host components are not part of the portable author tag set. When the host registers a schema through the `hostComponents` compile option, a document may use that tag in one of three forms: `leaf`, `inline` or `container`. Inline and container tags use a closing tag; their body follows the normal Markdown and ReactiveMD rules, and a container renderer can render its children through `ctx.render()`. Without the schema, the same tag is an unknown component and keeps the inert source fallback.
+Host components are not part of the portable author tag set. When the host registers a schema through the `hostComponents` compile option, a document may use that tag in one of three forms: `leaf`, `inline` or `container`. Inline and container tags use a closing tag; their body follows the normal Markdown and Rhemlet rules, and a container renderer can render its children through `ctx.render()`. Without the schema, the same tag is an unknown component and keeps the inert source fallback.
 
 A host schema may declare an optional scalar binding for `string`, `number` or `boolean`. The component then accepts `bind`, `initial` and dynamic `disabled` implicitly and shares the built-in binding families: a `number` binding can pair with `<number>` or `<slider>` when its static `min`, `max` and `step` match. The host renderer receives the current `value`, a validating `setValue`, `disabled`, `resetToken`, resolved `props` and a `report` function. Host schemas remain plain data; the renderer is trusted host code and never enters a worker.
 

@@ -1,5 +1,5 @@
 {
-  "name": "reactive-md-streaming-example",
+  "name": "rhemlet-streaming-example",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.12.0" },
@@ -8,6 +8,6 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1"
   },
-  "dependencies": { "reactive-md": "0.9.1" },
+  "dependencies": { "@rhemlet/engine": "0.9.1" },
   "devDependencies": { "vite": "^8.3.5" }
 }

@@ -9,7 +9,7 @@ import { expect } from '@playwright/test';
 /** Install and execute the copyable component package, outside the repository. */
 export async function verifySdkPhaseThree({ root, artifacts, tarball, peers, npm, run, browser, report }) {
   const require = createRequire(import.meta.url);
-  const consumer = await mkdtemp(path.join(os.tmpdir(), 'reactive-md-component-package-'));
+  const consumer = await mkdtemp(path.join(os.tmpdir(), 'rhemlet-component-package-'));
   report.phaseThree = { consumer, status: 'running' };
   await cp(path.join(root, 'examples/component-package'), consumer, { recursive: true });
   const version = name => require(`${name}/package.json`).version;
@@ -18,9 +18,9 @@ export async function verifySdkPhaseThree({ root, artifacts, tarball, peers, npm
   await run(process.execPath, [path.join(consumer, 'node_modules/typescript/bin/tsc'), '--noEmit'], consumer);
   await writeFile(path.join(consumer, 'verify-defaults.mjs'), `
 import assert from 'node:assert/strict';
-import {defaultPreset} from 'reactive-md/presets/default';
-import {runLocalManifestCompliance,createLocalComplianceReport} from 'reactive-md/testing';
-import {createLocalComponentCatalog} from 'reactive-md/authoring';
+import {defaultPreset} from '@rhemlet/engine/presets/default';
+import {runLocalManifestCompliance,createLocalComplianceReport} from '@rhemlet/engine/testing';
+import {createLocalComponentCatalog} from '@rhemlet/engine/authoring';
 import {config} from './dist/node/entry.mjs';
 for(const definition of defaultPreset.components){
  const result=runLocalManifestCompliance(definition);
@@ -40,35 +40,35 @@ console.log('PASS all 46 default manifests and external components use the publi
   const defaults = await run(process.execPath, ['verify-defaults.mjs'], consumer);
   // Consume the template's own packed public exports from a second project.
   const packageInfo = JSON.parse(await npm(['pack', '--ignore-scripts', '--json'], consumer))[0];
-  const packageConsumer = await mkdtemp(path.join(os.tmpdir(), 'reactive-md-component-import-'));
+  const packageConsumer = await mkdtemp(path.join(os.tmpdir(), 'rhemlet-component-import-'));
   await writeFile(path.join(packageConsumer, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
   await npm(['install', path.join(consumer, packageInfo.filename), tarball, ...peers,
     '--include=dev', '--offline', '--ignore-scripts', '--no-package-lock', '--no-audit', '--no-fund', '--loglevel=error'], packageConsumer);
   await writeFile(path.join(packageConsumer, 'consume.mjs'), `
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {rating,note} from 'reactive-md-component-package-template';
-import {paper} from 'reactive-md-component-package-template/theme';
-import {config,reactConfig,source} from 'reactive-md-component-package-template/react';
-import {compileLocal,createLocalRuntime} from 'reactive-md';
-import {renderLocalStaticDocument} from 'reactive-md/react/server';
+import {rating,note} from 'rhemlet-component-package-template';
+import {paper} from 'rhemlet-component-package-template/theme';
+import {config,reactConfig,source} from 'rhemlet-component-package-template/react';
+import {compileLocal,createLocalRuntime} from '@rhemlet/engine';
+import {renderLocalStaticDocument} from '@rhemlet/engine/react/server';
 const require=createRequire(import.meta.url);
-assert.ok(require.resolve('reactive-md-component-package-template/styles.css').endsWith('component.css'));
+assert.ok(require.resolve('rhemlet-component-package-template/styles.css').endsWith('component.css'));
 assert.equal(rating.name,'rating'); assert.equal(note.name,'note'); assert.equal(paper.name,'paper');
 const compiled=compileLocal(source,{config}); assert.ok(compiled.ok,JSON.stringify(compiled.diagnostics));
 const runtime=createLocalRuntime(compiled.document);
 const rendered=renderLocalStaticDocument({document:compiled.document,runtime,reactConfig,
- resources:[{id:'example/component.css',css:'.rmd-example-note{display:block}'}]});
+ resources:[{id:'example/component.css',css:'.rhm-example-note{display:block}'}]});
 runtime.dispose();
 assert.ok(rendered.ok,JSON.stringify(rendered.diagnostics)); assert.ok(rendered.markup.includes('data-note'));
 console.log('PASS packed component package manifest, React, theme and CSS exports');
 `);
   const packageExports = await run(process.execPath, ['consume.mjs'], packageConsumer);
   await writeFile(path.join(packageConsumer, 'consume.ts'), `
-import {rating,note} from 'reactive-md-component-package-template';
-import {paper} from 'reactive-md-component-package-template/theme';
-import {config,reactConfig,RatingControl,Note} from 'reactive-md-component-package-template/react';
-import type {LocalComponentDefinition,LocalThemePackage} from 'reactive-md/sdk';
+import {rating,note} from 'rhemlet-component-package-template';
+import {paper} from 'rhemlet-component-package-template/theme';
+import {config,reactConfig,RatingControl,Note} from 'rhemlet-component-package-template/react';
+import type {LocalComponentDefinition,LocalThemePackage} from '@rhemlet/engine/sdk';
 const definitions:LocalComponentDefinition[]=[rating,note];
 const theme:LocalThemePackage=paper;
 void [definitions,theme,config,reactConfig,RatingControl,Note];
@@ -80,10 +80,10 @@ void [definitions,theme,config,reactConfig,RatingControl,Note];
   await run(process.execPath, [path.join(path.dirname(require.resolve('typescript/package.json')), 'bin/tsc'),
     '--project', path.join(packageConsumer, 'tsconfig.json')], packageConsumer);
   const manifest = JSON.parse(await readFile(path.join(consumer, 'dist/build-manifest.json'), 'utf8'));
-  assert.equal(manifest.protocol, 'reactive-md-build/v1');
+  assert.equal(manifest.protocol, 'rhemlet-build/v1');
   assert.ok(manifest.inlinedAssets.some(asset => asset.mime === 'image/svg+xml'));
-  assert.ok(manifest.notices.entries.some(entry => entry.id === 'reactive-md/dependencies'));
-  assert.ok(manifest.notices.entries.some(entry => entry.id === 'reactive-md/license'));
+  assert.ok(manifest.notices.entries.some(entry => entry.id === '@rhemlet/engine/dependencies'));
+  assert.ok(manifest.notices.entries.some(entry => entry.id === '@rhemlet/engine/license'));
   await cp(path.join(consumer, 'dist/interactive.html'), path.join(artifacts, 'component-package-interactive.html'));
   await cp(path.join(consumer, 'dist/static.html'), path.join(artifacts, 'component-package-static.html'));
   const widths = [];
@@ -100,16 +100,16 @@ void [definitions,theme,config,reactConfig,RatingControl,Note];
       await expect(page.locator('[data-rating-value]')).toHaveText('4');
       await expect(page.locator('[data-note] p strong')).toHaveText('4');
       await page.screenshot({ path: path.join(artifacts, `component-package-${width}.png`), fullPage: true });
-      assert.ok(await page.locator('style[data-reactive-md-resource]').count());
-      await page.evaluate(() => globalThis.ReactiveMDStandaloneHost.unmountReactiveMD());
-      await expect(page.locator('style[data-reactive-md-resource]')).toHaveCount(0);
+      assert.ok(await page.locator('style[data-rhemlet-resource]').count());
+      await page.evaluate(() => globalThis.RhemletStandaloneHost.unmountRhemlet());
+      await expect(page.locator('style[data-rhemlet-resource]')).toHaveCount(0);
       assert.deepEqual(errors, []);
       assert.deepEqual(requests, []);
       widths.push(width);
     } finally { await context.close(); }
   }
   const html = await readFile(path.join(consumer, 'dist/interactive.html'), 'utf8');
-  const payloadPattern = /(<script type="application\/reactive-md\+json"[^>]*>)([\s\S]*?)(<\/script>)/;
+  const payloadPattern = /(<script type="application\/rhemlet\+json"[^>]*>)([\s\S]*?)(<\/script>)/;
   const raw = html.match(payloadPattern)?.[2];
   assert.ok(raw);
   const failures = [];
@@ -127,14 +127,14 @@ void [definitions,theme,config,reactConfig,RatingControl,Note];
     try {
       await context.addInitScript(() => {
         globalThis.recoveryDiagnostics = [];
-        document.addEventListener('reactive-md-diagnostics', event => globalThis.recoveryDiagnostics.push(event.detail));
+        document.addEventListener('rhemlet-diagnostics', event => globalThis.recoveryDiagnostics.push(event.detail));
       });
       const page = await context.newPage();
       await page.goto(pathToFileURL(file).href);
       await expect(page.locator('[data-rating-static]')).toBeVisible();
       await expect(page.locator('[data-rating]')).toHaveCount(0);
       await expect.poll(() => page.evaluate(() => JSON.stringify(globalThis.recoveryDiagnostics))).toContain(code);
-      await expect(page.locator('[data-reactive-md-mounted]')).toHaveCount(0);
+      await expect(page.locator('[data-rhemlet-mounted]')).toHaveCount(0);
       failures.push(name);
     } finally { await context.close(); }
   }

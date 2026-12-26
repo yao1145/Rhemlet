@@ -338,7 +338,7 @@ x^2 + y^2
     } finally { runtime.dispose(); }
   });
 
-  it('works inside Markdown, HTML and ReactiveMD containers alongside dollar math', () => {
+  it('works inside Markdown, HTML and Rhemlet containers alongside dollar math', () => {
     const source = String.raw`<card>
 **Inline \(a+b\)** and $c$.
 

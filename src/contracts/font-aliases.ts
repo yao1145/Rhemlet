@@ -2,7 +2,7 @@
 export type LocalFontAliases = Readonly<Record<string, string>>;
 
 export const LOCAL_TEXT_FONT_CHOICES = ['sans', 'serif', 'mono'] as const;
-export const LOCAL_TEXT_COMPONENT_ID = 'reactive-md/text';
+export const LOCAL_TEXT_COMPONENT_ID = 'rhemlet/text';
 
 const RESERVED = new Set<string>([...LOCAL_TEXT_FONT_CHOICES, 'constructor', 'prototype']);
 const ALIAS = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;

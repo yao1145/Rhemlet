@@ -1,9 +1,9 @@
 {
-  "name": "reactive-md-tetris-package",
+  "name": "rhemlet-tetris-package",
   "version": "0.1.1",
   "private": true,
   "type": "module",
-  "description": "A <tetris> component package for Reactive MD, built on the public extension SDK.",
+  "description": "A <tetris> component package for Rhemlet, built on the public extension SDK.",
   "license": "MIT",
   "files": [
     "dist/node",
@@ -34,7 +34,7 @@
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
-    "reactive-md": "^0.12.0",
+    "@rhemlet/engine": "^0.12.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

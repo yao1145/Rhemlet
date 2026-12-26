@@ -6,11 +6,11 @@
 
 这些目录使用包的公开入口，可以复制到仓库之外。以下命令均从当前目录开始执行。
 
-以下多数示例面向 `reactive-md@0.6.0`。将所需的示例目录复制到仓库之外，再从 npm 安装示例固定的版本。React 和 Vite 按各示例的依赖安装。
+以下多数示例面向 `rhemlet@0.6.0`。将所需的示例目录复制到仓库之外，再从 npm 安装示例固定的版本。React 和 Vite 按各示例的依赖安装。
 
-[扩展 SDK 使用方](extension-sdk/README-ch.md)面向`reactive-md@0.8.0`，通过公开导出验证静态分享和离线交互分享。准备发布时使用本地构建的 tarball，SDK 契约仍为 `0.7.0`。其余较早的示例保留其 0.6.0 固定版本。
+[扩展 SDK 使用方](extension-sdk/README-ch.md)面向`rhemlet@0.8.0`，通过公开导出验证静态分享和离线交互分享。准备发布时使用本地构建的 tarball，SDK 契约仍为 `0.7.0`。其余较早的示例保留其 0.6.0 固定版本。
 
-用当前检出运行[流式源码](streaming)示例时，按下文打包并安装 `reactive-md-0.10.1.tgz`。示例独立使用时以 `package.json` 中固定的 `0.9.1` 为基线。
+用当前检出运行[流式源码](streaming)示例时，按下文打包并安装 `rhemlet-engine-0.10.1.tgz`。示例独立使用时以 `package.json` 中固定的 `0.9.1` 为基线。
 
 ## 静态嵌入
 
@@ -25,7 +25,7 @@ node examples/integration/static-embed/render.mjs
 
 要查看浏览器示例，在同一目录运行 `npx vite examples/integration/static-embed`，然后打开终端显示的地址。`node examples/integration/static-embed/render.mjs --defer` 输出浏览器水合入口所需的加载占位；服务端与客户端必须使用相同的宿主槽位策略。
 
-组件实现也可以按需装载，而不进入初始 bundle。`reactive-md/react/packed` 的 `createDeferredReactConfig` 按组件定义共享一次 resolver 请求，最后一个订阅者离开时中止，并接受 `resolveSync` 以服务 SSR 与水合。异步 resolver 在挂载后启动，服务端输出在实现可用前保留稳定的加载占位。
+组件实现也可以按需装载，而不进入初始 bundle。`@rhemlet/engine/react/packed` 的 `createDeferredReactConfig` 按组件定义共享一次 resolver 请求，最后一个订阅者离开时中止，并接受 `resolveSync` 以服务 SSR 与水合。异步 resolver 在挂载后启动，服务端输出在实现可用前保留稳定的加载占位。
 
 ## Node 核心
 
@@ -33,7 +33,7 @@ node examples/integration/static-embed/render.mjs
 
 ```sh
 cd core
-npm install reactive-md@0.6.0 --ignore-scripts --no-audit --no-fund
+npm install @rhemlet/engine@0.6.0 --ignore-scripts --no-audit --no-fund
 npm start
 ```
 
@@ -45,11 +45,11 @@ npm start
 
 ```sh
 cd react
-npm install reactive-md@0.6.0
+npm install @rhemlet/engine@0.6.0
 npm run dev
 ```
 
-打开终端输出的本地 URL，调整人数并观察费用变化。示例入口是 [react/main.jsx](react/main.jsx)，库样式通过 `reactive-md/styles.css` 导入。
+打开终端输出的本地 URL，调整人数并观察费用变化。示例入口是 [react/main.jsx](react/main.jsx)，库样式通过 `@rhemlet/engine/styles.css` 导入。
 
 ## Worker 编译
 
@@ -57,7 +57,7 @@ npm run dev
 
 ```sh
 cd worker
-npm install reactive-md@0.6.0
+npm install @rhemlet/engine@0.6.0
 npm run dev
 ```
 
@@ -74,15 +74,15 @@ UI 和调度连接位于 [worker/main.js](worker/main.js)；Worker 入口是 [wo
 npm pack
 
 cd examples/integration/streaming
-npm install ../../../reactive-md-0.10.1.tgz
+npm install ../../../rhemlet-engine-0.10.1.tgz
 npm run dev
 ```
 
-如果目录已复制到仓库之外，请改用 tarball 的绝对路径安装。示例只使用 `reactive-md` 的公开入口；调度逻辑位于 [streaming/main.js](streaming/main.js)，Worker 入口是 [streaming/worker.js](streaming/worker.js)。
+如果目录已复制到仓库之外，请改用 tarball 的绝对路径安装。示例只使用 `@rhemlet/engine` 的公开入口；调度逻辑位于 [streaming/main.js](streaming/main.js)，Worker 入口是 [streaming/worker.js](streaming/worker.js)。
 
 ## 聊天会话与扫描
 
-[chat-session](chat-session) 是不依赖 DOM 的 Node 示例，只引入 `reactive-md/compiler/session` 与 `reactive-md/scan`。它为每份聊天文档保留一个增量编译会话，展示未改动源码的缓存复用、一次增量编辑以及会话销毁。宿主标记直接取自扫描结果的 UTF-16 范围。示例不引入 React、`reactive-md/authoring`、模板或目录代码。
+[chat-session](chat-session) 是不依赖 DOM 的 Node 示例，只引入 `@rhemlet/engine/compiler/session` 与 `@rhemlet/engine/scan`。它为每份聊天文档保留一个增量编译会话，展示未改动源码的缓存复用、一次增量编辑以及会话销毁。宿主标记直接取自扫描结果的 UTF-16 范围。示例不引入 React、`@rhemlet/engine/authoring`、模板或目录代码。
 
 在仓库根目录从当前树打包 tarball，然后在示例中安装：
 
@@ -91,7 +91,7 @@ npm run dev
 npm pack
 
 cd examples/integration/chat-session
-npm install ../../../reactive-md-0.10.1.tgz
+npm install ../../../rhemlet-engine-0.10.1.tgz
 npm start
 ```
 
@@ -103,7 +103,7 @@ npm start
 
 ```sh
 cd react-comprehensive
-npm install reactive-md@0.6.0
+npm install @rhemlet/engine@0.6.0
 npm run dev
 ```
 
@@ -111,6 +111,6 @@ npm run dev
 
 ## 本地包验证
 
-要试用未发布的构建，在仓库根目录运行 `npm pack`，并把安装命令中的 `reactive-md@0.6.0` 替换为生成的 `reactive-md-0.6.0.tgz` 的绝对路径。
+要试用未发布的构建，在仓库根目录运行 `npm pack`，并把安装命令中的 `rhemlet@0.6.0` 替换为生成的 `rhemlet-engine-0.6.0.tgz` 的绝对路径。
 
 在源码仓库根目录，`npm run check` 运行完整门禁，包括从打包 tarball 进行独立离线安装、严格类型检查、组合功能检查、React 渲染和 HTML 导出。构建后可用 `npm run test:boundary` 做聚焦的包检查。API 与宿主策略见[集成指南](../../docs/integration/local-integration-ch.md)。

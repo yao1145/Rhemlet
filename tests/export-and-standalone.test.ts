@@ -38,7 +38,7 @@ import { createLocalShareableHtml } from '../src/export';
 import { findUnavailableExtensionMarkup, unavailableExtensionMessage } from '../src/export/render-markup';
 import { prepareLocalPrintHtml, waitForLocalPrintImages } from '../src/export/print-document';
 import { checkLocalPdfSupport, renderLocalPdf, type LocalPlaywrightApi } from '../src/pdf';
-import { ReactiveMDMountError } from '../src/standalone/diagnostics';
+import { RhemletMountError } from '../src/standalone/diagnostics';
 import { parseMountPayload } from '../src/standalone/payload';
 import { prepareStandaloneDocument } from '../src/standalone/prepare';
 import { buildLocalStandaloneScript } from '../src/build/vite';
@@ -107,7 +107,7 @@ describe('export asset manifest', () => {
   it('publishes one frozen, versioned manifest', () => {
     const manifest = listExportAssets();
     expect(manifest.protocol).toBe(EXPORT_ASSETS_PROTOCOL);
-    expect(manifest.protocol).toBe('reactive-md-export-assets/v1');
+    expect(manifest.protocol).toBe('rhemlet-export-assets/v1');
     expect(listExportAssets()).toBe(manifest);
     expect(Object.isFrozen(manifest)).toBe(true);
     expect(Object.isFrozen(manifest.assets)).toBe(true);
@@ -123,7 +123,7 @@ describe('export asset manifest', () => {
 
   it('maps every id to a public specifier that resolves to a file URL', () => {
     for (const asset of listExportAssets().assets) {
-      expect(asset.specifier.startsWith('reactive-md/')).toBe(true);
+      expect(asset.specifier.startsWith('@rhemlet/engine/')).toBe(true);
       const url = resolveExportAsset(asset.id);
       expect(url).toBeInstanceOf(URL);
       expect(url.protocol).toBe('file:');
@@ -136,7 +136,7 @@ describe('export asset manifest', () => {
 
   it('rejects unknown ids with a TypeError', () => {
     expect(() => resolveExportAsset('missing' as ExportAssetId)).toThrow(TypeError);
-    expect(() => readExportAsset('missing' as ExportAssetId)).toThrow(/Unknown reactive-md export asset: missing/);
+    expect(() => readExportAsset('missing' as ExportAssetId)).toThrow(/Unknown rhemlet export asset: missing/);
   });
 });
 
@@ -147,7 +147,7 @@ describe('export asset manifest', () => {
 describe('shareable HTML envelope', () => {
   it('keeps a range ordered when resetting an exported macro with a private endpoint', () => {
     const source = [
-      '<!-- reactive-md: local-draft-4 + macros -->',
+      '<!-- rhemlet: local-draft-4 + macros -->',
       '<macro name="interval" outputs="lo">',
       '<panel title="Range">',
       '<range-slider label="Interval" min="0" max="10" bind-start="lo" initial-start="1" initial-end="3">',
@@ -187,7 +187,7 @@ describe('shareable HTML envelope', () => {
 
   it('carries exact macro state only in interactive HTML and preserves private reset defaults', () => {
     const source = [
-      '<!-- reactive-md: local-draft-4 + macros -->',
+      '<!-- rhemlet: local-draft-4 + macros -->',
       '<macro name="counter">',
       '<panel>',
       '<number bind="count" label="Count" initial="1">',
@@ -203,7 +203,7 @@ describe('shareable HTML envelope', () => {
       const macroState = captureLocalMacroState(runtime);
       const options = { title: 'Counter', source, state, macroState, staticMarkup: '<p>Counter</p>', css: 'body{}' };
       const html = createShareableHtml({ ...options, mode: 'interactive', runtimeScript: 'void 0;' });
-      const payload = parseMountPayload(JSON.parse(html.match(/application\/reactive-md\+json"[^>]*>([^<]+)/)![1]));
+      const payload = parseMountPayload(JSON.parse(html.match(/application\/rhemlet\+json"[^>]*>([^<]+)/)![1]));
       expect(payload).toMatchObject({ ok: true, payload: { macroState, hydrate: true } });
       if (!payload.ok) throw new Error(JSON.stringify(payload.diagnostics));
       const prepared = prepareStandaloneDocument(
@@ -240,21 +240,21 @@ describe('shareable HTML envelope', () => {
         staticMarkup: '<article class="md-document"><p>There are 7 people.</p></article>',
         css: '.md-document { color: black; }',
         mode: 'static',
-        generator: { name: 'reactive-md', version: '0.4.0' },
+        generator: { name: '@rhemlet/engine', version: '0.4.0' },
         notices: 'MIT <third-party>',
       });
       expect(html).toContain('<!doctype html>');
       expect(html).toContain('There are 7 people.');
-      expect(html).toContain('reactive-md-html/v1');
+      expect(html).toContain('rhemlet-html/v1');
       expect(html).toContain('content="static"');
       expect(html).toContain('local-draft-4');
-      expect(html).toContain('reactive-md 0.4.0');
+      expect(html).toContain('@rhemlet/engine 0.4.0');
       expect(html).toContain('<title>A &lt;title&gt; &amp; "quotes"</title>');
       expect(html).toContain('default-src &#39;none&#39;');
       expect(html).toContain('img-src data:');
       expect(html).not.toContain('connect-src');
       expect(html).not.toContain('<script>');
-      expect(html).not.toContain('application/reactive-md+json');
+      expect(html).not.toContain('application/rhemlet+json');
       expect(html).toContain('&lt;third-party&gt;');
     } finally {
       runtime.dispose();
@@ -282,7 +282,7 @@ describe('shareable HTML envelope', () => {
       expect(html).toContain('\\u003c/script');
       expect(html).toContain('\\u2028');
       expect(html).not.toContain('</template><script>alert(2)</script>');
-      expect(html).toContain('application/reactive-md+json');
+      expect(html).toContain('application/rhemlet+json');
     } finally {
       runtime.dispose();
     }
@@ -302,7 +302,7 @@ describe('shareable HTML envelope', () => {
         images: { 'images/chart.png': 'data:image/png;base64,AAAA' },
       });
       expect(html).toContain('"images":{"images/chart.png":"data:image/png;base64,AAAA"}');
-      expect(html).toContain('reactive-md-image-count" content="1"');
+      expect(html).toContain('rhemlet-image-count" content="1"');
       expect(() => createShareableHtml({
         title: 'Share',
         source: runtime.document.source,
@@ -348,7 +348,7 @@ describe('shareable HTML envelope', () => {
       const html = createShareableHtml({ ...base, documentId: 'doc', randomSeed: 7, componentState });
       expect(html).toContain('"documentId":"doc"');
       expect(html).toContain('"randomSeed":7');
-      expect(html).toContain('"componentState":{"format":"reactive-md-component-state-document/v1"');
+      expect(html).toContain('"componentState":{"format":"rhemlet-component-state-document/v1"');
       expect(() => createShareableHtml({ ...base, documentId: 'bad\u0000id' })).toThrow(/documentId/);
       expect(() => createShareableHtml({ ...base, randomSeed: -1 })).toThrow(/randomSeed/);
       expect(() => createShareableHtml({ ...base, componentState: { format: 'nope', records: {} } as never }))
@@ -443,7 +443,7 @@ describe('shareable HTML envelope', () => {
         mode: 'interactive',
         runtimeScript: [
           'const closing = "</script><!--<script>";',
-          'globalThis.__reactiveMDInlineCheck = [closing, /<!--/u.test("<!--"), /<script\\b/u.test("<script ")];',
+          'globalThis.__rhemletInlineCheck = [closing, /<!--/u.test("<!--"), /<script\\b/u.test("<script ")];',
         ].join('\n'),
       });
       expect(html).not.toContain('<!--');
@@ -453,10 +453,10 @@ describe('shareable HTML envelope', () => {
       expect(runtimeScript).not.toContain('<!--');
       expect(runtimeScript).not.toMatch(/<script/i);
       new Function(runtimeScript!)();
-      expect((globalThis as { __reactiveMDInlineCheck?: unknown }).__reactiveMDInlineCheck)
+      expect((globalThis as { __rhemletInlineCheck?: unknown }).__rhemletInlineCheck)
         .toEqual(['</script><!--<script>', true, true]);
     } finally {
-      delete (globalThis as { __reactiveMDInlineCheck?: unknown }).__reactiveMDInlineCheck;
+      delete (globalThis as { __rhemletInlineCheck?: unknown }).__rhemletInlineCheck;
       runtime.dispose();
     }
   });
@@ -470,13 +470,13 @@ describe('unavailable extension markup detection', () => {
   it('ignores the marker strings in prose, code and attribute-like text', () => {
     const cases = [
       '<p>Set local-sdk-unavailable on the span.</p>',
-      '<pre><code>data-rmd-extension-error="true"</code></pre>',
-      '<p>&lt;span data-rmd-extension-error="x"&gt;broken&lt;/span&gt;</p>',
+      '<pre><code>data-rhm-extension-error="true"</code></pre>',
+      '<p>&lt;span data-rhm-extension-error="x"&gt;broken&lt;/span&gt;</p>',
       '<p><code>class="local-sdk-unavailable"</code></p>',
       '<p title="local-sdk-unavailable">An attribute value, not a class.</p>',
       '<span class="local-sdk-unavailable">Author class without the host marker.</span>',
       '<p>local-sdk-unavailable</p>',
-      '<!-- <div data-rmd-extension-error="quoted"></div> -->',
+      '<!-- <div data-rhm-extension-error="quoted"></div> -->',
       '<iframe srcdoc="&lt;span class=&quot;local-sdk-unavailable&quot;&gt;&lt;/span&gt;"></iframe>',
     ];
     for (const markup of cases) {
@@ -485,15 +485,15 @@ describe('unavailable extension markup detection', () => {
   });
 
   it('finds real renderer markers regardless of quoting or class order', () => {
-    expect(findUnavailableExtensionMarkup('<div data-rmd-extension-error="Extended components are unavailable."></div>'))
+    expect(findUnavailableExtensionMarkup('<div data-rhm-extension-error="Extended components are unavailable."></div>'))
       .toMatchObject({ reason: 'extension-error', detail: 'Extended components are unavailable.' });
-    expect(findUnavailableExtensionMarkup("<div data-rmd-extension-error='single quoted'></div>"))
+    expect(findUnavailableExtensionMarkup("<div data-rhm-extension-error='single quoted'></div>"))
       .toMatchObject({ reason: 'extension-error', detail: 'single quoted' });
-    expect(findUnavailableExtensionMarkup('<div data-rmd-extension-error></div>'))
+    expect(findUnavailableExtensionMarkup('<div data-rhm-extension-error></div>'))
       .toMatchObject({ reason: 'extension-error' });
-    expect(findUnavailableExtensionMarkup('<div data-rmd-extension-error=unquoted></div>'))
+    expect(findUnavailableExtensionMarkup('<div data-rhm-extension-error=unquoted></div>'))
       .toMatchObject({ reason: 'extension-error', detail: 'unquoted' });
-    expect(findUnavailableExtensionMarkup('<DIV DATA-RMD-EXTENSION-ERROR="upper"></DIV>'))
+    expect(findUnavailableExtensionMarkup('<DIV DATA-RHM-EXTENSION-ERROR="upper"></DIV>'))
       .toMatchObject({ reason: 'extension-error', detail: 'upper' });
     expect(findUnavailableExtensionMarkup('<div data-local-extension-error=""></div>'))
       .toMatchObject({ reason: 'extension-error' });
@@ -514,7 +514,7 @@ describe('unavailable extension markup detection', () => {
 
 describe('strict static rendering and export ignore marker text', () => {
   const SOURCE = '# Markers\n\nProse mentions local-sdk-unavailable.\n\n'
-    + '`data-rmd-extension-error="true"`\n\n```html\n<span class="local-sdk-unavailable"></span>\n```\n';
+    + '`data-rhm-extension-error="true"`\n\n```html\n<span class="local-sdk-unavailable"></span>\n```\n';
 
   it('renders static markup that only quotes the marker names', () => {
     const document = compileDocument(SOURCE);
@@ -529,7 +529,7 @@ describe('strict static rendering and export ignore marker text', () => {
   });
 
   it('still reports renderer markers instead of trusting the string check', () => {
-    const marker = findUnavailableExtensionMarkup('<div data-rmd-extension-error="Extended components are unavailable."></div>');
+    const marker = findUnavailableExtensionMarkup('<div data-rhm-extension-error="Extended components are unavailable."></div>');
     expect(marker?.reason).toBe('extension-error');
     if (marker) expect(unavailableExtensionMessage(marker)).toContain('Extended components are unavailable.');
     const placeholder = findUnavailableExtensionMarkup(
@@ -544,7 +544,7 @@ describe('strict static rendering and export ignore marker text', () => {
     const document = compileDocument(SOURCE, { config });
     const state = createLocalStateFile(document, {});
     const quoted = '<article><p>Prose mentions local-sdk-unavailable.</p>'
-      + '<pre><code>data-rmd-extension-error="true"</code></pre></article>';
+      + '<pre><code>data-rhm-extension-error="true"</code></pre></article>';
     expect(() => createLocalShareableHtml({
       document, config, source: SOURCE, state, title: 'Markers',
       staticMarkup: quoted, css: '.md-document{}', mode: 'static',
@@ -625,7 +625,7 @@ describe('recovered warning export', () => {
     });
     expect(html).toContain('"strict":false');
 
-    const script = /<script type="application\/reactive-md\+json" data-reactive-md-auto>([\s\S]*?)<\/script>/.exec(html);
+    const script = /<script type="application\/rhemlet\+json" data-rhemlet-auto>([\s\S]*?)<\/script>/.exec(html);
     expect(script).not.toBeNull();
     if (!script) return;
     const parsed = parseMountPayload(JSON.parse(script[1]));
@@ -655,7 +655,7 @@ describe('prepareLocalPrintHtml', () => {
       title: 'Print',
       source,
       state: createLocalStateFile(document, document.initialState),
-      staticMarkup: `<div class="reactive-md-native-document"><iframe class="reactive-md-native-frame" sandbox="" srcdoc="${escaped}"></iframe></div>`,
+      staticMarkup: `<div class="rhemlet-native-document"><iframe class="rhemlet-native-frame" sandbox="" srcdoc="${escaped}"></iframe></div>`,
       css: 'body { color: black; }',
       mode: 'static',
       compileOptions: { enableCss: true },
@@ -666,12 +666,12 @@ describe('prepareLocalPrintHtml', () => {
     const source = '<!doctype html><html><head><style>.card{color:red}</style></head>'
       + '<body class="printable"><div class="card"><p>First</p><p>Second</p></div></body></html>';
     const html = nativeEnvelope(source);
-    expect(html).toContain('reactive-md-native-frame');
+    expect(html).toContain('rhemlet-native-frame');
     const prepared = prepareLocalPrintHtml(html);
     expect(prepared).toContain('First');
     expect(prepared).toContain('Second');
     expect(prepared).toContain('.card{color:red}');
-    expect(prepared).not.toContain('reactive-md-native-frame');
+    expect(prepared).not.toContain('rhemlet-native-frame');
     expect(prepared).not.toContain('srcdoc=');
     expect(prepared).toContain('<body class="printable">');
     expect(prepared).toContain('body { color: black; }');
@@ -689,25 +689,25 @@ describe('prepareLocalPrintHtml', () => {
     });
     expect(prepareLocalPrintHtml(staticHtml)).toBe(staticHtml);
 
-    const example = '<!doctype html><html><head></head><body><div class="reactive-md-native-document">'
-      + '<iframe class="reactive-md-native-frame" sandbox="" srcdoc="<p>Example</p>"></iframe></div></body></html>';
+    const example = '<!doctype html><html><head></head><body><div class="rhemlet-native-document">'
+      + '<iframe class="rhemlet-native-frame" sandbox="" srcdoc="<p>Example</p>"></iframe></div></body></html>';
     expect(prepareLocalPrintHtml(example)).toBe(example);
 
     const html = nativeEnvelope('<!doctype html><html><body><p>Keep</p></body></html>');
     const nested = html.replace(
-      '<div class="reactive-md-native-document">',
-      '<div class="reactive-md-native-document"><p>Author sibling</p>',
+      '<div class="rhemlet-native-document">',
+      '<div class="rhemlet-native-document"><p>Author sibling</p>',
     );
     expect(prepareLocalPrintHtml(nested)).toBe(nested);
   });
 
   it('drops scripts and remote resources that were never safe to print', () => {
     const shell = '<!doctype html><html><head><meta charset="utf-8">'
-      + '<meta name="reactive-md-html-format" content="reactive-md-html/v1">'
-      + '<meta name="reactive-md-output" content="static"></head><body>'
-      + '<div id="doc" class="reactive-md-export-root">'
-      + '<div class="reactive-md-native-document">'
-      + '<iframe class="reactive-md-native-frame" sandbox="" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;'
+      + '<meta name="rhemlet-html-format" content="rhemlet-html/v1">'
+      + '<meta name="rhemlet-output" content="static"></head><body>'
+      + '<div id="doc" class="rhemlet-export-root">'
+      + '<div class="rhemlet-native-document">'
+      + '<iframe class="rhemlet-native-frame" sandbox="" srcdoc="&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;'
       + '&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta http-equiv=&quot;Content-Security-Policy&quot; content=&quot;default-src &apos;none&apos;&quot;&gt;'
       + '&lt;style&gt;.kept{color:blue}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;'
       + '&lt;p class=&quot;kept&quot;&gt;Visible&lt;/p&gt;&lt;script&gt;window.ran=true&lt;/script&gt;'
@@ -744,11 +744,11 @@ describe('prepareLocalPrintHtml', () => {
       '<span class="local-error" role="alert">Cannot compute</span>',
       '<span class="component-error">Unknown component "x"</span>',
       '<span class="local-host-component local-host-unavailable" data-local-host-component="x">Component unavailable</span>',
-      '<span class="local-component-loading" data-rmd-component-load="loading">Loading component…</span>',
-      '<span data-rmd-external-slot="slot">Content unavailable</span>',
+      '<span class="local-component-loading" data-rhm-component-load="loading">Loading component…</span>',
+      '<span data-rhm-external-slot="slot">Content unavailable</span>',
       '<span class="field-error" role="alert">Enter a valid number</span>',
       '<span class="local-validation-hint" data-local-validation="failed" role="status">Validation failed.</span>',
-      '<div class="local-inactive reactive-md-standalone-error" data-reactive-md-error="">Standalone failed</div>',
+      '<div class="local-inactive rhemlet-standalone-error" data-rhemlet-error="">Standalone failed</div>',
     ].join('');
     const html = createShareableHtml({
       title: 'Clean PDF',
@@ -782,8 +782,8 @@ describe('prepareLocalPrintHtml', () => {
 
   it('removes diagnostic chrome promoted from native srcdoc frames and keeps marker names in prose', () => {
     const source = '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'"></head><body><article class="md-document">'
-      + '<p>Notes about local-sdk-unavailable and data-rmd-extension-error=</p>'
-      + '<div class="local-extension-error" data-rmd-extension-error="secret detail">Recompile with the same host.config</div>'
+      + '<p>Notes about local-sdk-unavailable and data-rhm-extension-error=</p>'
+      + '<div class="local-extension-error" data-rhm-extension-error="secret detail">Recompile with the same host.config</div>'
       + '<p>Ending paragraph</p></article></body></html>';
     const escaped = source.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
     const document = compileDocument('Prose');
@@ -791,15 +791,15 @@ describe('prepareLocalPrintHtml', () => {
       title: 'Print',
       source: document.source,
       state: createLocalStateFile(document, document.initialState),
-      staticMarkup: `<div class="reactive-md-native-document"><iframe class="reactive-md-native-frame" sandbox="" srcdoc="${escaped}"></iframe></div>`,
+      staticMarkup: `<div class="rhemlet-native-document"><iframe class="rhemlet-native-frame" sandbox="" srcdoc="${escaped}"></iframe></div>`,
       css: 'body { color: black; }',
       mode: 'static',
     });
     const prepared = prepareLocalPrintHtml(html);
-    expect(prepared).toContain('Notes about local-sdk-unavailable and data-rmd-extension-error=');
+    expect(prepared).toContain('Notes about local-sdk-unavailable and data-rhm-extension-error=');
     expect(prepared).toContain('Ending paragraph');
     expect(prepared).not.toContain('Recompile with the same host.config');
-    expect(prepared).not.toContain('data-rmd-extension-error="secret detail"');
+    expect(prepared).not.toContain('data-rhm-extension-error="secret detail"');
     expect(prepared).not.toContain('secret detail');
 
     const proseOnly = '<!doctype html><html><head></head><body><p>Explain local-error, field-error and data-local-fallback=</p></body></html>';
@@ -870,7 +870,7 @@ describe('waitForLocalPrintImages', () => {
 
 describe('checkLocalPdfSupport', () => {
   it('reports missing custom executablePath without throwing', async () => {
-    const missingPath = 'Z:/nonexistent-rmd-path/chromium.exe';
+    const missingPath = 'Z:/nonexistent-rhm-path/chromium.exe';
     const report = await checkLocalPdfSupport({ executablePath: missingPath });
     expect(report.available).toBe(false);
     expect(report.chromiumAvailable).toBe(false);
@@ -1027,8 +1027,8 @@ describe('print stylesheet contract', () => {
     const feedbackCss = readFileSync(new URL('../src/styles/components/feedback.css', import.meta.url), 'utf8');
     const visualsCss = readFileSync(new URL('../src/components/shared/visuals.css', import.meta.url), 'utf8');
 
-    expect(dataDisplayCss).toMatch(/:where\(\.md-document\s+\.md-table:not\(\[data-rmd-appearance="custom"\]\)\)\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*word-break:\s*normal;/);
-    expect(dataDisplayCss).toMatch(/:where\(\.md-document\s+:is\(table,\s*\.md-table\)\s+th:not\(\[data-rmd-appearance="custom"\]\)\)\s*\{[^}]*word-break:\s*keep-all;/);
+    expect(dataDisplayCss).toMatch(/:where\(\.md-document\s+\.md-table:not\(\[data-rhm-appearance="custom"\]\)\)\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*word-break:\s*normal;/);
+    expect(dataDisplayCss).toMatch(/:where\(\.md-document\s+:is\(table,\s*\.md-table\)\s+th:not\(\[data-rhm-appearance="custom"\]\)\)\s*\{[^}]*word-break:\s*keep-all;/);
     expect(feedbackCss).toMatch(/\.md-document\s+table,\s*\.md-document\s+\.md-table\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*word-break:\s*normal;/);
     expect(feedbackCss).toMatch(/\.md-document\s+:is\(table,\s*\.md-table\)\s+th\s*\{[^}]*word-break:\s*keep-all;/);
     expect(visualsCss).toMatch(/table\.local-visual-table:where\(\.md-document,\s*\.md-document\s+\*\)\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*word-break:\s*normal;/);
@@ -1043,9 +1043,9 @@ describe('print stylesheet contract', () => {
     const hideRule = /\.md-document\.local-inactive[\s\S]*?display:\s*none !important;/.exec(printCss)?.[0] ?? '';
     expect(hideRule).not.toBe('');
     for (const selector of [
-      '.local-extension-error', '[data-local-extension-error]', '[data-rmd-extension-error]',
+      '.local-extension-error', '[data-local-extension-error]', '[data-rhm-extension-error]',
       '[data-local-fallback]', '.local-error', '.component-error', '.local-host-unavailable',
-      '.local-component-loading', '[data-rmd-component-load]', '[data-rmd-external-slot]',
+      '.local-component-loading', '[data-rhm-component-load]', '[data-rhm-external-slot]',
       '.field-error', '.local-validation-hint',
     ]) {
       expect(hideRule).toContain(selector);
@@ -1068,7 +1068,7 @@ describe('print stylesheet contract', () => {
 function validPayload(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     version: 1,
-    target: 'reactive-md-document',
+    target: 'rhemlet-document',
     source: SHAREABLE_SOURCE,
     state: stateFixture().file,
     locale: 'en',
@@ -1079,7 +1079,7 @@ function validPayload(overrides: Record<string, unknown> = {}): Record<string, u
 }
 
 describe('standalone mount payload', () => {
-  it('reopens legacy native, legacy RMD and versioned mixed source separately', () => {
+  it('reopens legacy native, legacy Rhemlet and versioned mixed source separately', () => {
     const source = '# People\n\n<slider bind="people" label="People" initial="2">';
     const mixed = compileDocument(source);
     const generator = { name: 'test', version: '1.0.0' };
@@ -1114,7 +1114,7 @@ describe('standalone mount payload', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.payload).toMatchObject({
-      version: 1, target: 'reactive-md-document', source: SHAREABLE_SOURCE,
+      version: 1, target: 'rhemlet-document', source: SHAREABLE_SOURCE,
       locale: 'en', colorScheme: 'auto', hydrate: true,
     });
     expect('ignored' in result.payload).toBe(false);
@@ -1168,7 +1168,7 @@ describe('standalone mount payload', () => {
       randomSeed: 7,
       componentState: {
         format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT,
-        configKey: 'rmd-current',
+        configKey: 'rhm-current',
         records: {
           [key]: {
             format: LOCAL_COMPONENT_STATE_FORMAT,
@@ -1186,7 +1186,7 @@ describe('standalone mount payload', () => {
     if (!result.ok) return;
     expect(result.payload.documentId).toBe('doc');
     expect(result.payload.randomSeed).toBe(7);
-    expect(result.payload.componentState?.configKey).toBe('rmd-current');
+    expect(result.payload.componentState?.configKey).toBe('rhm-current');
     expect(result.payload.componentState?.records[key].data).toEqual({ score: 4 });
   });
 
@@ -1202,7 +1202,7 @@ describe('standalone mount payload', () => {
       validPayload({ componentState: { format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT, records: { bad: {} } } }),
       validPayload({ componentState: { format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT, configKey: 7, records: {} } }),
       validPayload({ componentState: { format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT, configKey: '', records: {} } }),
-      validPayload({ componentState: { format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT, configKey: `rmd-${'a'.repeat(125)}`, records: {} } }),
+      validPayload({ componentState: { format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT, configKey: `rhm-${'a'.repeat(125)}`, records: {} } }),
     ]) {
       expect(parseMountPayload(payload).ok).toBe(false);
     }
@@ -1241,10 +1241,10 @@ describe('standalone runtime component state identity', () => {
     };
 
     const mismatched = createLocalRuntime(document, {
-      configKey: 'rmd-current',
+      configKey: 'rhm-current',
       componentState: {
         format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT,
-        configKey: 'rmd-other',
+        configKey: 'rhm-other',
         records: { [key]: componentRecord },
       },
     });
@@ -1257,10 +1257,10 @@ describe('standalone runtime component state identity', () => {
     }
 
     const matching = createLocalRuntime(document, {
-      configKey: 'rmd-current',
+      configKey: 'rhm-current',
       componentState: {
         format: LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT,
-        configKey: 'rmd-current',
+        configKey: 'rhm-current',
         records: { [key]: componentRecord },
       },
     });
@@ -1302,7 +1302,7 @@ describe('standalone document preparation', () => {
 
   it('rejects invalid state and invalid source before mounting anything', () => {
     expect(() => prepareStandaloneDocument(SHAREABLE_SOURCE, '{"format":"nope"}'))
-      .toThrowError(ReactiveMDMountError);
+      .toThrowError(RhemletMountError);
 
     const duplicate = [
       '<slider bind="a" label="A" initial="1" min="0" max="10">',
@@ -1312,8 +1312,8 @@ describe('standalone document preparation', () => {
       prepareStandaloneDocument(duplicate);
       throw new Error('expected a mount error');
     } catch (error) {
-      expect(error).toBeInstanceOf(ReactiveMDMountError);
-      expect((error as ReactiveMDMountError).diagnostics.length).toBeGreaterThan(0);
+      expect(error).toBeInstanceOf(RhemletMountError);
+      expect((error as RhemletMountError).diagnostics.length).toBeGreaterThan(0);
     }
   });
 
@@ -1328,10 +1328,10 @@ describe('standalone document preparation', () => {
 });
 
 describe('standalone host browser safety', () => {
-  const CONFIG_KEY = 'rmd-0123456789abcdef';
+  const CONFIG_KEY = 'rhm-0123456789abcdef';
 
   async function buildHost(lines: readonly string[]): Promise<{ script: string | null; diagnostics: Diagnostic[] }> {
-    const dir = await mkdtemp(path.join(tmpdir(), 'reactive-md-host-'));
+    const dir = await mkdtemp(path.join(tmpdir(), 'rhemlet-host-'));
     const host = path.join(dir, 'host.mjs');
     await writeFile(host, lines.join('\n'));
     try {
@@ -1518,8 +1518,8 @@ describe('progressive rendering boundaries', () => {
     const view = (mode: 'interactive' | 'static') =>
       renderToStaticMarkup(createElement(LocalReactiveDocument, { source, mode, progressive: true }));
     const html = view('interactive');
-    expect(html.match(/data-rmd-prose-lines="\d+"/g)).toEqual(['data-rmd-prose-lines="32"']);
-    expect(view('static')).not.toContain('data-rmd-prose-lines');
+    expect(html.match(/data-rhm-prose-lines="\d+"/g)).toEqual(['data-rhm-prose-lines="32"']);
+    expect(view('static')).not.toContain('data-rhm-prose-lines');
   });
 
   it('keeps full static and server trees even when progression is requested', () => {
@@ -1529,7 +1529,7 @@ describe('progressive rendering boundaries', () => {
       const actual = markup(true);
       expect(actual).toBe(markup(false));
       expect(actual).toContain('Section 84');
-      expect(actual).not.toContain('data-rmd-deferred');
+      expect(actual).not.toContain('data-rhm-deferred');
     }
   });
 
@@ -1571,7 +1571,7 @@ describe('final result persistence', () => {
             state: createLocalStateFile(result.document, result.document.initialState),
             css: 'body{}', staticMarkup: '<h1>Final</h1>', runtimeScript: OFFLINE_IR_PIN,
           });
-          const payload = JSON.parse(html.split('data-reactive-md-auto>')[1].split('</script>')[0]);
+          const payload = JSON.parse(html.split('data-rhemlet-auto>')[1].split('</script>')[0]);
           expect(payload.compileOptions.sourcePhase).toBe(sourcePhase);
           const seal = sealOfflineIr(result, phaseSource, payload.compileOptions);
           expect(seal).toBeDefined();

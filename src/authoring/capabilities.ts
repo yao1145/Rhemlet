@@ -35,7 +35,7 @@ import type { EditorLocale } from './command-types';
 import type { LocalComponentForm, LocalPropKind } from '../assemblies/default-schema';
 
 /** Machine-readable capability manifest format identifier. */
-export const LOCAL_CAPABILITY_MANIFEST_FORMAT = 'reactive-md-capabilities/v1' as const;
+export const LOCAL_CAPABILITY_MANIFEST_FORMAT = 'rhemlet-capabilities/v1' as const;
 
 export type LocalCapabilityPresetLabel = 'default' | 'minimal' | 'none' | 'custom';
 
@@ -87,13 +87,13 @@ type DeepReadonly<T> = T extends readonly unknown[]
     ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
     : T;
 
-const LEGACY_MACROS_DIRECTIVE = `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} + macros -->` as string;
+const LEGACY_MACROS_DIRECTIVE = `<!-- rhemlet: ${LOCAL_SYNTAX_VERSION} + macros -->` as string;
 
 const SYNTAX_DEFINITION = {
   revision: LOCAL_SYNTAX_VERSION,
   prologueDirective: {
     optional: true as const,
-    example: `<!-- reactive-md: ${LOCAL_SYNTAX_VERSION} -->` as string,
+    example: `<!-- rhemlet: ${LOCAL_SYNTAX_VERSION} -->` as string,
     legacyMacrosExample: LEGACY_MACROS_DIRECTIVE,
   },
   macros: {
@@ -170,7 +170,7 @@ const SYNTAX_DEFINITION = {
       maxTransformIterations: MAX_TRANSFORM_ITERATIONS as number,
     },
     importApi: {
-      entry: 'reactive-md/authoring' as const,
+      entry: '@rhemlet/engine/authoring' as const,
       function: 'importLocalDataset' as const,
       formats: ['csv', 'json'] as readonly ['csv', 'json'],
       defaultTableName: 'samples' as const,
@@ -243,7 +243,7 @@ export interface LocalCapabilityBuiltinFunction {
 export interface LocalCapabilityHostFunction {
   readonly name: string;
   readonly version: string;
-  readonly protocol: 'reactive-md-document-expressions/v1' | 'reactive-md-document-expressions/v2';
+  readonly protocol: 'rhemlet-document-expressions/v1' | 'rhemlet-document-expressions/v2';
   readonly parameters: readonly { readonly name: string; readonly kind: 'number' }[];
   readonly result: 'number';
   readonly signature: string;
@@ -366,7 +366,7 @@ const BUILTIN_METADATA: Readonly<Record<BuiltinName, BuiltinMetadata>> = {
 };
 
 const DEFAULT_THEME_INFO: LocalCapabilityThemeInfo = {
-  id: 'reactive-md/theme-default',
+  id: 'rhemlet/theme-default',
   name: 'default',
   version: LOCAL_ENGINE_VERSION,
   colorSchemes: ['light', 'dark'],
@@ -492,7 +492,7 @@ function buildComponents(
       }
       return {
         name: tag.name,
-        id: manifest?.id ?? catalogEntry?.id ?? `reactive-md/declaration-${tag.name}`,
+        id: manifest?.id ?? catalogEntry?.id ?? `rhemlet/declaration-${tag.name}`,
         kind: manifest ? 'component' : 'declaration',
         form: tag.form,
         bodyKind: tag.bodyKind,
@@ -652,7 +652,7 @@ function buildExamples(
         : `<const name="${dep.name}" value="{{ 10 }}">`,
     );
     const call = `${hostFn.name}(${hostFn.parameters.map((_, i) => String(i + 1)).join(', ')})`;
-    const body = hostFn.protocol === 'reactive-md-document-expressions/v1' || !schemaByName.has('computed')
+    const body = hostFn.protocol === 'rhemlet-document-expressions/v1' || !schemaByName.has('computed')
       ? [`Result: {{ ${call} }}`]
       : (() => {
           const resultName = uniqueResultName(new Set(hostFn.dependencies.map((dep) => dep.name)));
@@ -669,7 +669,7 @@ function buildExamples(
   }
 
   const customComponents = [...componentByName.values()]
-    .filter((entry) => !entry.id.startsWith('reactive-md/'))
+    .filter((entry) => !entry.id.startsWith('rhemlet/'))
     .sort((left, right) => compareText(left.name, right.name));
   if (customComponents.length > 0) {
     const names = customComponents.map((entry) => entry.name).join(', ');

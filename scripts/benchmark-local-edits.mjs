@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { fixture } from './benchmark-compiler-stress.mjs';
 
 const flag = (name, fallback) => process.argv.find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
-const current = await import('reactive-md');
+const current = await import('@rhemlet/engine');
 const baselinePath = flag('baseline');
 const baseline = baselinePath ? await import(pathToFileURL(resolve(baselinePath)).href) : undefined;
 const output = resolve(flag('out', 'artifacts/benchmark-local-edits.json'));

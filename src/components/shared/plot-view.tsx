@@ -470,11 +470,11 @@ export function PlotView(context: LocalComponentContext) {
 
   return visualFrame(context, 'local-visual-plot', label, <>
     {staticMode ? null : (
-      <div className={useMafs || readX === null ? 'local-visual-sr-only' : 'local-visual-readout'} id={readoutId} aria-live="polite" data-rmd-part="readout">
+      <div className={useMafs || readX === null ? 'local-visual-sr-only' : 'local-visual-readout'} id={readoutId} aria-live="polite" data-rhm-part="readout">
         {readout}
       </div>
     )}
-    <div className="local-visual-svg-wrap" data-rmd-part="plot">
+    <div className="local-visual-svg-wrap" data-rhm-part="plot">
       {useMafs ? (
         <MafsPlotSurface
           label={plotLabel} readoutId={readoutId} xDomain={xDomain} yDomain={yDomain}
@@ -538,7 +538,7 @@ export function PlotView(context: LocalComponentContext) {
             <circle
               key={`active-${index}`} className="local-visual-active-point"
               cx={xOf(sample.x)} cy={yOf(sample.y)} r={4.5}
-              style={{ fill: seriesColor(index), stroke: 'var(--rmd-chart-mark-stroke, var(--surface))' }}
+              style={{ fill: seriesColor(index), stroke: 'var(--rhm-chart-mark-stroke, var(--surface))' }}
               strokeWidth={1.5}
             />
           ))}

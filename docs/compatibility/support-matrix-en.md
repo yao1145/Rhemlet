@@ -2,7 +2,7 @@
 
 **English** · [中文](support-matrix-ch.md)
 
-This matrix defines public support for `reactive-md@0.12.2`, `reactive-md-editor@0.5.2` and the paired Demo candidate. See [Versions and compatibility](compatibility-en.md) for the package pair.
+This matrix defines public support for `@rhemlet/engine@0.12.2`, `@rhemlet/editor@0.5.2` and the paired Demo candidate. See [Versions and compatibility](compatibility-en.md) for the package pair.
 
 Platform coverage below includes prior release checks.
 
@@ -26,7 +26,7 @@ The package requires Node 22.12.0 or newer. This release line verifies the liste
 | `Node.js` | 22.x (minimum 22.12.0) | Verified | `node-runtime` | The full engine check passed on 22.17.0. |
 | `Node.js` | 24.x | Verified | `node-runtime` | Release validation uses 24.22.2. |
 | React / react-dom | Peer `^19.0.0` | Verified | `react-range` | Tested with `19.3.1`. The editor requires React 19. |
-| Vite | Optional peer `^8.0.0` for `reactive-md/vite` | Verified | `vite-range` | Tested with `8.3.5`. |
+| Vite | Optional peer `^8.0.0` for `@rhemlet/engine/vite` | Verified | `vite-range` | Tested with `8.3.5`. |
 | Playwright Chromium | Bundled browser | Verified | `playwright-chromium-core` | Tested with `156.0.8078.4`. Run the check separately. |
 | Google Chrome | Chrome channel on Windows | Verified | `chrome-core` | Engine fixture tested with `157.0.8103.80`. |
 | Microsoft Edge | Edge channel on Windows | Verified | `edge-core` | Engine fixture tested with `135.0.3179.66`. |
@@ -36,14 +36,14 @@ The package requires Node 22.12.0 or newer. This release line verifies the liste
 | Desktop layout | Desktop browser | Declared | `demo-smoke` | The Demo smoke check covers 1440 px in Edge. |
 | Narrow layout | Narrow viewport | Declared | `demo-smoke` | The Demo smoke check covers 390 px in Edge. |
 | Static SSR | `react-dom/server` | Verified | `ssr-static` | The packed consumer verifies server-rendered markup. |
-| Single-file HTML export | `reactive-md-html/v1` | Declared | `demo-smoke` | The Demo smoke check builds the file and opens it offline in Edge. |
-| Interactive single-file HTML | Inline `reactive-md-html/v1` runtime | Declared | `demo-smoke` | The Demo smoke check operates the slider offline and checks the resulting content. |
+| Single-file HTML export | `rhemlet-html/v1` | Declared | `demo-smoke` | The Demo smoke check builds the file and opens it offline in Edge. |
+| Interactive single-file HTML | Inline `rhemlet-html/v1` runtime | Declared | `demo-smoke` | The Demo smoke check operates the slider offline and checks the resulting content. |
 | General SSR hydration | Host-managed hydration | Not supported | none | See interactive single-file HTML for the supported boot path. |
 | Engine Worker | `LocalCompileScheduler` and `LocalCompileWorker` | Verified | `worker-unit` | The Worker unit suite passed. |
 | Editor analysis Worker | CodeMirror analysis Worker | Declared | `editor-pack` | The packed consumer checks the Worker asset and its imports. |
 | Interaction macros | `local-draft-4` (enabled by default) | Verified | `worker-unit` | Worker requests preserve related source ranges and recompile after definition edits. The Demo's `npm run test:export` checks offline state restoration. |
-| PDF | `reactive-md/pdf` (preview) | Verified | `pdf-static` | Preview feature. Tested with bundled Chromium and `pdftotext`. Layout and pagination may change between releases. |
-| Editor package | `reactive-md-editor` 0.5.2 | Declared | `editor-pack` | Peer range `^0.12.2`. Packed-consumer checks cover SSR, the Worker and NodeNext declarations. |
+| PDF | `@rhemlet/engine/pdf` (preview) | Verified | `pdf-static` | Preview feature. Tested with bundled Chromium and `pdftotext`. Layout and pagination may change between releases. |
+| Editor package | `@rhemlet/editor` 0.5.2 | Declared | `editor-pack` | Peer range `^0.12.2`. Packed-consumer checks cover SSR, the Worker and NodeNext declarations. |
 | Compatibility manifest | Cross-repository release candidates | Declared | `compatibility-manifest` | Checks the versions, recommended install set, tarballs and lockfile integrity. |
 
 ## Verification checks
@@ -61,8 +61,8 @@ The package requires Node 22.12.0 or newer. This release line verifies the liste
 | `edge-core` | release | engine | `PLAYWRIGHT_ENGINE=chromium PLAYWRIGHT_CHANNEL=msedge node scripts/verify-required-form-browser.mjs` |
 | `ssr-static` | release | engine | `npm run test:boundary` after `npm run build` |
 | `pdf-static` | release | engine | `node scripts/verify-pdf.mjs` |
-| `demo-smoke` | release | demo | `cd ../ReactiveMD-Demo && PLAYWRIGHT_CHANNEL=msedge npm run test:browser:smoke` |
-| `editor-pack` | release | editor | `cd ../ReactiveMD-Editor && npm run check` |
+| `demo-smoke` | release | demo | `cd ../Rhemlet-Demo && PLAYWRIGHT_CHANNEL=msedge npm run test:browser:smoke` |
+| `editor-pack` | release | editor | `cd ../Rhemlet-Editor && npm run check` |
 | `playwright-chromium-core` | optional | engine | `PLAYWRIGHT_ENGINE=chromium PLAYWRIGHT_CHANNEL=chromium node scripts/verify-required-form-browser.mjs` |
 | `firefox-core` | optional | engine | `PLAYWRIGHT_ENGINE=firefox node scripts/verify-required-form-browser.mjs` |
 | `webkit-core` | optional | engine | `PLAYWRIGHT_ENGINE=webkit node scripts/verify-required-form-browser.mjs` |
@@ -92,7 +92,7 @@ The default run uses the `fast` profile: the built-in checks, the documented-ver
 
 ## Evidence
 
-Each run writes a timestamped record under `artifacts/support/` and updates `artifacts/support/latest.json`; the directory is gitignored. Records use the `reactive-md-support-evidence/v2` schema and contain:
+Each run writes a timestamped record under `artifacts/support/` and updates `artifacts/support/latest.json`; the directory is gitignored. Records use the `rhemlet-support-evidence/v2` schema and contain:
 
 - The package name, version, source commit and dirty flag for the engine, editor and Demo; the compatibility manifest path, schema and SHA256; the run time, profile, package name and version.
 - `environment`: `node` (exact version), `nodeLine` (major), `nodeLineDeclared` (whether the run is on the declared 22.x or 24.x line), `platform`, `arch` and `playwrightChannel`.

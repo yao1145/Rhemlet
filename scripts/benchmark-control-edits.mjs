@@ -35,9 +35,9 @@ for (const [variant, library] of Object.entries(libraries)) {
     define: { 'process.env.NODE_ENV': '"production"' },
     logLevel: 'error',
     resolve: { alias: [
-      { find: /^reactive-md$/, replacement: resolve(library, 'reactive-md.js') },
-      { find: /^reactive-md\/react$/, replacement: resolve(library, 'reactive-md-react.js') },
-      { find: /^reactive-md\/styles\.css$/, replacement: resolve(library, 'reactive-md.css') },
+      { find: /^rhemlet$/, replacement: resolve(library, 'rhemlet.js') },
+      { find: /^rhemlet\/react$/, replacement: resolve(library, 'rhemlet-react.js') },
+      { find: /^rhemlet\/styles\.css$/, replacement: resolve(library, 'rhemlet.css') },
     ] },
     build: {
       outDir: resolve(root, `browser-${variant}`),

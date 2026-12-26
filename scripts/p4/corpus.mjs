@@ -5,7 +5,7 @@ import * as host from '../../artifacts/p4-rust/experiment-host.mjs';
 export const fixture = JSON.parse(readFileSync('tests/fixtures/p4-document-expressions.json'));
 const contract = offer => ({ documentExpressions: host.negotiateLocalDocumentExpressions(offer) });
 const single = contract({
-  target: 'document', protocols: ['reactive-md-document-expressions/v1'], sdkRange: '^0.7.0',
+  target: 'document', protocols: ['rhemlet-document-expressions/v1'], sdkRange: '^0.7.0',
   functions: [{ name: 'subtotal', version: '1.0.0', parameter: { name: 'amount', kind: 'number' },
     dependencies: [{ name: 'rate', kind: 'number' }], result: 'number', body: 'amount * (1 - rate / 100)' }],
 });

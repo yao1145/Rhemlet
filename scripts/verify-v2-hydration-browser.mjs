@@ -4,9 +4,9 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { chromium, firefox, webkit, expect } from '@playwright/test';
 import { createServer } from 'vite';
-import { createLocalRuntime } from 'reactive-md';
-import { createCompilerV3Session } from 'reactive-md/compiler/v3';
-import { LocalReactiveDocument, LocalDocumentView } from 'reactive-md/react';
+import { createLocalRuntime } from '@rhemlet/engine';
+import { createCompilerV3Session } from '@rhemlet/engine/compiler/v3';
+import { LocalReactiveDocument, LocalDocumentView } from '@rhemlet/engine/react';
 import { props } from '../tests/browser/v2-hydration-input.mjs';
 
 const engine = process.env.PLAYWRIGHT_ENGINE ?? 'chromium';
@@ -14,7 +14,7 @@ const browserType = { chromium, firefox, webkit }[engine];
 assert.ok(browserType, 'Expected chromium, firefox or webkit');
 const server = await createServer({
   configFile: false, appType: 'custom', cacheDir: 'node_modules/.vite-v2-hydration',
-  resolve: { alias: Object.fromEntries(['reactive-md/compiler/v3', 'reactive-md/react', 'reactive-md']
+  resolve: { alias: Object.fromEntries(['@rhemlet/engine/compiler/v3', '@rhemlet/engine/react', '@rhemlet/engine']
     .map(id => [id, fileURLToPath(import.meta.resolve(id))])) },
   server: { host: '127.0.0.1', port: 0 },
   optimizeDeps: { noDiscovery: true, include: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'] },
@@ -37,9 +37,9 @@ server.middlewares.use(async (request, response, next) => {
     }
     const markup = renderToString(runtime
       ? createElement(LocalDocumentView, { ...view, runtime, document: runtime.document })
-      : createElement(LocalReactiveDocument, view), { identifierPrefix: 'rmd-v2-' });
+      : createElement(LocalReactiveDocument, view), { identifierPrefix: 'rhm-v2-' });
     runtime?.dispose();
-    assert.doesNotMatch(markup, /data-rmd-component-load=/);
+    assert.doesNotMatch(markup, /data-rhm-component-load=/);
     const script = interactive ? '<script type="module" src="' + hydrate + '"></script>' : '';
     const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>V2 SSR</title></head>'
       + '<body><div id="root">' + markup + '</div>' + script + '</body></html>';
@@ -61,7 +61,7 @@ try {
     await expect(staticPage.getByText('Server-ready badge')).toBeVisible();
     await expect(staticPage.getByText('Server row')).toBeVisible();
     await expect(staticPage.getByText('Current reader: Alice')).toBeVisible();
-    assert.equal(await staticPage.locator('[data-rmd-component-load]').count(), 0);
+    assert.equal(await staticPage.locator('[data-rhm-component-load]').count(), 0);
   }
   await staticPage.close();
 

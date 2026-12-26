@@ -3,9 +3,9 @@
    later in the same layer at equal specificity. Density changes sizes only;
    it never changes the skin. */
 
-@layer rmd.defaults {
-  :where(.md-document)[data-rmd-density="compact"],
-  :where(.md-document) [data-rmd-density="compact"] {
+@layer rhm.defaults {
+  :where(.md-document)[data-rhm-density="compact"],
+  :where(.md-document) [data-rhm-density="compact"] {
     --control-height-sm: 28px;
     --control-height: 32px;
     --control-height-lg: 36px;
@@ -16,8 +16,8 @@
     --table-cell-padding-x: 12px;
   }
 
-  :where(.md-document)[data-rmd-density="comfortable"],
-  :where(.md-document) [data-rmd-density="comfortable"] {
+  :where(.md-document)[data-rhm-density="comfortable"],
+  :where(.md-document) [data-rhm-density="comfortable"] {
     --control-height-sm: 36px;
     --control-height: 44px;
     --control-height-lg: 48px;

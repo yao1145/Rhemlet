@@ -20,9 +20,9 @@ import {
 } from '../src/sdk';
 
 const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const structuredSamplesPath = path.join(repoRoot, 'examples', 'local', 'structured-samples.reactive.md');
-const cliBinPath = path.join(repoRoot, 'bin', 'reactive-md.mjs');
-const mcpArtifactPath = path.join(repoRoot, 'dist-library', 'reactive-md-mcp.js');
+const structuredSamplesPath = path.join(repoRoot, 'examples', 'local', 'structured-samples.rmd');
+const cliBinPath = path.join(repoRoot, 'bin', 'rhemlet.mjs');
+const mcpArtifactPath = path.join(repoRoot, 'dist-library', 'rhemlet-mcp.js');
 
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -105,7 +105,7 @@ describe('createLocalAgentToolkit', () => {
   });
 
   it('loads capabilities from a projectRoot and contract file path', async () => {
-    const dir = await makeTempDir('rmd-mcp-contract-');
+    const dir = await makeTempDir('rhm-mcp-contract-');
     const contractPath = path.join(dir, 'expressions.json');
     await writeFile(contractPath, JSON.stringify(makeDiscountContract()), 'utf8');
 
@@ -167,7 +167,7 @@ describe('createLocalAgentToolkit', () => {
     });
   });
 
-  it('evaluates structured-samples.reactive.md across threshold 20 -> 30 -> 31 -> 20 (§3 acceptance)', async () => {
+  it('evaluates structured-samples.rmd across threshold 20 -> 30 -> 31 -> 20 (§3 acceptance)', async () => {
     const source = await readFile(structuredSamplesPath, 'utf8');
     const toolkit = createLocalAgentToolkit();
 
@@ -264,8 +264,8 @@ describe('createLocalAgentToolkit', () => {
   });
 
   it('preflights static, offline, and ssr export targets with assets and PDF support', async () => {
-    const dir = await makeTempDir('rmd-mcp-preflight-');
-    const docPath = path.join(dir, 'report.reactive.md');
+    const dir = await makeTempDir('rhm-mcp-preflight-');
+    const docPath = path.join(dir, 'report.rmd');
     const imagePath = path.join(dir, 'dot.png');
     await writeFile(imagePath, PNG_1X1);
     await writeFile(docPath, '# Report\n\n![Dot](dot.png)\n\n<number bind="n" label="N" initial="3">\n', 'utf8');
@@ -292,7 +292,7 @@ describe('createLocalAgentToolkit', () => {
       }
     }
 
-    const missingImgDoc = path.join(dir, 'missing.reactive.md');
+    const missingImgDoc = path.join(dir, 'missing.rmd');
     await writeFile(missingImgDoc, '# Broken\n\n![Gone](absent.png)\n', 'utf8');
     const failed = await toolkit.preflightExport({ filePath: missingImgDoc, target: 'static' });
     expect(failed.ok).toBe(false);
@@ -353,8 +353,8 @@ describe('createLocalAgentToolkit', () => {
       expect(fixed.sourceDigest).toBe(localSourceDigest(fixed.source));
     }
 
-    const dir = await makeTempDir('rmd-mcp-edit-');
-    const filePath = path.join(dir, 'doc.reactive.md');
+    const dir = await makeTempDir('rhm-mcp-edit-');
+    const filePath = path.join(dir, 'doc.rmd');
     await writeFile(filePath, source, 'utf8');
 
     const dryRun = await toolkit.applyEdits({
@@ -391,7 +391,7 @@ describe('createLocalMcpServer', () => {
     });
     expect(init?.result).toMatchObject({
       protocolVersion: LOCAL_MCP_PROTOCOL_VERSIONS[0],
-      serverInfo: { name: 'reactive-md' },
+      serverInfo: { name: '@rhemlet/engine' },
     });
 
     const notified = await server.handleMessage({
@@ -406,12 +406,12 @@ describe('createLocalMcpServer', () => {
     const list = await server.handleMessage({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
     const toolNames = (list?.result as { tools: { name: string }[] }).tools.map((tool) => tool.name);
     expect(toolNames).toEqual([
-      'reactivemd_capabilities',
-      'reactivemd_check_document',
-      'reactivemd_evaluate_document',
-      'reactivemd_preflight_export',
-      'reactivemd_import_dataset',
-      'reactivemd_apply_edits',
+      'rhemlet_capabilities',
+      'rhemlet_check_document',
+      'rhemlet_evaluate_document',
+      'rhemlet_preflight_export',
+      'rhemlet_import_dataset',
+      'rhemlet_apply_edits',
     ]);
 
     const call = await server.handleMessage({
@@ -419,7 +419,7 @@ describe('createLocalMcpServer', () => {
       id: 4,
       method: 'tools/call',
       params: {
-        name: 'reactivemd_capabilities',
+        name: 'rhemlet_capabilities',
         arguments: { componentName: 'card' },
       },
     });
@@ -428,16 +428,16 @@ describe('createLocalMcpServer', () => {
     expect(JSON.parse(payload.content[0].text).components[0].name).toBe('card');
 
     const resources = await server.handleMessage({ jsonrpc: '2.0', id: 5, method: 'resources/list' });
-    expect((resources?.result as { resources: { uri: string }[] }).resources[0].uri).toBe('reactivemd://capabilities/manifest');
+    expect((resources?.result as { resources: { uri: string }[] }).resources[0].uri).toBe('rhemlet://capabilities/manifest');
 
     const read = await server.handleMessage({
       jsonrpc: '2.0',
       id: 6,
       method: 'resources/read',
-      params: { uri: 'reactivemd://capabilities/manifest' },
+      params: { uri: 'rhemlet://capabilities/manifest' },
     });
     const manifestText = (read?.result as { contents: { text: string }[] }).contents[0].text;
-    expect(JSON.parse(manifestText).format).toBe('reactive-md-capabilities/v1');
+    expect(JSON.parse(manifestText).format).toBe('rhemlet-capabilities/v1');
 
     const unknownMethod = await server.handleMessage({ jsonrpc: '2.0', id: 7, method: 'no/such' });
     expect(unknownMethod?.error?.code).toBe(-32601);
@@ -446,7 +446,7 @@ describe('createLocalMcpServer', () => {
       jsonrpc: '2.0',
       id: 8,
       method: 'tools/call',
-      params: { name: 'reactivemd_unknown', arguments: {} },
+      params: { name: 'rhemlet_unknown', arguments: {} },
     });
     expect(unknownTool?.error?.code).toBe(-32602);
 
@@ -492,7 +492,7 @@ describe('createLocalMcpServer', () => {
       id: 3,
       method: 'tools/call',
       params: {
-        name: 'reactivemd_capabilities',
+        name: 'rhemlet_capabilities',
         arguments: { summaryOnly: true },
       },
     });
@@ -501,7 +501,7 @@ describe('createLocalMcpServer', () => {
       id: 4,
       method: 'tools/call',
       params: {
-        name: 'reactivemd_evaluate_document',
+        name: 'rhemlet_evaluate_document',
         arguments: {
           source,
           steps: [

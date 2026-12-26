@@ -14,7 +14,7 @@ import { readLocalExportResources } from './resources';
 export function planWithValidatedConfig(options: LocalExportPlanOptions): LocalExportPlan {
   const { config, document, target } = options;
   if (!['static', 'ssr', 'offline'].includes(target)) throw new TypeError('Unknown export target.');
-  const requirements: LocalExtensionRequirements = document.extensions ?? { protocol: 'reactive-md-extensions/v1', components: [] };
+  const requirements: LocalExtensionRequirements = document.extensions ?? { protocol: 'rhemlet-extensions/v1', components: [] };
   const diagnostics = validateLocalExtensionRequirements(requirements, config);
   const fail = (code: string, message: string) => diagnostics.push(extensionDiagnostic(code, message));
 
@@ -59,7 +59,7 @@ export function planWithValidatedConfig(options: LocalExportPlanOptions): LocalE
     } else {
       diagnostics.push(...validateLocalExtensionRequirements(bundle.extensions, config));
       const manifest = bundle.seal;
-      if (manifest && (manifest.protocol !== 'reactive-md-bundle/v1' || manifest.sdkVersion !== LOCAL_SDK_VERSION
+      if (manifest && (manifest.protocol !== 'rhemlet-bundle/v1' || manifest.sdkVersion !== LOCAL_SDK_VERSION
         || !localConfigKeyMatches(config, manifest.configKey)
         || manifest.scriptDigest !== localExportContentDigest(bundle.script))) {
         fail('local.extension.bundle-integrity', 'The bundle script or installed configuration differs from its sealed build manifest.');

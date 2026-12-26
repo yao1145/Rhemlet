@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
-import { createLiteEngine, type RMDCompiler, type RMDCompileOptions } from './lite-engine';
-import { installEnginePlugins, type EngineServices, type RMDEnginePlugin } from './engine-plugins';
+import { createLiteEngine, type RhemletCompiler, type RhemletCompileOptions } from './lite-engine';
+import { installEnginePlugins, type EngineServices, type RhemletEnginePlugin } from './engine-plugins';
 import { createReactHost } from './react/packed-host';
 import type { LocalReactComponent } from './react/component-api';
 import type { LocalReactHost, LocalReactHostInput, LocalReactPackage, LocalReactPresetPackage } from './react/package-core';
@@ -18,32 +18,32 @@ export type { LocalReactComponent, LocalComponentContext } from './react/compone
 export type { LocalReactPackage, LocalReactPresetPackage, LocalReactComponentPackage } from './react/package-core';
 export type { LocalCompileResult, LocalDocument, LocalSourcePhase, Diagnostic } from './local/types';
 
-export type { RMDSession, RMDCompileOptions } from './lite-engine';
-export type { RMDEnginePlugin } from './engine-plugins';
+export type { RhemletSession, RhemletCompileOptions } from './lite-engine';
+export type { RhemletEnginePlugin } from './engine-plugins';
 
-export type RMDPlugin = RMDEnginePlugin | LocalReactPresetPackage | LocalReactPackage | LocalReactComponent;
-export type RMDOptions = Omit<LocalReactHostInput, 'presets' | 'packages' | 'components'> & {
-  readonly plugins?: readonly RMDPlugin[];
+export type RhemletPlugin = RhemletEnginePlugin | LocalReactPresetPackage | LocalReactPackage | LocalReactComponent;
+export type RhemletOptions = Omit<LocalReactHostInput, 'presets' | 'packages' | 'components'> & {
+  readonly plugins?: readonly RhemletPlugin[];
 };
-export type RMDDocumentProps = Omit<LocalReactiveDocumentProps,
+export type RhemletDocumentProps = Omit<LocalReactiveDocumentProps,
   'reactConfig' | 'hostData' | 'hostRenderer' | 'themes' | 'compileOptions'> & {
-  compileOptions?: RMDCompileOptions;
+  compileOptions?: RhemletCompileOptions;
 };
 
-export type RMDDocumentViewProps = Omit<LocalDocumentViewProps, 'reactConfig' | 'hostData' | 'hostRenderer' | 'themes'>;
-export type { EngineServices, RMDViewServices } from './engine-plugins';
+export type RhemletDocumentViewProps = Omit<LocalDocumentViewProps, 'reactConfig' | 'hostData' | 'hostRenderer' | 'themes'>;
+export type { EngineServices, RhemletViewServices } from './engine-plugins';
 export type { LocalRuntime, LocalRuntimeOptions } from './local/types';
 
-export interface RMD extends LocalReactHost, RMDCompiler {
+export interface Rhemlet extends LocalReactHost, RhemletCompiler {
   readonly views: EngineServices;
-  readonly DocumentView: (props: RMDDocumentViewProps) => JSX.Element;
+  readonly DocumentView: (props: RhemletDocumentViewProps) => JSX.Element;
   createRuntime(document: LocalDocument, options?: LocalRuntimeOptions): LocalRuntime;
-  readonly Document: (props: RMDDocumentProps) => JSX.Element;
+  readonly Document: (props: RhemletDocumentProps) => JSX.Element;
 }
 
 /** A document, renderer and independent edit sessions bound to one immutable registry. */
-export function createRMD({ plugins = [], ...options }: RMDOptions = {}): RMD {
-  const engines: RMDEnginePlugin[] = [];
+export function createRhemlet({ plugins = [], ...options }: RhemletOptions = {}): Rhemlet {
+  const engines: RhemletEnginePlugin[] = [];
   const presets: LocalReactPresetPackage[] = [];
   const packages: LocalReactPackage[] = [];
   const components: LocalReactComponent[] = [];
@@ -65,11 +65,11 @@ export function createRMD({ plugins = [], ...options }: RMDOptions = {}): RMD {
     });
   }
 
-  function DocumentView(props: RMDDocumentViewProps) {
+  function DocumentView(props: RhemletDocumentViewProps) {
     return <LocalDocumentViewCore {...props} reactConfig={host.reactConfig} getBaseConfig={getBaseConfig} views={views} />;
   }
 
-  function Document(props: RMDDocumentProps) {
+  function Document(props: RhemletDocumentProps) {
     return <LocalReactiveDocumentCore {...props} compileOptions={bind(props.compileOptions)}
       reactConfig={host.reactConfig} getBaseConfig={getBaseConfig} views={views}
       assembly={assembly} createSession={createSession} />;

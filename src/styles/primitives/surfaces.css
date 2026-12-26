@@ -4,40 +4,40 @@
    selector, including states and pseudo-elements, sits inside :where() so an
    ordinary component class overrides any declared property at class
    specificity, whatever the CSS load order.
-   data-rmd-appearance="custom" removes an element from the shared skin and
+   data-rhm-appearance="custom" removes an element from the shared skin and
    leaves the theme variables in place for its own CSS. Descendants of a custom
    element keep the shared skin.
    These classes provide appearance only. The author owns semantics,
    behavior, positioning and focus; no rule infers a role from a div. */
 
-@layer rmd.components {
+@layer rhm.components {
 /* Shared display --------------------------------------------------- */
 
 :where(
-  .md-document :is(.md-card, .md-panel, .md-group, .md-alert, .md-empty-state):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-card, .md-panel, .md-group, .md-alert, .md-empty-state):not([data-rhm-appearance="custom"])
 ):where(:not([hidden])) {
   display: flex;
   flex-direction: column;
 }
 
 :where(
-  .md-document :is(.md-badge, .md-status, .md-loading):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-badge, .md-status, .md-loading):not([data-rhm-appearance="custom"])
 ):where(:not([hidden])) {
   display: inline-flex;
   align-items: center;
 }
 
-:where(.md-document .md-spinner:not([data-rmd-appearance="custom"])):where(:not([hidden])) {
+:where(.md-document .md-spinner:not([data-rhm-appearance="custom"])):where(:not([hidden])) {
   display: inline-block;
 }
 
-:where(.md-document .md-skeleton:not([data-rmd-appearance="custom"])):where(:not([hidden])) {
+:where(.md-document .md-skeleton:not([data-rhm-appearance="custom"])):where(:not([hidden])) {
   display: block;
 }
 
 /* Card ------------------------------------------------------------- */
 
-:where(.md-document .md-card:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-card:not([data-rhm-appearance="custom"])) {
   gap: var(--space-3);
   margin: var(--space-5) 0;
   padding: var(--space-4) var(--space-5);
@@ -47,7 +47,7 @@
 }
 
 :where(
-  .md-document :is(.md-card-title, .md-panel-title):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-card-title, .md-panel-title):not([data-rhm-appearance="custom"])
 ) {
   margin: 0;
   font-size: var(--text-block-title, var(--text-md));
@@ -60,19 +60,19 @@
    opts out of the first/last margin reset. */
 :where(
   .md-document :is(.md-card-body, .md-panel-body, .md-alert-body)
-) > :where(:first-child:not([data-rmd-appearance="custom"])) {
+) > :where(:first-child:not([data-rhm-appearance="custom"])) {
   margin-top: 0;
 }
 
 :where(
   .md-document :is(.md-card-body, .md-panel-body, .md-alert-body)
-) > :where(:last-child:not([data-rmd-appearance="custom"])) {
+) > :where(:last-child:not([data-rhm-appearance="custom"])) {
   margin-bottom: 0;
 }
 
 /* Panel ------------------------------------------------------------ */
 
-:where(.md-document .md-panel:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-panel:not([data-rhm-appearance="custom"])) {
   gap: var(--space-3);
   margin: var(--space-5) 0;
   padding: var(--space-4) var(--space-5);
@@ -85,7 +85,7 @@
 /* Group ------------------------------------------------------------ */
 
 /* A fieldset or div takes the group skin only when it carries md-group. */
-:where(.md-document .md-group:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-group:not([data-rhm-appearance="custom"])) {
   gap: var(--space-3);
   min-width: 0;
   margin: var(--space-4) 0;
@@ -98,7 +98,7 @@
 /* Badge and status ------------------------------------------------- */
 
 :where(
-  .md-document :is(.md-badge, .md-status):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-badge, .md-status):not([data-rhm-appearance="custom"])
 ) {
   padding: 1px var(--space-2);
   border: 1px solid transparent;
@@ -109,11 +109,11 @@
   white-space: nowrap;
 }
 
-:where(.md-document .md-status:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-status:not([data-rhm-appearance="custom"])) {
   gap: var(--space-1);
 }
 
-:where(.md-document .md-status:not([data-rmd-appearance="custom"]))::before {
+:where(.md-document .md-status:not([data-rhm-appearance="custom"]))::before {
   content: "";
   flex: none;
   width: 0.5em;
@@ -125,7 +125,7 @@
 /* Variants are shared by badges and statuses; the semantic palette stays
    semantic. --info-line is an optional theme extension. */
 :where(
-  .md-document :is(.md-badge-neutral, .md-status-neutral):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-badge-neutral, .md-status-neutral):not([data-rhm-appearance="custom"])
 ) {
   background: var(--surface-subtle);
   border-color: var(--line);
@@ -133,7 +133,7 @@
 }
 
 :where(
-  .md-document :is(.md-badge-success, .md-status-success):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-badge-success, .md-status-success):not([data-rhm-appearance="custom"])
 ) {
   background: var(--success-soft);
   border-color: var(--success-line);
@@ -141,7 +141,7 @@
 }
 
 :where(
-  .md-document :is(.md-badge-warning, .md-status-warning):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-badge-warning, .md-status-warning):not([data-rhm-appearance="custom"])
 ) {
   background: var(--warning-soft);
   border-color: var(--warning-line);
@@ -149,7 +149,7 @@
 }
 
 :where(
-  .md-document :is(.md-badge-danger, .md-status-danger):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-badge-danger, .md-status-danger):not([data-rhm-appearance="custom"])
 ) {
   background: var(--danger-soft);
   border-color: var(--danger-line);
@@ -157,7 +157,7 @@
 }
 
 :where(
-  .md-document :is(.md-badge-info, .md-status-info):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-badge-info, .md-status-info):not([data-rhm-appearance="custom"])
 ) {
   background: var(--info-soft, var(--accent-soft));
   border-color: var(--info-line, var(--accent-line));
@@ -166,7 +166,7 @@
 
 /* Alert ------------------------------------------------------------ */
 
-:where(.md-document .md-alert:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-alert:not([data-rhm-appearance="custom"])) {
   gap: var(--space-1);
   margin: var(--space-4) 0;
   padding: var(--space-3) var(--space-4);
@@ -177,39 +177,39 @@
   line-height: var(--leading-normal);
 }
 
-:where(.md-document .md-alert-title:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-alert-title:not([data-rhm-appearance="custom"])) {
   margin: 0;
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   line-height: var(--leading-snug);
 }
 
-:where(.md-document .md-alert-body:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-alert-body:not([data-rhm-appearance="custom"])) {
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
 }
 
-:where(.md-document .md-alert-success:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-alert-success:not([data-rhm-appearance="custom"])) {
   background: var(--success-soft);
   border-color: var(--success-line);
   color: var(--success);
 }
 
-:where(.md-document .md-alert-warning:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-alert-warning:not([data-rhm-appearance="custom"])) {
   background: var(--warning-soft);
   border-color: var(--warning-line);
   color: var(--warning);
 }
 
 :where(
-  .md-document :is(.md-alert-danger, .md-alert-error):not([data-rmd-appearance="custom"])
+  .md-document :is(.md-alert-danger, .md-alert-error):not([data-rhm-appearance="custom"])
 ) {
   background: var(--danger-soft);
   border-color: var(--danger-line);
   color: var(--danger);
 }
 
-:where(.md-document .md-alert-info:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-alert-info:not([data-rhm-appearance="custom"])) {
   background: var(--info-soft, var(--accent-soft));
   border-color: var(--info-line, var(--accent-line));
   color: var(--accent-text, var(--info, var(--accent)));
@@ -217,7 +217,7 @@
 
 /* Empty state ------------------------------------------------------ */
 
-:where(.md-document .md-empty-state:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-empty-state:not([data-rhm-appearance="custom"])) {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
@@ -230,7 +230,7 @@
   text-align: center;
 }
 
-:where(.md-document .md-empty-state-title:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-empty-state-title:not([data-rhm-appearance="custom"])) {
   margin: 0;
   color: var(--ink);
   font-size: var(--text-block-subtitle, var(--text-md));
@@ -238,7 +238,7 @@
   line-height: var(--leading-snug);
 }
 
-:where(.md-document .md-empty-state-description:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-empty-state-description:not([data-rhm-appearance="custom"])) {
   max-width: 48ch;
   margin: 0;
   color: var(--ink-muted);
@@ -248,7 +248,7 @@
 
 /* Loading ---------------------------------------------------------- */
 
-:where(.md-document .md-spinner:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-spinner:not([data-rhm-appearance="custom"])) {
   flex: none;
   width: var(--space-5);
   height: var(--space-5);
@@ -259,14 +259,14 @@
   vertical-align: middle;
 }
 
-:where(.md-document .md-loading:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-loading:not([data-rhm-appearance="custom"])) {
   gap: var(--space-2);
   color: var(--ink-muted);
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
 }
 
-:where(.md-document .md-skeleton:not([data-rmd-appearance="custom"])) {
+:where(.md-document .md-skeleton:not([data-rhm-appearance="custom"])) {
   width: 100%;
   min-height: 1em;
   background-color: var(--surface-subtle);
@@ -304,12 +304,12 @@
 
 @media (max-width: 620px) {
   :where(
-    .md-document :is(.md-card, .md-panel):not([data-rmd-appearance="custom"])
+    .md-document :is(.md-card, .md-panel):not([data-rhm-appearance="custom"])
   ) {
     padding: var(--space-4);
   }
 
-  :where(.md-document .md-empty-state:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-empty-state:not([data-rhm-appearance="custom"])) {
     padding: var(--space-4) var(--space-3);
   }
 }
@@ -317,11 +317,11 @@
 /* Reduced motion --------------------------------------------------- */
 
 @media (prefers-reduced-motion: reduce) {
-  :where(.md-document .md-spinner:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-spinner:not([data-rhm-appearance="custom"])) {
     animation: none;
   }
 
-  :where(.md-document .md-skeleton:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-skeleton:not([data-rhm-appearance="custom"])) {
     background-image: none;
     animation: none;
   }
@@ -331,16 +331,16 @@
 
 @media print {
   :where(
-    .md-document :is(.md-spinner, .md-skeleton):not([data-rmd-appearance="custom"])
+    .md-document :is(.md-spinner, .md-skeleton):not([data-rhm-appearance="custom"])
   ) {
     animation: none;
   }
 
-  :where(.md-document .md-skeleton:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-skeleton:not([data-rhm-appearance="custom"])) {
     background-image: none;
   }
 
-  :where(.md-document .md-panel:not([data-rmd-appearance="custom"])) {
+  :where(.md-document .md-panel:not([data-rhm-appearance="custom"])) {
     box-shadow: none;
   }
 }

@@ -238,7 +238,7 @@ export function DataTableView(context: LocalComponentContext): ReactNode {
                     <button
                       type="button"
                       className={`local-visual-sort-button${sorted ? ' is-sorted' : ''}`}
-                      data-rmd-appearance="custom"
+                      data-rhm-appearance="custom"
                       onClick={() => { setPage(1); setSort((current) => cycleDataTableSort(current, index)); }}
                       title={view.t('Click to cycle ascending, descending and original order', '点击切换升序、降序和原始顺序')}
                     >
@@ -267,7 +267,7 @@ export function DataTableView(context: LocalComponentContext): ReactNode {
                 {selectable ? (
                   <td className="local-visual-select-cell" data-align="center">
                     {interactive ? (
-                      <button type="button" className={selectClass} data-rmd-appearance="custom" aria-pressed={selected} aria-label={selectLabel} title={selectLabel} onClick={() => writeDataTableSelection(row, write)}>
+                      <button type="button" className={selectClass} data-rhm-appearance="custom" aria-pressed={selected} aria-label={selectLabel} title={selectLabel} onClick={() => writeDataTableSelection(row, write)}>
                         <span aria-hidden="true">{marker}</span>
                       </button>
                     ) : <span className={selectClass} aria-hidden="true">{marker}</span>}

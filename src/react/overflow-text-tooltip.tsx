@@ -4,7 +4,7 @@ import { useTooltipLayoutEffect, useTooltipPopover } from './tooltip-layer';
 interface TruncatedText { anchor: Element; text: string }
 
 function textOf(element: Element): string {
-  const explicit = element.getAttribute('data-rmd-overflow-text');
+  const explicit = element.getAttribute('data-rhm-overflow-text');
   if (explicit !== null) return explicit.trim();
   // innerText ignores display:none descendants such as closed tooltip bubbles.
   if (typeof HTMLElement !== 'undefined' && element instanceof HTMLElement) return element.innerText.trim();
@@ -12,7 +12,7 @@ function textOf(element: Element): string {
 }
 
 function truncated(element: Element): boolean {
-  if (element.hasAttribute('data-rmd-overflow-text')) return true;
+  if (element.hasAttribute('data-rhm-overflow-text')) return true;
   return getComputedStyle(element).textOverflow === 'ellipsis'
     && element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1;
 }
@@ -157,7 +157,7 @@ export function OverflowTextTooltip({ rootRef, enabled }: {
 
   if (!enabled || !tip) return null;
   return (
-    <div ref={bubbleRef} id={id} role="tooltip" popover="manual" className="rmd-overflow-tooltip" data-rmd-overflow-tooltip=""
+    <div ref={bubbleRef} id={id} role="tooltip" popover="manual" className="rhm-overflow-tooltip" data-rhm-overflow-tooltip=""
       style={{ left: position.left, top: position.top, visibility: position.ready ? 'visible' : 'hidden' }}>
       {tip.text}
     </div>

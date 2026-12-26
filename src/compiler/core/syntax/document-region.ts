@@ -201,7 +201,7 @@ export function createRegionScanner({
 
   function scanComment(tokens: Token[], i: number, end: number, footnoteMode: boolean, parent?: string): number {
     const stop = htmlCommentEnd(source, i, end), comment = source.slice(i, stop);
-    if (!footnoteMode && /^<!--\s*reactive-md(?=[\s:]|-->|$)/i.test(comment)) {
+    if (!footnoteMode && /^<!--\s*rhemlet(?=[\s:]|-->|$)/i.test(comment)) {
       if ((streaming || !strict) && !comment.endsWith('-->')) {
         warning('local.version.malformed', { key: 'local.version.malformed' }, i, stop);
         if (!strict) pushRecovery('local.version.malformed', i, stop, i, stop, 'eof');
@@ -215,7 +215,7 @@ export function createRegionScanner({
       if (headers.versionHeaders > 1) {
         error('local.version.duplicate', 'Only one source syntax declaration is allowed.', i, stop);
       } else if (!match || /[\r\n]/.test(comment)) {
-        error('local.version.malformed', `Use <!-- reactive-md: ${LOCAL_SYNTAX_VERSION} --> on one line.`, i, stop);
+        error('local.version.malformed', `Use <!-- rhemlet: ${LOCAL_SYNTAX_VERSION} --> on one line.`, i, stop);
       } else {
         const feature = match[2], macros = match[1] === LOCAL_SYNTAX_VERSION && feature === 'macros';
         headers.versionDeclaration = { version: match[1], range: { start: i, end: stop }, ...(macros && { features: ['macros'] }) };

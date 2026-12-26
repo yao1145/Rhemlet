@@ -36,7 +36,7 @@ try{
   const reference=page.locator('[data-binding-location=reference]').last();
   const range=await reference.evaluate(el=>({start:Number(el.getAttribute('data-start')),end:Number(el.getAttribute('data-end'))}));
   await reference.click();
-  assert.equal(await page.locator('#source-editor').evaluate(el=>{const {start,end}=window.rmdEditorProbe.selection(el);return window.rmdEditorProbe.read(el).slice(start,end);}), 'n');
+  assert.equal(await page.locator('#source-editor').evaluate(el=>{const {start,end}=window.rhmEditorProbe.selection(el);return window.rhmEditorProbe.read(el).slice(start,end);}), 'n');
   const reset=next.replace('initial="2"','initial="3"');
   await replaceWorkbenchSource(page,reset);
   await page.waitForFunction(()=>document.querySelector('.preview-stage input[type=range]')?.value==='3');

@@ -75,11 +75,11 @@ function summarize(samples) {
 function compare() {
   const { values } = parseArgs({ options: {
     baseline: { type: 'string' },
-    candidate: { type: 'string', default: 'dist-library/reactive-md.js' },
+    candidate: { type: 'string', default: 'dist-library/rhemlet.js' },
     samples: { type: 'string', default: '15' },
     output: { type: 'string' },
   } });
-  assert.ok(values.baseline, 'Pass --baseline with the path to a saved reactive-md.js build');
+  assert.ok(values.baseline, 'Pass --baseline with the path to a saved rhemlet.js build');
   const sampleCount = Number(values.samples);
   assert.ok(Number.isSafeInteger(sampleCount) && sampleCount > 0, '--samples must be a positive integer');
   const entries = {

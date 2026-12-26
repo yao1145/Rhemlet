@@ -26,7 +26,7 @@ const COMMANDS = {
   init: runInit,
 };
 
-/** Entry point shared by bin/reactive-md.mjs. */
+/** Entry point shared by bin/rhemlet.mjs. */
 export async function runCli(argv, context) {
   const [command, ...rest] = argv;
   if (command === '--version' || command === '-v' || command === '-V') {
@@ -40,6 +40,6 @@ export async function runCli(argv, context) {
   }
   if (command === 'lint') return runLint(argv, context);
   const handler = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : null;
-  if (!handler) throw usageError(`Unknown command "${command}". Run "reactive-md --help" for usage.`);
+  if (!handler) throw usageError(`Unknown command "${command}". Run "rhemlet --help" for usage.`);
   return handler(rest, context);
 }

@@ -9,7 +9,7 @@ import { chromium, firefox, webkit, expect } from '@playwright/test';
 
 const root = resolve(process.argv[2]);
 const pkg = createRequire(join(root, 'package.json'));
-const context = createRequire(pkg.resolve('reactive-md/package.json'));
+const context = createRequire(pkg.resolve('@rhemlet/engine/package.json'));
 assert.equal(pkg.resolve('react'), context.resolve('react'));
 assert.equal(pkg.resolve('react-dom'), context.resolve('react-dom'));
 const modules = Object.keys(JSON.parse(readFileSync(join(root, 'package-lock.json'))).packages);
@@ -20,8 +20,8 @@ writeFileSync(join(root, 'index.html'), '<!doctype html><meta charset="utf-8"><d
 writeFileSync(join(root, 'app.js'), `
   import {createElement} from 'react';
   import {createRoot} from 'react-dom/client';
-  import {LocalReactiveDocument} from 'reactive-md/react';
-  import 'reactive-md/styles.css';
+  import {LocalReactiveDocument} from '@rhemlet/engine/react';
+  import '@rhemlet/engine/styles.css';
   const source = '<plot label="Curve" min="-5" max="5">\\n$$ y = x $$\\n</plot>';
   createRoot(document.getElementById('app')).render(createElement(LocalReactiveDocument, {source}));
 `);

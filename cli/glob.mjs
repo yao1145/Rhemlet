@@ -6,7 +6,7 @@ import { CliError, EXIT, fsFailure } from './errors.mjs';
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'dist-library']);
 const GLOB_MAGIC = /[*?]/;
 const normalizePattern = (pattern) => pattern.replace(/\\/g, '/');
-const isReactiveDocument = (file) => path.basename(file).toLowerCase().endsWith('.reactive.md');
+const isReactiveDocument = (file) => /\.(?:rmd|md)$/i.test(path.basename(file));
 
 /** @param {string} input */
 export const hasGlobMagic = (input) => GLOB_MAGIC.test(input);

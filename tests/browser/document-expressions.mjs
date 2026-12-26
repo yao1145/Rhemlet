@@ -1,7 +1,7 @@
 import { createElement, useEffect, useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { createLocalRuntime, LocalCompileScheduler } from 'reactive-md';
-import { LocalDocumentView, LocalReactiveDocument } from 'reactive-md/react';
+import { createLocalRuntime, LocalCompileScheduler } from '@rhemlet/engine';
+import { LocalDocumentView, LocalReactiveDocument } from '@rhemlet/engine/react';
 
 const quote = location.pathname === '/quote';
 const { source, options, changed } = quote ? window.fixture.quote : window.fixture;

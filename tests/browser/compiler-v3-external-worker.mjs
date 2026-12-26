@@ -1,5 +1,5 @@
-import { startExternalCompilerV3Worker } from 'reactive-md/compiler/v3-external';
-import wasmUrl from 'reactive-md/compiler/v3.wasm?url';
+import { startExternalCompilerV3Worker } from '@rhemlet/engine/compiler/v3-external';
+import wasmUrl from '@rhemlet/engine/compiler/v3.wasm?url';
 
 const location = new URL(self.location.href);
 const asset = new URL(wasmUrl, location);

@@ -1,9 +1,9 @@
 import { createElement } from 'react';
-import { compileLocal } from 'reactive-md';
-import { createDeferredReactConfig } from 'reactive-md/react/packed';
-import { LocalStaticDocumentView } from 'reactive-md/react/static';
-import { createLocalConfig, defineLocalComponent, LOCAL_COMPONENT_PROTOCOL } from 'reactive-md/sdk';
-import { defineReactComponent } from 'reactive-md/react/unstyled';
+import { compileLocal } from '@rhemlet/engine';
+import { createDeferredReactConfig } from '@rhemlet/engine/react/packed';
+import { LocalStaticDocumentView } from '@rhemlet/engine/react/static';
+import { createLocalConfig, defineLocalComponent, LOCAL_COMPONENT_PROTOCOL } from '@rhemlet/engine/sdk';
+import { defineReactComponent } from '@rhemlet/engine/react/unstyled';
 
 const components = ['immediate-card', 'deferred-card', 'aborted-card'].map(name => defineLocalComponent({
   protocol: LOCAL_COMPONENT_PROTOCOL, id: `test/${name}`, name, version: '1.0.0',

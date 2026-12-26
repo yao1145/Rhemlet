@@ -9,7 +9,7 @@
 
 /* ---------------------------------------------------------- 1. surfaces */
 
-@layer rmd.components {
+@layer rhm.components {
 
 .md-document .local-text[data-text-size="sm"] { font-size: var(--text-sm); }
 .md-document .local-text[data-text-size="md"] { font-size: var(--text-md); }
@@ -167,7 +167,7 @@
 }
 
 .md-document :is(table, .md-table) tr:is([aria-selected="true"], [data-state="selected"], .is-selected) > :is(th, td):first-child {
-  box-shadow: var(--rmd-feedback-edge-shadow-geometry) var(--accent);
+  box-shadow: var(--rhm-feedback-edge-shadow-geometry) var(--accent);
 }
 
 .md-document :is(table, .md-table) tr:is([aria-selected="true"], [data-state="selected"], .is-selected):hover > :is(th, td) {
@@ -283,7 +283,7 @@
   gap: 6px;
   min-width: 0;
   /* UIArc's small control is 36px; keep that touch height even though the
-     RMD sm token is tighter. */
+     Rhemlet sm token is tighter. */
   min-height: 36px;
   padding: 0 var(--space-3, 12px);
   border: 1px solid transparent;
@@ -294,7 +294,7 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   line-height: 1.2;
-  letter-spacing: var(--rmd-uiarc-tracking, 0);
+  letter-spacing: var(--rhm-uiarc-tracking, 0);
   scale: 1;
   transition:
     background-color var(--motion-fast) var(--ease-standard),

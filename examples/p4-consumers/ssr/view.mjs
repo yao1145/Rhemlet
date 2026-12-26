@@ -1,6 +1,6 @@
 import { createElement } from 'react';
-import { compileLocal, createLocalRuntime } from 'reactive-md';
-import { LocalDocumentView } from 'reactive-md/react';
+import { compileLocal, createLocalRuntime } from '@rhemlet/engine';
+import { LocalDocumentView } from '@rhemlet/engine/react';
 import { options, source } from '../quote.mjs';
 
 export const identifierPrefix = 'quote-';

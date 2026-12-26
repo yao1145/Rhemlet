@@ -1,6 +1,6 @@
-# SCI-FI / SF-01 — Reactive MD 科幻主题
+# SCI-FI / SF-01 — Rhemlet 科幻主题
 
-以 Reactive MD 主题包形式提供的硬科幻设计系统。包含三层 design tokens、亮色与暗色模式，以及面板、表格、表单、导航、图表、代码和反馈组件的完整样式。
+以 Rhemlet 主题包形式提供的硬科幻设计系统。包含三层 design tokens、亮色与暗色模式，以及面板、表格、表单、导航、图表、代码和反馈组件的完整样式。
 
 视觉语言偏工程化：直角模块、1px 结构边框、2px 信号线、等宽字体标签、冷中性色底和单一青色强调色。圆润几何、柔和阴影和消费级色块在 token 层即被移除。
 
@@ -15,12 +15,12 @@
 | 资源 | 路径 | 作用 |
 | --- | --- | --- |
 | 三层 tokens | `src/tokens.css` | 亮暗两套语义与组件变量 |
-| 组件层 | `src/components.css` | 覆盖 Reactive MD 的 `.md-*` / `.local-*` 组件 |
+| 组件层 | `src/components.css` | 覆盖 Rhemlet 的 `.md-*` / `.local-*` 组件 |
 | 角切层 | `src/notch.css` | 面板、卡片与图表容器的 8px 45° 切角，独立资源，可按需省略 |
 | 直接引入样式表 | `src/sci-fi.css` | 依次引入上述三层 |
 | 主题包 | `src/theme.ts` | 通过 `defineLocalTheme` 校验、作用域化并冻结资源 |
-| 现场示例文档 | `demo/document.reactive.md` | 用控制台式文档覆盖全部组件族 |
-| 验收文档 | `demo/acceptance.reactive.md` | 全组件扫描，按工作包分节，供逐节对照验收 |
+| 现场示例文档 | `demo/document.rmd` | 用控制台式文档覆盖全部组件族 |
+| 验收文档 | `demo/acceptance.rmd` | 全组件扫描，按工作包分节，供逐节对照验收 |
 | 示例宿主 | `demo/main.tsx`、`demo/demo.css` | 在文档根之外复用同一套 tokens |
 | 设计规范 | `docs/design-system.md` | token 表、组件契约、状态模型与可访问性 |
 | 截图 | `screenshots/` | 暗色、亮色、组件特写与 390px 布局 |
@@ -30,9 +30,9 @@
 ## 快速开始
 
 ```tsx
-import { LOCAL_THEME_PROTOCOL, type LocalThemeDefinition } from 'reactive-md';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LOCAL_THEME_PROTOCOL, type LocalThemeDefinition } from '@rhemlet/engine';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 import './tokens.css';
 import './components.css';
 
@@ -61,7 +61,7 @@ const sciFi = {
 import { sciFiTheme, sciFiThemeResources } from './src/theme';
 ```
 
-`defineLocalTheme` 会拒绝网络资源和宿主全局选择器，并把所有规则限定到 `[data-rmd-theme="sci-fi"]`。源 CSS 本身已按该作用域编写，因此直接引入与主题包注册的效果一致。
+`defineLocalTheme` 会拒绝网络资源和宿主全局选择器，并把所有规则限定到 `[data-rhm-theme="sci-fi"]`。源 CSS 本身已按该作用域编写，因此直接引入与主题包注册的效果一致。
 
 ## Token 摘要
 
@@ -118,7 +118,7 @@ npm run sci-fi:test         # token、作用域、对比度、圆角与间距检
 npm run sci-fi:screenshot   # 重新生成截图；出现运行时错误时失败
 ```
 
-示例通过 Vite alias 直接引用仓库源码中的 `reactive-md`，开发主题时无需先构建发布包。
+示例通过 Vite alias 直接引用仓库源码中的 `@rhemlet/engine`，开发主题时无需先构建发布包。
 
 ## 设计说明
 

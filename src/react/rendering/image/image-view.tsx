@@ -149,7 +149,7 @@ export function ZoomableImage({ src, alt, title, mode, rootRef, imageProps }: {
           onClick={(event) => { if (event.target === event.currentTarget) closePreview(); }}
         >
           <button
-            type="button" className="md-image-zoom-close" data-rmd-appearance="custom"
+            type="button" className="md-image-zoom-close" data-rhm-appearance="custom"
             aria-label={t('Close image preview', '关闭图片预览')} onClick={closePreview}
           >
             <span aria-hidden="true">×</span>

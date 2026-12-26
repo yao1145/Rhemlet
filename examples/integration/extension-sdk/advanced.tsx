@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { createLocalConfig, defineLocalComponent, type LocalComponentDefinition } from 'reactive-md/sdk';
-import { defaultPreset } from 'reactive-md/presets/default';
-import { createReactConfig, defineReactComponent, type LocalComponentContext } from 'reactive-md/react';
+import { createLocalConfig, defineLocalComponent, type LocalComponentDefinition } from '@rhemlet/engine/sdk';
+import { defaultPreset } from '@rhemlet/engine/presets/default';
+import { createReactConfig, defineReactComponent, type LocalComponentContext } from '@rhemlet/engine/react';
 
 // Reuse public contracts to prove that their semantics also apply to external names.
 function extend(name: string, next: string): LocalComponentDefinition {
@@ -18,7 +18,7 @@ export const vector = extend('coordinate', 'vector-pad');
 export const basket = extend('multi-select', 'basket');
 export const memo = extend('card', 'memo-box');
 export const series = defineLocalComponent({
-  id: 'example/number-series', name: 'number-series', version: '1.0.0', protocol: 'reactive-md-component/v1', form: 'leaf',
+  id: 'example/number-series', name: 'number-series', version: '1.0.0', protocol: 'rhemlet-component/v1', form: 'leaf',
   props: {}, bindings: { value: { kind: 'number-array', family: 'collection', bind: 'bind', initial: 'initial',
     initialRule: 'empty-array', exclusive: true, maxItems: { literal: 2 } } },
   capabilities: { interactive: true, static: true, ssr: true, offline: true },

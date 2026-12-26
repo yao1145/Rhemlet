@@ -1,24 +1,24 @@
-# Reactive MD 组件包模板
+# Rhemlet 组件包模板
 
 **中文** · [English](README.md)
 
-这是一个可复制的 npm 组件包，定义评分控件与 Markdown 提示容器，附带主题包和内联 SVG 资源，并用公开合规工具验证安装后的包。所有导入都来自公开的 `reactive-md` 入口。
+这是一个可复制的 npm 组件包，定义评分控件与 Markdown 提示容器，附带主题包和内联 SVG 资源，并用公开合规工具验证安装后的包。所有导入都来自公开的 `@rhemlet/engine` 入口。
 
-本模板声明 `reactive-md@^0.8.0`。把本目录复制到仓库之外，并把范围调整为要验证的发布版本。常规安装运行 `npm install` 从 registry 获取；测试尚未发布的候选版本时，改用当前源码新打包出的引擎 tarball。SDK 契约仍为 `0.7.0`。
+本模板声明 `rhemlet@^0.8.0`。把本目录复制到仓库之外，并把范围调整为要验证的发布版本。常规安装运行 `npm install` 从 registry 获取；测试尚未发布的候选版本时，改用当前源码新打包出的引擎 tarball。SDK 契约仍为 `0.7.0`。
 
 ## 公开入口
 
 组件包只导入以下入口：
 
-- `reactive-md/sdk`
-- `reactive-md/presets/default`
-- `reactive-md/react`
-- `reactive-md/react/server`
-- `reactive-md/standalone`
-- `reactive-md/testing`
-- `reactive-md/testing/react`
-- `reactive-md/testing/browser`
-- `reactive-md/build`（仅导出 bundle）
+- `@rhemlet/engine/sdk`
+- `@rhemlet/engine/presets/default`
+- `@rhemlet/engine/react`
+- `@rhemlet/engine/react/server`
+- `@rhemlet/engine/standalone`
+- `@rhemlet/engine/testing`
+- `@rhemlet/engine/testing/react`
+- `@rhemlet/engine/testing/browser`
+- `@rhemlet/engine/build`（仅导出 bundle）
 
 ## 目录内容
 
@@ -30,7 +30,7 @@
 | `src/component.css` | 组件结构样式。 |
 | `src/assets/notice.svg`、`NOTICES.md` | 本地资源与署名声明。 |
 | `src/harness.tsx` | 用于直接挂载 React 的开发页面。 |
-| `sample/document.reactive.md` | 使用组件包与主题的示例文档。 |
+| `sample/document.rmd` | 使用组件包与主题的示例文档。 |
 | `scripts/build.mjs` | 构建 Node/SSR 入口、类型声明、浏览器载体页与离线 HTML。 |
 | `scripts/verify.mjs` | 运行 manifest、绑定、静态、SSR 与浏览器合规检查。 |
 | `scripts/build-export.mjs` | 通过 `buildLocalStandaloneBundle` 生成离线导出。 |
@@ -74,7 +74,7 @@ npm run typecheck
 
 - Manifest 用例重新读取 JSON manifest，重新应用声明的默认值，并拒绝非法字段、默认值和取值。
 - 绑定用例先编译示例源码，再执行真实的 `set` 与 `setMany` 调用。接受的写入改变参数并推进 revision；拒绝的写入保持参数与 revision 不变；重置恢复作者声明的初值并推进 reset token。
-- 静态与 SSR 用例通过 `reactive-md/react/server` 渲染真实 React 实现。两次 SSR 输出必须一致。
+- 静态与 SSR 用例通过 `@rhemlet/engine/react/server` 渲染真实 React 实现。两次 SSR 输出必须一致。
 - 浏览器用例证明挂载、编辑、隐藏/显示、禁用、重置、子组件错误隔离和卸载。离线能力还要求 hydration、断网上下文、无意外页面错误与无网络请求。
 - 声明了某能力但缺少带标签的通过用例时，该能力保持 `skipped` 或 `unsupported`，汇总报告失败。
 
@@ -84,7 +84,7 @@ npm run typecheck
 
 ## 离线导出
 
-`scripts/build-export.mjs` 调用 `reactive-md/build` 的 `buildLocalStandaloneBundle`。它先写出显式的宿主模块 `dist/build-host.mjs`，该模块导出：
+`scripts/build-export.mjs` 调用 `@rhemlet/engine/build` 的 `buildLocalStandaloneBundle`。它先写出显式的宿主模块 `dist/build-host.mjs`，该模块导出：
 
 - `config` 与 `reactConfig`
 - `root`

@@ -2,14 +2,14 @@
 
 **中文** · [English](component-development-en.md) · [完整开发契约](component-development-reference-ch.md)
 
-先用一个可以展开 Markdown 的提示容器跑通预览。扩展 SDK 自 `reactive-md@0.8.0` 起提供，SDK 契约在 `0.12.2` 中仍为 0.7.0，直接安装当前公开包即可。
+先用一个可以展开 Markdown 的提示容器跑通预览。扩展 SDK 自 `@rhemlet/engine@0.8.0` 起提供，SDK 契约在 `0.12.2` 中仍为 0.7.0，直接安装当前公开包即可。
 
 ## 创建并启动
 
 ```sh
-npx reactive-md init component ../my-note --name my-note --id acme/my-note --form container --props '{"label":{"kind":"string","default":"Note"}}' --yes
+npx rhemlet init component ../my-note --name my-note --id acme/my-note --form container --props '{"label":{"kind":"string","default":"Note"}}' --yes
 cd ../my-note
-npm install reactive-md@0.12.2 react@^19 react-dom@^19
+npm install @rhemlet/engine@0.12.2 react@^19 react-dom@^19
 npm run dev
 ```
 
@@ -21,7 +21,7 @@ npm run dev
 
 ```tsx
 import { useState } from 'react';
-import { defineReactComponentPackage, type LocalComponentContext } from 'reactive-md/react';
+import { defineReactComponentPackage, type LocalComponentContext } from '@rhemlet/engine/react';
 import { manifest } from './manifest.js';
 
 function Note(ctx: LocalComponentContext) {
@@ -51,9 +51,9 @@ export const componentPackage = defineReactComponentPackage({
 
 ## 宿主只装配一次
 
-在宿主项目启用 `reactiveMd()`，把包入口放入 `plugin/my-note/index.ts`，默认导出 `componentPackage`。主题放入 `theme/<名称>/theme.css`。新增目录即可接入，CSS 和离线资源由插件收集。应用继续从 `virtual:reactive-md/host` 读取 `host`，预览使用 `host.reactConfig`，编译器与 Worker 使用 `host.compileOptions`。详见[目录接入规则](../integration/directory-discovery-ch.md)。
+在宿主项目启用 `rhemlet()`，把包入口放入 `plugin/my-note/index.ts`，默认导出 `componentPackage`。主题放入 `theme/<名称>/theme.css`。新增目录即可接入，CSS 和离线资源由插件收集。应用继续从 `virtual:rhemlet/host` 读取 `host`，预览使用 `host.reactConfig`，编译器与 Worker 使用 `host.compileOptions`。详见[目录接入规则](../integration/directory-discovery-ch.md)。
 
-高级宿主可继续使用 `reactiveMd({ extensions: './extensions.ts' })` 和 `createReactHost` 手动组合。
+高级宿主可继续使用 `rhemlet({ extensions: './extensions.ts' })` 和 `createReactHost` 手动组合。
 
 ## 验证和打包
 
@@ -63,4 +63,4 @@ npm test
 npm pack --ignore-scripts
 ```
 
-将安装包交给另一个宿主，通过包的公开入口导入。能力声明、绑定与容器契约、纯声明入口、离线导出、样式资源和合规证据见[完整开发契约](component-development-reference-ch.md)。`<tetris>` 与 `<game-2048>` 的真实安装包案例见 [Demo 说明](https://github.com/yao1145/ReactiveMD/blob/main/demo/README.md)。
+将安装包交给另一个宿主，通过包的公开入口导入。能力声明、绑定与容器契约、纯声明入口、离线导出、样式资源和合规证据见[完整开发契约](component-development-reference-ch.md)。`<tetris>` 与 `<game-2048>` 的真实安装包案例见 [Demo 说明](https://github.com/yao1145/Rhemlet/blob/main/demo/README.md)。

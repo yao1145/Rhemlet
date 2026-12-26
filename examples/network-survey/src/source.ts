@@ -1,1 +1,1 @@
-export { default as source } from '../sample/document.reactive.md?raw';
+export { default as source } from '../sample/document.rmd?raw';

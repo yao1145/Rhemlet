@@ -19,10 +19,10 @@ const options = {
   strict: true, markdownBreaks: true,
   config: createLocalConfig({ themes: [{
     fonts: { display: 'Bahnschrift', telemetry: 'Consolas' },
-    id: 'reactive-md/theme-sci-fi', name: 'sci-fi', protocol: 'reactive-md-theme-1',
+    id: 'rhemlet/theme-sci-fi', name: 'sci-fi', protocol: 'rhemlet-theme-1',
     version: '1.0.0', colorSchemes: ['light', 'dark'],
     css: ['tokens', 'components', 'notch'].map(part => ({
-      id: 'reactive-md/theme-sci-fi.' + part + '.css',
+      id: 'rhemlet/theme-sci-fi.' + part + '.css',
       css: readFileSync('examples/sci-fi-theme/src/' + part + '.css', 'utf8').replaceAll('\r\n', '\n'),
     })),
   }] }),

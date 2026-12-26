@@ -15,7 +15,7 @@ const soak = Number(process.env.RMD_SELECTOR_EDITS ?? 0);
 assert.ok(Number.isSafeInteger(soak) && soak >= 0 && soak % 2 === 0, 'RMD_SELECTOR_EDITS must be even');
 if (soak) assert.equal(typeof globalThis.gc, 'function', 'Long rename soak requires node --expose-gc');
 assert.ok(engine && selector, 'node scripts/verify-p4-plugins.mjs ENGINE.tgz SELECTOR.tgz [output]');
-const directory = mkdtempSync(join(tmpdir(), 'reactive-md-selector-'));
+const directory = mkdtempSync(join(tmpdir(), 'rhemlet-selector-'));
 mkdirSync(output, { recursive: true });
 const write = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
 const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
@@ -206,7 +206,7 @@ try {
     name: 'selector-consumer', version: '1.0.0', private: true, type: 'module',
     dependencies: {
       react: deps.react, 'react-dom': deps['react-dom'],
-      'reactive-md': 'file:engine.tgz', 'reactive-md-discount-selector': 'file:selector.tgz',
+      '@rhemlet/engine': 'file:engine.tgz', 'rhemlet-discount-selector': 'file:selector.tgz',
     },
   });
   const flags = ['--strict-peer-deps', '--ignore-scripts', '--prefer-offline', '--no-audit', '--no-fund'];
@@ -216,7 +216,7 @@ try {
   report.lockSha256 = digest(join(directory, 'package-lock.json'));
   const { packages } = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
   report.installed = {};
-  for (const [name, file] of [['reactive-md', engine], ['reactive-md-discount-selector', selector]]) {
+  for (const [name, file] of [['@rhemlet/engine', engine], ['rhemlet-discount-selector', selector]]) {
     const entry = packages['node_modules/' + name];
     const manifest = JSON.parse(readFileSync(join(directory, 'node_modules', name, 'package.json'), 'utf8'));
     assert.equal(entry.integrity, integrity(file));
@@ -266,7 +266,7 @@ try {
   // Retain failed consumers to reproduce errors. Only release the private
   // directory allocated by this run, never an input or shared npm directory.
   if (report.status === 'passed' && dirname(directory) === resolve(tmpdir())
-    && directory.startsWith(join(tmpdir(), 'reactive-md-selector-'))) {
+    && directory.startsWith(join(tmpdir(), 'rhemlet-selector-'))) {
     rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
   }
 }

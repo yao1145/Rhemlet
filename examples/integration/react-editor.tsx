@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
-import { compileLocal } from 'reactive-md';
+import { compileLocal } from '@rhemlet/engine';
 import {
   ReactiveMarkdownEditor,
   type ReactiveMarkdownEditorHandle,
-} from 'reactive-md/editor';
-import 'reactive-md/editor/styles.css';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+} from '@rhemlet/engine/editor';
+import '@rhemlet/engine/editor/styles.css';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 
 const documents = {
   estimate: `# Cost estimate
@@ -54,13 +54,13 @@ export function SourceAndPreview() {
         documentKey={documentId}
         diagnostics={result.diagnostics}
         document={result.ok ? result.document : null}
-        ariaLabel="Reactive MD source"
+        ariaLabel="Rhemlet source"
         onExport={() => {
           const blob = new Blob([source], { type: 'text/markdown;charset=utf-8' });
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
           link.href = url;
-          link.download = `${documentId}.reactive.md`;
+          link.download = `${documentId}.rmd`;
           link.click();
           URL.revokeObjectURL(url);
         }}

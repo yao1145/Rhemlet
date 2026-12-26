@@ -2,18 +2,18 @@
 
 **English** · [中文](network-host-ch.md)
 
-ReactiveMD documents request named channels. The host chooses which channels to open and configures their endpoints, credentials, validation and transport.
+Rhemlet documents request named channels. The host chooses which channels to open and configures their endpoints, credentials, validation and transport.
 
 ## Enable a channel
 
 Pass a `NetworkConfig` to `LocalReactiveDocument`. Install the optional network component package in the React configuration when the document uses `<submit-button>`.
 
 ```tsx
-import { createReactHost, LocalReactiveDocument } from 'reactive-md/react/minimal';
-import { minimalReactPresetPackage } from 'reactive-md/presets/minimal/react';
-import networkPreset from 'reactive-md/plugins/network';
-import type { Json, NetworkConfig } from 'reactive-md/runtime';
-import { httpSubmit, sseStream } from 'reactive-md/runtime/browser';
+import { createReactHost, LocalReactiveDocument } from '@rhemlet/engine/react/minimal';
+import { minimalReactPresetPackage } from '@rhemlet/engine/presets/minimal/react';
+import networkPreset from '@rhemlet/engine/plugins/network';
+import type { Json, NetworkConfig } from '@rhemlet/engine/runtime';
+import { httpSubmit, sseStream } from '@rhemlet/engine/runtime/browser';
 
 const host = createReactHost({ presets: [minimalReactPresetPackage, networkPreset] });
 const reactConfig = host.reactConfig;
@@ -70,6 +70,6 @@ Document listeners on the same channel share a host connection. Hiding or unmoun
 
 The core network contract accepts plain JSON, validates input and output, and defaults to a 64 KiB encoded payload budget. Configure a smaller `maxBytes` for a channel when its schema allows it. Submit and subscribe adapters receive abort signals for operation and channel lifetimes. Listener exceptions are isolated and can be reported through `onListenerError`.
 
-`reactive-md/runtime/browser` provides `httpSubmit`, `sseStream`, `webSocketChannel` and `webRtcChannel`. Hosts can also implement `SubmitAdapter` and `SubscribeAdapter` for another transport. Keep authentication, authorization, endpoint selection and server-side validation in the host/backend.
+`@rhemlet/engine/runtime/browser` provides `httpSubmit`, `sseStream`, `webSocketChannel` and `webRtcChannel`. Hosts can also implement `SubmitAdapter` and `SubscribeAdapter` for another transport. Keep authentication, authorization, endpoint selection and server-side validation in the host/backend.
 
 Static rendering and static exports use an unavailable network service. Supply a `NetworkConfig` only in a trusted live host. The [network survey example](../../examples/network-survey/README.md) demonstrates in-memory and HTTP/SSE adapters, lifecycle sharing, response validation, idempotent retries, WebSocket and WebRTC.

@@ -34,26 +34,26 @@ try {
     assert.deepEqual(await properties(baseSlider), await properties(emptySlider));
     await expect(baseSlider).toBeVisible();
     await expect(emptySlider).toBeVisible();
-    await expect(page.locator('#empty .local-visual-chart-bar .rmd-chart-svg')).toBeVisible();
-    await expect(page.locator('#empty .local-visual-chart-line .rmd-chart-svg')).toBeVisible();
+    await expect(page.locator('#empty .local-visual-chart-bar .rhm-chart-svg')).toBeVisible();
+    await expect(page.locator('#empty .local-visual-chart-line .rhm-chart-svg')).toBeVisible();
     await expect(page.locator('#static .local-visual-chart-bar svg')).toBeVisible();
     await expect(page.locator('#static .local-visual-chart-line svg')).toBeVisible();
     await expect(page.locator('#static .local-visual-diagram svg')).toBeVisible();
     await expect(page.locator('#static [role="slider"]')).toHaveCount(0);
     console.log(`PASS ${mode}: empty theme inherits complete default baseline`);
   }
-  const styledLine = page.locator('#shaped .local-visual-chart-line [data-rmd-part="line"][data-series="0"]');
+  const styledLine = page.locator('#shaped .local-visual-chart-line [data-rhm-part="line"][data-series="0"]');
   await expect(styledLine).toHaveCSS('stroke-width', /^(?:6px|calc\(6px\))$/);
   await page.locator('#shaped .local-visual-chart-line').getByRole('button', { name: 'Alpha', exact: true }).hover();
   await expect(styledLine).toHaveCSS('stroke-width', /^(?:6px|calc\(6px\))$/);
-  await expect(page.locator('#shaped .local-visual-chart-line [data-rmd-part="line"][data-series="1"]')).toHaveCSS('opacity', '0.22');
-  await expect(page.locator('#shaped [data-rmd-part="bar"]').first()).toHaveCSS('rx', '0px');
+  await expect(page.locator('#shaped .local-visual-chart-line [data-rhm-part="line"][data-series="1"]')).toHaveCSS('opacity', '0.22');
+  await expect(page.locator('#shaped [data-rhm-part="bar"]').first()).toHaveCSS('rx', '0px');
   await page.mouse.move(0, 0);
   console.log('PASS chart parts and variables control shape and keep highlighted lines at least as thick');
   const shaped = page.locator('#shaped').getByRole('slider', { name: 'Level', exact: true });
-  await expect(shaped).toHaveCSS('--rmd-slider-thumb-width', '16px');
-  await expect(shaped).toHaveCSS('--rmd-slider-thumb-height', '28px');
-  await expect(shaped).toHaveCSS('--rmd-slider-thumb-radius', '2px');
+  await expect(shaped).toHaveCSS('--rhm-slider-thumb-width', '16px');
+  await expect(shaped).toHaveCSS('--rhm-slider-thumb-height', '28px');
+  await expect(shaped).toHaveCSS('--rhm-slider-thumb-radius', '2px');
   for (const [property, expected] of [['width', 16], ['height', 28], ['border-radius', 2]]) {
     // CSS used dimensions can round to fractional layout units under zoom/DPR.
     await expect.poll(() => shaped.evaluate((element, name) => parseFloat(getComputedStyle(element).getPropertyValue(name)), property)).toBeCloseTo(expected, 1);
@@ -61,7 +61,7 @@ try {
   await shaped.focus();
   await page.keyboard.press('End');
   await expect(shaped).toHaveAttribute('aria-valuenow', '10');
-  const track = page.locator('#shaped [data-rmd-component="slider"]').first().locator('[data-rmd-part="track"]');
+  const track = page.locator('#shaped [data-rhm-component="slider"]').first().locator('[data-rhm-part="track"]');
   await expect.poll(async () => {
     const thumb = await shaped.boundingBox();
     const rail = await track.boundingBox();
@@ -90,7 +90,7 @@ try {
   await choice.click();
   const menu = page.locator('#empty').getByRole('listbox');
   await expect(menu).toBeVisible();
-  assert.equal(await menu.evaluate(node => node.closest('[data-rmd-theme]')?.getAttribute('data-rmd-theme')), 'empty');
+  assert.equal(await menu.evaluate(node => node.closest('[data-rhm-theme]')?.getAttribute('data-rhm-theme')), 'empty');
   await menu.getByRole('option', { name: 'B', exact: true }).click();
   await expect(choice).toContainText('B');
   await page.locator('#empty .local-date button[aria-haspopup="dialog"]').click();
@@ -103,21 +103,21 @@ try {
   await expect(node).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Escape');
   await expect(node).toHaveAttribute('aria-expanded', 'false');
-  await page.locator('#empty article').evaluate(node => node.setAttribute('data-rmd-density', 'compact'));
+  await page.locator('#empty article').evaluate(node => node.setAttribute('data-rhm-density', 'compact'));
   await expect(choice).toHaveCSS('min-height', '32px');
-  await page.locator('#empty article').evaluate(node => node.removeAttribute('data-rmd-density'));
+  await page.locator('#empty article').evaluate(node => node.removeAttribute('data-rhm-density'));
   console.log('PASS shared select/date interactions, scoped floating menus and explicit density');
   await page.locator('#empty').getByRole('button', { name: 'Count increase', exact: true }).click();
   await expect(page.locator('#empty')).toContainText('Count value: 3');
   await page.evaluate(() => window.sharedThemeHarness.registered(false));
-  await expect(page.locator('#empty article')).toHaveAttribute('data-rmd-theme', 'default');
+  await expect(page.locator('#empty article')).toHaveAttribute('data-rhm-theme', 'default');
   await expect(page.locator('#empty')).toContainText('Count value: 3');
   await page.evaluate(() => window.sharedThemeHarness.registered(true));
-  await expect(page.locator('#empty article')).toHaveAttribute('data-rmd-theme', 'empty');
+  await expect(page.locator('#empty article')).toHaveAttribute('data-rhm-theme', 'empty');
   await expect(page.locator('#empty')).toContainText('Count value: 3');
   console.log('PASS fallback and recovery retain component state');
   await page.setViewportSize({ width: 375, height: 900 });
-  const shapedControl = page.locator('#shaped [data-rmd-component="slider"]').first().locator('[data-rmd-part="control"]');
+  const shapedControl = page.locator('#shaped [data-rhm-component="slider"]').first().locator('[data-rhm-part="control"]');
   const hitArea = await shaped.evaluate(element => {
     const css = getComputedStyle(element, '::after');
     return { width: parseFloat(css.width), height: parseFloat(css.height) };

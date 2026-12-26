@@ -67,7 +67,7 @@ export const definition = (
   form: LocalComponentDefinition['form'],
   value: Omit<LocalComponentDefinition, 'id' | 'name' | 'version' | 'protocol' | 'form' | 'capabilities'>,
 ): LocalComponentDefinition => ({
-  id: `reactive-md/${name}`, name, version: VERSION, protocol: LOCAL_COMPONENT_PROTOCOL, form, capabilities: caps(), ...value,
+  id: `rhemlet/${name}`, name, version: VERSION, protocol: LOCAL_COMPONENT_PROTOCOL, form, capabilities: caps(), ...value,
 });
 
 export function optionsComponent(name: string, def: LocalComponentDefinition['form'] = 'container'): LocalComponentDefinition {

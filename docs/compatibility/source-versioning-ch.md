@@ -9,7 +9,7 @@
 源码用一行 HTML 注释声明修订：
 
 ```markdown
-<!-- reactive-md: local-draft-4 -->
+<!-- rhemlet: local-draft-4 -->
 ```
 
 该指令属于文档前导区，位于 `<theme>` 声明和正文之前。BOM、空行和普通 Markdown 注释可以出现在它前面。只允许一条指令。
@@ -34,10 +34,10 @@
 
 ## 查看声明的修订
 
-`inspectLocalSourceVersion` 从 `reactive-md` 导出，不编译，也不创建运行时：
+`inspectLocalSourceVersion` 从 `@rhemlet/engine` 导出，不编译，也不创建运行时：
 
 ```ts
-import { inspectLocalSourceVersion } from 'reactive-md';
+import { inspectLocalSourceVersion } from '@rhemlet/engine';
 
 const info = inspectLocalSourceVersion(source);
 // {
@@ -60,7 +60,7 @@ const info = inspectLocalSourceVersion(source);
 ## 检查升级
 
 ```ts
-import { checkLocalUpgrade } from 'reactive-md';
+import { checkLocalUpgrade } from '@rhemlet/engine';
 
 const check = checkLocalUpgrade(source);
 // {
@@ -90,7 +90,7 @@ const check = checkLocalUpgrade(oldSource, { fromVersion: 'local-draft-1' });
 ## 迁移源码
 
 ```ts
-import { migrateLocalSource } from 'reactive-md';
+import { migrateLocalSource } from '@rhemlet/engine';
 
 const result = migrateLocalSource(oldSource, { fromVersion: 'local-draft-1' });
 // {
@@ -137,16 +137,16 @@ migrateLocalSource(oldSource, {
 
 清单完成样式是有记录的兼容例外。这项视觉变化本身不阻止迁移，也不按核心运行时语义失败处理。
 
-迁移会改变源码摘要。现有 `reactive-md-state/v1` 文件随后无法通过摘要校验，迁移后应重新导出状态文件。迁移不会改写状态文件。
+迁移会改变源码摘要。现有 `rhemlet-state/v1` 文件随后无法通过摘要校验，迁移后应重新导出状态文件。迁移不会改写状态文件。
 
 ## CLI
 
 ```sh
-reactive-md migrate doc.reactive.md
-reactive-md migrate - --from local-draft-1 -o doc.reactive.md
-reactive-md migrate doc.reactive.md --check
-reactive-md migrate doc.reactive.md --check --json
-reactive-md migrate old.reactive.md --from local-draft-1 --accept-semantic-changes -o new.reactive.md
+rhemlet migrate doc.rmd
+rhemlet migrate - --from local-draft-1 -o doc.rmd
+rhemlet migrate doc.rmd --check
+rhemlet migrate doc.rmd --check --json
+rhemlet migrate old.rmd --from local-draft-1 --accept-semantic-changes -o new.rmd
 ```
 
 | 选项 | 含义 |

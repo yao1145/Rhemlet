@@ -6,7 +6,7 @@
 
 ## 编译器和宿主各管什么
 
-- [组件声明](../../examples/p4-discount-selector/src/definition.ts)使用 `reactive-md/sdk`。用 `as const satisfies LocalComponentDefinition['props']` 声明属性，再调用 `defineLocalComponent<typeof props>(...)`。这样 `defineReactComponent` 可以推导属性名、标量和枚举值；动态求值失败仍可能返回空值。普通声明可以继续用原来的宽类型。
+- [组件声明](../../examples/p4-discount-selector/src/definition.ts)使用 `@rhemlet/engine/sdk`。用 `as const satisfies LocalComponentDefinition['props']` 声明属性，再调用 `defineLocalComponent<typeof props>(...)`。这样 `defineReactComponent` 可以推导属性名、标量和枚举值；动态求值失败仍可能返回空值。普通声明可以继续用原来的宽类型。
 - 包根导出语义预设。Worker 接收组装后的纯数据 `host.config`。React 宿主导入 `/react` 预设，用 `createReactHost({ presets: ['default', preset] })` 生成 `reactConfig`。服务、回调和 React 代码留在宿主。SSR 与客户端注册相同预设，静态导出显示当前比例；交互式离线导出必须在构建时包含插件实现。
 - 数值绑定保存当前百分比（0～100 整数）。组件只保存上次百分比和修改次数。每份文档使用独立 `documentId`，每个组件使用唯一而稳定的 `state-key`，重排时开启 `stableComponentKeys`。不要把节点位置当作身份。重复键不读取共享历史；删除后原回调不能再写。
 
@@ -25,11 +25,11 @@ mkdir artifacts
 npm run build
 npm pack --ignore-scripts --pack-destination artifacts
 cd examples/p4-discount-selector
-npm install --no-save --package-lock=false --strict-peer-deps --ignore-scripts ../../artifacts/reactive-md-0.12.2.tgz react@19.3.1 react-dom@19.3.1
+npm install --no-save --package-lock=false --strict-peer-deps --ignore-scripts ../../artifacts/rhemlet-engine-0.12.2.tgz react@19.3.1 react-dom@19.3.1
 npm run check
 npm pack --ignore-scripts --pack-destination ../../artifacts
 cd ../..
-node scripts/verify-p4-plugins.mjs artifacts/reactive-md-0.12.2.tgz artifacts/reactive-md-discount-selector-0.1.0.tgz
+node scripts/verify-p4-plugins.mjs artifacts/rhemlet-engine-0.12.2.tgz artifacts/rhemlet-discount-selector-0.1.0.tgz
 ```
 
 脚本在独立目录严格安装两份归档，比较 JS、Wasm 和真实 Worker 的文档、诊断和作者分析，并检查无脚本内容、接管、重排、重复键、删除恢复、跨文档切换与 StrictMode。结果见 `artifacts/p4-plugins/report.json`。
@@ -38,8 +38,8 @@ node scripts/verify-p4-plugins.mjs artifacts/reactive-md-0.12.2.tgz artifacts/re
 
 ```powershell
 $env:RMD_SELECTOR_EDITS = '10000'
-node --expose-gc scripts/verify-p4-plugins.mjs artifacts/reactive-md-0.12.2.tgz artifacts/reactive-md-discount-selector-0.1.0.tgz
+node --expose-gc scripts/verify-p4-plugins.mjs artifacts/rhemlet-engine-0.12.2.tgz artifacts/rhemlet-discount-selector-0.1.0.tgz
 $env:RMD_V3_CONSUMER = (Resolve-Path ../installed-consumer).Path
 node scripts/verify-compiler-stability.mjs artifacts/p4-soak lifecycle churn distinct repeat browser shift long
-node scripts/summarize-p4-soak.mjs artifacts/p4-soak artifacts/p4-plugins/report.json artifacts/reactive-md-0.12.2.tgz
+node scripts/summarize-p4-soak.mjs artifacts/p4-soak artifacts/p4-plugins/report.json artifacts/rhemlet-engine-0.12.2.tgz
 ```

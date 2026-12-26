@@ -1,8 +1,8 @@
-# Reactive MD minimal extension template
+# Rhemlet minimal extension template
 
 **English** · [中文](README-ch.md)
 
-A copyable extension with one rating-card component, one Vite preview page, Node/SSR checks and a single-file offline export. Every import comes from a public `reactive-md` entry; the Demo repository is not involved.
+A copyable extension with one rating-card component, one Vite preview page, Node/SSR checks and a single-file offline export. Every import comes from a public `@rhemlet/engine` entry; the Demo repository is not involved.
 
 The full authoring walkthrough is [the extension tutorial](../../docs/integration/extension-tutorial-ch.md) ([English](../../docs/integration/extension-tutorial-en.md)). Move to the [component package template](../component-package/README.md) when you need a theme, compiled type declarations and a browser compliance suite.
 
@@ -32,10 +32,10 @@ npm install
 npm run preview
 ```
 
-The template declares `reactive-md@^0.8.0`; adjust the range to the release you are validating. To test an unreleased candidate, replace `npm install` with a tarball packed from the current source:
+The template declares `rhemlet@^0.8.0`; adjust the range to the release you are validating. To test an unreleased candidate, replace `npm install` with a tarball packed from the current source:
 
 ```sh
-npm install ../reactive-md-<version>.tgz
+npm install ../rhemlet-engine-<version>.tgz
 ```
 
 That command also installs `react`, `react-dom` and the dev dependencies. Otherwise run plain `npm install`. Open the Vite URL (default `http://localhost:5173`); the page shows the sample document and the rating card.
@@ -48,7 +48,7 @@ That command also installs `react`, `react-dom` and the dev dependencies. Otherw
 | `src/preview.tsx` | Mounts the sample document with `LocalReactiveDocument`. |
 | `src/source.ts` | Imports the sample document with `?raw`. |
 | `index.html` | Vite preview page that loads `src/preview.tsx`. |
-| `sample/document.reactive.md` | Sample document; the card shares `score` with the built-in `<number>`. |
+| `sample/document.rmd` | Sample document; the card shares `score` with the built-in `<number>`. |
 | `scripts/build.mjs` | Compiles `src/extension.tsx` to `dist/node/entry.mjs` with Vite. |
 | `scripts/test-node.mjs` | Runs manifest, binding, static and SSR compliance. |
 | `scripts/export.mjs` | Builds the standalone bundle and writes `dist/interactive.html`. |
@@ -71,7 +71,7 @@ npm run typecheck  # tsc --noEmit
 
 - CSS resource: add `styles: ['example/rating-card.css']` to the manifest and provide that file through `resources` and `allowlist` in the export script.
 - Theme: define one with `defineLocalTheme`, pass it in `createLocalConfig({ themes: [theme] })`, and select it with `<theme name="...">`.
-- Browser suite: add `reactive-md/testing/browser` and Playwright, load `dist/interactive.html` in an offline context, and cover mount, edit, hide/show, disabled, reset, descendant error isolation and unmount. The component package template contains a complete copy.
+- Browser suite: add `@rhemlet/engine/testing/browser` and Playwright, load `dist/interactive.html` in an offline context, and cover mount, edit, hide/show, disabled, reset, descendant error isolation and unmount. The component package template contains a complete copy.
 
 ## Limits
 

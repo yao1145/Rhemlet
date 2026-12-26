@@ -1,8 +1,8 @@
-declare module 'virtual:reactive-md/host' {
+declare module 'virtual:rhemlet/host' {
   /** Host-owned metadata exports; never sent to the compiler or Worker. */
   /** Manual mode only: the explicit `extensions` module namespace. */
   export const extensions: Readonly<Record<string, unknown>>;
-  export const host: import('reactive-md/react').LocalReactHost;
+  export const host: import('@rhemlet/engine/react').LocalReactHost;
   export const config: typeof host.config;
   export const reactConfig: typeof host.reactConfig;
   export const resources: typeof host.resources;
@@ -24,35 +24,35 @@ declare module 'virtual:reactive-md/host' {
       readonly file: string;
       readonly resources: readonly string[];
     }[];
-    readonly assets: readonly import('reactive-md/build').LocalBuildAsset[];
+    readonly assets: readonly import('@rhemlet/engine/build').LocalBuildAsset[];
   } | undefined;
 }
-declare module 'virtual:reactive-md/prepared-host' {
-  export { host, config, reactConfig, resources, css, notices, discovery, extensions } from 'virtual:reactive-md/host';
+declare module 'virtual:rhemlet/prepared-host' {
+  export { host, config, reactConfig, resources, css, notices, discovery, extensions } from 'virtual:rhemlet/host';
 }
-declare module 'virtual:reactive-md/bundle' {
-  const bundle: import('reactive-md/build').LocalStandaloneBuild | {
+declare module 'virtual:rhemlet/bundle' {
+  const bundle: import('@rhemlet/engine/build').LocalStandaloneBuild | {
     readonly error: string;
-    readonly diagnostics: readonly import('reactive-md').Diagnostic[];
+    readonly diagnostics: readonly import('@rhemlet/engine').Diagnostic[];
   };
   export default bundle;
 }
 /**
  * Minimal base preset with the same discovered packages, preset identities,
- * dependencies, order and resources as `virtual:reactive-md/host`. Available
- * when the adapter is created with `reactiveMd({ includeMinimal: true })`.
+ * dependencies, order and resources as `virtual:rhemlet/host`. Available
+ * when the adapter is created with `rhemlet({ includeMinimal: true })`.
  */
-declare module 'virtual:reactive-md-minimal-host' {
+declare module 'virtual:rhemlet-minimal-host' {
   export const extensions: Readonly<Record<string, unknown>>;
-  export const host: import('reactive-md/react').LocalReactHost;
+  export const host: import('@rhemlet/engine/react').LocalReactHost;
   export const config: typeof host.config;
   export const reactConfig: typeof host.reactConfig;
   export const resources: typeof host.resources;
   export const css: string;
   export const notices: typeof host.notices;
-  export const discovery: import('virtual:reactive-md/host').discovery;
+  export const discovery: import('virtual:rhemlet/host').discovery;
 }
-declare module 'virtual:reactive-md-minimal-bundle' {
-  const bundle: import('virtual:reactive-md/bundle').default;
+declare module 'virtual:rhemlet-minimal-bundle' {
+  const bundle: import('virtual:rhemlet/bundle').default;
   export default bundle;
 }

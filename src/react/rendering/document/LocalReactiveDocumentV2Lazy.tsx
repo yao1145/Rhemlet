@@ -10,7 +10,7 @@ import { NumberView } from '../../../components/controls/number';
 import { SliderView } from '../../../components/controls/numeric-sliders';
 import { PanelView } from '../../../components/layout/panel';
 import { loadDefaultComponentView } from '../../../components/default-lazy-views';
-import type { RMDViewServices } from '../../../engine-plugins';
+import type { RhemletViewServices } from '../../../engine-plugins';
 import { defineReactComponent } from '../../component-api';
 import { createDeferredReactConfigWithDefaults, type LocalReactConfig } from '../../sdk-core';
 import { LocalReactiveDocumentCore } from './LocalReactiveDocumentCore';
@@ -19,12 +19,12 @@ import type { LocalReactiveDocumentV2Props } from './LocalReactiveDocumentV2';
 type DefaultLocalConfig = NonNullable<LocalReactiveDocumentV2Props['config']>;
 const baseConfigs = new WeakMap<DefaultLocalConfig, LocalReactConfig>();
 const CODE_BLOCK_HINT = /```|~~~|^(?: {4}|\t)\S/m;
-const baseViews: RMDViewServices = Object.freeze({ math: standardServices.math, html: standardServices.html });
+const baseViews: RhemletViewServices = Object.freeze({ math: standardServices.math, html: standardServices.html });
 const eagerViews = new Map([['slider', SliderView], ['number', NumberView], ['panel', PanelView]]);
-let highlightedViews: RMDViewServices | undefined;
-let highlightPending: Promise<RMDViewServices> | undefined;
+let highlightedViews: RhemletViewServices | undefined;
+let highlightPending: Promise<RhemletViewServices> | undefined;
 
-const loadHighlightViews = (): Promise<RMDViewServices> => highlightedViews
+const loadHighlightViews = (): Promise<RhemletViewServices> => highlightedViews
   ? Promise.resolve(highlightedViews)
   : highlightPending ??= import('../code/highlight').then(({ highlightCode }) => (
     highlightedViews = Object.freeze({ ...baseViews, highlight: Object.freeze({ engine: 'highlight' as const, code: highlightCode }) })
@@ -56,7 +56,7 @@ function getBaseConfig(config: DefaultLocalConfig = getDefaultLocalConfig()): Lo
 
 /** Client-only entry that loads stock component views and code highlighting on demand. */
 export function LocalReactiveDocumentV2Lazy({ config, ...props }: LocalReactiveDocumentV2Props) {
-  const [views, setViews] = useState<RMDViewServices>(() => highlightedViews ?? baseViews);
+  const [views, setViews] = useState<RhemletViewServices>(() => highlightedViews ?? baseViews);
   const needsHighlight = views.highlight === undefined && CODE_BLOCK_HINT.test(props.source);
   useEffect(() => {
     if (!needsHighlight) return;

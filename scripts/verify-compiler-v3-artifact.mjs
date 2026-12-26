@@ -16,7 +16,7 @@ const manifest = { abi: api.abi_version(), recordBytes: api.record_size(),
   sourceSha256: digest.digest('hex'), wasmSha256: createHash('sha256').update(binary).digest('hex') };
 const file = new URL('prebuilt.json', crate);
 if (process.argv.includes('--update-prebuilt')) {
-  const output = new URL('target/wasm32-unknown-unknown/release/reactive_md_compiler_v3.wasm', crate);
+  const output = new URL('target/wasm32-unknown-unknown/release/rhemlet_compiler_v3.wasm', crate);
   assert.deepEqual(binary, readFileSync(output), 'Rebuild before updating the V3 manifest');
   writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
 }

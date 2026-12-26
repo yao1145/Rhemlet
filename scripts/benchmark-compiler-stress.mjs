@@ -80,7 +80,7 @@ function describe(result) {
 
 async function child(c) {
   const importStart = performance.now();
-  const { compileLocal } = await import(c.compilerModule ?? 'reactive-md');
+  const { compileLocal } = await import(c.compilerModule ?? '@rhemlet/engine');
   const importMs = performance.now() - importStart;
   global.gc();
   const imported = memory();
@@ -189,7 +189,7 @@ async function main() {
   const warmups = option('--warmups', null);
   const timeoutMs = Number(option('--timeout', '60000'));
   const modulePath = option('--module', null);
-  const compilerModule = modulePath === null ? 'reactive-md' : pathToFileURL(resolve(modulePath)).href;
+  const compilerModule = modulePath === null ? '@rhemlet/engine' : pathToFileURL(resolve(modulePath)).href;
   assert.ok(samples === null || Number.isInteger(Number(samples)) && Number(samples) > 0, '--samples must be a positive integer');
   assert.ok(soak === null || Number.isInteger(Number(soak)) && Number(soak) > 0, '--soak must be a positive integer');
   assert.ok(warmups === null || Number.isInteger(Number(warmups)) && Number(warmups) >= 0, '--warmups must be a nonnegative integer');

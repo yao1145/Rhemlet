@@ -4,7 +4,7 @@
    native-fields.css and native-selection.css, so this file carries layout and
    naming only. Values come from the shared shared semantic tokens. */
 
-@layer rmd.components {
+@layer rhm.components {
   /* Document ------------------------------------------------------- */
 
   .md-document {
@@ -18,12 +18,12 @@
   }
 
   .md-document > :first-child,
-  .md-document > .rmd-html-island:first-child > :first-child {
+  .md-document > .rhm-html-island:first-child > :first-child {
     margin-top: 0;
   }
 
   .md-document > :last-child,
-  .md-document > .rmd-html-island:last-child > :last-child {
+  .md-document > .rhm-html-island:last-child > :last-child {
     margin-bottom: 0;
   }
 

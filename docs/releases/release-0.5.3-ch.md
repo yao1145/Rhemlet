@@ -2,17 +2,17 @@
 
 **中文** · [English](release-0.5.3-en.md)
 
-使用 `npm install reactive-md@0.5.3` 或 `npm install reactive-md@next` 安装。语法修订保持 `local-draft-2`，组块协议保持 `component-protocol-2`，主题协议保持 `reactive-md-theme-1`。`latest` 渠道仍为 `0.4.0`。
+使用 `npm install @rhemlet/engine@0.5.3` 或 `npm install @rhemlet/engine@next` 安装。语法修订保持 `local-draft-2`，组块协议保持 `component-protocol-2`，主题协议保持 `rhemlet-theme-1`。`latest` 渠道仍为 `0.4.0`。
 
 ## 宿主集成
 
 - 在 `LocalCompileOptions` 中设置 `markdownBreaks: true`，把 Markdown 软换行显示为换行。配置贯通编译、React 预览、worker 与缓存键，源码 UTF-16 偏移保持不变；默认值为 `false`。
-- 用 `reactive-md/react/unstyled` 加载无样式依赖的 React 渲染器。按需引入 `reactive-md/screen.css`（也可用原有 `reactive-md/styles.css`），打印时再引入 `reactive-md/print.css`。屏幕样式不再设置全局 `@page`；独立 HTML 保留自身的打印样式。
-- 从 `reactive-md` 导入 `localCompileOptionsKey`，从任一 React 入口导入 `LocalRenderContext` 类型。
+- 用 `@rhemlet/engine/react/unstyled` 加载无样式依赖的 React 渲染器。按需引入 `@rhemlet/engine/screen.css`（也可用原有 `@rhemlet/engine/styles.css`），打印时再引入 `@rhemlet/engine/print.css`。屏幕样式不再设置全局 `@page`；独立 HTML 保留自身的打印样式。
+- 从 `@rhemlet/engine` 导入 `localCompileOptionsKey`，从任一 React 入口导入 `LocalRenderContext` 类型。
 
 ## 作者工具
 
-新增 `reactive-md/authoring` 纯函数入口，提供 schema、组件目录、模板辅助函数、插入命令和类型，无需加载 React 或 CSS，可供 CM6 等宿主编辑器使用。
+新增 `@rhemlet/engine/authoring` 纯函数入口，提供 schema、组件目录、模板辅助函数、插入命令和类型，无需加载 React 或 CSS，可供 CM6 等宿主编辑器使用。
 
 `analyzeLocalSource(source, options)`、`completeLocalSource(source, offset, options)`、`renameLocalBinding(source, oldName, newName, options)` 和 `formatLocalSource(source, options)` 接受可选 `LocalCompileOptions`。传入与预览相同的配置，即可统一宿主组件、原生 HTML 分流和资源预算的判断。
 

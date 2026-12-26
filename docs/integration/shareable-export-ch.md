@@ -6,11 +6,11 @@
 
 ## 导出产物
 
-交互导出保存 RMD 状态基线、能力开关与 `sourceSemantics: "mixed-rmd-v1"`。运行时按旧语义读取历史导出。静态导出使用选择的状态而不启动作者脚本。参见 [HTML 兼容](../reference/html-compatibility-ch.md)。
+交互导出保存 Rhemlet 状态基线、能力开关与 `sourceSemantics: "mixed-rmd-v1"`。运行时按旧语义读取历史导出。静态导出使用选择的状态而不启动作者脚本。参见 [HTML 兼容](../reference/html-compatibility-ch.md)。
 
-直接调用 `createShareableHtml` 时，请用与导出一致的 CSS 和扩展 HTML 授权渲染 `staticMarkup`。导出关闭某项能力时，函数会拒绝仍使用该能力的快照。自行拼装 HTML 时，把运行时脚本交给 `escapeInlineScript`（来自 `reactive-md` 或 `reactive-md/export`）：它会阻止 `</script` 关闭脚本元素，也阻止 `<!--` + `<script` 进入 HTML 的双转义状态，同时不改变字符串、模板和正则中的值。
+直接调用 `createShareableHtml` 时，请用与导出一致的 CSS 和扩展 HTML 授权渲染 `staticMarkup`。导出关闭某项能力时，函数会拒绝仍使用该能力的快照。自行拼装 HTML 时，把运行时脚本交给 `escapeInlineScript`（来自 `@rhemlet/engine` 或 `@rhemlet/engine/export`）：它会阻止 `</script` 关闭脚本元素，也阻止 `<!--` + `<script` 进入 HTML 的双转义状态，同时不改变字符串、模板和正则中的值。
 
-**交互式 HTML** 是一个自包含的 `.html` 文件。它内嵌原始源码、独立浏览器运行时、React 19、样式表和打印样式。读者通过 `file://` 打开即可交互，不需要 Node.js、React、reactive-md 包或网络连接。
+**交互式 HTML** 是一个自包含的 `.html` 文件。它内嵌原始源码、独立浏览器运行时、React 19、样式表和打印样式。读者通过 `file://` 打开即可交互，不需要 Node.js、React、@rhemlet/engine 包或网络连接。
 
 首次渲染是静态内容；内嵌运行时水合完成后再增强为控件。禁用 JavaScript 时，正文、当前值、表格、公式和图表仍然可读。读者刷新后回到导出基线，后续修改不会自动保存。
 
@@ -20,16 +20,16 @@
 
 ## CLI
 
-包提供 `reactive-md` 命令。构建 HTML 的项目需要安装 React 19 和 React DOM；`lint` 和 `migrate` 不需要。
+包提供 `@rhemlet/engine` 命令。构建 HTML 的项目需要安装 React 19 和 React DOM；`lint` 和 `migrate` 不需要。
 
 ```sh
-reactive-md build doc.reactive.md -o doc.html
-reactive-md build doc.reactive.md -o doc.html --mode static
-reactive-md build doc.reactive.md -o doc.html --state-file doc.state.json
-reactive-md build doc.reactive.md -o doc.html --component-state-file game.state.json
-reactive-md build doc.reactive.md -o doc.html --assets omit
-reactive-md lint "docs/**/*.reactive.md"
-reactive-md lint "docs/**/*.reactive.md" --json --strict
+rhemlet build doc.rmd -o doc.html
+rhemlet build doc.rmd -o doc.html --mode static
+rhemlet build doc.rmd -o doc.html --state-file doc.state.json
+rhemlet build doc.rmd -o doc.html --component-state-file game.state.json
+rhemlet build doc.rmd -o doc.html --assets omit
+rhemlet lint "docs/**/*.rmd"
+rhemlet lint "docs/**/*.rmd" --json --strict
 ```
 
 | 选项 | 含义 |
@@ -38,9 +38,9 @@ reactive-md lint "docs/**/*.reactive.md" --json --strict
 | `--mode interactive\|static` | HTML 默认 `interactive`，PDF 使用 `static`。 |
 | `--format html\|pdf` | 文件格式，默认 HTML。 |
 | `--project-root <dir>` | 在可信项目目录中装配精简预设，自动发现 `plugin/` 与 `theme/`。需要 Vite。 |
-| `--state-file <json>` | 使用经过校验的 `reactive-md-state/v1` 文件作为打开和重置基线。 |
+| `--state-file <json>` | 使用经过校验的 `rhemlet-state/v1` 文件作为打开和重置基线。 |
 | `--document-expressions <json>` | 与 `lint` 共用的[文档函数契约](expression-extensions-ch.md)，UTF-8 JSON，上限 64 KiB。 |
-| `--component-state-file <json>` | 将经过校验的 `reactive-md-component-state/v1` sidecar 写入交互式 HTML；静态导出拒绝该选项。 |
+| `--component-state-file <json>` | 将经过校验的 `rhemlet-component-state/v1` sidecar 写入交互式 HTML；静态导出拒绝该选项。 |
 | `--document-id <id>` | 组件状态的稳定文档身份；默认使用源码摘要。 |
 | `--random-seed <uint32>` | 文档级组件随机种子。 |
 | `--assets inline\|omit` | 内联已验证的本地位图（默认），或保留渲染器的替代文本降级。 |
@@ -64,11 +64,11 @@ reactive-md lint "docs/**/*.reactive.md" --json --strict
 
 ## 迁移源码
 
-`reactive-md migrate` 把单份源码的修订声明迁移到 `local-draft-4`：
+`rhemlet migrate` 把单份源码的修订声明迁移到 `local-draft-4`：
 
 ```sh
-reactive-md migrate old.reactive.md --from local-draft-1 -o new.reactive.md
-reactive-md migrate old.reactive.md --check --json
+rhemlet migrate old.rmd --from local-draft-1 -o new.rmd
+rhemlet migrate old.rmd --check --json
 ```
 
 默认把迁移后的源码写到标准输出。`-o` 使用独占创建，拒绝任何已存在的路径，包括输入文件本身。`--check` 从不写入。`--json` 只输出结构化报告。`--accept-semantic-changes` 允许文本控件长度语义变化并报告警告；`--locale en|zh` 选择显示语言。
@@ -83,7 +83,7 @@ reactive-md migrate old.reactive.md --check --json
 
 ```json
 {
-  "format": "reactive-md-state/v1",
+  "format": "rhemlet-state/v1",
   "syntax": "local-draft-4",
   "sourceDigest": "fnv1a32:0123abcd",
   "parameters": {
@@ -103,7 +103,7 @@ reactive-md migrate old.reactive.md --check --json
 宿主可以不经过 CLI 生成和应用同一格式：
 
 ```ts
-import { exportLocalState, importLocalState } from 'reactive-md';
+import { exportLocalState, importLocalState } from '@rhemlet/engine';
 
 const file = exportLocalState(runtime, { name: 'example-host', version: '1.0.0' });
 const saved = JSON.stringify(file);
@@ -113,18 +113,18 @@ const diagnostics = importLocalState(runtime, saved);
 
 `exportLocalState` 只读取公开参数。`importLocalState` 在应用前校验源码摘要、语法、参数集合和约束，导入失败时保留已有状态。两者都由宿主显式调用。只做校验时使用 `resolveLocalState(document, input)`。如果保存的选择依赖宿主提供的选项或行键，请在第三个参数传入 `{ externalValues }`。向运行中的实例导入时使用该实例当前的外部值。
 
-Demo 导出对话框可以把当前预览参数下载为状态文件，供后续 CLI 构建使用。较低层的 `createLocalStateFile`、`parseLocalState`、`applyLocalState` 和 `serializeLocalState` 仍可从 `reactive-md` 使用。
+Demo 导出对话框可以把当前预览参数下载为状态文件，供后续 CLI 构建使用。较低层的 `createLocalStateFile`、`parseLocalState`、`applyLocalState` 和 `serializeLocalState` 仍可从 `@rhemlet/engine` 使用。
 
 ## 组件状态 sidecar
 
-参数状态文件只覆盖公开参数。游戏、清单和自定义组件的内部进度使用独立的 `reactive-md-component-state/v1` sidecar：
+参数状态文件只覆盖公开参数。游戏、清单和自定义组件的内部进度使用独立的 `rhemlet-component-state/v1` sidecar：
 
 ```json
 {
-  "format": "reactive-md-component-state-document/v1",
+  "format": "rhemlet-component-state-document/v1",
   "records": {
     "doc:fnv1a32%3A0123abcd:state:game": {
-      "format": "reactive-md-component-state/v1",
+      "format": "rhemlet-component-state/v1",
       "component": "example/game",
       "componentVersion": "1.0.0",
       "stateVersion": 1,
@@ -145,7 +145,7 @@ Demo 导出对话框可以把当前预览参数下载为状态文件，供后续
 - 静态导出不运行组件，`--component-state-file` 与 `--mode static` 互斥。
 - 单独使用 `--document-id` 或 `--random-seed` 不需要 sidecar；它们同样作用于导出 HTML 的组件身份和随机流。
 
-宿主可以用 `reactive-md/runtime` 的 `createLocalComponentStateRegistry` 生成或校验 sidecar，用 `resolveLocalComponentStateExport` 按导出的文档身份过滤记录。持久化后端是可替换的端口：`reactive-md/runtime/browser` 提供 Web Storage 实现，宿主也可以传入自己的 `componentStateStorage`。高频保存可传入 `componentStateWriteDelayMs`（例如 `200`）：内存状态立即更新，完整 sidecar 在每个时间窗内最多序列化并写入一次。页面隐藏或运行时被替换时调用 `runtime.services.state.flush()` 补写；`reactive-md/runtime/browser` 的 `flushComponentStateOnPageHide` 可以绑定浏览器事件。
+宿主可以用 `@rhemlet/engine/runtime` 的 `createLocalComponentStateRegistry` 生成或校验 sidecar，用 `resolveLocalComponentStateExport` 按导出的文档身份过滤记录。持久化后端是可替换的端口：`@rhemlet/engine/runtime/browser` 提供 Web Storage 实现，宿主也可以传入自己的 `componentStateStorage`。高频保存可传入 `componentStateWriteDelayMs`（例如 `200`）：内存状态立即更新，完整 sidecar 在每个时间窗内最多序列化并写入一次。页面隐藏或运行时被替换时调用 `runtime.services.state.flush()` 补写；`@rhemlet/engine/runtime/browser` 的 `flushComponentStateOnPageHide` 可以绑定浏览器事件。
 
 ## 外部数据与宿主组件
 
@@ -165,7 +165,7 @@ Demo 导出对话框可以把当前预览参数下载为状态文件，供后续
 
 导出弹窗会列出缺失图片，可逐项选择本地文件，也可为远程 URL 指定本地替代文件。浏览器不会自动抓取远程图片。补齐全部引用后才能导出 HTML；交互式和静态导出都会内嵌所引用的文件，未引用资源不会打包。Markdown 和状态文件下载均不包含图片文件。
 
-这些浏览器资源操作适用于 ReactiveMD 路由，包括 P0 `<img>` 元素。原生 HTML 路由沿用独立的图片策略。
+这些浏览器资源操作适用于 Rhemlet 路由，包括 P0 `<img>` 元素。原生 HTML 路由沿用独立的图片策略。
 
 ### CLI
 
@@ -195,47 +195,47 @@ HTML 外壳包含：
 
 ## 独立运行时 API
 
-构建会生成 `dist-standalone/reactive-md-standalone.js`（IIFE，全局名 `ReactiveMD`）和 `reactive-md-standalone.css`。二者按普通浏览器资源加载：
+构建会生成 `dist-standalone/rhemlet-standalone.js`（IIFE，全局名 `Rhemlet`）和 `rhemlet-standalone.css`。二者按普通浏览器资源加载：
 
 ```html
-<link rel="stylesheet" href="reactive-md-standalone.css">
-<script src="reactive-md-standalone.js"></script>
+<link rel="stylesheet" href="rhemlet-standalone.css">
+<script src="rhemlet-standalone.js"></script>
 ```
 
 程序化挂载：
 
 ```js
-const handle = ReactiveMD.mount(document.getElementById('doc'), {
+const handle = Rhemlet.mount(document.getElementById('doc'), {
   source: '# Hello\n\n<slider bind="n" label="Count" initial="2">\n\nValue: {{ n }}',
   locale: 'en',
   colorScheme: 'auto',
 });
-handle.getState(); // reactive-md-state/v1 快照
+handle.getState(); // rhemlet-state/v1 快照
 handle.unmount();
 ```
 
-`ReactiveMD.mountAll(root)` 只扫描一次安全的自动挂载载荷：
+`Rhemlet.mountAll(root)` 只扫描一次安全的自动挂载载荷：
 
 ```html
 <div id="doc"></div>
-<script type="application/reactive-md+json" data-reactive-md-auto>
-{"version":1,"target":"doc","source":"# Hello","state":{"format":"reactive-md-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:01209266","parameters":{}},"locale":"en","colorScheme":"auto","hydrate":false}
+<script type="application/rhemlet+json" data-rhemlet-auto>
+{"version":1,"target":"doc","source":"# Hello","state":{"format":"rhemlet-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:01209266","parameters":{}},"locale":"en","colorScheme":"auto","hydrate":false}
 </script>
 ```
 
-目标只按 `id` 查找，不拼接选择器。source 只作为数据处理，不当作可执行 HTML。故意不解释 `<script type="text/reactive-md">` 的原始文本。
+目标只按 `id` 查找，不拼接选择器。source 只作为数据处理，不当作可执行 HTML。故意不解释 `<script type="text/@rhemlet/engine">` 的原始文本。
 
-### `<reactive-md-doc>`
+### `<rhemlet-doc>`
 
 IIFE 会注册一个 Light DOM 自定义元素。简单选项通过属性传递，复杂选项通过 DOM property 传递。
 
 ```html
-<reactive-md-doc src="./doc.reactive.md" locale="en" color-scheme="auto"></reactive-md-doc>
+<rhemlet-doc src="./doc.rmd" locale="en" color-scheme="auto"></rhemlet-doc>
 ```
 
 - 属性：`src`、`source`、`locale`、`color-scheme`、`theme`。
 - Property：`source`、`state`、`documentId`、`randomSeed`、`componentState`、`urlPolicy`、`imageResolver`、`themes`。
-- 事件：`reactive-md-diagnostics`、`reactive-md-state-change`。
+- 事件：`rhemlet-diagnostics`、`rhemlet-state-change`。
 - `src` 通过可取消的 `fetch` 加载；显式 source 不会产生请求。
 - 断开连接时中止请求、移除订阅、卸载 React root 并释放运行时。两个相同 source 的元素拥有独立状态。
 
@@ -243,10 +243,10 @@ IIFE 会注册一个 Light DOM 自定义元素。简单选项通过属性传递�
 
 ## 导出资源清单
 
-需要引擎文件本身来生成导出 HTML 或独立页面时，使用 `reactive-md/export-assets`：
+需要引擎文件本身来生成导出 HTML 或独立页面时，使用 `@rhemlet/engine/export-assets`：
 
 ```ts
-import { listExportAssets, readExportAsset, resolveExportAsset } from 'reactive-md/export-assets';
+import { listExportAssets, readExportAsset, resolveExportAsset } from '@rhemlet/engine/export-assets';
 
 for (const asset of listExportAssets().assets) {
   console.log(asset.id, asset.specifier, asset.description);
@@ -256,19 +256,19 @@ const css = readExportAsset('base-css');
 const runtimeUrl = resolveExportAsset('runtime'); // 文件 URL
 ```
 
-清单的 `protocol` 为 `reactive-md-export-assets/v1`，条目列表冻结，id 在版本之间保持稳定：
+清单的 `protocol` 为 `rhemlet-export-assets/v1`，条目列表冻结，id 在版本之间保持稳定：
 
 | id | 公开 specifier | 内容 |
 | --- | --- | --- |
-| `base-css` | `reactive-md/styles.css` | 文档样式表 |
-| `print-css` | `reactive-md/print.css` | 打印样式表 |
-| `notices` | `reactive-md/notices` | 第三方许可证声明 |
-| `package-json` | `reactive-md/package.json` | 包元数据，包含导出记录使用的版本号 |
-| `runtime` | `reactive-md/assets/standalone.js` | 独立浏览器运行时 |
+| `base-css` | `@rhemlet/engine/styles.css` | 文档样式表 |
+| `print-css` | `@rhemlet/engine/print.css` | 打印样式表 |
+| `notices` | `@rhemlet/engine/notices` | 第三方许可证声明 |
+| `package-json` | `@rhemlet/engine/package.json` | 包元数据，包含导出记录使用的版本号 |
+| `runtime` | `@rhemlet/engine/assets/standalone.js` | 独立浏览器运行时 |
 
 `resolveExportAsset(id)` 通过 `import.meta.resolve` 解析已安装包并返回文件 URL，`readExportAsset(id)` 返回 UTF-8 内容，未知 id 抛出 `TypeError`。
 
-稳定性范围包括协议字符串、id 和 `specifier` 的含义。tarball 内部布局与条目背后的文件数量会随发布变化，因此构建工具通过这个入口读取资源，而不去遍历 `node_modules/reactive-md`。该入口使用 `node:fs`，服务于 Vite、构建和 CLI 工具；浏览器、React、编译器和根入口都不引用它。
+稳定性范围包括协议字符串、id 和 `specifier` 的含义。tarball 内部布局与条目背后的文件数量会随发布变化，因此构建工具通过这个入口读取资源，而不去遍历 `node_modules/@rhemlet/engine`。该入口使用 `node:fs`，服务于 Vite、构建和 CLI 工具；浏览器、React、编译器和根入口都不引用它。
 
 Demo 的 `vite.export-assets.ts` 用它把样式表、打印样式表、notices、包元数据和独立运行时暴露为构建期字符串模块。
 
@@ -279,7 +279,7 @@ Demo 的 `vite.export-assets.ts` 用它把样式表、打印样式表、notices�
 - 状态导出与导入只使用公开绑定名和经过校验的值。
 - 读者修改不会持久化到导出文件。
 - Demo 会预览并导出文档资源清单中已提供的图片。引用缺失时，选择对应文件后才能导出 HTML。
-- 导出格式版本为 `reactive-md-html/v1`，可从生成的 meta 标签检查。
+- 导出格式版本为 `rhemlet-html/v1`，可从生成的 meta 标签检查。
 
 ## 产物体积基线
 
@@ -287,8 +287,8 @@ Demo 的 `vite.export-assets.ts` 用它把样式表、打印样式表、notices�
 
 | 产物 | 当前基线 | 报警阈值 |
 | --- | --- | --- |
-| `reactive-md-standalone.js` | 3.66 MiB / gzip 1,135 KiB | 4 MiB / gzip 1,250 KiB |
-| `reactive-md-standalone.css` | 616 KiB / gzip 293 KiB | 680 KiB / gzip 325 KiB |
+| `rhemlet-standalone.js` | 3.66 MiB / gzip 1,135 KiB | 4 MiB / gzip 1,250 KiB |
+| `rhemlet-standalone.css` | 616 KiB / gzip 293 KiB | 680 KiB / gzip 325 KiB |
 
 生成的 HTML 还包含源码、notices 和内联图片。
 

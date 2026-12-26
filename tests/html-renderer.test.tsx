@@ -429,14 +429,14 @@ describe('V3 Rust HTML Islands', () => {
     expect(islands.document.nodes.length).toBeGreaterThan(0);
     expect(islands.document.nodes.every((n) => n.type === 'htmlIsland')).toBe(true);
     const htmlStr = islands.document.nodes.map((n) => n.value ?? '').join('');
-    expect(htmlStr).toContain('<h1 id="__RMD_NS__title">Title</h1>');
+    expect(htmlStr).toContain('<h1 id="__RHM_NS__title">Title</h1>');
     expect(htmlStr).toContain('<strong>bold</strong>');
     expect(htmlStr).toContain('<em>italic</em>');
     expect(htmlStr).toContain('<del>strike</del>');
     expect(htmlStr).toContain('<code class="md-inline-code">inline()</code>');
     expect(htmlStr).toContain('target="_blank" rel="noopener noreferrer"');
     expect(htmlStr).toContain('<table class="md-table">');
-    expect(htmlStr).toContain('data-rmd-island-code="1"');
+    expect(htmlStr).toContain('data-rhm-island-code="1"');
     expect(htmlStr).toContain('const x = 1 &lt; 2 &amp;&amp; 3 &gt; 0;');
   });
 
@@ -470,18 +470,18 @@ describe('V3 Rust HTML Islands', () => {
     ].join('\n');
 
     const rendered = renderToStaticMarkup(createElement(LocalReactiveDocument, { source }));
-    expect(rendered).toContain('data-rmd-html-island=""');
+    expect(rendered).toContain('data-rhm-html-island=""');
     expect(rendered).toContain('>Calculator</h1>');
     expect(rendered).toContain('>Summary</h2>');
     expect(rendered).toContain('Current value:');
     expect(rendered).toContain('>20<');
-    expect(rendered).not.toContain('__RMD_NS__');
+    expect(rendered).not.toContain('__RHM_NS__');
   });
 
   it('keeps explicit compilerBackend="v2" on pure React node rendering without htmlIsland', () => {
     const source = '# Plain\n\nParagraph text.';
     const rendered = renderToStaticMarkup(createElement(LocalReactiveDocument, { source, compilerBackend: 'v2' }));
-    expect(rendered).not.toContain('data-rmd-html-island');
+    expect(rendered).not.toContain('data-rhm-html-island');
     expect(rendered).toContain('<span>Plain</span></h1>');
   });
 
@@ -515,17 +515,17 @@ describe('V3 Rust HTML Islands', () => {
     const runtime = createLocalRuntime(res.document);
     try {
       const previewMarkup = renderToStaticMarkup(createElement(LocalDocumentView, { document: res.document, runtime }));
-      expect(previewMarkup).not.toContain('data-rmd-source-start');
+      expect(previewMarkup).not.toContain('data-rhm-source-start');
 
       const splitMarkup = renderToStaticMarkup(createElement(LocalDocumentView, {
         document: res.document,
         runtime,
         onSourceNavigate: () => {},
       }));
-      expect(splitMarkup).toContain('data-rmd-source-type="heading"');
-      expect(splitMarkup).toContain(`data-rmd-source-node="${headings[1].id}"`);
-      expect(splitMarkup).toContain(`data-rmd-source-start="${headings[1].range.start}"`);
-      expect(splitMarkup).toContain(`data-rmd-source-end="${headings[1].range.end}"`);
+      expect(splitMarkup).toContain('data-rhm-source-type="heading"');
+      expect(splitMarkup).toContain(`data-rhm-source-node="${headings[1].id}"`);
+      expect(splitMarkup).toContain(`data-rhm-source-start="${headings[1].range.start}"`);
+      expect(splitMarkup).toContain(`data-rhm-source-end="${headings[1].range.end}"`);
     } finally {
       runtime.dispose();
     }
@@ -604,7 +604,7 @@ describe('independent document capability contract', () => {
     enableCss: Boolean(policyBits & 1),
     enableJavaScript: Boolean(policyBits & 2),
     enableExtendedHtml: Boolean(policyBits & 4),
-  })))('keeps RMD bindings and independently applies $enableCss/$enableJavaScript/$enableExtendedHtml', (options) => {
+  })))('keeps Rhemlet bindings and independently applies $enableCss/$enableJavaScript/$enableExtendedHtml', (options) => {
     const result = compileLocal(MIXED_CAPABILITIES, options);
     if (!result.ok) throw new Error(result.diagnostics.map((item) => item.message).join('\n'));
     expect(result.document.html).toBeUndefined();
@@ -618,7 +618,7 @@ describe('independent document capability contract', () => {
       );
       expect(markup).toMatch(/<h2[^>]*><span>People<\/span><\/h2>/);
       expect(markup).toContain('<p><span>People: </span><span class="local-interpolation">12</span></p>');
-      expect(markup.includes('data-rmd-author-css')).toBe(options.enableCss);
+      expect(markup.includes('data-rhm-author-css')).toBe(options.enableCss);
       expect(markup.includes('max-width:24rem')).toBe(options.enableCss);
       expect(markup.includes('<iframe')).toBe(options.enableExtendedHtml);
       expect(markup).not.toContain('allow-scripts');
@@ -662,7 +662,7 @@ describe('independent document capability contract', () => {
     const runtime = createLocalRuntime(result.document);
     try {
       const markup = renderToStaticMarkup(<LocalDocumentView document={result.document} runtime={runtime} />);
-      expect(markup).toContain('data-rmd-author-css');
+      expect(markup).toContain('data-rhm-author-css');
       expect(markup).not.toContain('<iframe');
       expect(markup).toContain('&lt;iframe');
     } finally { runtime.dispose(); }
@@ -916,7 +916,7 @@ describe('native HTML source fallback', () => {
     } finally { runtime.dispose(); }
   });
 
-  it.each(['<article>', '<div style="color:red">', '<div unsupported="x">'])('keeps an unclosed native fragment inside its ReactiveMD parent: %s', (opening) => {
+  it.each(['<article>', '<div style="color:red">', '<div unsupported="x">'])('keeps an unclosed native fragment inside its Rhemlet parent: %s', (opening) => {
     const fragment = `${opening}**Raw** {{ missing }}\n`;
     const source = `<card title="Host">\n${fragment}</card>\n\n<counter bind="n" label="Count" initial="2">`;
     const result = compileLocal(source);
@@ -938,7 +938,7 @@ describe('native HTML source fallback', () => {
     expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'local.html.fallback', severity: 'warning' }));
   });
 
-  it('reports an RMD syntax budget failure with author capabilities enabled', () => {
+  it('reports an Rhemlet syntax budget failure with author capabilities enabled', () => {
     const source = '<p>Before</p>\n<script>window.bad = true</script>\n<p>{{ literal }}</p>';
     const options = { enableCss: true, enableJavaScript: true, limits: { maxSyntaxNodes: 1 } };
     expect(compileLocal(source, options).ok).toBe(false);
@@ -1089,7 +1089,7 @@ describe('HTML table compatibility', () => {
     expect(flattenNodes(result.document.nodes).some((n) => n.type === 'htmlTableElement')).toBe(false);
   });
 
-  it('keeps native tables in the RMD tree when only CSS is enabled', () => {
+  it('keeps native tables in the Rhemlet tree when only CSS is enabled', () => {
     const result = compileLocal('<table><tr><th scope="col">Header</th></tr><tr><td rowspan="0">Cell</td></tr></table>', { enableCss: true });
     expect(result.ok).toBe(true);
     expect(result.diagnostics).toEqual([]);

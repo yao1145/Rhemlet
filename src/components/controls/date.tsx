@@ -75,16 +75,16 @@ export function DateView(context: LocalComponentContext) {
       ? new Intl.DateTimeFormat(intlLocale, { month: 'short', day: 'numeric', year: 'numeric' }).format(parsed)
       : staticText(value);
     return (
-      <div {...authorRoot()} className="md-control local-date local-date-picker local-static-control" data-rmd-part="control" data-date-value={value || undefined} data-disabled={disabled || undefined}>
-        <div className={dateStyles.field} data-rmd-component="date-picker" data-rmd-part="field">
-          <span className={dateStyles.label} data-rmd-part="label">{label}</span>
-          <div className={dateStyles.anchor} data-rmd-part="anchor">
-            <div className={dateStyles.trigger} data-rmd-part="trigger" data-disabled={disabled || undefined}>
+      <div {...authorRoot()} className="md-control local-date local-date-picker local-static-control" data-rhm-part="control" data-date-value={value || undefined} data-disabled={disabled || undefined}>
+        <div className={dateStyles.field} data-rhm-component="date-picker" data-rhm-part="field">
+          <span className={dateStyles.label} data-rhm-part="label">{label}</span>
+          <div className={dateStyles.anchor} data-rhm-part="anchor">
+            <div className={dateStyles.trigger} data-rhm-part="trigger" data-disabled={disabled || undefined}>
               <CalendarDays size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span className={dateStyles.valueText} data-rmd-part="value">
+              <span className={dateStyles.valueText} data-rhm-part="value">
                 <span className={parsed ? dateStyles.value : dateStyles.placeholder}>{shown}</span>
               </span>
-              <ChevronDown className={dateStyles.chevron} data-rmd-part="chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
+              <ChevronDown className={dateStyles.chevron} data-rhm-part="chevron" size={16} strokeWidth={1.75} aria-hidden="true" />
             </div>
           </div>
           <span className="local-static-sr" data-local-static-value="">{staticText(value)}</span>
@@ -96,7 +96,7 @@ export function DateView(context: LocalComponentContext) {
   const message = disabledError(t, disabledInvalid || constraintError, problem ?? error);
   const errorId = message ? `${domId}-date-error` : undefined;
   return (
-    <div {...authorRoot()} className="md-control local-date local-date-picker" data-rmd-part="control" {...sourceAttrs}>
+    <div {...authorRoot()} className="md-control local-date local-date-picker" data-rhm-part="control" {...sourceAttrs}>
       <DatePicker
         key={view.resetToken}
         id={`${domId}-date`}

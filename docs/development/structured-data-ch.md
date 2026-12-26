@@ -4,7 +4,7 @@
 
 ## 从实验记录到视图
 
-[样品报告](../../examples/local/structured-samples.reactive.md) 只维护一张源表。阈值为 20 时，表格和曲线保留 B、C，均值为 25。阈值为 30 时，只保留 C，均值为 30。阈值超过 30 时，表和图显示空状态，正文提示没有有效样品。作者可用 `runtime.evaluate('kept')` 读取同一份结果。
+[样品报告](../../examples/local/structured-samples.rmd) 只维护一张源表。阈值为 20 时，表格和曲线保留 B、C，均值为 25。阈值为 30 时，只保留 C，均值为 30。阈值超过 30 时，表和图显示空状态，正文提示没有有效样品。作者可用 `runtime.evaluate('kept')` 读取同一份结果。
 
 ## 语义与兼容
 

@@ -3,8 +3,8 @@
  *
  * This entry has no React, DOM or browser dependency. It validates manifests
  * and executes real compiler/runtime behavior for scalar, named and collection
- * bindings. Rendering evidence lives in `reactive-md/testing/react` and
- * `reactive-md/testing/browser`.
+ * bindings. Rendering evidence lives in `@rhemlet/engine/testing/react` and
+ * `@rhemlet/engine/testing/browser`.
  */
 
 export {

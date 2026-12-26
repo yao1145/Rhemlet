@@ -67,7 +67,7 @@ export function readPresetReferences(
       fail(`presets[${index}]`, `unsupported preset "${id}"${verText}; local.config.migration-unsupported: no compatibility profile matches this identity.`);
     }
     if (seen.has(match.id)) fail('presets', `"${match.id}" is selected more than once.`);
-    if (presets.length > 0 && presets[0].id !== match.id) fail('presets', 'reactive-md-config/v1 selects exactly one default preset identity.');
+    if (presets.length > 0 && presets[0].id !== match.id) fail('presets', 'rhemlet-config/v1 selects exactly one default preset identity.');
     seen.add(match.id);
     presets.push(match);
   }

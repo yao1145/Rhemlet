@@ -21,7 +21,7 @@ export function localHash(text: string): string {
   first = Math.imul(first, 0x01000193) >>> 0;
   second ^= length;
   second = Math.imul(second, 0xc2b2ae35) >>> 0;
-  return `rmd-${first.toString(16).padStart(8, '0')}${second.toString(16).padStart(8, '0')}`;
+  return `rhm-${first.toString(16).padStart(8, '0')}${second.toString(16).padStart(8, '0')}`;
 }
 
 export function invalidConfigKey(value: unknown): string {

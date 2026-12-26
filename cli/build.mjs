@@ -25,7 +25,7 @@ const writeDiagnostics = (stream, file, diagnostics) => {
 
 /** Print adapter PDF diagnostics as one line each. Exported for CLI regression tests. */
 export function reportPdfDiagnostics(stream, file, diagnostics, severity) {
-  for (const d of diagnostics) stream.write(`reactive-md: ${severity}: ${file}: ${d.code}: ${d.message}\n`);
+  for (const d of diagnostics) stream.write(`rhemlet: ${severity}: ${file}: ${d.code}: ${d.message}\n`);
 }
 
 /** @param {unknown} diagnostic @returns {{code: string, message: string}} */
@@ -45,13 +45,13 @@ function checkResultDiagnostics(stderr, label, ok, diagnostics, strict, fallback
   const warnings = diagnostics.filter((d) => (warningIsNonError ? d?.severity !== 'error' : d?.severity === 'warning'));
   if (!ok || errors.length > 0) {
     writeDiagnostics(stderr, label, diagnostics);
-    if (diagnostics.length === 0) stderr.write(`reactive-md: error: ${fallbackMsg}\n`);
+    if (diagnostics.length === 0) stderr.write(`rhemlet: error: ${fallbackMsg}\n`);
     throw new CliError('', EXIT.DOCUMENT, { reported: true });
   }
   if (warnings.length > 0) {
     writeDiagnostics(stderr, label, warnings);
     if (strict) {
-      stderr.write('reactive-md: error: warnings are treated as errors because --strict is set.\n');
+      stderr.write('rhemlet: error: warnings are treated as errors because --strict is set.\n');
       throw new CliError('', EXIT.DOCUMENT, { reported: true });
     }
   }
@@ -59,7 +59,7 @@ function checkResultDiagnostics(stderr, label, ok, diagnostics, strict, fallback
 
 const wrapDocError = (label, error) => (error instanceof CliError ? error : new CliError(`${label}: ${errorText(error)}`, EXIT.DOCUMENT, { cause: error }));
 
-/** `reactive-md build` */
+/** `rhemlet build` */
 export async function runBuild(options, { packageRoot, stdout, stderr }) {
   const inputPath = path.resolve(options.input);
   const outputPath = path.resolve(options.output);
@@ -68,11 +68,11 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
   await assertDistinctPaths(inputPath, outputPath);
   await assertOutputDirectory(outputPath);
 
-  const generator = { name: 'reactive-md', version: (await readPackageInfo(packageRoot)).version };
+  const generator = { name: 'rhemlet', version: (await readPackageInfo(packageRoot)).version };
   let project;
   if (options.projectRoot !== undefined) {
     try {
-      const { loadLocalDirectoryHost } = await import('reactive-md/vite');
+      const { loadLocalDirectoryHost } = await import('@rhemlet/engine/vite');
       project = await loadLocalDirectoryHost(options.projectRoot, { defaultPreset: 'minimal', interactive: options.mode === 'interactive' });
     } catch (error) {
       throw wrapDocError('Cannot assemble project plugins (directory export requires the optional Vite peer)', error);
@@ -125,7 +125,7 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
         stderr.write(`${formatDiagnostic(target, d)}\n`);
       }
     } else {
-      stderr.write(`reactive-md: error: the exported state could not be resolved for "${fileLabel}".\n`);
+      stderr.write(`rhemlet: error: the exported state could not be resolved for "${fileLabel}".\n`);
     }
     throw new CliError('', EXIT.DOCUMENT, { reported: true });
   }
@@ -161,7 +161,7 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
   let byUrl = new Map();
   if (options.assets === 'omit') {
     if (imageCount > 0) {
-      stderr.write(`reactive-md: warning: ${imageCount} image(s) will render as alt text because --assets omit was selected.\n`);
+      stderr.write(`rhemlet: warning: ${imageCount} image(s) will render as alt text because --assets omit was selected.\n`);
       if (options.strict) {
         throw new CliError(`--strict treats omitted images as an error; ${imageCount} image(s) would not be inlined. Re-run without --assets omit or without --strict.`, EXIT.ASSET);
       }
@@ -195,7 +195,7 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
       ...(project === undefined ? {} : { reactConfig: project.host.reactConfig }),
     };
     if (project !== undefined || options.format === 'pdf') {
-      const { renderLocalStaticDocument } = await import('reactive-md/react/server');
+      const { renderLocalStaticDocument } = await import('@rhemlet/engine/react/server');
       const rendered = renderLocalStaticDocument({ ...props, resources: project?.host.resources });
       writeDiagnostics(stderr, fileLabel, rendered.diagnostics);
       if (!rendered.ok || (options.strict && rendered.diagnostics.length > 0)) throw new CliError('', EXIT.DOCUMENT, { reported: true });
@@ -229,7 +229,7 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
     if (project === undefined) {
       html = core.createShareableHtml(htmlOptions);
     } else {
-      const { createLocalShareableHtml } = await import('reactive-md/export');
+      const { createLocalShareableHtml } = await import('@rhemlet/engine/export');
       html = createLocalShareableHtml({
         ...htmlOptions,
         document: baseline.document,
@@ -247,7 +247,7 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
   if (options.format === 'pdf') {
     const pdfDiagnostics = [];
     try {
-      const { renderLocalPdf } = await import('reactive-md/pdf');
+      const { renderLocalPdf } = await import('@rhemlet/engine/pdf');
       output = await renderLocalPdf(html, {
         ...options.pdf,
         strict: options.strict,
@@ -260,7 +260,7 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
     if (pdfDiagnostics.length > 0) {
       reportPdfDiagnostics(stderr, fileLabel, pdfDiagnostics, options.strict ? 'error' : 'warning');
       if (options.strict) {
-        stderr.write('reactive-md: error: PDF warnings are treated as errors because --strict is set.\n');
+        stderr.write('rhemlet: error: PDF warnings are treated as errors because --strict is set.\n');
         throw new CliError('', EXIT.DOCUMENT, { reported: true });
       }
     }

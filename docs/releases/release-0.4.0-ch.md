@@ -2,9 +2,9 @@
 
 **中文** · [English](release-0.4.0-en.md)
 
-状态：同时提供于 `latest` 和 `next` 渠道的 0.x 预览版。包版本 `0.4.0`，语法修订 `local-draft-2`，组块协议 `component-protocol-1`，主题协议 `reactive-md-theme-1`。这些是彼此独立的版本轴；`local-draft-2`、`component-protocol-1` 和 `reactive-md-theme-1` 都不是包版本。
+状态：同时提供于 `latest` 和 `next` 渠道的 0.x 预览版。包版本 `0.4.0`，语法修订 `local-draft-2`，组块协议 `component-protocol-1`，主题协议 `rhemlet-theme-1`。这些是彼此独立的版本轴；`local-draft-2`、`component-protocol-1` 和 `rhemlet-theme-1` 都不是包版本。
 
-使用 `npm install reactive-md` 安装，或用 `npm install reactive-md@0.4.0` 固定版本。`latest` 和 `next` 均指向 `0.4.0`。
+使用 `npm install @rhemlet/engine` 安装，或用 `npm install @rhemlet/engine@0.4.0` 固定版本。`latest` 和 `next` 均指向 `0.4.0`。
 
 本文汇总 0.4.0 包含的能力、对现有文档和宿主的变化，以及从 `0.3.1` / `local-draft-1` 升级的步骤。具体规则仍以链接的参考页为准；本页是升级清单。显式修订声明和迁移工具见[源码修订与迁移](../compatibility/source-versioning-ch.md)。
 
@@ -26,7 +26,7 @@
 | 外观 | `<theme name="…">`、宿主主题登记、文档深浅模式、组块主色和清单完成样式 |
 | 诊断 | 中英文共享诊断目录，渲染器、Playground 与 CLI 按语言显示，机器字段保持稳定 |
 | 宿主状态 | 按名称读写公开参数、`exportLocalState`/`importLocalState`、参数保留工具和可选的 Worker 编译 |
-| 导出 | `reactive-md build`/`lint`、交互与静态单文件 HTML、版本化状态文件、经校验的本地位图内联、standalone `ReactiveMD.mount`/`mountAll` 和 `<reactive-md-doc>` |
+| 导出 | `rhemlet build`/`lint`、交互与静态单文件 HTML、版本化状态文件、经校验的本地位图内联、standalone `Rhemlet.mount`/`mountAll` 和 `<rhemlet-doc>` |
 | 作者工具 | 高亮、补全、绑定定位、重命名、格式化及 `lint --locale en|zh` |
 | 渲染 | 依赖感知的渲染，避免重算未受影响的文档子树 |
 
@@ -54,9 +54,9 @@
 
 ### 修订声明与迁移
 
-源码可以在前导区声明 `<!-- reactive-md: local-draft-2 -->`。无指令源码保持当前修订的行为。显式 `local-draft-1` 或未知修订会以 `local.version.*` 诊断拒绝，不创建运行时；声明旧修订不会选择旧解析器。
+源码可以在前导区声明 `<!-- rhemlet: local-draft-2 -->`。无指令源码保持当前修订的行为。显式 `local-draft-1` 或未知修订会以 `local.version.*` 诊断拒绝，不创建运行时；声明旧修订不会选择旧解析器。
 
-`reactive-md migrate` 或纯核心 `migrateLocalSource` 把单份源码迁移到 `local-draft-2`。迁移只替换或补上元数据注释，保留正文原始字节、BOM 和 CRLF。写出结果前会阻止新增保留绑定、新增可识别标签、当前编译错误和文本控件长度语义变化；不重命名标识符，也不激活原先按原文显示的标签。清单完成样式属于兼容例外，不阻止迁移。迁移会改变源码摘要，之后应重新导出状态文件。在这一声明之前构建的读者（包括 `0.3.1`）会把它当作普通注释，不执行检查，因此应先迁移旧文档。
+`rhemlet migrate` 或纯核心 `migrateLocalSource` 把单份源码迁移到 `local-draft-2`。迁移只替换或补上元数据注释，保留正文原始字节、BOM 和 CRLF。写出结果前会阻止新增保留绑定、新增可识别标签、当前编译错误和文本控件长度语义变化；不重命名标识符，也不激活原先按原文显示的标签。清单完成样式属于兼容例外，不阻止迁移。迁移会改变源码摘要，之后应重新导出状态文件。在这一声明之前构建的读者（包括 `0.3.1`）会把它当作普通注释，不执行检查，因此应先迁移旧文档。
 
 ### 行为变化
 
@@ -72,8 +72,8 @@
 
 ## 升级清单
 
-1. 使用 `npm install reactive-md` 安装 `0.4.0` 或固定 `0.4.0`，保存原始 `.reactive.md` 源码，并记录 `LOCAL_SYNTAX_VERSION`。
-2. 对每份源码运行 `reactive-md migrate <file> --check` 或 `migrateLocalSource`。无版本声明的历史文档要加 `--from local-draft-1`；写出结果前处理全部阻止项。
+1. 使用 `npm install @rhemlet/engine` 安装 `0.4.0` 或固定 `0.4.0`，保存原始 `.rmd` 源码，并记录 `LOCAL_SYNTAX_VERSION`。
+2. 对每份源码运行 `rhemlet migrate <file> --check` 或 `migrateLocalSource`。无版本声明的历史文档要加 `--from local-draft-1`；写出结果前处理全部阻止项。
 3. 在代码区域之外搜索 15 个新增可识别标签名，按需要转义或放进代码。
 4. 搜索 `bind`、`bind-start`、`bind-end`、`bind-x`、`bind-y` 的值，确认没有 17 个新增保留标识符；如有则重命名绑定和引用。核心入口的 `renameLocalBinding` 和编辑器重命名会同时更新声明、表达式引用与绘图参数。
 5. 重新编译全部文档，处理新增的位置或结构诊断，尤其是顶层 `computed`/`const`、`validation`、`data-table`/`column`、`steps`/`step` 和 `quiz`。

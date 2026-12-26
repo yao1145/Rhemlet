@@ -6,11 +6,11 @@ For the 0.11.0 engine and 0.4.0 Editor, start with [one quote in four hosts](../
 
 These directories use the package's public entry points and can be copied outside the repository. The commands below start from the current directory.
 
-Most examples below target `reactive-md@0.6.0`. Copy the desired example directory outside the repository, then install its pinned version from npm. React and Vite are installed from the example's own dependencies where needed.
+Most examples below target `rhemlet@0.6.0`. Copy the desired example directory outside the repository, then install its pinned version from npm. React and Vite are installed from the example's own dependencies where needed.
 
-The [extension SDK consumer](extension-sdk/README.md) targets `reactive-md@0.8.0` and verifies static and offline interactive sharing through public exports. Release preparation uses a locally built tarball; the SDK contract remains at `0.7.0`. The other older examples retain their 0.6.0 pins.
+The [extension SDK consumer](extension-sdk/README.md) targets `rhemlet@0.8.0` and verifies static and offline interactive sharing through public exports. Release preparation uses a locally built tarball; the SDK contract remains at `0.7.0`. The other older examples retain their 0.6.0 pins.
 
-To run the [streaming source](streaming) example against the current checkout, install the `reactive-md-0.10.1.tgz` built below. The example's standalone manifest pins `0.9.1` as its baseline.
+To run the [streaming source](streaming) example against the current checkout, install the `rhemlet-engine-0.10.1.tgz` built below. The example's standalone manifest pins `0.9.1` as its baseline.
 
 ## Static embed
 
@@ -25,7 +25,7 @@ node examples/integration/static-embed/render.mjs
 
 For the browser example, start `npx vite examples/integration/static-embed` from the same directory and open the printed URL. `node examples/integration/static-embed/render.mjs --defer` emits the loading placeholder that the browser hydration entry expects; use the same external-slot strategy on both sides.
 
-Component implementations can also load on demand instead of entering the initial bundle. `createDeferredReactConfig` from `reactive-md/react/packed` shares one resolver request per component definition, aborts when its last subscriber leaves, and accepts `resolveSync` for SSR and hydration. The async resolver starts after mount, so server output keeps a stable loading placeholder until the implementation is available.
+Component implementations can also load on demand instead of entering the initial bundle. `createDeferredReactConfig` from `@rhemlet/engine/react/packed` shares one resolver request per component definition, aborts when its last subscriber leaves, and accepts `resolveSync` for SSR and hydration. The async resolver starts after mount, so server output keeps a stable loading placeholder until the implementation is available.
 
 ## Node core
 
@@ -33,7 +33,7 @@ Requires Node.js 22.12 or newer. The core example runs without React or network 
 
 ```sh
 cd core
-npm install reactive-md@0.6.0 --ignore-scripts --no-audit --no-fund
+npm install @rhemlet/engine@0.6.0 --ignore-scripts --no-audit --no-fund
 npm start
 ```
 
@@ -45,11 +45,11 @@ Requires Node.js 22.12 or newer. The first install fetches React 19 and Vite.
 
 ```sh
 cd react
-npm install reactive-md@0.6.0
+npm install @rhemlet/engine@0.6.0
 npm run dev
 ```
 
-Open the local URL printed by the terminal, adjust the headcount and watch the cost change. The example entry is [react/main.jsx](react/main.jsx), and the library styles are imported through `reactive-md/styles.css`.
+Open the local URL printed by the terminal, adjust the headcount and watch the cost change. The example entry is [react/main.jsx](react/main.jsx), and the library styles are imported through `@rhemlet/engine/styles.css`.
 
 ## Worker compilation
 
@@ -57,7 +57,7 @@ Open the local URL printed by the terminal, adjust the headcount and watch the c
 
 ```sh
 cd worker
-npm install reactive-md@0.6.0
+npm install @rhemlet/engine@0.6.0
 npm run dev
 ```
 
@@ -74,15 +74,15 @@ Build a tarball from the current tree in the repository root, then install it in
 npm pack
 
 cd examples/integration/streaming
-npm install ../../../reactive-md-0.10.1.tgz
+npm install ../../../rhemlet-engine-0.10.1.tgz
 npm run dev
 ```
 
-If the directory was copied outside the repository, pass the tarball's absolute path to `npm install` instead. The example uses only `reactive-md` public entries; scheduling lives in [streaming/main.js](streaming/main.js) and the Worker entry is [streaming/worker.js](streaming/worker.js).
+If the directory was copied outside the repository, pass the tarball's absolute path to `npm install` instead. The example uses only `@rhemlet/engine` public entries; scheduling lives in [streaming/main.js](streaming/main.js) and the Worker entry is [streaming/worker.js](streaming/worker.js).
 
 ## Chat session and scan
 
-[chat-session](chat-session) is a DOM-free Node example that imports only `reactive-md/compiler/session` and `reactive-md/scan`. It keeps one incremental compile session per chat document, shows a cached recompile for unchanged source, an incremental edit, and disposes the session. Host markers come from the scan result's UTF-16 ranges. It imports no React, `reactive-md/authoring`, template or catalog code.
+[chat-session](chat-session) is a DOM-free Node example that imports only `@rhemlet/engine/compiler/session` and `@rhemlet/engine/scan`. It keeps one incremental compile session per chat document, shows a cached recompile for unchanged source, an incremental edit, and disposes the session. Host markers come from the scan result's UTF-16 ranges. It imports no React, `@rhemlet/engine/authoring`, template or catalog code.
 
 Build a tarball from the current tree in the repository root, then install it in the example:
 
@@ -91,7 +91,7 @@ Build a tarball from the current tree in the repository root, then install it in
 npm pack
 
 cd examples/integration/chat-session
-npm install ../../../reactive-md-0.10.1.tgz
+npm install ../../../rhemlet-engine-0.10.1.tgz
 npm start
 ```
 
@@ -103,7 +103,7 @@ The whole example is [chat-session/index.mjs](chat-session/index.mjs); the same 
 
 ```sh
 cd react-comprehensive
-npm install reactive-md@0.6.0
+npm install @rhemlet/engine@0.6.0
 npm run dev
 ```
 
@@ -111,6 +111,6 @@ Change the rate or inventory buttons, rate the course, and click a paragraph or 
 
 ## Local package verification
 
-To try an unpublished build, run `npm pack` in the repository root and replace `reactive-md@0.6.0` in the install commands with the absolute path to the generated `reactive-md-0.6.0.tgz`.
+To try an unpublished build, run `npm pack` in the repository root and replace `rhemlet@0.6.0` in the install commands with the absolute path to the generated `rhemlet-engine-0.6.0.tgz`.
 
 From the source repository root, `npm run check` runs the complete gate, including standalone offline installation from the packed tarball, strict type checking, combined-feature checks, React rendering and HTML export. Use `npm run test:boundary` for the focused package check after building. See the [integration guide](../../docs/integration/local-integration-en.md) for the API and host policies.

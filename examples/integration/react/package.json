@@ -1,5 +1,5 @@
 {
-  "name": "reactive-md-react-example",
+  "name": "rhemlet-react-example",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.12.0" },

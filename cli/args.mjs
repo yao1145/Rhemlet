@@ -17,7 +17,7 @@ export function isUrlLike(value) {
  * @param {string} [helpHint]
  * @returns {{positionals: string[], options: Record<string, string | boolean>}}
  */
-export function parseOptions(argv, spec, helpHint = 'Run "reactive-md build --help" or "reactive-md lint --help" for usage.') {
+export function parseOptions(argv, spec, helpHint = 'Run "rhemlet build --help" or "rhemlet lint --help" for usage.') {
   const positionals = [];
   const options = {};
   let literal = false;
@@ -160,14 +160,14 @@ export function parseBuildArgs(argv) {
   const { positionals, options } = parseOptions(argv, BUILD_SPEC);
   if (options.help) return { help: true };
   if (positionals.length === 0) {
-    throw usageError('Missing input document. Usage: reactive-md build <doc.reactive.md> -o <doc.html>.');
+    throw usageError('Missing input document. Usage: rhemlet build <doc.rmd> -o <doc.html>.');
   }
   if (positionals.length > 1) {
     throw usageError(`Expected one input document, received ${positionals.length}: ${positionals.join(', ')}.`);
   }
   const input = requireText(positionals[0], 'input');
   if (options.output === undefined) {
-    throw usageError('Missing required option "--output" (-o). Usage: reactive-md build <doc.reactive.md> -o <doc.html>.');
+    throw usageError('Missing required option "--output" (-o). Usage: rhemlet build <doc.rmd> -o <doc.html>.');
   }
   const output = requireText(options.output, '--output');
   const format = options.format === undefined ? 'html' : choice(options.format, '--format', ['html', 'pdf']);
@@ -235,7 +235,7 @@ export function parseLintArgs(argv) {
   const { positionals, options } = parseOptions(argv, LINT_SPEC);
   if (options.help) return { help: true };
   if (positionals.length === 0) {
-    throw usageError('Missing lint inputs. Usage: reactive-md lint <files-or-dirs-or-globs...>.');
+    throw usageError('Missing lint inputs. Usage: rhemlet lint <files-or-dirs-or-globs...>.');
   }
   if (positionals.some((input) => input.trim() === '')) {
     throw usageError('Lint input paths must not be empty.');

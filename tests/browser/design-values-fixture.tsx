@@ -5,15 +5,15 @@ import { collectLocalThemeCss, defineLocalTheme } from '../../src/sdk/theme';
 import '../../src/styles.css';
 
 const custom = defineLocalTheme({ id: 'test/design-values', name: 'design-values', version: '1.0.0', css: [{ id: 'paint', css: `
-[data-rmd-theme="design-values"] {
+[data-rhm-theme="design-values"] {
   --tooltip-bg: rgb(30 70 100);
   --tooltip-ink: rgb(250 240 210);
   --dialog-backdrop: rgb(20 60 90 / 70%);
   --image-zoom-backdrop: rgb(70 20 90 / 80%);
   --shadow-lg: 0 7px 19px rgb(80 30 90 / 40%);
-  --rmd-button-press-shadow: inset 0 3px 4px rgb(40 90 120 / 50%);
-  --rmd-diagram-node-shadow: 0 4px 6px rgb(30 100 150 / 60%);
-  --rmd-choice-thumb-shadow: 0 3px 5px rgb(100 40 120 / 50%);
+  --rhm-button-press-shadow: inset 0 3px 4px rgb(40 90 120 / 50%);
+  --rhm-diagram-node-shadow: 0 4px 6px rgb(30 100 150 / 60%);
+  --rhm-choice-thumb-shadow: 0 3px 5px rgb(100 40 120 / 50%);
   --radius-2xs: 4px;
   --radius-xs: 5px;
   --radius-inset: 7px;

@@ -269,7 +269,7 @@ export function useAuthorComponentRoot(context: LocalComponentContext) {
   }, [authorStyle]);
   return (defaults?: CSSProperties) => {
     if (authorStyleText) {
-      const style = { ...defaults, '--rmd-author-inline': `initial;${authorStyleText}` } as CSSProperties;
+      const style = { ...defaults, '--rhm-author-inline': `initial;${authorStyleText}` } as CSSProperties;
       return { style, ref: (element: HTMLElement | null) => element ? applyOrderedAuthorStyle(element, defaults, authorStyleText) : undefined };
     }
     if (!authorStyle) return { style: defaults, ref: undefined };

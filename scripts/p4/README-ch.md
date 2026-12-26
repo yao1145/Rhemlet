@@ -6,7 +6,7 @@
 
 ## 如何复跑
 
-在引擎仓库的独立工作树中安装锁定依赖。需要 Node 22.12+、Rust、`wasm32-unknown-unknown` 和 Playwright 的三种浏览器。诊断构建里的 Worker 会额外返回 `__rmdP4Trace`；只把这个包放进测量用的独立 Demo，完成采集后恢复正常构建。
+在引擎仓库的独立工作树中安装锁定依赖。需要 Node 22.12+、Rust、`wasm32-unknown-unknown` 和 Playwright 的三种浏览器。诊断构建里的 Worker 会额外返回 `__rhmP4Trace`；只把这个包放进测量用的独立 Demo，完成采集后恢复正常构建。
 
 ```sh
 npm ci --strict-peer-deps
@@ -36,7 +36,7 @@ node scripts/p4/benchmark-batch.mjs
 
 最后三项在同机独占时段依次运行。原始样本写到 `artifacts/p4-rust/`，包括 `comparison.json`、`shift.json`、`batch.json`。总耗时与阶段探针分轮采集；各轮交替顺序，先预热，再取三组各 21 对样本，合并原始样本用最近秩计算 P95。所有时间单位均为毫秒。
 
-每轮在新进程中执行上述三项，再把这三个 JSON 复制到 `artifacts/p4-rust/trial-1`，后两轮依次使用 `trial-2` 和 `trial-3`。另从 Demo 仓库的 `scripts/preview-fixtures.mjs` 调用 `fixture(original, 'complex')`，其中 `original` 为 `content/examples/capabilities/sci-fi-theme/en.reactive.md` 转为 LF 的文本，结果保存至 `artifacts/p4-rust/complex.md`。用下列命令验证同一正文的候选触达率并汇总。
+每轮在新进程中执行上述三项，再把这三个 JSON 复制到 `artifacts/p4-rust/trial-1`，后两轮依次使用 `trial-2` 和 `trial-3`。另从 Demo 仓库的 `scripts/preview-fixtures.mjs` 调用 `fixture(original, 'complex')`，其中 `original` 为 `content/examples/capabilities/sci-fi-theme/en.rmd` 转为 LF 的文本，结果保存至 `artifacts/p4-rust/complex.md`。用下列命令验证同一正文的候选触达率并汇总。
 
 ```sh
 node scripts/p4/benchmark-demo-source.mjs
@@ -45,7 +45,7 @@ node scripts/p4/summarize-experiments.mjs artifacts/p4-rust/trial-1 artifacts/p4
 
 ## R0 · 首轮证据
 
-2026-12-14，Windows 11 10.0.26200，Core Ultra 5 125H，Node 22.19.0，rustc 1.100.1，Edge 135.0.3179.66，1440 × 920。发布包为 reactive-md 0.11.0（SHA-256 前缀 338716b2661ade9f）和 reactive-md-editor 0.4.0（6a25ef77fb6f6a93）。Demo 基于 `1e353e9`，诊断包 SHA-256 前缀为 `966f1ebd07805501`。诊断轮与计分轮分开，不能把诊断轮耗时当作达标结果。
+2026-12-14，Windows 11 10.0.26200，Core Ultra 5 125H，Node 22.19.0，rustc 1.100.1，Edge 135.0.3179.66，1440 × 920。发布包为 rhemlet 0.11.0（SHA-256 前缀 338716b2661ade9f）和 @rhemlet/editor 0.4.0（6a25ef77fb6f6a93）。Demo 基于 `1e353e9`，诊断包 SHA-256 前缀为 `966f1ebd07805501`。诊断轮与计分轮分开，不能把诊断轮耗时当作达标结果。
 
 | 场景 | 发布包呈现 P50 / P95 | 诊断轮实际路径 |
 |---|---:|---|

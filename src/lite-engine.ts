@@ -7,18 +7,18 @@ import type { LocalCompileOptions, LocalCompileResult, LocalSourcePhase } from '
 import type { LocalConfig } from './sdk/types';
 import type { EngineServices } from './engine-plugins';
 
-export type RMDCompileOptions = Omit<LocalCompileOptions, 'config' | 'hostComponents'>;
+export type RhemletCompileOptions = Omit<LocalCompileOptions, 'config' | 'hostComponents'>;
 
-export interface RMDSession {
-  compile(source: string, input?: RMDCompileOptions, phase?: LocalSourcePhase): LocalCompileResult;
+export interface RhemletSession {
+  compile(source: string, input?: RhemletCompileOptions, phase?: LocalSourcePhase): LocalCompileResult;
   readonly stats: Readonly<LocalIncrementalStats>;
   clear(): void;
   dispose(): void;
 }
 
-export interface RMDCompiler {
-  compile(source: string, input?: RMDCompileOptions, selection?: CompilerSelection): LocalCompileResult;
-  createSession(selection?: CompilerSelection): RMDSession;
+export interface RhemletCompiler {
+  compile(source: string, input?: RhemletCompileOptions, selection?: CompilerSelection): LocalCompileResult;
+  createSession(selection?: CompilerSelection): RhemletSession;
 }
 
 export function createLiteEngine(services: EngineServices, config: LocalConfig) {
@@ -34,7 +34,7 @@ export function createLiteEngine(services: EngineServices, config: LocalConfig) 
 
   function bind(input?: LocalCompileOptions): LocalCompileOptions {
     if (input?.config !== undefined || input?.hostComponents !== undefined) {
-      throw new TypeError('createRMD owns the component registry. Install components through plugins.');
+      throw new TypeError('createRhemlet owns the component registry. Install components through plugins.');
     }
     return input ? { ...input, config } : defaults;
   }
@@ -42,7 +42,7 @@ export function createLiteEngine(services: EngineServices, config: LocalConfig) 
   function createBoundSession(selection?: CompilerSelection) {
     const session = createSession(selection);
     return {
-      compile(source: string, input?: RMDCompileOptions, phase?: LocalSourcePhase) {
+      compile(source: string, input?: RhemletCompileOptions, phase?: LocalSourcePhase) {
         return session.compile(source, bind(input), phase);
       },
       get stats() { return session.stats; },
@@ -51,7 +51,7 @@ export function createLiteEngine(services: EngineServices, config: LocalConfig) 
     };
   }
 
-  function compile(source: string, input?: RMDCompileOptions, selection?: CompilerSelection) {
+  function compile(source: string, input?: RhemletCompileOptions, selection?: CompilerSelection) {
     const session = createBoundSession(selection);
     try {
       return compileObserved(input, () => session.compile(source, input));
@@ -60,6 +60,6 @@ export function createLiteEngine(services: EngineServices, config: LocalConfig) 
     }
   }
 
-  const compiler: RMDCompiler = Object.freeze({ compile, createSession: createBoundSession });
+  const compiler: RhemletCompiler = Object.freeze({ compile, createSession: createBoundSession });
   return { assembly, createSession, bind, compiler };
 }

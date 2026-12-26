@@ -2,7 +2,7 @@
 
 # SF-01 Acceptance Surface
 
-Full component sweep for the upgraded `sci-fi` theme. Every block below is a real Reactive MD
+Full component sweep for the upgraded `sci-fi` theme. Every block below is a real Rhemlet
 component, so this page exercises both the theme layer and the shared baseline at once.
 Sections are arranged by the work package that changed them, so a review can be walked
 top to bottom against `docs/theme-upgrade-design-ch.md`.

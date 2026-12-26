@@ -283,22 +283,22 @@ export function DiagramView(context: LocalComponentContext) {
     );
   }
 
-  return visualFrame(context, `local-visual-diagram${interactive ? ' rmd-diagram' : ' local-static-diagram'}`, title, <>
+  return visualFrame(context, `local-visual-diagram${interactive ? ' rhm-diagram' : ' local-static-diagram'}`, title, <>
     {interactive ? (
-      <div className="rmd-diagram-toolbar" data-rmd-part="toolbar">
+      <div className="rhm-diagram-toolbar" data-rhm-part="toolbar">
         <span>{t(`${nodes.length} nodes · ${edges.length} connections`, `${nodes.length} 个节点 · ${edges.length} 条连线`)}</span>
-        <div className="rmd-diagram-zoom" role="group" aria-label={t('Diagram zoom', '图解缩放')}>
-          <button type="button" data-rmd-appearance="custom" aria-label={t('Zoom out', '缩小图解')} disabled={zoom <= 0.2} onClick={() => stepZoom(-0.15)}>−</button>
-          <button type="button" data-rmd-appearance="custom" aria-label={t('Reset zoom', '重置缩放')} onClick={() => setZoomLevel(1)}>{Math.round(zoom * 100)}%</button>
-          <button type="button" data-rmd-appearance="custom" aria-label={t('Zoom in', '放大图解')} disabled={zoom >= 1.6} onClick={() => stepZoom(0.15)}>+</button>
-          <button type="button" data-rmd-appearance="custom" onClick={event => {
-            const available = event.currentTarget.closest('figure')?.querySelector('.rmd-diagram-stage')?.clientWidth ?? layout.width;
+        <div className="rhm-diagram-zoom" role="group" aria-label={t('Diagram zoom', '图解缩放')}>
+          <button type="button" data-rhm-appearance="custom" aria-label={t('Zoom out', '缩小图解')} disabled={zoom <= 0.2} onClick={() => stepZoom(-0.15)}>−</button>
+          <button type="button" data-rhm-appearance="custom" aria-label={t('Reset zoom', '重置缩放')} onClick={() => setZoomLevel(1)}>{Math.round(zoom * 100)}%</button>
+          <button type="button" data-rhm-appearance="custom" aria-label={t('Zoom in', '放大图解')} disabled={zoom >= 1.6} onClick={() => stepZoom(0.15)}>+</button>
+          <button type="button" data-rhm-appearance="custom" onClick={event => {
+            const available = event.currentTarget.closest('figure')?.querySelector('.rhm-diagram-stage')?.clientWidth ?? layout.width;
             setZoomLevel(Math.max(0.2, Math.min(1.25, (available - 24) / layout.width)));
           }}>{t('Fit', '适应宽度')}</button>
         </div>
       </div>
     ) : null}
-    <div className={`local-visual-svg-wrap${interactive ? ' rmd-diagram-stage' : ''}`} data-rmd-part="plot">
+    <div className={`local-visual-svg-wrap${interactive ? ' rhm-diagram-stage' : ''}`} data-rhm-part="plot">
       <svg
         className="local-visual-svg local-visual-diagram-svg"
         viewBox={`0 0 ${layout.width} ${layout.height}`}
@@ -329,7 +329,7 @@ export function DiagramView(context: LocalComponentContext) {
               key={`node-${entry.id}`}
               className={`local-visual-node local-visual-node-${entry.tone}${selected ? ' is-selected' : ''}${expanded ? ' is-active' : ''}${inspectedNode && !relatedIds.has(entry.id) ? ' is-muted' : ''}`}
               data-diagram-node={interactive ? '' : undefined}
-              data-rmd-part="node"
+              data-rhm-part="node"
               transform={`translate(${position.x} ${position.y})`}
               role={interactive ? 'button' : undefined}
               tabIndex={interactive ? 0 : undefined}

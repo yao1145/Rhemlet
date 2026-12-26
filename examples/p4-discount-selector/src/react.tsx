@@ -1,5 +1,5 @@
-import { defineReactComponent, defineReactPreset, type LocalReactComponent } from 'reactive-md/react';
-import { useComponentState } from 'reactive-md/react/runtime';
+import { defineReactComponent, defineReactPreset, type LocalReactComponent } from '@rhemlet/engine/react';
+import { useComponentState } from '@rhemlet/engine/react/runtime';
 import { definition } from './definition.js';
 import { preset } from './preset.js';
 
@@ -71,7 +71,7 @@ export function createDiscountSelector(onLifecycle?: Trace): LocalReactComponent
 
 export const discountSelectorReact = createDiscountSelector();
 export const reactPreset = defineReactPreset({
-  protocol: 'reactive-md-react-preset/v1',
+  protocol: 'rhemlet-react-preset/v1',
   preset,
   components: [discountSelectorReact],
 });

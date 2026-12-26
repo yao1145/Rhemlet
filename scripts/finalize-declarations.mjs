@@ -47,7 +47,7 @@ for (const file of files) {
   const alias = relative(root, file).replaceAll('\\', '/').match(/^components\/(packs|entries)\/([a-z0-9-]+)\.d\.ts$/);
   if (alias && !alias[2].startsWith('deprecated-') && updated.includes('export default ')) {
     const tag = alias[1] === 'entries' ? 'component/' + alias[2] : alias[2];
-    const note = '/** @deprecated Use reactive-md/plugins/standard/' + tag + '. */\n';
+    const note = '/** @deprecated Use @rhemlet/engine/plugins/standard/' + tag + '. */\n';
     const annotated = updated.replace(/^(?:export )?declare const /gm, line => note + line);
     await writeFile(join(dirname(file), 'deprecated-' + alias[2] + '.d.ts'), annotated);
   }

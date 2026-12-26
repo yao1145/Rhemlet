@@ -6,8 +6,8 @@ import '../../src/styles.css';
 
 const empty = defineLocalTheme({ id: 'test/empty', name: 'empty', version: '1.0.0', css: [] });
 const shaped = defineLocalTheme({ id: 'test/shaped', name: 'shaped', version: '1.0.0', css: [
-  { id: 'shape', css: '[data-rmd-theme="shaped"] { --rmd-slider-thumb-width: 16px; --rmd-slider-thumb-height: 28px; --rmd-slider-thumb-radius: 2px; --rmd-slider-track-height: 4px; --rmd-chart-line-width: 6; --rmd-chart-bar-radius: 0px; }' },
-  { id: 'cascade-probe', css: '@layer controls { [data-rmd-theme="shaped"] { --layer-probe: blue; } @layer rmd.themes { [data-rmd-theme="shaped"] { --layer-probe: red; } } }' },
+  { id: 'shape', css: '[data-rhm-theme="shaped"] { --rhm-slider-thumb-width: 16px; --rhm-slider-thumb-height: 28px; --rhm-slider-thumb-radius: 2px; --rhm-slider-track-height: 4px; --rhm-chart-line-width: 6; --rhm-chart-bar-radius: 0px; }' },
+  { id: 'cascade-probe', css: '@layer controls { [data-rhm-theme="shaped"] { --layer-probe: blue; } @layer rhm.themes { [data-rhm-theme="shaped"] { --layer-probe: red; } } }' },
 ] });
 const content = `<counter bind="count" label="Count" initial="2">
 <slider bind="level" label="Level" initial="3" min="0" max="10">

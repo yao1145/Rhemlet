@@ -54,7 +54,7 @@ export interface LocalComponentContent {
   readonly range: Readonly<SourceRange>;
 }
 
-const CONTENT_NODE = Symbol('reactive-md.content-node');
+const CONTENT_NODE = Symbol('rhemlet.content-node');
 
 export function readContentNode(content: LocalComponentContent): LocalNode {
   return (content as unknown as { [CONTENT_NODE]: LocalNode })[CONTENT_NODE];
@@ -323,7 +323,7 @@ export function isConditionalBranch(
   node: LocalNode | undefined, name: 'if' | 'else',
   definitionFor: LocalComponentAdapterEnvironment['definitionFor'],
 ): node is LocalNode {
-  return node?.type === 'component' && node.name === name && definitionFor(name)?.id === `reactive-md/${name}`;
+  return node?.type === 'component' && node.name === name && definitionFor(name)?.id === `rhemlet/${name}`;
 }
 
 function readWhen(node: LocalNode, definition: LocalComponentDefinition, runtime: LocalRuntime): LenientPropRead {
@@ -344,7 +344,7 @@ export function conditionalBranchReads(
   if (nodes.length < 2) return EMPTY_BRANCH_READS;
   const ifDef = definitionFor('if');
   const elseDef = definitionFor('else');
-  if (ifDef?.id !== 'reactive-md/if' || elseDef?.id !== 'reactive-md/else') return EMPTY_BRANCH_READS;
+  if (ifDef?.id !== 'rhemlet/if' || elseDef?.id !== 'rhemlet/else') return EMPTY_BRANCH_READS;
   let reads: Map<LocalNode, () => LocalConditionalBranchRead> | undefined;
   for (let index = 0; index < nodes.length; index += 1) {
     const first = nodes[index];

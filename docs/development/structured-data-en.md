@@ -4,7 +4,7 @@ English · [简体中文](structured-data-ch.md)
 
 ## From measurements to views
 
-The [sample report](../../examples/local/structured-samples.reactive.md) keeps one source table. At a threshold of 20, both views show B and C and the mean is 25. At 30 only C remains and the mean is 30. Above 30 the table and chart show their empty states and the paragraph reports no valid samples. Tools can read the same result with `runtime.evaluate('kept')`.
+The [sample report](../../examples/local/structured-samples.rmd) keeps one source table. At a threshold of 20, both views show B and C and the mean is 25. At 30 only C remains and the mean is 30. Above 30 the table and chart show their empty states and the paragraph reports no valid samples. Tools can read the same result with `runtime.evaluate('kept')`.
 
 ## Semantics and compatibility
 

@@ -4,7 +4,7 @@ import {
   exportLocalState,
   importLocalState,
   LOCAL_SYNTAX_VERSION,
-} from 'reactive-md';
+} from '@rhemlet/engine';
 
 const source = `<number bind="people" label="People" initial="2" min="1" max="20">
 
@@ -23,7 +23,7 @@ try {
   if (diagnostics.length) throw new Error(JSON.stringify(diagnostics));
   print();
 
-  const file = exportLocalState(runtime, { name: 'reactive-md-core-example', version: '1' });
+  const file = exportLocalState(runtime, { name: 'rhemlet-core-example', version: '1' });
   runtime.setParameter('people', 1);
   const imported = importLocalState(runtime, JSON.stringify(file));
   if (imported.length) throw new Error(JSON.stringify(imported));

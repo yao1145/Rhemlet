@@ -6,8 +6,8 @@ import mafsCoreCss from 'mafs/core.css?inline';
 import mafsCss from '../plot/mafs.css?inline';
 
 export const controlsReactPack = mountOfficialPreset(controlsPack, controlsViews, [
-  { id: 'reactive-md/controls.css', css: controlsCss },
-  { id: 'reactive-md/mafs-core.css', css: `@layer rmd.reset { ${mafsCoreCss} }` },
-  { id: 'reactive-md/mafs.css', css: mafsCss },
+  { id: 'rhemlet/controls.css', css: controlsCss },
+  { id: 'rhemlet/mafs-core.css', css: `@layer rhm.reset { ${mafsCoreCss} }` },
+  { id: 'rhemlet/mafs.css', css: mafsCss },
 ]);
 export default controlsReactPack;

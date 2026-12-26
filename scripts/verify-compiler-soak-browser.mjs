@@ -15,8 +15,8 @@ const edits = Number(process.argv[2] ?? 10_000);
 assert.ok(Number.isSafeInteger(edits) && edits >= 20 && edits % 20 === 0);
 const output = resolve(process.argv[3] ?? 'artifacts/compiler-soak/browser.json');
 await mkdir(dirname(output), { recursive: true });
-const entries = ['reactive-md/compiler/session', 'reactive-md/react/runtime', 'reactive-md/react',
-  'reactive-md/sdk', 'reactive-md/presets/default', 'reactive-md'];
+const entries = ['@rhemlet/engine/compiler/session', '@rhemlet/engine/react/runtime', '@rhemlet/engine/react',
+  '@rhemlet/engine/sdk', '@rhemlet/engine/presets/default', '@rhemlet/engine'];
 async function bundle(entry) {
   const [result] = await build({
     configFile: false, publicDir: false, logLevel: 'error',

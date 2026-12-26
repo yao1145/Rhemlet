@@ -1,4 +1,4 @@
-# ReactiveMD 0.11.2
+# Rhemlet 0.11.2
 
 **English** · [中文](release-0.11.2-ch.md)
 
@@ -11,7 +11,7 @@ This patch for 0.11.1 reduces work on two paths: from editing a document to gett
 Install the matching engine and editor when using a bundled author-analysis Worker:
 
 ```sh
-npm install reactive-md@0.11.2 reactive-md-editor@0.4.1 react@^19.0.0 react-dom@^19.0.0
+npm install @rhemlet/engine@0.11.2 @rhemlet/editor@0.4.1 react@^19.0.0 react-dom@^19.0.0
 ```
 
 Deploy the page and Worker assets together. Rebuild precompiled documents and standalone HTML if they were built with a different engine package. The syntax revision remains `local-draft-4`. When upgrading from 0.11.0, also read the [0.11.1 migration guide](release-0.11.1-en.md).

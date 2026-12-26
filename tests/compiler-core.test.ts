@@ -53,7 +53,7 @@ import { createLocalConfig } from '../src/sdk/config';
 import { defineLocalComponent } from '../src/sdk/manifest';
 import type { LocalComponentDefinition } from '../src/sdk/types';
 
-declare const __RMD_DEFAULT_COMPONENT_KEY__: string | undefined;
+declare const __RHM_DEFAULT_COMPONENT_KEY__: string | undefined;
 
 function flatten(nodes: readonly LocalNode[]): LocalNode[] {
   return nodes.flatMap((node) => [node, ...flatten(node.children ?? [])]);
@@ -281,8 +281,8 @@ describe('synchronous one-shot frontend', () => {
 
   it('activates the direct compiler with the build-time component key and matches V2', () => {
     const liveKey = getDefaultLocalConfig().key;
-    expect(typeof __RMD_DEFAULT_COMPONENT_KEY__).toBe('string');
-    expect(__RMD_DEFAULT_COMPONENT_KEY__).toBe(liveKey);
+    expect(typeof __RHM_DEFAULT_COMPONENT_KEY__).toBe('string');
+    expect(__RHM_DEFAULT_COMPONENT_KEY__).toBe(liveKey);
     expect(localComponentConfigKey()).toBe(liveKey);
 
     const publish = vi.spyOn(oneShot, 'publishOneShot');
@@ -436,7 +436,7 @@ describe('standard compiler entry', () => {
   it('validates and snapshots external component semantics for both factories', () => {
     const rating = defineLocalComponent({
       id: 'example/rating', name: 'rating', version: '1.0.0',
-      protocol: 'reactive-md-component/v1', form: 'leaf',
+      protocol: 'rhemlet-component/v1', form: 'leaf',
       props: { max: { kind: 'number', default: 5, min: 1, max: 10, integer: true } },
       bindings: { value: {
         kind: 'number', family: 'number', bind: 'bind', initial: 'initial', initialRule: 'nearest-zero',
@@ -682,7 +682,7 @@ describe('narrow entry source boundaries', () => {
   it('imports implementation modules without the root or authoring entries', () => {
     for (const path of ['../src/compiler/session.ts', '../src/scan/index.ts']) {
       const source = readFileSync(new URL(path, import.meta.url), 'utf8');
-      expect(source).not.toMatch(/from\s+['"]reactive-md/);
+      expect(source).not.toMatch(/from\s+['"]@rhemlet\/engine/);
       expect(source).not.toMatch(/from\s+['"][^'"]*authoring\/index/);
       expect(source).not.toMatch(/from\s+['"][^'"]*\/compiler\/(?:index|standard)/);
       expect(source).not.toMatch(/from\s+['"][^'"]*\/index['"]/);
@@ -695,7 +695,7 @@ describe('narrow entry source boundaries', () => {
       'utf8',
     );
     const specifiers = [...source.matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)].map((match) => match[1]);
-    expect(specifiers.sort()).toEqual(['reactive-md/compiler/session', 'reactive-md/scan']);
+    expect(specifiers.sort()).toEqual(['@rhemlet/engine/compiler/session', '@rhemlet/engine/scan']);
   });
 });
 
@@ -737,7 +737,7 @@ describe.each([true, false])('component structure contract, strict=%s', (strict)
 describe('compiler refactor regressions', () => {
   function component(input: Pick<LocalComponentDefinition, 'name' | 'form' | 'props'> & Partial<LocalComponentDefinition>) {
     return defineLocalComponent({
-      id: `test/${input.name}`, version: '1.0.0', protocol: 'reactive-md-component/v1',
+      id: `test/${input.name}`, version: '1.0.0', protocol: 'rhemlet-component/v1',
       capabilities: { interactive: true, static: true, ssr: true, offline: true },
       ...input,
     });

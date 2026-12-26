@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument, type LocalColorScheme } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LocalReactiveDocument, type LocalColorScheme } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 import '../src/sci-fi.css';
 import './demo.css';
-import source from './document.reactive.md?raw';
-import acceptanceSource from './acceptance.reactive.md?raw';
+import source from './document.rmd?raw';
+import acceptanceSource from './acceptance.rmd?raw';
 import { sciFiTheme } from '../src/theme';
 
 /**
@@ -13,8 +13,8 @@ import { sciFiTheme } from '../src/theme';
  * control-console page and on the full component sweep without a restart.
  */
 const DOCUMENTS = [
-  { id: 'console', label: 'Console', file: 'document.reactive.md', source },
-  { id: 'acceptance', label: 'Acceptance', file: 'acceptance.reactive.md', source: acceptanceSource },
+  { id: 'console', label: 'Console', file: 'document.rmd', source },
+  { id: 'acceptance', label: 'Acceptance', file: 'acceptance.rmd', source: acceptanceSource },
 ] as const;
 
 type DocumentId = (typeof DOCUMENTS)[number]['id'];
@@ -83,7 +83,7 @@ function App() {
   const colorScheme: LocalColorScheme = scheme;
 
   return (
-    <div className="sf-app" data-rmd-theme="sci-fi" data-color-scheme={scheme}>
+    <div className="sf-app" data-rhm-theme="sci-fi" data-color-scheme={scheme}>
       <header className="sf-topbar">
         <div className="sf-brand">
           <span className="sf-brand-mark" aria-hidden="true">SF</span>

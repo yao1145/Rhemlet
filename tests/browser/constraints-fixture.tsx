@@ -2,7 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { LocalReactiveDocument } from '../../src/react/rendering/document/LocalDocumentView';
 import '../../src/styles.css';
-import workshop from '../../examples/local/recipes/workshop.reactive.md?raw';
+import workshop from '../../examples/local/recipes/workshop.rmd?raw';
 
 const source = `${workshop}
 

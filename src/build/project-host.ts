@@ -73,23 +73,23 @@ export interface LocalProjectHostBuild {
   readonly standaloneDiagnostics?: readonly Diagnostic[];
 }
 
-const VIRTUAL_REGISTRATION = 'virtual:reactive-md/registration';
-const VIRTUAL_NODE_HOST = 'virtual:rmd-node-host';
-const VIRTUAL_WEBVIEW_HOST = 'virtual:rmd-webview-host';
+const VIRTUAL_REGISTRATION = 'virtual:rhemlet/registration';
+const VIRTUAL_NODE_HOST = 'virtual:rhm-node-host';
+const VIRTUAL_WEBVIEW_HOST = 'virtual:rhm-webview-host';
 const RESOLVED = (id: string): string => `\0${id}`;
-const EXTERNAL_PACKAGE = /^(?:reactive-md|react|react-dom)(?:\/|$)/;
+const EXTERNAL_PACKAGE = /^(?:@rhemlet\/engine|react|react-dom)(?:\/|$)/;
 const DEFAULT_THEME_DIR = 'theme';
 const DEFAULT_PLUGIN_DIR = 'plugin';
 
 const WEBVIEW_EXTERNAL_EXACT = new Set([
   'react', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-dom', 'react-dom/client',
-  'reactive-md', 'reactive-md/react', 'reactive-md/react/runtime', 'reactive-md/react/minimal',
-  'reactive-md/react/unstyled', 'reactive-md/sdk', 'reactive-md/contracts',
-  'reactive-md/presets/default', 'reactive-md/presets/minimal', 'reactive-md/presets/minimal/react',
-  'reactive-md/runtime', 'reactive-md/runtime/browser',
+  '@rhemlet/engine', '@rhemlet/engine/react', '@rhemlet/engine/react/runtime', '@rhemlet/engine/react/minimal',
+  '@rhemlet/engine/react/unstyled', '@rhemlet/engine/sdk', '@rhemlet/engine/contracts',
+  '@rhemlet/engine/presets/default', '@rhemlet/engine/presets/minimal', '@rhemlet/engine/presets/minimal/react',
+  '@rhemlet/engine/runtime', '@rhemlet/engine/runtime/browser',
 ]);
 
-const isWebviewExternal = (id: string): boolean => WEBVIEW_EXTERNAL_EXACT.has(id) || id.startsWith('reactive-md/plugins/');
+const isWebviewExternal = (id: string): boolean => WEBVIEW_EXTERNAL_EXACT.has(id) || id.startsWith('@rhemlet/engine/plugins/');
 const canonicalPath = async (file: string): Promise<string> => realpath(resolve(file)).catch(() => resolve(file));
 
 function readRelativePath(value: unknown, key: string): string {
@@ -129,7 +129,7 @@ const currentModuleFileUrl = (): string | null => {
   catch { return null; }
 };
 
-function locateReactiveMdPackage(): PackageLocation | null {
+function locateRhemletPackage(): PackageLocation | null {
   if (cachedPackage !== undefined) return cachedPackage;
   const moduleUrl = currentModuleFileUrl();
   if (!moduleUrl) return (cachedPackage = null);
@@ -141,7 +141,7 @@ function locateReactiveMdPackage(): PackageLocation | null {
     if (existsSync(candidate)) {
       try {
         const metadata = JSON.parse(readFileSync(candidate, 'utf8')) as { name?: unknown; exports?: unknown };
-        if (metadata.name === 'reactive-md' && isRecord(metadata.exports)) {
+        if (metadata.name === '@rhemlet/engine' && isRecord(metadata.exports)) {
           return (cachedPackage = { root: directory, exports: metadata.exports });
         }
       } catch { /* Continue walking toward the package root. */ }
@@ -154,7 +154,7 @@ function locateReactiveMdPackage(): PackageLocation | null {
 }
 
 function resolvePackageExport(pkg: PackageLocation, specifier: string): string | null {
-  const target = pkg.exports[specifier === 'reactive-md' ? '.' : `./${specifier.slice('reactive-md/'.length)}`];
+  const target = pkg.exports[specifier === '@rhemlet/engine' ? '.' : `./${specifier.slice('@rhemlet/engine/'.length)}`];
   const rel = typeof target === 'string' ? target : isRecord(target) && typeof target.import === 'string' ? target.import : null;
   return rel ? pathToFileURL(resolve(pkg.root, rel)).href : null;
 }
@@ -169,14 +169,14 @@ function resolveExternalModuleUrl(
     if (custom !== null) return custom.startsWith('file:') ? custom : isAbsolute(custom) ? pathToFileURL(custom).href : custom;
   }
   const projectPackage = join(projectRoot, 'package.json');
-  if (specifier === 'reactive-md' || specifier.startsWith('reactive-md/')) {
-    const own = locateReactiveMdPackage();
+  if (specifier === '@rhemlet/engine' || specifier.startsWith('@rhemlet/engine/')) {
+    const own = locateRhemletPackage();
     const fromOwn = own ? resolvePackageExport(own, specifier) : null;
     if (fromOwn) return fromOwn;
     try {
       const req = createRequire(projectPackage);
       try {
-        const pkgJsonPath = req.resolve('reactive-md/package.json');
+        const pkgJsonPath = req.resolve('@rhemlet/engine/package.json');
         const metadata = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as { exports?: unknown };
         const fromPkg = isRecord(metadata.exports) ? resolvePackageExport({ root: dirname(pkgJsonPath), exports: metadata.exports }, specifier) : null;
         if (fromPkg) return fromPkg;
@@ -193,12 +193,12 @@ function resolveExternalModuleUrl(
 
 function readSingleChunk(result: unknown, label: string): string {
   if (Array.isArray(result) || !isRecord(result) || !Array.isArray(result.output)) {
-    throw new Error(`Unexpected ReactiveMD ${label} build output.`);
+    throw new Error(`Unexpected Rhemlet ${label} build output.`);
   }
   const files = result.output as unknown[];
   const chunks = files.filter((item): item is Record<string, unknown> => isRecord(item) && item.type === 'chunk');
   if (chunks.length !== 1 || files.length !== 1 || typeof chunks[0].code !== 'string') {
-    throw new Error(`The ReactiveMD ${label} must build to one single module.`);
+    throw new Error(`The Rhemlet ${label} must build to one single module.`);
   }
   return chunks[0].code;
 }
@@ -284,7 +284,7 @@ async function buildHostArtifact(
     ...(target === 'node' ? { ssr: { noExternal: true } } : { appType: 'custom', define: { 'process.env.NODE_ENV': JSON.stringify('production') } }),
     oxc: { jsx: { development: false } },
     plugins: [{
-      name: `reactive-md-project-${target}-host`,
+      name: `rhemlet-project-${target}-host`,
       enforce: 'pre',
       resolveId(id: string) {
         if (id === virtualId) return RESOLVED(virtualId);
@@ -301,7 +301,7 @@ async function buildHostArtifact(
         if (id !== RESOLVED(virtualId)) return null;
         return target === 'node'
           ? `import { host } from ${JSON.stringify(entry)};\nexport { host };\nexport const { config, reactConfig, resources, notices } = host;\nexport const root = ${JSON.stringify(entryRoot)};\nexport const allowlist = [root];`
-          : `import { host } from ${JSON.stringify(entry)};\nconst payload = Object.freeze({ host, config: host.config, reactConfig: host.reactConfig, resources: host.resources, css: host.css, notices: host.notices });\nglobalThis.__RMD_PROJECT_HOST__ = payload;\nif (typeof globalThis.__RMD_ON_PROJECT_HOST__ === 'function') globalThis.__RMD_ON_PROJECT_HOST__(payload);`;
+          : `import { host } from ${JSON.stringify(entry)};\nconst payload = Object.freeze({ host, config: host.config, reactConfig: host.reactConfig, resources: host.resources, css: host.css, notices: host.notices });\nglobalThis.__RHM_PROJECT_HOST__ = payload;\nif (typeof globalThis.__RHM_ON_PROJECT_HOST__ === 'function') globalThis.__RHM_ON_PROJECT_HOST__(payload);`;
       },
       ...(watchFiles ? { moduleParsed: (info: { id: string }) => { if (!info.id.startsWith('\0')) watchFiles.add(normalizePath(info.id.split('?')[0])); } } : {}),
     }],
@@ -313,14 +313,14 @@ async function buildHostArtifact(
           rolldownOptions: {
             input: virtualId,
             external: (id: string) => isWebviewExternal(id),
-            output: { format: 'iife', codeSplitting: false, name: 'ReactiveMDProjectHost', globals: (id: string) => `globalThis.__RMD_WEBVIEW_MODULES__[${JSON.stringify(id)}]` },
+            output: { format: 'iife', codeSplitting: false, name: 'RhemletProjectHost', globals: (id: string) => `globalThis.__RHM_WEBVIEW_MODULES__[${JSON.stringify(id)}]` },
           },
         },
   });
   return readSingleChunk(result, target === 'node' ? 'project host' : 'webview host bundle');
 }
 
-/** Build a trusted project's ReactiveMD host outside the Vite dev server lifecycle. */
+/** Build a trusted project's Rhemlet host outside the Vite dev server lifecycle. */
 export async function buildLocalProjectHost(options: LocalProjectHostBuildOptions): Promise<LocalProjectHostBuild> {
   const mode = validateBuildOptions(options);
   const projectRoot = await canonicalPath(options.projectRoot);
@@ -348,7 +348,7 @@ export async function buildLocalProjectHost(options: LocalProjectHostBuildOption
 
   const baseTemp = options.cacheDir ? resolve(options.cacheDir) : tmpdir();
   if (options.cacheDir) await mkdir(baseTemp, { recursive: true });
-  const tempDir = await mkdtemp(join(baseTemp, 'rmd-project-host-'));
+  const tempDir = await mkdtemp(join(baseTemp, 'rhm-project-host-'));
   try {
     const hostCode = await buildHostArtifact(projectRoot, 'node', {
       entryRoot: tempDir, manualEntry, registration, watchFiles, resolveExternal: options.resolveExternal,

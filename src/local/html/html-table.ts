@@ -41,7 +41,7 @@ function mathEnd(source: string, start: number, limit: number): number | null {
   return open === '$' ? null : limit;
 }
 
-/** Parse only the table skeleton with parse5; cell/caption bodies use the ReactiveMD pipeline. */
+/** Parse only the table skeleton with parse5; cell/caption bodies use the Rhemlet pipeline. */
 export function readHtmlTable(source: string, start: number, limit: number, hooks: Hooks): { node: LocalNode; end: number } | null {
   const first = tagAt(source, start, limit);
   if (!first || first.closing || first.name !== 'table') return null;

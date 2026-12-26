@@ -4,12 +4,12 @@
 
 这里的插件是宿主通过 npm 安装、显式导入并组合的组件包或主题包。组件声明、React 实现、编辑器信息与资源共同形成开发契约；宿主用 `createLocalConfig` 和 `createReactConfig` 装配它们。
 
-扩展 SDK 自 `reactive-md@0.8.0` 起提供，SDK 契约仍为 0.7.0。以下流程安装当前公开包；只有测试尚未发布的 SDK 改动时才需要从当前源码打包 tarball。完整类型与限制见 [SDK 指南](../integration/extension-sdk-ch.md)。历史实现与验收记录已归档，不再随文档维护。
+扩展 SDK 自 `@rhemlet/engine@0.8.0` 起提供，SDK 契约仍为 0.7.0。以下流程安装当前公开包；只有测试尚未发布的 SDK 改动时才需要从当前源码打包 tarball。完整类型与限制见 [SDK 指南](../integration/extension-sdk-ch.md)。历史实现与验收记录已归档，不再随文档维护。
 
 
 ## 便捷定义与宿主组合
 
-简单组件从 `reactive-md/react` 使用 `defineReactComponentPackage`，声明和实现可以放在一个文件：
+简单组件从 `@rhemlet/engine/react` 使用 `defineReactComponentPackage`，声明和实现可以放在一个文件：
 
 ```tsx
 const componentPackage = defineReactComponentPackage({
@@ -22,7 +22,7 @@ const componentPackage = defineReactComponentPackage({
 const host = createReactHost({ packages: [componentPackage] });
 ```
 
-工厂默认 `protocol: reactive-md-component/v1`、`form: leaf` 和空属性声明。有 CSS 时默认资源 ID 为 `id + '.css'`；没有 CSS 时不会生成虚假的样式依赖。多资源或共享资源可显式传 `resources`、`styles`。能力仍须声明，并通过合规工具提供证据。
+工厂默认 `protocol: rhemlet-component/v1`、`form: leaf` 和空属性声明。有 CSS 时默认资源 ID 为 `id + '.css'`；没有 CSS 时不会生成虚假的样式依赖。多资源或共享资源可显式传 `resources`、`styles`。能力仍须声明，并通过合规工具提供证据。
 
 返回的 `componentPackage.definition` 是可序列化 manifest，`components` 是实现数组，`resources` 是经校验的 CSS。宿主通过 `createReactHost({ packages, components?, themes?, resources?, notices? })` 一次组合，得到同源的 `config`、`reactConfig`、`compileOptions`、`resources`、`css` 和 `notices`。组件名称、版本依赖和资源冲突继续走既有校验；默认预设保持启用。
 
@@ -35,15 +35,15 @@ const host = createReactHost({ packages: [componentPackage] });
 Vite 项目使用公开 Node 入口：
 
 ```ts
-import { reactiveMd } from 'reactive-md/vite';
-export default { plugins: [reactiveMd()] };
+import { rhemlet } from '@rhemlet/engine/vite';
+export default { plugins: [rhemlet()] };
 ```
 
-默认发现宿主的 `theme/` 与 `plugin/`。完整约定见[目录接入](../integration/directory-discovery-ch.md)。手动模式 `reactiveMd({ extensions: './extensions.ts' })` 仍接受导出 `host = createReactHost(...)` 的模块。应用从 `virtual:reactive-md/host` 获取 `host`，不再维护专属别名、组件样式注入或依赖排除表。虚拟入口也导出配置与资源字段，以及 `extensions` 命名空间，供宿主读取样例等自定义元数据；这些元数据不会进入 Worker。类型入口为 `reactive-md/vite/client`。
+默认发现宿主的 `theme/` 与 `plugin/`。完整约定见[目录接入](../integration/directory-discovery-ch.md)。手动模式 `rhemlet({ extensions: './extensions.ts' })` 仍接受导出 `host = createReactHost(...)` 的模块。应用从 `virtual:rhemlet/host` 获取 `host`，不再维护专属别名、组件样式注入或依赖排除表。虚拟入口也导出配置与资源字段，以及 `extensions` 命名空间，供宿主读取样例等自定义元数据；这些元数据不会进入 Worker。类型入口为 `@rhemlet/engine/vite/client`。
 
-插件合并已有 Vite 设置，排除 ReactiveMD JS 子入口的预构建并对 React 去重。组件默认样式先于主题样式注入；配置变化触发重载并清理旧样式。应用仍显式向预览提供 `host.reactConfig`，向编译器、作者工具及 Worker 提供 `host.compileOptions`，以支持多个独立宿主实例。核心基础样式由应用导入 `reactive-md/styles.css`，脚手架已包含这一步。
+插件合并已有 Vite 设置，排除 Rhemlet JS 子入口的预构建并对 React 去重。组件默认样式先于主题样式注入；配置变化触发重载并清理旧样式。应用仍显式向预览提供 `host.reactConfig`，向编译器、作者工具及 Worker 提供 `host.compileOptions`，以支持多个独立宿主实例。核心基础样式由应用导入 `@rhemlet/engine/styles.css`，脚手架已包含这一步。
 
-生产构建输出 `reactive-md-standalone.js` 和 `reactive-md-export.json`。浏览器导出器也可惰性导入 `virtual:reactive-md/bundle` 获取完整 bundle。插件复用公开构建适配器的能力、资源、预算与离线检查；只支持预览的组件保留预览，缺失能力通过错误清单和导出诊断提供。离线包包含全部登记组件，扩展模块必须能被 Node 构建入口加载。样式声明是资源身份，CSS 内容仍由包或明确资源描述提供，组件代码由宿主安装。
+生产构建输出 `rhemlet-standalone.js` 和 `rhemlet-export.json`。浏览器导出器也可惰性导入 `virtual:rhemlet/bundle` 获取完整 bundle。插件复用公开构建适配器的能力、资源、预算与离线检查；只支持预览的组件保留预览，缺失能力通过错误清单和导出诊断提供。离线包包含全部登记组件，扩展模块必须能被 Node 构建入口加载。样式声明是资源身份，CSS 内容仍由包或明确资源描述提供，组件代码由宿主安装。
 
 新编译文档携带 `componentConfigKey`，经过 Worker 和增量补丁保留。渲染、严格 SSR 和导出对照实际宿主配置，不一致时报告 `local.extension.config-mismatch`，避免漏传配置后只看到源码回退。已有扩展的版本与实现检查继续保留；旧文档缺少该字段时使用既有契约检查。
 
@@ -51,7 +51,7 @@ export default { plugins: [reactiveMd()] };
 
 准备 Node 22.12 或更高版本。React 适配器使用 React 19；模板的构建与浏览器测试依赖以它的 `package.json` 为准。
 
-把 [examples/component-package](../../examples/component-package/README-ch.md) 复制到仓库之外的新目录，与 ReactiveMD 仓库并列，命名为 `my-reactivemd-plugin`。模板的 `package.json` 声明 `reactive-md@^0.8.0`；新建组件包时，把该范围提升到目标发布版本。在新目录执行：
+把 [examples/component-package](../../examples/component-package/README-ch.md) 复制到仓库之外的新目录，与 Rhemlet 仓库并列，命名为 `my-rhemlet-plugin`。模板的 `package.json` 声明 `@rhemlet/engine@^0.8.0`；新建组件包时，把该范围提升到目标发布版本。在新目录执行：
 
 ```sh
 npm install
@@ -84,11 +84,11 @@ manifest 保持可序列化，React 函数留在实现入口。发布出口指�
 以下评分契约保存为 `src/manifests.ts`：
 
 ```ts
-import { defineLocalComponent } from 'reactive-md/sdk';
+import { defineLocalComponent } from '@rhemlet/engine/sdk';
 
 export const rating = defineLocalComponent({
   id: 'example/rating', name: 'rating', version: '1.0.0',
-  protocol: 'reactive-md-component/v1', form: 'leaf',
+  protocol: 'rhemlet-component/v1', form: 'leaf',
   props: {
     label: { kind: 'string', required: true },
     max: { kind: 'number', dynamic: true, default: 5, min: 1, max: 10, integer: true },
@@ -122,7 +122,7 @@ export const rating = defineLocalComponent({
 ```ts
 const script = defineLocalComponent({
   id: 'example/script', name: 'script-box', version: '1.0.0',
-  protocol: 'reactive-md-component/v1', form: 'container',
+  protocol: 'rhemlet-component/v1', form: 'container',
   props: {},
   structure: { rule: 'raw-body' },
   capabilities: { interactive: true, static: true, ssr: true, offline: true },
@@ -138,13 +138,13 @@ const script = defineLocalComponent({
 `src/components.tsx` 可以提供以下独立实现：
 
 ```tsx
-import { defineReactComponent, type LocalComponentContext } from 'reactive-md/react';
+import { defineReactComponent, type LocalComponentContext } from '@rhemlet/engine/react';
 import { rating } from './manifests';
 
 export function RatingControl(ctx: LocalComponentContext) {
   const value = ctx.bindings.value.get() as number;
   const maximum = ctx.props.max as number;
-  return <button className="rmd-example-rating"
+  return <button className="rhm-example-rating"
     disabled={ctx.disabled || !ctx.visible || value >= maximum}
     aria-label={String(ctx.props.label)}
     onClick={() => ctx.bindings.value.set(value + 1)}>{value}</button>;
@@ -169,13 +169,13 @@ export const ratingImplementation = defineReactComponent(rating, {
 
 ```tsx
 import { useState } from 'react';
-import { createLocalConfig } from 'reactive-md/sdk';
-import { createReactConfig, LocalReactiveDocument } from 'reactive-md/react';
-import { ReactiveMarkdownEditor } from 'reactive-md-editor';
+import { createLocalConfig } from '@rhemlet/engine/sdk';
+import { createReactConfig, LocalReactiveDocument } from '@rhemlet/engine/react';
+import { ReactiveMarkdownEditor } from '@rhemlet/editor';
 import { rating } from './manifests';
 import { ratingImplementation } from './components';
-import 'reactive-md/styles.css';
-import 'reactive-md-editor/styles.css';
+import '@rhemlet/engine/styles.css';
+import '@rhemlet/editor/styles.css';
 import './component.css';
 
 export const config = createLocalConfig({ components: [rating] });
@@ -202,14 +202,14 @@ export function Playground() {
 
 `resources.id` 与 manifest 的 `styles` 对应。Demo 接受内联 CSS 和 data URL；包可导出 CSS 文本，或由 Vite 通过 `?inline` 读取 CSS 文件。样例源码可以直接由包导出，登记中英文元数据后自动进入目录。Vite 去重和编译选项由宿主统一设置，新增包沿用这些设置。
 
-在 `ReactiveMD-Demo` 仓库运行 `npm run build`，再运行 `npm run test:runtime-extensions`；加 `-- --dev` 复验开发模式。脚本覆盖真实 Worker、目录、控制操作与断网导出。此装配层属于 Demo，插件的公共契约仍是 manifest、React 实现、主题与资源；独立宿主按本节前面的示例装配。完整字段和限制见 [Demo 说明](https://github.com/yao1145/ReactiveMD-Demo/blob/main/README.md)。
+在 `Rhemlet-Demo` 仓库运行 `npm run build`，再运行 `npm run test:runtime-extensions`；加 `-- --dev` 复验开发模式。脚本覆盖真实 Worker、目录、控制操作与断网导出。此装配层属于 Demo，插件的公共契约仍是 manifest、React 实现、主题与资源；独立宿主按本节前面的示例装配。完整字段和限制见 [Demo 说明](https://github.com/yao1145/Rhemlet-Demo/blob/main/README.md)。
 
 ## 6. 样式与独立主题
 
 组件默认 CSS 负责结构和基础可读性，选择器限制在文档根节点内，使用包前缀：
 
 ```css
-.local-document .rmd-example-rating {
+.local-document .rhm-example-rating {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--accent);
@@ -217,7 +217,7 @@ export function Playground() {
 }
 ```
 
-组件专属变量使用 `--rmd-<包或组件前缀>-<用途>`。主题读取并覆盖共享语义变量，可在不知道所有组件的情况下改变基础视觉。主题包使用 `defineLocalTheme`，有序组合使用 `composeLocalTheme`，再放入配置的 `themes`；文档以 `<theme name="paper">` 选择主题。
+组件专属变量使用 `--rhm-<包或组件前缀>-<用途>`。主题读取并覆盖共享语义变量，可在不知道所有组件的情况下改变基础视觉。主题包使用 `defineLocalTheme`，有序组合使用 `composeLocalTheme`，再放入配置的 `themes`；文档以 `<theme name="paper">` 选择主题。
 
 模板的 `paper` 展示深浅模式与作用域；完整规则见[主题协议](../reference/theme-protocol-ch.md)。主题契约使用有作用域的内联 CSS/data 资源，全局字体命名和关键帧不属于当前主题定义。组件 CSS 中的本地文件引用由构建适配器收集，主题包交付前需将资源归一化为其接受的形式。
 
@@ -230,7 +230,7 @@ export function Playground() {
 | `config`、`reactConfig` | 同一组声明与匹配实现 |
 | `root`、`allowlist` | 资源根目录与其内部允许读取的目录；宿主入口也在 root 内 |
 | `resources` | 与 manifest 的 styles 身份一致的 CSS，提供 inline CSS 或 root 相对文件路径 |
-| `notices` | 本包、ReactiveMD 与实际分发依赖的许可/署名文本 |
+| `notices` | 本包、Rhemlet 与实际分发依赖的许可/署名文本 |
 
 先调用 `preflightLocalStandaloneBuild` 查看诊断，再由 `buildLocalStandaloneBundle` 生成单个 IIFE、内联资源、notices 和清单。Vite 8 是实际构建所需的可选 peer。远程资源、目录逃逸、循环引用、资源冲突、预算超限或不支持的离线实现会拒绝构建。
 
@@ -254,9 +254,9 @@ export function Playground() {
 
 ## 9. 打包与第二消费项目
 
-先运行 `npm run typecheck` 和 `npm test`，再执行 `npm pack --ignore-scripts`。把生成的插件 tarball 与 ReactiveMD SDK tarball 安装到另一个全新项目，通过插件的 `.`、`./react`、`./theme` 和 `./styles.css` 验证公开导入、NodeNext 类型、SSR、预览与离线 HTML。
+先运行 `npm run typecheck` 和 `npm test`，再执行 `npm pack --ignore-scripts`。把生成的插件 tarball 与 Rhemlet SDK tarball 安装到另一个全新项目，通过插件的 `.`、`./react`、`./theme` 和 `./styles.css` 验证公开导入、NodeNext 类型、SSR、预览与离线 HTML。
 
-发布前更新包名、版本、LICENSE、NOTICES 和 exports，检查文件清单、CSS 引用资源及 JS/类型是否齐全。本地 `file:` SDK 依赖要换成实际包含这些 SDK 入口的已发布版本；随后移除模板的 `private`。发布插件前固定其支持的 ReactiveMD 范围，契约变化使用插件自己的版本并给出迁移说明。
+发布前更新包名、版本、LICENSE、NOTICES 和 exports，检查文件清单、CSS 引用资源及 JS/类型是否齐全。本地 `file:` SDK 依赖要换成实际包含这些 SDK 入口的已发布版本；随后移除模板的 `private`。发布插件前固定其支持的 Rhemlet 范围，契约变化使用插件自己的版本并给出迁移说明。
 
 旧 `hostComponents`、`hostRenderer` 与 `hostData` 按 [SDK 迁移说明](../integration/extension-sdk-ch.md)转换，重新编译并重建 bundle。
 

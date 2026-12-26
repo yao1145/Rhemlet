@@ -37,7 +37,7 @@ export function restorationForConfig(
     .filter((t) => t.name === document.theme)
     .map((t) => Object.freeze({ id: t.id, name: t.name, version: t.version, digest: localThemeContractDigest(t) }));
   return Object.freeze({
-    protocol: 'reactive-md-restore/v1',
+    protocol: 'rhemlet-restore/v1',
     sdk: `^${LOCAL_SDK_VERSION}`,
     configKey: installed.key,
     sourceDigest: localHash(document.source),
@@ -89,7 +89,7 @@ export function checkRestorationRequirements(
     code: `local.extension.restore-${kind}`, message, severity: 'error', range: { start: 0, end: 0 }, line: 1, column: 1,
   } as Diagnostic);
   try {
-    if (!isRecord(value) || localJsonByteLength(value) > 256 * 1024 || value.protocol !== 'reactive-md-restore/v1'
+    if (!isRecord(value) || localJsonByteLength(value) > 256 * 1024 || value.protocol !== 'rhemlet-restore/v1'
       || !boundedString(value.sdk) || !boundedString(value.configKey) || !boundedString(value.sourceDigest)
       || !['static', 'ssr', 'offline'].includes(value.target as string)
       || !Array.isArray(value.components) || value.components.length > 192
@@ -108,7 +108,7 @@ export function checkRestorationRequirements(
       fail('config', 'The installed configuration differs from the exported configuration.');
     }
     if (value.assembly !== undefined) {
-      if (!isRecord(value.assembly) || value.assembly.protocol !== 'reactive-md-assembly-seal/v1'
+      if (!isRecord(value.assembly) || value.assembly.protocol !== 'rhemlet-assembly-seal/v1'
         || !boundedString(value.assembly.configKey) || !localConfigKeyMatches(config, value.assembly.configKey)) {
         fail('assembly', 'The exported assembly identity is invalid or belongs to another configuration.');
       } else if (value.assembly.fontDigest !== undefined && value.assembly.fontDigest !== localAssemblyIdentity(config).fontDigest) {

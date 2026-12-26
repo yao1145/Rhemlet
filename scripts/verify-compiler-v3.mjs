@@ -23,11 +23,11 @@ let comparisons = 0;
 async function publicRoot() {
   const consumer = process.env.RMD_V3_CONSUMER;
   if (consumer) {
-    const dir = join(consumer, 'node_modules/reactive-md');
+    const dir = join(consumer, 'node_modules/@rhemlet/engine');
     const target = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).exports['.'];
     return import(pathToFileURL(join(dir, typeof target === 'string' ? target : target.import)).href);
   }
-  if (process.env.RMD_VERIFY_DISPATCH === '1') return import('reactive-md');
+  if (process.env.RMD_VERIFY_DISPATCH === '1') return import('@rhemlet/engine');
 }
 const sdk = await publicRoot();
 const routes = { 'rust-blocks': 0, 'rust-hybrid': 0, 'rust-index': 0, js: 0 };
@@ -134,7 +134,7 @@ assert.throws(() => createCompilerV3Session(new WebAssembly.Module(
 // No suspended or partially rewritten private tree can become observable.
 const concurrent = [
   'Bad {{ unassigned }}', '<number label="" initial="bad">', control,
-  '<!-- reactive-md: local-draft-4 + macros -->\n\n' + component,
+  '<!-- rhemlet: local-draft-4 + macros -->\n\n' + component,
   '$$ \\notacommand $$', '<computed name="result" value="{{ unknown + 1 }}">',
 ];
 const concurrentProducts = await Promise.all(concurrent.map(source => compileColdV3(wasm, source, undefined, 'final')));
@@ -165,7 +165,7 @@ for (const text of [
   '| A | B |\n| :- | -: |\n| a | b |', '> quote\r\n> **next**',
   '1. one\n2. two', '- [x] done\n- [ ] pending', '$$ x^2 $$',
   '<panel>\n| Col |\n| --- |\n| \x60a\\|b\x60 |\n</panel>',
-  '<!-- reactive-md: local-draft-4 -->\n\n<theme name="default">\n\n# Title',
+  '<!-- rhemlet: local-draft-4 -->\n\n<theme name="default">\n\n# Title',
   '<!--a-->\r\n<!--b-->\r\n\r\nTitle', 'a <badge>ok</badge>!',
 ]) await compare(text, 'accepted');
 await compare('one\ntwo', 'accepted', { markdownBreaks: true });
@@ -288,7 +288,7 @@ for (const body of ['Done', '已完成', 'A {{ rate }}.', 'Alpha {{ rate }} {{ r
 }
 for (const value of ['0', '2', '1.25', '-0', '-1', '1000000', '01', '999999', '1e3', 'false', '{{ unknown }}']) {
   for (const prop of ['min', 'max', 'step', 'initial']) {
-    await compare('<!-- reactive-md: local-draft-4 + macros -->\n\n<slider label="Rate" ' + prop + '="' + value + '">');
+    await compare('<!-- rhemlet: local-draft-4 + macros -->\n\n<slider label="Rate" ' + prop + '="' + value + '">');
     await compare('<!-- header -->\n\n<number label="' + prop + '" ' + prop + '="' + value + '">');
   }
 }
@@ -358,7 +358,7 @@ for (const name of ['select', 'radio-group', 'choices']) {
     await compare('<' + name + ' label="Mode"' + attrs + '>\n<option value="one">First</option>\n</' + name + '>');
   }
 }
-for (const raw of ['<!-- reactive-md: local-draft-4 + macros -->\n\n' + knob,
+for (const raw of ['<!-- rhemlet: local-draft-4 + macros -->\n\n' + knob,
   '<computed name="price" value="{{ 3 }}">\n\n{{ price }}', knob + '\n\n{{ missing }}']) {
   const cold = await compileColdV3(wasm, raw, undefined, 'final');
   assert.equal(cold.semanticRoute, 'shared');
@@ -367,7 +367,7 @@ for (const raw of ['<!-- reactive-md: local-draft-4 + macros -->\n\n' + knob,
 const staticRegion = Array.from({ length: 45 }, (_, i) => '普通段落 ' + i + ' 😀').join('\n\n');
 for (const active of [control, '<computed name="dim" value="{{ 2 }}">\n\n{{ dim }}',
   '<if when="{{ true }}">\nVisible\n</if>', '{{ bad + }}', '$$ \\unknown $$', '<number label="One" bind="x">']) {
-  await compare('<!-- reactive-md: local-draft-4 + macros -->\n\n' + staticRegion + '\n\n' + active + '\n\n' + staticRegion);
+  await compare('<!-- rhemlet: local-draft-4 + macros -->\n\n' + staticRegion + '\n\n' + active + '\n\n' + staticRegion);
 }
 await compare('<if when="{{ true }}">\nVisible\n</if>\n\n' + staticRegion + '\n\n<else>\nHidden\n</else>');
 
@@ -376,13 +376,13 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 // Expansion can remove definitions, splice calls, append private
 // computations and leave large windows of untouched siblings in between.
 {
-  const head = '<!-- reactive-md: local-draft-4 + macros -->';
+  const head = '<!-- rhemlet: local-draft-4 + macros -->';
   const definition = '<macro name="sample" params="n">\n\n<computed name="double" value="{{n+n}}">\n\n{{ double }}\n\n</macro>';
   const use = '<use macro="sample" n="{{2}}">';
   const gap = ['before', '**rich**', '<badge>Test</badge>', '_after_'].join('\n\n');
   for (const entity of [definition, use, '<use macro="missing">', '{{ @macro:m1:arg:n }}',
     '<badge label="{{@macro:m1:arg:n}}">', '<badge css="color:red">X</badge>',
-    '<badge action-id="sync">X</badge>', '<else>orphan</else>', '```reactive-md\nstate\n```',
+    '<badge action-id="sync">X</badge>', '<else>orphan</else>', '```rhemlet\nstate\n```',
     '<macro name="other">\n\n<use macro="other">\n\n</macro>',
     '<macro name="other">\n\n' + use + '\n\n</macro>', '<use macro="other">',
     '> ' + use, '<macro name="empty">\n\n</macro>', '<if test="{{ true }}">\n\n' + use + '\n\n</if>']) {
@@ -408,12 +408,12 @@ function* documents(dir) {
     if (['node_modules', 'dist', '.git'].includes(entry.name)) continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) yield* documents(path);
-    else if (entry.isFile() && entry.name.endsWith('.reactive.md')) yield path;
+    else if (entry.isFile() && entry.name.endsWith('.rmd')) yield path;
   }
 }
 const examples = {};
 const sharedExamples = [];
-for (const file of [...documents(join(root, 'examples')), join(root, 'tests/browser/release-document.reactive.md')]) {
+for (const file of [...documents(join(root, 'examples')), join(root, 'tests/browser/release-document.rmd')]) {
   const route = await compare(readFileSync(file, 'utf8'));
   examples[route] = (examples[route] ?? 0) + 1;
   if (route !== 'accepted') sharedExamples.push(relative(root, file));
@@ -464,7 +464,7 @@ const wrappers = [
   s => '## 😀\n\n' + s + '\n\n[b]: /b', s => s + '\n\n[b]: https://example.com',
   s => '[b]\n\n' + s, s => '[b]: /b\n\n' + s, s => '[a][b]\n\n' + s + '\n\n[b]: /b',
   s => '# Start\n\n' + s + '\n\nNext.', s => '- content\n' + s, s => '    line\n' + s,
-  s => '<!-- reactive-md: local-draft-4 -->\n\n' + s,
+  s => '<!-- rhemlet: local-draft-4 -->\n\n' + s,
 ];
 for (const wrap of wrappers) for (const input of variants) {
   const source = wrap(input);
@@ -540,7 +540,7 @@ function checkEdits(changes, options, phase = 'final') {
 // This also exercises migration from v1 without requiring a published SDK.
 {
   const rating = {
-    id: 'example/rating', name: 'rating', version: '1.0.0', protocol: 'reactive-md-component/v1',
+    id: 'example/rating', name: 'rating', version: '1.0.0', protocol: 'rhemlet-component/v1',
     form: 'leaf', props: { label: { kind: 'string', required: true }, max: { kind: 'number', min: 1, max: 10 },
       locked: { kind: 'boolean', dynamic: true, default: false } },
     bindings: { value: { kind: 'number', family: 'number', bind: 'bind', initial: 'initial',
@@ -554,7 +554,7 @@ function checkEdits(changes, options, phase = 'final') {
     structure: { rule: 'any' }, capabilities: rating.capabilities,
   };
   function pluginOptions(...components) {
-    const snapshot = readLocalCompileOptions({ config: { protocol: 'reactive-md-config/v1', components } });
+    const snapshot = readLocalCompileOptions({ config: { protocol: 'rhemlet-config/v1', components } });
     assert.ok(snapshot.ok, snapshot.message);
     const checked = readLocalCompileOptions({ config: structuredClone(snapshot.config) });
     assert.ok(checked.ok, checked.message);
@@ -605,7 +605,7 @@ function checkEdits(changes, options, phase = 'final') {
   assert.equal(checkEdits([first, label], { ...options, limits: { maxSyntaxNodes: 100 } }), 0);
   assert.equal(checkEdits([first, label], options, 'streaming'), 0);
   const demo = { ...options, enableCss: true, enableJavaScript: false, enableExtendedHtml: false };
-  const sample = readFileSync(join(root, 'examples/component-package/sample/document.reactive.md'), 'utf8');
+  const sample = readFileSync(join(root, 'examples/component-package/sample/document.rmd'), 'utf8');
   assert.ok(reference.compile(sample, demo, 'final').ok, 'component package fixture');
   // A semantic edit must revalidate the affected binding, including
   // invalid revisions, while retaining unrelated authored blocks.

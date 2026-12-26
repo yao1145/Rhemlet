@@ -1,5 +1,5 @@
 /* The switch thumb stays circular in every state, including pointer presses. */
-@layer rmd.components {
+@layer rhm.components {
 .md-document :is(
   .local-toggle .md-toggle-label input[type="checkbox"],
   .md-toggle-label input.md-switch

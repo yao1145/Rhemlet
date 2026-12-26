@@ -1,10 +1,10 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { compileLocal, createLocalRuntime, exportLocalState } from 'reactive-md';
-import { buildLocalStandaloneBundle } from 'reactive-md/build';
-import { createLocalShareableHtml } from 'reactive-md/export';
-import { renderLocalStaticDocument } from 'reactive-md/react/server';
+import { compileLocal, createLocalRuntime, exportLocalState } from '@rhemlet/engine';
+import { buildLocalStandaloneBundle } from '@rhemlet/engine/build';
+import { createLocalShareableHtml } from '@rhemlet/engine/export';
+import { renderLocalStaticDocument } from '@rhemlet/engine/react/server';
 
 /**
  * Build one offline HTML file.
@@ -17,12 +17,12 @@ import { renderLocalStaticDocument } from 'reactive-md/react/server';
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const entry = await import(pathToFileURL(path.join(root, 'dist', 'node', 'entry.mjs')).href);
 
-const packageRoot = path.dirname(fileURLToPath(import.meta.resolve('reactive-md/package.json')));
+const packageRoot = path.dirname(fileURLToPath(import.meta.resolve('@rhemlet/engine/package.json')));
 const reactRoot = path.dirname(fileURLToPath(import.meta.resolve('react/package.json')));
 const reactDomRoot = path.dirname(fileURLToPath(import.meta.resolve('react-dom/package.json')));
 const notices = [
-  { id: 'reactive-md', license: 'MIT', text: await readFile(path.join(packageRoot, 'LICENSE'), 'utf8') },
-  { id: 'reactive-md/dependencies', text: await readFile(path.join(packageRoot, 'THIRD_PARTY_NOTICES.md'), 'utf8') },
+  { id: '@rhemlet/engine', license: 'MIT', text: await readFile(path.join(packageRoot, 'LICENSE'), 'utf8') },
+  { id: '@rhemlet/engine/dependencies', text: await readFile(path.join(packageRoot, 'THIRD_PARTY_NOTICES.md'), 'utf8') },
   { id: 'react', license: 'MIT', text: await readFile(path.join(reactRoot, 'LICENSE'), 'utf8') },
   { id: 'react-dom', license: 'MIT', text: await readFile(path.join(reactDomRoot, 'LICENSE'), 'utf8') },
 ];
@@ -37,7 +37,7 @@ await writeFile(host, [
 ].join('\n'));
 
 const bundle = await buildLocalStandaloneBundle({ entry: host, notices });
-const css = await readFile(fileURLToPath(import.meta.resolve('reactive-md/styles.css')), 'utf8');
+const css = await readFile(fileURLToPath(import.meta.resolve('@rhemlet/engine/styles.css')), 'utf8');
 const compiled = compileLocal(entry.source, { config: entry.config });
 if (!compiled.ok) throw new Error(`The sample did not compile: ${JSON.stringify(compiled.diagnostics)}`);
 

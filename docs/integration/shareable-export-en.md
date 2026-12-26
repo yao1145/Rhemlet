@@ -6,11 +6,11 @@ This guide covers the single-file HTML exporter introduced with `local-draft-2`.
 
 ## Output modes
 
-Interactive exports save the RMD state baseline, capability flags and `sourceSemantics: "mixed-rmd-v1"`. The runtime’s legacy reader preserves the original interpretation of older exports. Static output uses the selected state without executing author scripts. See [HTML compatibility](../reference/html-compatibility-en.md).
+Interactive exports save the Rhemlet state baseline, capability flags and `sourceSemantics: "mixed-rmd-v1"`. The runtime’s legacy reader preserves the original interpretation of older exports. Static output uses the selected state without executing author scripts. See [HTML compatibility](../reference/html-compatibility-en.md).
 
-When calling `createShareableHtml` directly, render `staticMarkup` with the same CSS and Extended HTML grants as the export. The function rejects a snapshot that still uses a capability disabled for the export. When you assemble your own HTML around a runtime script, pass the script through `escapeInlineScript` (`reactive-md` or `reactive-md/export`): it prevents `</script` from closing the element and the `<!--` + `<script` sequence from entering the HTML tokenizer's double-escaped state without changing string, template or regular expression values.
+When calling `createShareableHtml` directly, render `staticMarkup` with the same CSS and Extended HTML grants as the export. The function rejects a snapshot that still uses a capability disabled for the export. When you assemble your own HTML around a runtime script, pass the script through `escapeInlineScript` (`@rhemlet/engine` or `@rhemlet/engine/export`): it prevents `</script` from closing the element and the `<!--` + `<script` sequence from entering the HTML tokenizer's double-escaped state without changing string, template or regular expression values.
 
-**Interactive HTML** is one self-contained `.html` file. It embeds the original source, the standalone browser runtime, React 19, the current stylesheet and print styles. Readers can open it through `file://` without Node.js, React, the reactive-md package or network access.
+**Interactive HTML** is one self-contained `.html` file. It embeds the original source, the standalone browser runtime, React 19, the current stylesheet and print styles. Readers can open it through `file://` without Node.js, React, the @rhemlet/engine package or network access.
 
 The first rendered pass is static. After the embedded runtime hydrates it, controls become interactive. With JavaScript disabled the same static values, tables, formulas and charts remain readable. Refreshing restores the exported baseline; the reader's changes are not persisted.
 
@@ -20,16 +20,16 @@ The first rendered pass is static. After the embedded runtime hydrates it, contr
 
 ## CLI
 
-The package exposes the `reactive-md` command. HTML builds require React 19 and React DOM in the project that installs the package; `lint` and `migrate` do not.
+The package exposes the `@rhemlet/engine` command. HTML builds require React 19 and React DOM in the project that installs the package; `lint` and `migrate` do not.
 
 ```sh
-reactive-md build doc.reactive.md -o doc.html
-reactive-md build doc.reactive.md -o doc.html --mode static
-reactive-md build doc.reactive.md -o doc.html --state-file doc.state.json
-reactive-md build doc.reactive.md -o doc.html --component-state-file game.state.json
-reactive-md build doc.reactive.md -o doc.html --assets omit
-reactive-md lint "docs/**/*.reactive.md"
-reactive-md lint "docs/**/*.reactive.md" --json --strict
+rhemlet build doc.rmd -o doc.html
+rhemlet build doc.rmd -o doc.html --mode static
+rhemlet build doc.rmd -o doc.html --state-file doc.state.json
+rhemlet build doc.rmd -o doc.html --component-state-file game.state.json
+rhemlet build doc.rmd -o doc.html --assets omit
+rhemlet lint "docs/**/*.rmd"
+rhemlet lint "docs/**/*.rmd" --json --strict
 ```
 
 Build options:
@@ -40,9 +40,9 @@ Build options:
 | `--mode interactive\|static` | HTML defaults to `interactive`. PDF uses `static`. |
 | `--format html\|pdf` | File format. Defaults to HTML. |
 | `--project-root <dir>` | Use the minimal preset and discover `plugin/` and `theme/` in a trusted project directory. Requires Vite. |
-| `--state-file <json>` | Use a validated `reactive-md-state/v1` file as the starting and reset baseline. |
+| `--state-file <json>` | Use a validated `rhemlet-state/v1` file as the starting and reset baseline. |
 | `--document-expressions <json>` | A [document function contract](expression-extensions-en.md) shared with `lint`, UTF-8 JSON up to 64 KiB. |
-| `--component-state-file <json>` | Embed a validated `reactive-md-component-state/v1` sidecar in interactive HTML. Static output rejects it. |
+| `--component-state-file <json>` | Embed a validated `rhemlet-component-state/v1` sidecar in interactive HTML. Static output rejects it. |
 | `--document-id <id>` | Stable document identity used to scope component state. Default: the source digest. |
 | `--random-seed <uint32>` | Document-level component random seed. |
 | `--assets inline\|omit` | Inline verified local raster images (default) or leave the renderer's alt fallback. |
@@ -66,11 +66,11 @@ Pass `--state-file` to select the export state. PDF builds need the optional pri
 
 ## Migrating source
 
-`reactive-md migrate` moves one source revision declaration to `local-draft-4`:
+`rhemlet migrate` moves one source revision declaration to `local-draft-4`:
 
 ```sh
-reactive-md migrate old.reactive.md --from local-draft-1 -o new.reactive.md
-reactive-md migrate old.reactive.md --check --json
+rhemlet migrate old.rmd --from local-draft-1 -o new.rmd
+rhemlet migrate old.rmd --check --json
 ```
 
 By default it prints the migrated source to standard output. `-o` creates a new file with exclusive creation and refuses any existing path, including the input. `--check` never writes. `--json` prints a structured report and nothing else. `--accept-semantic-changes` allows the text-control length change and reports warnings; `--locale en|zh` selects the display language.
@@ -85,7 +85,7 @@ A state file has this versioned shape:
 
 ```json
 {
-  "format": "reactive-md-state/v1",
+  "format": "rhemlet-state/v1",
   "syntax": "local-draft-4",
   "sourceDigest": "fnv1a32:0123abcd",
   "parameters": {
@@ -105,7 +105,7 @@ Opening or refreshing an interactive export restores the exported values. Panel 
 Hosts can create and apply the same file without the CLI:
 
 ```ts
-import { exportLocalState, importLocalState } from 'reactive-md';
+import { exportLocalState, importLocalState } from '@rhemlet/engine';
 
 const file = exportLocalState(runtime, { name: 'example-host', version: '1.0.0' });
 const saved = JSON.stringify(file);
@@ -115,18 +115,18 @@ const diagnostics = importLocalState(runtime, saved);
 
 `exportLocalState` reads public parameters only. `importLocalState` validates the source digest, syntax, parameter set and constraints before applying the values. A failed import leaves the runtime unchanged. Both are explicit host calls. Use `resolveLocalState(document, input)` to validate without touching a live runtime. Pass `{ externalValues }` as the third argument when a saved selection depends on host-provided options or row keys. A live import uses the runtime's current external values.
 
-The demo's export dialog can download the current preview parameters as a state file for a later CLI build. The lower-level `createLocalStateFile`, `parseLocalState`, `applyLocalState` and `serializeLocalState` remain available from `reactive-md`.
+The demo's export dialog can download the current preview parameters as a state file for a later CLI build. The lower-level `createLocalStateFile`, `parseLocalState`, `applyLocalState` and `serializeLocalState` remain available from `@rhemlet/engine`.
 
 ## Component state sidecar
 
-A parameter state file covers public parameters only. Games, checklists and custom components keep internal progress in a separate `reactive-md-component-state/v1` sidecar:
+A parameter state file covers public parameters only. Games, checklists and custom components keep internal progress in a separate `rhemlet-component-state/v1` sidecar:
 
 ```json
 {
-  "format": "reactive-md-component-state-document/v1",
+  "format": "rhemlet-component-state-document/v1",
   "records": {
     "doc:fnv1a32%3A0123abcd:state:game": {
-      "format": "reactive-md-component-state/v1",
+      "format": "rhemlet-component-state/v1",
       "component": "example/game",
       "componentVersion": "1.0.0",
       "stateVersion": 1,
@@ -147,7 +147,7 @@ An interactive export embeds the sidecar in the auto-mount payload; the runtime 
 - Static output runs no component runtime, so `--component-state-file` cannot be combined with `--mode static`.
 - `--document-id` and `--random-seed` also work without a sidecar; they set the identity and random stream of the exported HTML.
 
-Hosts can produce or validate a sidecar with `createLocalComponentStateRegistry` from `reactive-md/runtime`, and filter records for one export identity with `resolveLocalComponentStateExport`. Persistence is a replaceable port: `reactive-md/runtime/browser` provides a Web Storage backend, and hosts may pass their own `componentStateStorage`. For high-frequency saves, pass `componentStateWriteDelayMs` (for example `200`): memory updates immediately, but the complete sidecar is serialized and stored at most once per window. Call `runtime.services.state.flush()` when the page is hidden or the runtime is replaced; `flushComponentStateOnPageHide` from `reactive-md/runtime/browser` wires the browser events.
+Hosts can produce or validate a sidecar with `createLocalComponentStateRegistry` from `@rhemlet/engine/runtime`, and filter records for one export identity with `resolveLocalComponentStateExport`. Persistence is a replaceable port: `@rhemlet/engine/runtime/browser` provides a Web Storage backend, and hosts may pass their own `componentStateStorage`. For high-frequency saves, pass `componentStateWriteDelayMs` (for example `200`): memory updates immediately, but the complete sidecar is serialized and stored at most once per window. Call `runtime.services.state.flush()` when the page is hidden or the runtime is replaced; `flushComponentStateOnPageHide` from `@rhemlet/engine/runtime/browser` wires the browser events.
 
 ## External data and host components
 
@@ -167,7 +167,7 @@ PNG, JPEG, GIF and WebP are checked by content, declared MIME type and browser d
 
 The export dialog lists missing image references and lets you choose a local file for each one, including a local replacement for a remote URL. It never fetches remote images. All references must be supplied before HTML export. Both interactive and static exports inline the referenced files; unused resources stay out of the export. Markdown and state downloads contain no image files.
 
-These browser resource controls apply to the ReactiveMD route, including P0 `<img>` elements. Native HTML routing keeps its separate image policy.
+These browser resource controls apply to the Rhemlet route, including P0 `<img>` elements. Native HTML routing keeps its separate image policy.
 
 ### CLI
 
@@ -197,47 +197,47 @@ Printing does not require a temporary state switch. The current runtime values a
 
 ## Standalone runtime API
 
-The build emits `dist-standalone/reactive-md-standalone.js` (IIFE, global `ReactiveMD`) and `reactive-md-standalone.css`. Load the stylesheet and script as classic browser assets:
+The build emits `dist-standalone/rhemlet-standalone.js` (IIFE, global `Rhemlet`) and `rhemlet-standalone.css`. Load the stylesheet and script as classic browser assets:
 
 ```html
-<link rel="stylesheet" href="reactive-md-standalone.css">
-<script src="reactive-md-standalone.js"></script>
+<link rel="stylesheet" href="rhemlet-standalone.css">
+<script src="rhemlet-standalone.js"></script>
 ```
 
 Programmatic mounting:
 
 ```js
-const handle = ReactiveMD.mount(document.getElementById('doc'), {
+const handle = Rhemlet.mount(document.getElementById('doc'), {
   source: '# Hello\n\n<slider bind="n" label="Count" initial="2">\n\nValue: {{ n }}',
   locale: 'en',
   colorScheme: 'auto',
 });
-handle.getState(); // reactive-md-state/v1 snapshot
+handle.getState(); // rhemlet-state/v1 snapshot
 handle.unmount();
 ```
 
-`ReactiveMD.mountAll(root)` scans only once for safe auto-mount payloads:
+`Rhemlet.mountAll(root)` scans only once for safe auto-mount payloads:
 
 ```html
 <div id="doc"></div>
-<script type="application/reactive-md+json" data-reactive-md-auto>
-{"version":1,"target":"doc","source":"# Hello","state":{"format":"reactive-md-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:01209266","parameters":{}},"locale":"en","colorScheme":"auto","hydrate":false}
+<script type="application/rhemlet+json" data-rhemlet-auto>
+{"version":1,"target":"doc","source":"# Hello","state":{"format":"rhemlet-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:01209266","parameters":{}},"locale":"en","colorScheme":"auto","hydrate":false}
 </script>
 ```
 
-Targets are resolved by `id`, never by an interpolated selector. Payload source is data, not executable markup. Raw `<script type="text/reactive-md">` text is deliberately not interpreted.
+Targets are resolved by `id`, never by an interpolated selector. Payload source is data, not executable markup. Raw `<script type="text/@rhemlet/engine">` text is deliberately not interpreted.
 
-### `<reactive-md-doc>`
+### `<rhemlet-doc>`
 
 The IIFE registers a light-DOM custom element. Simple options are attributes; complex options are DOM properties.
 
 ```html
-<reactive-md-doc src="./doc.reactive.md" locale="en" color-scheme="auto"></reactive-md-doc>
+<rhemlet-doc src="./doc.rmd" locale="en" color-scheme="auto"></rhemlet-doc>
 ```
 
 - Attributes: `src`, `source`, `locale`, `color-scheme`, `theme`.
 - Properties: `source`, `state`, `documentId`, `randomSeed`, `componentState`, `urlPolicy`, `imageResolver`, `themes`.
-- Events: `reactive-md-diagnostics` and `reactive-md-state-change`.
+- Events: `rhemlet-diagnostics` and `rhemlet-state-change`.
 - `src` uses `fetch` with cancellation; an explicit source avoids network access.
 - Disconnecting aborts fetches, removes subscriptions and the React root, and disposes the runtime. Two elements with the same source have independent state.
 
@@ -245,10 +245,10 @@ The element uses Light DOM so the existing document CSS, heading anchors and pri
 
 ## Export assets for hosts
 
-Hosts that assemble exported or standalone HTML need the engine files themselves. `reactive-md/export-assets` is the supported way to find and read them:
+Hosts that assemble exported or standalone HTML need the engine files themselves. `@rhemlet/engine/export-assets` is the supported way to find and read them:
 
 ```ts
-import { listExportAssets, readExportAsset, resolveExportAsset } from 'reactive-md/export-assets';
+import { listExportAssets, readExportAsset, resolveExportAsset } from '@rhemlet/engine/export-assets';
 
 for (const asset of listExportAssets().assets) {
   console.log(asset.id, asset.specifier, asset.description);
@@ -258,19 +258,19 @@ const css = readExportAsset('base-css');
 const runtimeUrl = resolveExportAsset('runtime'); // file URL
 ```
 
-The manifest reports `protocol: 'reactive-md-export-assets/v1'` and a frozen entry list. Ids stay stable across releases:
+The manifest reports `protocol: 'rhemlet-export-assets/v1'` and a frozen entry list. Ids stay stable across releases:
 
 | Id | Public specifier | Content |
 | --- | --- | --- |
-| `base-css` | `reactive-md/styles.css` | Document stylesheet |
-| `print-css` | `reactive-md/print.css` | Print stylesheet |
-| `notices` | `reactive-md/notices` | Third-party license notices |
-| `package-json` | `reactive-md/package.json` | Package metadata, including the version exports record |
-| `runtime` | `reactive-md/assets/standalone.js` | Standalone browser runtime |
+| `base-css` | `@rhemlet/engine/styles.css` | Document stylesheet |
+| `print-css` | `@rhemlet/engine/print.css` | Print stylesheet |
+| `notices` | `@rhemlet/engine/notices` | Third-party license notices |
+| `package-json` | `@rhemlet/engine/package.json` | Package metadata, including the version exports record |
+| `runtime` | `@rhemlet/engine/assets/standalone.js` | Standalone browser runtime |
 
 `resolveExportAsset(id)` resolves the installed package through `import.meta.resolve` and returns a file URL; `readExportAsset(id)` returns the UTF-8 contents. Unknown ids throw a `TypeError`.
 
-The stability contract covers the protocol string, the ids and the meaning of `specifier`. Tarball layout and the files behind an entry change between releases, so build tooling reads assets through this entry point instead of walking `node_modules/reactive-md`. The entry uses `node:fs` and belongs to Vite, build and CLI tooling; no browser, React, compiler or root entry imports it.
+The stability contract covers the protocol string, the ids and the meaning of `specifier`. Tarball layout and the files behind an entry change between releases, so build tooling reads assets through this entry point instead of walking `node_modules/@rhemlet/engine`. The entry uses `node:fs` and belongs to Vite, build and CLI tooling; no browser, React, compiler or root entry imports it.
 
 The demo's `vite.export-assets.ts` uses it to expose the stylesheet, print stylesheet, notices, package metadata and standalone runtime as build-time string modules.
 
@@ -281,7 +281,7 @@ The demo's `vite.export-assets.ts` uses it to expose the stylesheet, print style
 - State export and import use only public binding names and validated values.
 - Exported HTML does not persist a reader's changes.
 - The demo previews and exports images supplied through its document resource list. Missing references block HTML export until files are selected.
-- The export format version is `reactive-md-html/v1`; inspect it in the generated meta tags.
+- The export format version is `rhemlet-html/v1`; inspect it in the generated meta tags.
 
 ## Bundle baseline
 
@@ -289,8 +289,8 @@ In the engine checkout, run `node scripts/verify-shareable.mjs` after building. 
 
 | Artifact | Current baseline | Alarm |
 | --- | --- | --- |
-| `reactive-md-standalone.js` | 3.66 MiB / 1,135 KiB gzip | 4 MiB / 1,250 KiB gzip |
-| `reactive-md-standalone.css` | 616 KiB / 293 KiB gzip | 680 KiB / 325 KiB gzip |
+| `rhemlet-standalone.js` | 3.66 MiB / 1,135 KiB gzip | 4 MiB / 1,250 KiB gzip |
+| `rhemlet-standalone.css` | 616 KiB / 293 KiB gzip | 680 KiB / 325 KiB gzip |
 
 The generated HTML also contains the source, notices and any inlined images.
 

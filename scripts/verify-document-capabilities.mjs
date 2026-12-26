@@ -16,7 +16,7 @@ const server = await createServer({
   },
   server: { host: '127.0.0.1', port: 0, watch: null },
 });
-const scratch = await mkdtemp(join(tmpdir(), 'rmd-capabilities-'));
+const scratch = await mkdtemp(join(tmpdir(), 'rhm-capabilities-'));
 let browser;
 try {
   await server.listen();
@@ -25,13 +25,13 @@ try {
   const url = server.resolvedUrls.local[0];
   page.on('pageerror', error => console.error(error.message));
   await page.goto(new URL(fixture, url).href);
-  await page.waitForFunction(() => window.rmdCapabilities);
+  await page.waitForFunction(() => window.rhmCapabilities);
 
   async function value(scope, expected) {
     try {
       await page.locator(scope).getByText(`People: ${expected}`, { exact: true }).waitFor({ timeout: 12_000 });
     } catch (error) {
-      console.error(await page.evaluate(() => ({ diagnostics: window.rmdCapabilities?.diagnostics, text: document.body.textContent?.slice(0, 500) })));
+      console.error(await page.evaluate(() => ({ diagnostics: window.rhmCapabilities?.diagnostics, text: document.body.textContent?.slice(0, 500) })));
       throw error;
     }
     assert.equal(await page.locator(scope).getByRole('slider').getAttribute('aria-valuenow'), String(expected));
@@ -39,7 +39,7 @@ try {
 
   for (let index = 0; index < 8; index++) {
     const options = policy(Boolean(index & 1), Boolean(index & 2), Boolean(index & 4));
-    await page.evaluate(([options, key]) => window.rmdCapabilities.render(options, key), [options, String(index)]);
+    await page.evaluate(([options, key]) => window.rhmCapabilities.render(options, key), [options, String(index)]);
     const initial = options.enableJavaScript ? 10 : 2;
     await value('#root', initial);
     const headingColor = await page.getByRole('heading', { name: 'People' }).evaluate(node => getComputedStyle(node).color);
@@ -64,20 +64,20 @@ try {
   }
 
   // This rerender uses the existing public source view and its live runtime.
-  await page.evaluate(options => window.rmdCapabilities.render(options, '7'), policy(false, false, true));
-  await page.locator('[data-rmd-author-css]').waitFor({ state: 'detached' });
+  await page.evaluate(options => window.rhmCapabilities.render(options, '7'), policy(false, false, true));
+  await page.locator('[data-rhm-author-css]').waitFor({ state: 'detached' });
   await value('#root', 12);
-  await page.evaluate(options => window.rmdCapabilities.render(options, '7'), policy(false, false, false));
+  await page.evaluate(options => window.rhmCapabilities.render(options, '7'), policy(false, false, false));
   await page.locator('#root iframe').waitFor({ state: 'detached' });
   await value('#root', 12);
 
   const streamingGrants = policy(true, true, true);
-  await page.evaluate(options => window.rmdCapabilities.render(options, 'streaming', 'streaming'), streamingGrants);
+  await page.evaluate(options => window.rhmCapabilities.render(options, 'streaming', 'streaming'), streamingGrants);
   await page.locator('#root article[data-render-mode="static"]').waitFor();
   await page.getByText('People: 2', { exact: true }).waitFor();
   assert.equal(await page.getByRole('slider').count(), 0);
-  assert.equal(await page.locator('#root [data-rmd-author-css]').count(), 1);
-  await page.evaluate(options => window.rmdCapabilities.render(options, 'streaming', 'final'), streamingGrants);
+  assert.equal(await page.locator('#root [data-rhm-author-css]').count(), 1);
+  await page.evaluate(options => window.rhmCapabilities.render(options, 'streaming', 'final'), streamingGrants);
   await value('#root', 10);
 
   await page.evaluate((options) => {
@@ -88,13 +88,13 @@ try {
         const instance = Reflect.construct(ctor, args);
         const terminate = instance.terminate.bind(instance);
         instance.terminate = () => {
-          window.rmdRevocationObserved = true;
+          window.rhmRevocationObserved = true;
           terminate();
         };
         Object.defineProperty(instance, 'onmessage', { set(listener) {
           descriptor.set.call(instance, event => {
             if (event.data.kind === 'request' && event.data.request.operation === 'set') {
-              window.rmdReplyAfterRevoke = () => listener.call(instance, event);
+              window.rhmReplyAfterRevoke = () => listener.call(instance, event);
               return;
             }
             listener.call(instance, event);
@@ -103,18 +103,18 @@ try {
         return instance;
       },
     });
-    window.rmdRestoreWorker = () => { window.Worker = Worker; };
-    window.rmdCapabilities.render(options, 'late-write');
+    window.rhmRestoreWorker = () => { window.Worker = Worker; };
+    window.rhmCapabilities.render(options, 'late-write');
   }, policy(false, true, false));
-  await page.waitForFunction(() => window.rmdReplyAfterRevoke);
+  await page.waitForFunction(() => window.rhmReplyAfterRevoke);
   for (let step = 2; step < 12; step++) await page.getByRole('slider').press('ArrowRight');
   await value('#root', 12);
-  await page.evaluate(options => window.rmdCapabilities.render(options, 'late-write'), policy(false, false, false));
-  await page.waitForFunction(() => window.rmdRevocationObserved === true);
+  await page.evaluate(options => window.rhmCapabilities.render(options, 'late-write'), policy(false, false, false));
+  await page.waitForFunction(() => window.rhmRevocationObserved === true);
   await value('#root', 12);
   await page.evaluate(() => {
-    window.rmdReplyAfterRevoke();
-    window.rmdRestoreWorker();
+    window.rhmReplyAfterRevoke();
+    window.rhmRestoreWorker();
   });
   await value('#root', 12);
 
@@ -124,36 +124,36 @@ try {
       construct(ctor, args) {
         const worker = Reflect.construct(ctor, args);
         worker.addEventListener('message', ({ data }) => {
-          if (data.kind === 'request') window.rmdPausedRequestObserved = true;
+          if (data.kind === 'request') window.rhmPausedRequestObserved = true;
         });
         return worker;
       },
     });
-    window.rmdRestoreWorker = () => { window.Worker = Worker; };
-    window.rmdCapabilities.pausedView(true);
+    window.rhmRestoreWorker = () => { window.Worker = Worker; };
+    window.rhmCapabilities.pausedView(true);
   });
-  await page.waitForFunction(() => window.rmdPausedRequestObserved);
+  await page.waitForFunction(() => window.rhmPausedRequestObserved);
   await value('#paused-view', 2);
   await page.evaluate(() => {
-    window.rmdRestoreWorker();
-    window.rmdCapabilities.pausedView(false);
+    window.rhmRestoreWorker();
+    window.rhmCapabilities.pausedView(false);
   });
   await value('#paused-view', 10);
 
-  await page.evaluate(() => window.rmdCapabilities.twoViews(true));
+  await page.evaluate(() => window.rhmCapabilities.twoViews(true));
   await value('#allowed', 10);
   await value('#denied', 2);
-  await page.evaluate(() => window.rmdCapabilities.twoViews(false));
+  await page.evaluate(() => window.rhmCapabilities.twoViews(false));
   await page.locator('#allowed').getByRole('slider').press('ArrowRight');
   await value('#allowed', 11);
   await value('#denied', 2);
 
-  await page.evaluate(() => window.rmdCapabilities.actions(true));
+  await page.evaluate(() => window.rhmCapabilities.actions(true));
   const increments = page.getByRole('button', { name: 'First increase' });
   // Wait for initialization to register the handler, using a neutral reset
   // between retries so a mount that cannot initialize never satisfies this.
   await increments.waitFor();
-  await page.waitForFunction(() => !window.rmdCapabilities.diagnostics.some(message => message.includes('worker')));
+  await page.waitForFunction(() => !window.rhmCapabilities.diagnostics.some(message => message.includes('worker')));
   let claimed = false;
   for (let attempt = 0; attempt < 20 && !claimed; attempt++) {
     await increments.click();
@@ -169,23 +169,23 @@ try {
   await page.getByText('Counters: 4 and 6', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'First decrease' }).click();
   await page.getByText('Counters: 3 and 6', { exact: true }).waitFor();
-  await page.evaluate(() => window.rmdCapabilities.actions(true, 'add'));
+  await page.evaluate(() => window.rhmCapabilities.actions(true, 'add'));
   await page.getByRole('button', { name: 'Third increase' }).waitFor();
   await increments.click();
   await page.getByText('Counters: 5 and 6', { exact: true }).waitFor();
-  await page.evaluate(() => window.rmdCapabilities.actions(true, 'remove'));
+  await page.evaluate(() => window.rhmCapabilities.actions(true, 'remove'));
   await page.getByRole('button', { name: 'Third increase' }).waitFor({ state: 'detached' });
   await increments.click();
   await page.getByText('Counters: 6 and 6', { exact: true }).waitFor();
-  await page.evaluate(() => window.rmdCapabilities.actions(true, 'restore'));
+  await page.evaluate(() => window.rhmCapabilities.actions(true, 'restore'));
   await page.getByText('Original action restored.', { exact: true }).waitFor();
   await increments.click();
   await page.getByText('Counters: 8 and 6', { exact: true }).waitFor();
-  await page.evaluate(() => window.rmdCapabilities.actions(false));
+  await page.evaluate(() => window.rhmCapabilities.actions(false));
   await increments.click();
   await page.getByText('Counters: 9 and 6', { exact: true }).waitFor();
 
-  await page.evaluate(() => window.rmdCapabilities.nested());
+  await page.evaluate(() => window.rhmCapabilities.nested());
   const nested = page.getByRole('heading', { name: 'Inner' });
   await nested.waitFor();
   const computed = await nested.evaluate(node => {
@@ -199,7 +199,7 @@ try {
 
   for (const mode of ['static', 'interactive']) {
     const options = policy(true, true, true);
-    const html = await page.evaluate(([options, mode]) => window.rmdCapabilities.exportHtml(options, 7, mode), [options, mode]);
+    const html = await page.evaluate(([options, mode]) => window.rhmCapabilities.exportHtml(options, 7, mode), [options, mode]);
     const file = join(scratch, `${mode}.html`);
     await writeFile(file, html);
     const reopened = await browser.newPage({ offline: true });
@@ -223,13 +223,13 @@ try {
   }
   for (const nativeCss of [false, true]) {
     const file = join(scratch, nativeCss ? 'legacy-css.html' : 'legacy-rmd.html');
-    await writeFile(file, await page.evaluate(nativeCss => window.rmdCapabilities.legacyExport(nativeCss), nativeCss));
+    await writeFile(file, await page.evaluate(nativeCss => window.rhmCapabilities.legacyExport(nativeCss), nativeCss));
     const reopened = await browser.newPage({ offline: true });
     try {
       await reopened.goto(pathToFileURL(file).href);
       if (nativeCss) {
-        await reopened.locator('iframe.reactive-md-native-frame').waitFor();
-        await reopened.frameLocator('iframe.reactive-md-native-frame').getByText('Legacy content', { exact: true }).waitFor();
+        await reopened.locator('iframe.rhemlet-native-frame').waitFor();
+        await reopened.frameLocator('iframe.rhemlet-native-frame').getByText('Legacy content', { exact: true }).waitFor();
         assert.equal(await reopened.getByRole('slider').count(), 0);
       } else {
         await reopened.getByText('People: 7', { exact: true }).waitFor();

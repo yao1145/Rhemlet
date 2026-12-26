@@ -7,25 +7,25 @@ const EXIT_CODES = `Exit codes:
 
 /** @param {string} version */
 export function mainHelp(version) {
-  return `reactive-md ${version}
+  return `rhemlet ${version}
 
 Usage:
-  reactive-md build <doc.reactive.md> -o <doc.html> [options]
-  reactive-md capabilities [options]
-  reactive-md mcp [options]
-  reactive-md lint [--json] [--warnings-as-errors] [--locale en|zh] [options] <file... | ->
-  reactive-md migrate <file | -> [options]
-  reactive-md check <package> [options]
-  reactive-md init component <directory> [options]
-  reactive-md init preset <directory> [options]
-  reactive-md build --help
-  reactive-md capabilities --help
-  reactive-md mcp --help
-  reactive-md lint --help
-  reactive-md migrate --help
-  reactive-md check --help
-  reactive-md init --help
-  reactive-md --version
+  rhemlet build <doc.rmd> -o <doc.html> [options]
+  rhemlet capabilities [options]
+  rhemlet mcp [options]
+  rhemlet lint [--json] [--warnings-as-errors] [--locale en|zh] [options] <file... | ->
+  rhemlet migrate <file | -> [options]
+  rhemlet check <package> [options]
+  rhemlet init component <directory> [options]
+  rhemlet init preset <directory> [options]
+  rhemlet build --help
+  rhemlet capabilities --help
+  rhemlet mcp --help
+  rhemlet lint --help
+  rhemlet migrate --help
+  rhemlet check --help
+  rhemlet init --help
+  rhemlet --version
 
 Commands:
   build         Compile one local document into a single, self-contained HTML file.
@@ -36,9 +36,9 @@ Commands:
   check         Validate an installed preset or component package.
   init          Create a component or preset package scaffold.
 
-Run "reactive-md build --help", "reactive-md capabilities --help",
-"reactive-md mcp --help", "reactive-md lint --help", "reactive-md migrate --help", "reactive-md check --help"
-or "reactive-md init --help" for the options and the document diagnostic format.
+Run "rhemlet build --help", "rhemlet capabilities --help",
+"rhemlet mcp --help", "rhemlet lint --help", "rhemlet migrate --help", "rhemlet check --help"
+or "rhemlet init --help" for the options and the document diagnostic format.
 "format" is not part of this release.
 
 Build ${EXIT_CODES.toLowerCase()}
@@ -52,7 +52,7 @@ Init exit codes: 0 success, 2 usage error, 4 I/O error.
 }
 
 export function buildHelp() {
-  return `Usage: reactive-md build <doc.reactive.md> -o <output> [options]
+  return `Usage: rhemlet build <doc.rmd> -o <output> [options]
 
 Compile one document with the packaged core, optionally validate a parameter
 state file, verify and inline local images, server-render the document with
@@ -77,7 +77,7 @@ Options:
       --document-expressions FILE  Negotiated numeric declarations (UTF-8 JSON,
                                    at most 64 KiB), as for lint.
       --component-state-file <file.json>
-                                   Embed a reactive-md-component-state/v1
+                                   Embed a rhemlet-component-state/v1
                                    sidecar for interactive output. Requires
                                    --mode interactive.
       --document-id <id>           Stable document identity used to scope
@@ -109,7 +109,7 @@ ${EXIT_CODES}
 }
 
 const MIGRATE_HELP = {
-  en: `Usage: reactive-md migrate <file | -> [options]
+  en: `Usage: rhemlet migrate <file | -> [options]
 
 Migrate a document's syntax revision metadata. By default the migrated source
 is written to stdout and the input file is left unchanged. Use - for stdin.
@@ -141,7 +141,7 @@ source digest change.
 
 Exit codes: 0 success, 1 migration needed or blocked, 2 usage or I/O error.
 `,
-  zh: `用法：reactive-md migrate <文件 | -> [选项]
+  zh: `用法：rhemlet migrate <文件 | -> [选项]
 
 迁移文档的语法修订版本元数据。默认将迁移后的源文本写到标准输出，不修改输入
 文件。用 - 读取标准输入。
@@ -174,8 +174,8 @@ export function migrateHelp(locale = 'en') {
 }
 
 const INIT_HELP = {
-  en: `Usage: reactive-md init component <directory> [options]
-       reactive-md init preset <directory> [options]
+  en: `Usage: rhemlet init component <directory> [options]
+       rhemlet init preset <directory> [options]
 
 Create a runnable package scaffold. The component form creates a pure-data
 manifest, a React view, scoped CSS, a Vite extension host, a browser preview,
@@ -232,8 +232,8 @@ Generated preset layout:
 
 Exit codes: 0 success, 2 usage error, 4 I/O error.
 `,
-  zh: `用法：reactive-md init component <目录> [选项]
-      reactive-md init preset <目录> [选项]
+  zh: `用法：rhemlet init component <目录> [选项]
+      rhemlet init preset <目录> [选项]
 
 创建可运行的包脚手架。component 形式生成纯数据清单、React 视图、作用域
 CSS、Vite 扩展宿主、浏览器预览、声明/打包脚本和 Node/SSR 合规检查。preset
@@ -292,7 +292,7 @@ export function initHelp(locale = 'en') {
 }
 
 const CHECK_HELP = {
-  en: `Usage: reactive-md check <package> [options]
+  en: `Usage: rhemlet check <package> [options]
 
 Check one installed preset or component package without a browser run. The
 command reads package.json, verifies every declared export entry exists, loads
@@ -305,13 +305,13 @@ Options:
   -h, --help                       Show this help.
 
 <package> is a package directory or its package.json. Package entries may use
-"reactive-md/*" imports even when the package has no local node_modules; the
-installed reactive-md artifacts are used as a fallback. Browser suites are not
+"@rhemlet/engine/*" imports even when the package has no local node_modules; the
+installed rhemlet artifacts are used as a fallback. Browser suites are not
 run here. Declared interactive or offline evidence still needs a browser run.
 
 Exit codes: 0 success, 2 usage error, 3 package check failure, 4 I/O error.
 `,
-  zh: `用法：reactive-md check <包> [选项]
+  zh: `用法：rhemlet check <包> [选项]
 
 检查一个已安装的预设包或组件包，不运行浏览器套件。命令读取 package.json，
 确认声明的每个导出入口存在，加载包入口，重建完整 SDK 配置，用 structuredClone
@@ -322,7 +322,7 @@ Exit codes: 0 success, 2 usage error, 3 package check failure, 4 I/O error.
   -h, --help                       显示此帮助。
 
 <包> 可以是包目录或其中的 package.json。包入口即使没有本地 node_modules 也可
-使用 "reactive-md/*" 导入；此时回退到已安装的 reactive-md 产物。此处不运行
+使用 "@rhemlet/engine/*" 导入；此时回退到已安装的 rhemlet 产物。此处不运行
 浏览器套件；声明的 interactive 或 offline 证据仍需浏览器运行。
 
 退出码：0 成功，2 用法错误，3 包检查失败，4 I/O 错误。

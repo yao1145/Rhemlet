@@ -7,7 +7,7 @@ import { projectRevision } from './project';
 import { projectOneShot, publishOneShot, usesComponents } from './one-shot';
 import { WasmParser } from './wasm';
 
-declare const __RMD_V3_PROFILE__: string;
+declare const __RHM_V3_PROFILE__: string;
 
 interface ColdResult {
   result: LocalCompileResult;
@@ -19,7 +19,7 @@ interface ColdResult {
 /** One-shot, compiler-owned snapshot. Defer the standard assembly until the source needs it. */
 export function coldCompiler(componentConfigKey: string, parserCapabilities: readonly string[]) {
   let defaults: ReturnType<typeof directCompiler> | undefined;
-  const preset = () => defaults ??= directCompiler(coldDefaults(componentConfigKey), JSON.parse(__RMD_V3_PROFILE__) as DirectProfile);
+  const preset = () => defaults ??= directCompiler(coldDefaults(componentConfigKey), JSON.parse(__RHM_V3_PROFILE__) as DirectProfile);
   let assemblyPromise: Promise<ReturnType<typeof import('./semantics').createAssembly>> | undefined;
   const loadAssembly = () => assemblyPromise ??= import('./semantics').then(api => {
     const { options } = preset();

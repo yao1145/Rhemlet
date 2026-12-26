@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
 import type { Plugin } from 'vite';
 
-const prefix = 'virtual:rmd-visual-styles/';
+const prefix = 'virtual:rhm-visual-styles/';
 const source = fileURLToPath(new URL('../src/components/shared/visuals.css', import.meta.url));
 const feedback = fileURLToPath(new URL('../src/styles/components/graphics-feedback.css', import.meta.url));
 const common = new Set(['title', 'sr-only', 'message', 'alert', 'notes', 'cell-error', 'swatch']);
@@ -30,7 +30,7 @@ export function visualPackCss(group: 'shared' | 'data' | 'visuals'): string {
 
 export function packVisualStyles(): Plugin {
   return {
-    name: 'reactive-md-pack-visual-styles',
+    name: 'rhemlet-pack-visual-styles',
     resolveId(id) { if (id.startsWith(prefix)) return `\0${id}`; },
     load(id) {
       if (!id.startsWith(`\0${prefix}`)) return;

@@ -36,13 +36,13 @@ export function dispatchStandaloneEvent(doc: Document, target: EventTarget, name
 /**
  * Thrown by `mount`/`prepareStandaloneDocument` before any content is mounted.
  */
-export class ReactiveMDMountError extends Error {
+export class RhemletMountError extends Error {
   readonly diagnostics: Diagnostic[];
 
   constructor(message: string, diagnostics: Diagnostic[]) {
     const details = formatStandaloneDiagnostics(diagnostics);
     super(details ? `${message}\n${details}` : message);
-    this.name = 'ReactiveMDMountError';
+    this.name = 'RhemletMountError';
     this.diagnostics = diagnostics;
   }
 }

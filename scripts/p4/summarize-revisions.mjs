@@ -47,7 +47,7 @@ for (const mode of ['steady','continuous']) {
     for (const [name, value] of Object.entries(official.packages)) {
       const measured = probe.build.packages[name];
       assert.equal(measured.version, value.version);
-      if (name === 'reactive-md-editor') assert.equal(measured.sha256, value.sha256);
+      if (name === '@rhemlet/editor') assert.equal(measured.sha256, value.sha256);
     }
   }
   const scenes = {};

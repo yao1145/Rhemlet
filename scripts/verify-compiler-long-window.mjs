@@ -4,8 +4,8 @@ import { dirname, resolve } from 'node:path';
 import { setImmediate as turn } from 'node:timers/promises';
 import { exported, identify } from './compiler-soak-package.mjs';
 
-const { createLocalCompileSession } = await import(exported('reactive-md'));
-const { createCompilerV2CompileSession } = await import(exported('reactive-md/compiler/v2'));
+const { createLocalCompileSession } = await import(exported('@rhemlet/engine'));
+const { createCompilerV2CompileSession } = await import(exported('@rhemlet/engine/compiler/v2'));
 
 // An additional long-document check, not a keyboard or rendering benchmark.
 // Compile every unique input in a fresh JS session once, outside the V3

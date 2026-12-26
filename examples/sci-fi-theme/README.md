@@ -1,6 +1,6 @@
-# SCI-FI / SF-01 — Reactive MD theme
+# SCI-FI / SF-01 — Rhemlet theme
 
-A hard-sci-fi design system packaged as a Reactive MD theme. It supplies a
+A hard-sci-fi design system packaged as a Rhemlet theme. It supplies a
 three-layer token set, light and dark modes, and component styling for panels,
 tables, forms, navigation, charts, code and feedback surfaces.
 
@@ -20,12 +20,12 @@ colour washes are removed at the token level.
 | Asset | Path | Purpose |
 | --- | --- | --- |
 | Primitive + semantic + component tokens | `src/tokens.css` | Light and dark contract for every surface, state and component family |
-| Component layer | `src/components.css` | Styling for the Reactive MD `.md-*` and `.local-*` component set |
+| Component layer | `src/components.css` | Styling for the Rhemlet `.md-*` and `.local-*` component set |
 | Notch layer | `src/notch.css` | 8px 45-degree corner cut on panels, cards and the chart frame; a separate resource a host may omit |
 | Direct-import stylesheet | `src/sci-fi.css` | Convenience entry that imports all three layers |
 | Registered theme package | `src/theme.ts` | `defineLocalTheme` validation, scoping and frozen resources |
-| Live gallery source | `demo/document.reactive.md` | A control-console document exercising every component family |
-| Acceptance document | `demo/acceptance.reactive.md` | Full component sweep, sectioned by work package, for walk-through review |
+| Live gallery source | `demo/document.rmd` | A control-console document exercising every component family |
+| Acceptance document | `demo/acceptance.rmd` | Full component sweep, sectioned by work package, for walk-through review |
 | Gallery host | `demo/main.tsx`, `demo/demo.css` | Reuses the same tokens outside the document root |
 | Design specification | `docs/design-system.md` | Token tables, component contracts, state model and accessibility |
 | Screenshots | `screenshots/` | Dark, light, close-ups and 390px layout |
@@ -36,9 +36,9 @@ registers it and the document selects it with `<theme name="sci-fi">`.
 ## Quick start
 
 ```tsx
-import { LOCAL_THEME_PROTOCOL, type LocalThemeDefinition } from 'reactive-md';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import 'reactive-md/styles.css';
+import { LOCAL_THEME_PROTOCOL, type LocalThemeDefinition } from '@rhemlet/engine';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import '@rhemlet/engine/styles.css';
 import './tokens.css';
 import './components.css';
 
@@ -68,7 +68,7 @@ import { sciFiTheme, sciFiThemeResources } from './src/theme';
 ```
 
 `defineLocalTheme` rejects network resources and host-global selectors and
-retargets every rule to `[data-rmd-theme="sci-fi"]`. The original CSS is already
+retargets every rule to `[data-rhm-theme="sci-fi"]`. The original CSS is already
 authored against that scope, so direct import and package registration produce
 the same result.
 
@@ -128,7 +128,7 @@ npm run sci-fi:test         # token, scope, contrast, radius and spacing checks
 npm run sci-fi:screenshot   # regenerate screenshots/ and fail on runtime errors
 ```
 
-The gallery imports `reactive-md` through Vite aliases to the repository source,
+The gallery imports `@rhemlet/engine` through Vite aliases to the repository source,
 so no package build is required while developing the theme.
 
 ## Design notes

@@ -50,21 +50,21 @@ function Thumb(p: {
   const [hasShownBubble, setHasShownBubble] = useState(false);
   if (p.bubble && !hasShownBubble) setHasShownBubble(true);
   return (
-    <div className={styles.thumbLayer} data-rmd-part="thumb-layer" style={{ zIndex: p.active ? 2 : 1, "--at": p.initial } as CSSProperties}>
+    <div className={styles.thumbLayer} data-rhm-part="thumb-layer" style={{ zIndex: p.active ? 2 : 1, "--at": p.initial } as CSSProperties}>
       <div
-        role="slider" data-rmd-part="thumb" data-thumb="" data-index={p.index} data-active={p.lifted || undefined} data-quiet={p.quiet || undefined}
+        role="slider" data-rhm-part="thumb" data-thumb="" data-index={p.index} data-active={p.lifted || undefined} data-quiet={p.quiet || undefined}
         className={styles.thumb} tabIndex={p.disabled ? -1 : 0}
         aria-label={p.ariaLabel} aria-labelledby={p.ariaLabel ? undefined : p.labelledBy}
         aria-valuemin={p.low} aria-valuemax={p.high} aria-valuenow={p.value} aria-valuetext={p.text}
         aria-orientation="horizontal" aria-disabled={p.disabled || undefined} aria-describedby={p.describedBy} aria-invalid={p.invalid || undefined}
         onKeyDown={p.onKeyDown} onFocus={p.onFocus} onBlur={p.onBlur}
       />
-      <span className={styles.bubbleAnchor} data-rmd-part="bubble-anchor">
+      <span className={styles.bubbleAnchor} data-rhm-part="bubble-anchor">
         {hasShownBubble && (
           <AnimatePresence>
             {p.bubble && (
               <motion.span
-                key="bubble" className={styles.bubble} data-rmd-part="bubble" aria-hidden="true"
+                key="bubble" className={styles.bubble} data-rhm-part="bubble" aria-hidden="true"
                 initial={p.reduced ? { opacity: 0 } : bubbleIn} animate={bubbleRest}
                 exit={p.reduced ? { opacity: 0, transition: { duration: duration.instant } } : bubbleOut}
                 transition={p.reduced ? { duration: duration.instant } : bubbleEnter}
@@ -323,28 +323,28 @@ export function Slider<T extends SliderValue = number>({
   const labelled = markList?.filter((m) => m.label) ?? noMarks;
   const inRange = (m: number) => (isRange ? m >= values[0]! && m <= values[1]! : m <= values[0]!);
   const names = isRange ? (thumbLabels ?? [`${label}, minimum`, `${label}, maximum`]) : undefined;
-  const tickNodes = ticks.map((m) => <span key={m.value} className={styles.tick} data-rmd-part="tick" style={{ left: `${pct(m.value)}%` }} />);
+  const tickNodes = ticks.map((m) => <span key={m.value} className={styles.tick} data-rhm-part="tick" style={{ left: `${pct(m.value)}%` }} />);
 
   return (
-    <div className={cx(styles.root, className)} data-rmd-component="slider" data-rmd-part="root" data-rmd-slider="arc" data-disabled={disabled || undefined} data-dragging={dragging !== null || undefined} data-invalid={invalid || undefined} data-marks={labelled.length > 0 || undefined}>
-      <div className={styles.header} data-rmd-part="header">
-        <span id={labelId} className={styles.label} data-rmd-part="label">{label}</span>
+    <div className={cx(styles.root, className)} data-rhm-component="slider" data-rhm-part="root" data-rhm-slider="arc" data-disabled={disabled || undefined} data-dragging={dragging !== null || undefined} data-invalid={invalid || undefined} data-marks={labelled.length > 0 || undefined}>
+      <div className={styles.header} data-rhm-part="header">
+        <span id={labelId} className={styles.label} data-rhm-part="label">{label}</span>
         {(readout !== undefined || showValue) && (
-          <span className={styles.readout} data-rmd-part="readout" aria-hidden="true">
+          <span className={styles.readout} data-rhm-part="readout" aria-hidden="true">
             {readout ?? (<><span className={styles.number}>{formatValue(values[0]!)}</span>{isRange && <><span className={styles.dash}>–</span><span className={styles.number}>{formatValue(values[1]!)}</span></>}</>)}
           </span>
         )}
       </div>
       <div className={styles.body}>
-        {start && <div className={styles.start} data-rmd-part="start">{start}</div>}
-        <div className={styles.control} data-rmd-part="control" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onLostPointerCapture={onPointerEnd} onMouseDown={(e) => e.preventDefault()}>
-          <div ref={trackRef} className={styles.track} data-rmd-part="track">
+        {start && <div className={styles.start} data-rhm-part="start">{start}</div>}
+        <div className={styles.control} data-rhm-part="control" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onLostPointerCapture={onPointerEnd} onMouseDown={(e) => e.preventDefault()}>
+          <div ref={trackRef} className={styles.track} data-rhm-part="track">
             {tickNodes}
-            <div ref={fillRef} className={ticks.length ? styles.fillWithTicks : styles.fill} data-rmd-part="fill" style={{ "--from": isRange ? clamp(initial.current[0]!, 0, 100) : 0, "--to": clamp(initial.current[isRange ? 1 : 0]!, 0, 100) } as CSSProperties}>
+            <div ref={fillRef} className={ticks.length ? styles.fillWithTicks : styles.fill} data-rhm-part="fill" style={{ "--from": isRange ? clamp(initial.current[0]!, 0, 100) : 0, "--to": clamp(initial.current[isRange ? 1 : 0]!, 0, 100) } as CSSProperties}>
               {tickNodes}
             </div>
           </div>
-          <div ref={thumbsRef} className={styles.thumbs} data-rmd-part="thumbs">
+          <div ref={thumbsRef} className={styles.thumbs} data-rhm-part="thumbs">
             {values.map((item, i) => (
               <Thumb
                 key={i} quiet={quiet === i} index={i} initial={initial.current[i]!} value={item} text={formatValue(item)}
@@ -357,11 +357,11 @@ export function Slider<T extends SliderValue = number>({
             ))}
           </div>
         </div>
-        {end && <div className={styles.end} data-rmd-part="end">{end}</div>}
+        {end && <div className={styles.end} data-rhm-part="end">{end}</div>}
         {labelled.length > 0 && (
-          <div className={styles.marks} data-rmd-part="marks" aria-hidden="true">
+          <div className={styles.marks} data-rhm-part="marks" aria-hidden="true">
             {labelled.map((m) => (
-              <span key={m.value} className={styles.markLabel} data-rmd-part="mark" data-on={inRange(m.value) || undefined} data-edge={m.value === min ? "start" : m.value === max ? "end" : undefined} style={{ left: `${pct(m.value)}%` }} onClick={() => jumpTo(m.value)}>{m.label}</span>
+              <span key={m.value} className={styles.markLabel} data-rhm-part="mark" data-on={inRange(m.value) || undefined} data-edge={m.value === min ? "start" : m.value === max ? "end" : undefined} style={{ left: `${pct(m.value)}%` }} onClick={() => jumpTo(m.value)}>{m.label}</span>
             ))}
           </div>
         )}

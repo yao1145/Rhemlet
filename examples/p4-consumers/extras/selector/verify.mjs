@@ -27,17 +27,17 @@ function exportAt(project) {
 let viteDigests;
 async function standaloneDigests(root, forbidden) {
   const { createServer } = await import('vite');
-  const { reactiveMd } = await import('reactive-md/vite');
+  const { rhemlet } = await import('@rhemlet/engine/vite');
   const server = await createServer({
-    root, configFile: false, logLevel: 'error', plugins: [reactiveMd({ includeMinimal: true })],
+    root, configFile: false, logLevel: 'error', plugins: [rhemlet({ includeMinimal: true })],
     server: { middlewareMode: true }, optimizeDeps: { noDiscovery: true },
   });
   try {
-    const { discovery } = await server.ssrLoadModule('virtual:reactive-md/host');
+    const { discovery } = await server.ssrLoadModule('virtual:rhemlet/host');
     assert.equal(discovery.plugins[0].file,
       realpathSync(resolve(root, 'plugin/discount-selector/index.ts')).replaceAll('\\', '/'));
     const hashes = {};
-    for (const name of ['virtual:reactive-md/bundle', 'virtual:reactive-md-minimal-bundle']) {
+    for (const name of ['virtual:rhemlet/bundle', 'virtual:rhemlet-minimal-bundle']) {
       const { default: bundle } = await server.ssrLoadModule(name);
       assert.ok(!bundle.error, bundle.error);
       const text = JSON.stringify(bundle);
@@ -53,7 +53,7 @@ async function standaloneDigests(root, forbidden) {
 async function repeatExport() {
   const project = mkdtempSync(resolve('dist', '报价 副本-'));
   for (const file of ['package.json', 'selector/plugin/discount-selector/index.ts',
-    'dist/selector.reactive.md', 'dist/declarations.json']) {
+    'dist/selector.rmd', 'dist/declarations.json']) {
     const target = resolve(project, file);
     mkdirSync(dirname(target), { recursive: true });
     copyFileSync(file, target);
@@ -79,7 +79,7 @@ async function repeatExport() {
 }
 
 export async function checkSelector(browser, url, checkPage, checkQuote) {
-  const sourceFile = resolve('dist/selector.reactive.md');
+  const sourceFile = resolve('dist/selector.rmd');
   const marker = 'EditedIn' + browser.browserType().name();
   await checkPage(browser, 'edit and download a plugin document', {}, async page => {
     await page.goto(url + 'selector/');

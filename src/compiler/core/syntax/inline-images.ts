@@ -9,7 +9,7 @@ interface ImageSpan extends SourceRange { bytes: number }
 interface Reference extends ImageSpan { offset: number; key: string }
 
 const MAX_SOURCE = MAX_LOCAL_DOCUMENT_LENGTH * 2 + Math.ceil((MAX_INLINE_TOTAL_BYTES + MAX_INLINE_IMAGE_BYTES) / 3) * 4;
-const REFERENCE_PREFIX = 'rmd-image:';
+const REFERENCE_PREFIX = 'rhm-image:';
 const previousImages = new WeakMap<ParseSessionCache, { source: string; spans: ImageSpan[] }>();
 
 export const mayContainInlineImages = (source: string): boolean =>

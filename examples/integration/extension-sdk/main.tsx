@@ -1,8 +1,8 @@
 import { createRoot } from 'react-dom/client';
-import { LocalReactiveDocument } from 'reactive-md/react';
-import { collectLocalThemeCss } from 'reactive-md/sdk';
+import { LocalReactiveDocument } from '@rhemlet/engine/react';
+import { collectLocalThemeCss } from '@rhemlet/engine/sdk';
 import { reactConfig, paper, source, componentResources } from './extensions';
-import 'reactive-md/styles.css';
+import '@rhemlet/engine/styles.css';
 
 const style = document.createElement('style');
 style.textContent = componentResources.map(resource => resource.css).join('\n') + '\n' + collectLocalThemeCss(paper);

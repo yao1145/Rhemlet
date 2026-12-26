@@ -1,5 +1,5 @@
 import { createContext, createElement, useContext, type ReactElement } from 'react';
-import type { RMDViewServices } from '../../engine-plugins';
+import type { RhemletViewServices } from '../../engine-plugins';
 
 export interface LatexViewProps {
   source: string;
@@ -7,14 +7,14 @@ export interface LatexViewProps {
 }
 
 /** Component packs inherit the enclosing document's optional typesetter. */
-export const MathDisplayContext = createContext<RMDViewServices['math']>(undefined);
+export const MathDisplayContext = createContext<RhemletViewServices['math']>(undefined);
 
 export function DocumentMath(props: LatexViewProps) {
   return <LatexViewCore {...props} math={useContext(MathDisplayContext)} />;
 }
 
 /** Safe KaTeX rendering with literal fallback when typesetting is unavailable or fails. */
-export function LatexViewCore({ source, display = false, math }: LatexViewProps & Pick<RMDViewServices, 'math'>): ReactElement {
+export function LatexViewCore({ source, display = false, math }: LatexViewProps & Pick<RhemletViewServices, 'math'>): ReactElement {
   const result = math?.render(source, display);
   const className = display ? 'local-math local-math-block' : 'local-math';
   if (result && result.html !== null) {

@@ -3,9 +3,9 @@ https://github.com/kuratlielia/arc-library and https://uiarc.dev.
 The upstream MIT license is preserved in LICENSE.txt and the generated package
 THIRD_PARTY_NOTICES.md.
 
-The default-theme adapters keep ReactiveMD's bindings, validation, reset,
+The default-theme adapters keep Rhemlet's bindings, validation, reset,
 localization and static rendering in the owning component Views. Other themes
-continue to use their existing controls. CSS Modules consume ReactiveMD semantic
+continue to use their existing controls. CSS Modules consume Rhemlet semantic
 tokens; the Arc foundation stylesheet and its global resets are not imported.
 
 Slider numbers update as plain text, and thumbs keep the original theme accent

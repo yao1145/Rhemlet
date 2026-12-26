@@ -20,8 +20,8 @@ function instrumentReact(){return{name:'measure-react-commit',enforce:'pre',tran
   function visit(node){
     if(!node||typeof node!=='object')return;
     if(node.type==='FunctionDeclaration'&&targets.has(node.id?.name)&&node.body){
-      const name=node.id.name;insertions.push([node.body.start+1,`const __rmdPhaseStart=performance.now();try{`]);
-      insertions.push([node.body.end-1,`}finally{globalThis.__rmdReactPhase?.('${name}',__rmdPhaseStart,performance.now()-__rmdPhaseStart);}`]);
+      const name=node.id.name;insertions.push([node.body.start+1,`const __rhmPhaseStart=performance.now();try{`]);
+      insertions.push([node.body.end-1,`}finally{globalThis.__rhmReactPhase?.('${name}',__rhmPhaseStart,performance.now()-__rhmPhaseStart);}`]);
     }
     for(const [key,value]of Object.entries(node))if(key!=='parent'){if(Array.isArray(value))for(const child of value)visit(child);else if(value&&typeof value==='object')visit(value);}
   }
@@ -41,9 +41,9 @@ async function bundle(variant){
   },instrumentReact()],resolve:{alias:[
     {find:'react-dom/client',replacement:'react-dom/profiling'},
     {find:'decode-named-character-reference',replacement:fileURLToPath(import.meta.resolve('decode-named-character-reference'))},
-    {find:/^reactive-md\/react$/,replacement:resolve(library,'reactive-md-react.js')},
-    {find:/^reactive-md\/editor$/,replacement:resolve(library,'reactive-md-editor.js')},
-    {find:/^reactive-md$/,replacement:resolve(library,'reactive-md.js')},
+    {find:/^rhemlet\/react$/,replacement:resolve(library,'rhemlet-react.js')},
+    {find:/^rhemlet\/editor$/,replacement:resolve(library,'rhemlet-editor.js')},
+    {find:/^rhemlet$/,replacement:resolve(library,'rhemlet.js')},
   ]},build:{outDir:resolve(root,'dist',variant),rollupOptions:{input:resolve('scripts/fixtures/render-pipeline/browser.html')}}});
 }
 for(const variant of variants)await bundle(variant);
@@ -87,7 +87,7 @@ async function measure(browser,variant,kind){
         while(from<oldTo&&from<newTo&&previousSource[from]===text[from])from++;
         while(oldTo>from&&newTo>from&&previousSource[oldTo-1]===text[newTo-1]){oldTo--;newTo--;}
         await page.getByRole('textbox',{name:'Source',exact:true}).evaluate((el,{from,to})=>{
-          el.focus();if(el.matches('.cm-content'))window.rmdEditorProbe.select(el,from,to,true);else el.setSelectionRange(from,to);
+          el.focus();if(el.matches('.cm-content'))window.rhmEditorProbe.select(el,from,to,true);else el.setSelectionRange(from,to);
         },{from,to:oldTo});
         await page.keyboard.insertText(text.slice(from,newTo));
       }else await page.evaluate(source=>window.renderProbe.install(source),text);

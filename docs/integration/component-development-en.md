@@ -2,14 +2,14 @@
 
 **English** · [中文](component-development-ch.md) · [Full development contract](component-development-reference-en.md)
 
-Start with a note container that can expand Markdown. The extension SDK has shipped since `reactive-md@0.8.0`, and its `0.7.0` contract is unchanged in `0.12.2`; install the current published package.
+Start with a note container that can expand Markdown. The extension SDK has shipped since `@rhemlet/engine@0.8.0`, and its `0.7.0` contract is unchanged in `0.12.2`; install the current published package.
 
 ## Create and run
 
 ```sh
-npx reactive-md init component ../my-note --name my-note --id acme/my-note --form container --props '{"label":{"kind":"string","default":"Note"}}' --yes
+npx rhemlet init component ../my-note --name my-note --id acme/my-note --form container --props '{"label":{"kind":"string","default":"Note"}}' --yes
 cd ../my-note
-npm install reactive-md@0.12.2 react@^19 react-dom@^19
+npm install @rhemlet/engine@0.12.2 react@^19 react-dom@^19
 npm run dev
 ```
 
@@ -21,7 +21,7 @@ Replace the generated `src/my-note.tsx` with:
 
 ```tsx
 import { useState } from 'react';
-import { defineReactComponentPackage, type LocalComponentContext } from 'reactive-md/react';
+import { defineReactComponentPackage, type LocalComponentContext } from '@rhemlet/engine/react';
 import { manifest } from './manifest.js';
 
 function Note(ctx: LocalComponentContext) {
@@ -51,9 +51,9 @@ Click the title to expand or collapse its Markdown. The same renderer handles st
 
 ## Assemble the host once
 
-Enable `reactiveMd()` in the consuming project and put a default `componentPackage` export in `plugin/my-note/index.ts`. Put themes in `theme/<name>/theme.css`. The plugin discovers added directories and collects CSS and offline resources. Read `host` from `virtual:reactive-md/host`; use `host.reactConfig` for React and `host.compileOptions` for compilation and Workers. See the [directory integration rules](../integration/directory-discovery-en.md).
+Enable `rhemlet()` in the consuming project and put a default `componentPackage` export in `plugin/my-note/index.ts`. Put themes in `theme/<name>/theme.css`. The plugin discovers added directories and collects CSS and offline resources. Read `host` from `virtual:rhemlet/host`; use `host.reactConfig` for React and `host.compileOptions` for compilation and Workers. See the [directory integration rules](../integration/directory-discovery-en.md).
 
-Advanced hosts can keep `reactiveMd({ extensions: './extensions.ts' })` and compose packages with `createReactHost`.
+Advanced hosts can keep `rhemlet({ extensions: './extensions.ts' })` and compose packages with `createReactHost`.
 
 ## Check and pack
 
@@ -63,4 +63,4 @@ npm test
 npm pack --ignore-scripts
 ```
 
-Install the tarball in another host and import its public entries. See the [full development contract](component-development-reference-en.md) for bindings, containers, pure manifest entries, capabilities, resources, offline export and compliance evidence. The [Demo guide](https://github.com/yao1145/ReactiveMD/blob/main/demo/README.md) describes the installed-package cases for `<tetris>` and `<game-2048>`.
+Install the tarball in another host and import its public entries. See the [full development contract](component-development-reference-en.md) for bindings, containers, pure manifest entries, capabilities, resources, offline export and compliance evidence. The [Demo guide](https://github.com/yao1145/Rhemlet/blob/main/demo/README.md) describes the installed-package cases for `<tetris>` and `<game-2048>`.

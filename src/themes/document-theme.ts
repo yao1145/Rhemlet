@@ -2,7 +2,7 @@ import type { Diagnostic, SourceRange } from '../local/types';
 import { diagnosticEnglish, localDiagnosticDetails, type LocalDiagnosticDetails } from '../local/configuration/diagnostics';
 
 /** Versioned theme contract; documents carry only a theme name, never CSS or URLs. */
-export const LOCAL_THEME_PROTOCOL = 'reactive-md-theme-1' as const;
+export const LOCAL_THEME_PROTOCOL = 'rhemlet-theme-1' as const;
 
 export type LocalColorScheme = 'light' | 'dark' | 'auto';
 

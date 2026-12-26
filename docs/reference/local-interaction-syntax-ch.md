@@ -1,12 +1,12 @@
-# Reactive MD 本地交互语法规范
+# Rhemlet 本地交互语法规范
 
 **中文** · [English](local-interaction-syntax-en.md)
 
-语法标识：`local-draft-4`，2026-11-30。第一次接触这套语法，建议先读 [新用户入门指南](../guides/local-guide-ch.md)；本文是完整规范。宿主通过 `compileLocal` 和 `LocalReactiveDocument` 选择本地交互模式，见 [集成说明](../integration/local-integration-ch.md)。包版本关系、0.x 兼容规则和迁移见 [版本与兼容性](../compatibility/compatibility-ch.md)，可选修订指令与 `reactive-md migrate` 见[源码修订与迁移](../compatibility/source-versioning-ch.md)。完整示例见 [示例索引](../../examples/local/README.md)。
+语法标识：`local-draft-4`，2026-11-30。第一次接触这套语法，建议先读 [新用户入门指南](../guides/local-guide-ch.md)；本文是完整规范。宿主通过 `compileLocal` 和 `LocalReactiveDocument` 选择本地交互模式，见 [集成说明](../integration/local-integration-ch.md)。包版本关系、0.x 兼容规则和迁移见 [版本与兼容性](../compatibility/compatibility-ch.md)，可选修订指令与 `rhemlet migrate` 见[源码修订与迁移](../compatibility/source-versioning-ch.md)。完整示例见 [示例索引](../../examples/local/README.md)。
 
 ## 1. 定位与范围
 
-默认文档路径接受 [P0 HTML](html-compatibility-ch.md#默认支持的-p0-html) 子集；作者 CSS、JavaScript 和扩展 HTML 的开关见 [HTML 部分兼容](html-compatibility-ch.md)。开启任一作者能力时，按照暂时性分流政策将整篇源码交给原生 HTML 路径，并停止 Markdown 与 ReactiveMD 解释。
+默认文档路径接受 [P0 HTML](html-compatibility-ch.md#默认支持的-p0-html) 子集；作者 CSS、JavaScript 和扩展 HTML 的开关见 [HTML 部分兼容](html-compatibility-ch.md)。开启任一作者能力时，按照暂时性分流政策将整篇源码交给原生 HTML 路径，并停止 Markdown 与 Rhemlet 解释。
 
 命名计算、格式化、跨字段校验、条件色调、数组、生成表格行、生成图表行、列显示格式与动态选项属于本规范：`computed`/`const` 声明见 [5.4 命名值](#54-命名值)，数字、字符串与日期函数见 [5.5 格式化、字符串与日期](#55-格式化字符串与日期)，跨字段校验见 [4.4 跨字段校验](#44-跨字段校验)，数组与聚合见 [5.6 数组与聚合](#56-数组与聚合)，动态选项见 [6 输入与参数面板](#6-输入与参数面板)，条件色调见 [7.2 条件色调](#72-条件色调)，生成图表行见 [9.3 图表](#93-图表)，生成表格见 [9.5 生成表格](#95-生成表格)。
 
@@ -14,13 +14,13 @@
 
 字符长度、源码定位与资源预算的单位见[诊断与计数规则](diagnostics-counting-ch.md)。字符串 `len()` 和文本控件长度约束按 Unicode 码点计数。
 
-Reactive MD 用于本地交互文档：作者写 Markdown、放置输入控件，读者调整参数后，相关文字、公式、图表和图解立即更新。
+Rhemlet 用于本地交互文档：作者写 Markdown、放置输入控件，读者调整参数后，相关文字、公式、图表和图解立即更新。
 
 基础语言只需要掌握两条连接规则：`bind` 为输入命名，`{{ 表达式 }}` 在其他位置读取它。组件负责自己的选择、展开、搜索、排序、计时和重置。
 
 本规范不包含外部服务调用、提交表单、异步资源、命名动作、事件处理器、可编程集合增删、通用循环模板或任意脚本。旧版 `state/data/computed/actions` 配置块不属于新语法。表达式可以产生字符串或数字数组，清单与多选组件继续产生字符串数组。表格可直接写为 Markdown，也可通过带预算的 `data-table` 从本地值生成行；图表同样可以用 `<column>` 子项生成行。
 
-文档默认只保存当前实例的内存状态。重新打开从初值开始；持久化不属于作者语法。无需声明语言版本、导入组件或编写 YAML。文档可以在前导区、主题和正文之前用一行 `<!-- reactive-md: local-draft-4 -->` 可选地声明修订；无指令文档使用当前修订。见[源码修订与迁移](../compatibility/source-versioning-ch.md)。宿主应明确选择草案解析模式，不能把旧语法与新语法混合猜测解析。
+文档默认只保存当前实例的内存状态。重新打开从初值开始；持久化不属于作者语法。无需声明语言版本、导入组件或编写 YAML。文档可以在前导区、主题和正文之前用一行 `<!-- rhemlet: local-draft-4 -->` 可选地声明修订；无指令文档使用当前修订。见[源码修订与迁移](../compatibility/source-versioning-ch.md)。宿主应明确选择草案解析模式，不能把旧语法与新语法混合猜测解析。
 
 文档可在正文前用 `<theme name="default">` 选择整份文档的主题，省略时为 `default`。这是静态元数据声明，不是组件；自定义主题须由宿主登记并同时支持深浅模式，见[主题协议](theme-protocol-ch.md)。
 
@@ -632,7 +632,7 @@ progress 是无正文组件，label/value 必填，max 默认 100，支持动态
 
 ### 9.1 共同的数据规则
 
-ReactiveMD 的 table、chart、timeline 组件正文各为一张 Markdown 表格；声明 `rows` 并使用生成列的 chart 例外，见 [9.3 图表](#93-图表)。表头非空且唯一，每行列数一致；单元格可以有插值。第一列通常为标签，其他列根据组件要求读取类型。
+Rhemlet 的 table、chart、timeline 组件正文各为一张 Markdown 表格；声明 `rows` 并使用生成列的 chart 例外，见 [9.3 图表](#93-图表)。表头非空且唯一，每行列数一致；单元格可以有插值。第一列通常为标签，其他列根据组件要求读取类型。
 
 `<table>` 也可使用原生 HTML 表格正文；两种语法按正文结构区分，共用渲染样式。HTML 写法支持合并单元格，默认不添加表格交互，详见 [HTML 表格兼容](html-compatibility-ch.md#两种表格写法)。
 
@@ -758,7 +758,7 @@ timeline 支持可选 title、unit（显示文本，默认“分钟”），正�
 
 ### 10.1 显示与绘图
 
-公式由 KaTeX 排版，使用随包提供的数学字体，输出用于显示的 HTML 和用于辅助技术的 MathML。标准样式中的字体已内联，预览、打印及导出的单文件 HTML 均可离线显示公式；使用 `reactive-md/react/unstyled` 时，宿主需加载 `reactive-md/styles.css` 或提供 KaTeX 样式及字体。公式展示与绘图求值分别处理。
+公式由 KaTeX 排版，使用随包提供的数学字体，输出用于显示的 HTML 和用于辅助技术的 MathML。标准样式中的字体已内联，预览、打印及导出的单文件 HTML 均可离线显示公式；使用 `@rhemlet/engine/react/unstyled` 时，宿主需加载 `@rhemlet/engine/styles.css` 或提供 KaTeX 样式及字体。公式展示与绘图求值分别处理。
 
 正文用 `$...$` 或 `\(...\)` 写行内公式，用 `$$...$$` 或 `\[...\]` 写独立公式。美元定界的行内公式在同一行配对，允许首尾空白，例如 `$ x $`、`$x $`、`$ x$`；内容须包含非空白字符。普通金额文本（如 `$5 and $10`）保持字面含义，普通美元符号也可写 `\$`。反斜线定界的公式允许首尾空白和跨行，例如句子中的 `\(\frac{a}{b}\)`，或独立公式 `\[x^2 + 1\]`。未闭合的公式定界符报错；没有配对的单个美元符号保留为文本。代码、注释和 Markdown 链接目标中的定界符保持字面含义；正文中展示写法时，转义开头的反斜线或使用代码。
 
@@ -844,7 +844,7 @@ plot 支持 min=-10、max=10（可动态，要求 min < max）、points=200（�
 
 单个拉丁字母对应同名 bind，例如 `a` 对应 `bind="a"`。相邻普通字母表示乘法，`abx` 是 a×b×x。
 
-多字母名称写成 `\mathrm{amplitude}`，整体读取 `bind="amplitude"`。这是 Reactive MD 的名称映射约定；命令内部必须是合法完整 bind 名称，不允许空格或插值。
+多字母名称写成 `\mathrm{amplitude}`，整体读取 `bind="amplitude"`。这是 Rhemlet 的名称映射约定；命令内部必须是合法完整 bind 名称，不允许空格或插值。
 
 `\alpha`、`\beta`、`\gamma`、`\theta`、`\omega`、`\lambda`、`\mu`、`\sigma` 分别映射同名英文 bind。其他希腊参数首版使用 `\mathrm{名称}` 显式引用；`\pi` 固定为圆周率。
 
@@ -936,7 +936,7 @@ node.id 为当前图解内唯一的 `[A-Za-z_][A-Za-z0-9_-]*`。edge 必填 from
 
 ## 14. 宿主组件（宿主扩展）
 
-宿主组件不属于可移植的作者标签集合。宿主通过编译选项 `hostComponents` 登记 schema 后，文档可以用 `leaf`、`inline` 或 `container` 形态使用该标签。inline 与 container 使用结束标签；正文遵循普通 Markdown 与 ReactiveMD 规则，容器渲染器可以通过 `ctx.render()` 渲染子内容。没有对应 schema 时，同一标签是未知组件，保留惰性的源码回退。
+宿主组件不属于可移植的作者标签集合。宿主通过编译选项 `hostComponents` 登记 schema 后，文档可以用 `leaf`、`inline` 或 `container` 形态使用该标签。inline 与 container 使用结束标签；正文遵循普通 Markdown 与 Rhemlet 规则，容器渲染器可以通过 `ctx.render()` 渲染子内容。没有对应 schema 时，同一标签是未知组件，保留惰性的源码回退。
 
 宿主 schema 可以声明 `string`、`number` 或 `boolean` 的标量绑定。此时组件隐式接受 `bind`、`initial` 和动态 `disabled`，并加入内置绑定 family：静态 `min`、`max`、`step` 一致时，`number` 绑定可以与 `<number>` 或 `<slider>` 配对。宿主渲染器收到当前 `value`、带校验的 `setValue`、`disabled`、`resetToken`、解析后的 `props` 和 `report` 函数。宿主 schema 是普通数据；渲染器是宿主可信代码，不进入 Worker。
 

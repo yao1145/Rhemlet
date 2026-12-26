@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { prepareLocalPrintHtml, waitForLocalPrintImages } from './export/print-document';
 
-/** Minimal structural Playwright surface accepted by `reactive-md/pdf`. */
+/** Minimal structural Playwright surface accepted by `@rhemlet/engine/pdf`. */
 export interface LocalPlaywrightChromium {
   launch(options?: { readonly headless?: boolean; readonly executablePath?: string }): Promise<any>;
   executablePath?(): string;
@@ -166,7 +166,7 @@ export async function renderLocalPdf(html: string, options: LocalPdfOptions = {}
     }
     await page.evaluate(() => {
       document.title = '';
-      for (const meta of document.querySelectorAll('meta[name^="reactive-md-"], meta[name="generator"]')) meta.remove();
+      for (const meta of document.querySelectorAll('meta[name^="rhemlet-"], meta[name="generator"]')) meta.remove();
     });
     const broken = await page.evaluate(waitForLocalPrintImages) as readonly string[];
     for (const label of broken) {
