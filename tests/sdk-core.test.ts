@@ -3078,6 +3078,27 @@ describe('preset assembly and pack ownership', () => {
       })).toThrow(/replaces is not supported/);
     });
 
+    it('reads an authentic pre-rename reactive-md-config/v1 configuration and validates its rmd- key', () => {
+      const probe = probeComponent();
+      const legacy = {
+        protocol: 'reactive-md-config/v1',
+        presets: [{ id: 'reactive-md/default', version: '0.7.0' }],
+        components: [probe],
+        themes: [],
+      };
+      const config = readLocalConfig(legacy);
+      expect(config.protocol).toBe('rhemlet-config/v2');
+      const alias = config.legacyKeys.find((entry) => entry.profile === 'reactive-md-config/v1');
+      expect(alias).toBeDefined();
+      expect(alias?.key).toMatch(/^rmd-[0-9a-f]{16}$/);
+      const document = { componentConfigKey: alias?.key } as LocalDocument;
+      expect(validateLocalDocumentConfig(document, config)).toEqual([]);
+      expect(() => readLocalConfig({
+        ...legacy,
+        components: [probeComponent({ id: 'example/v1-replacer', name: 'v1-replacer', replaces: { id: 'example/v1-replacer' } })],
+      })).toThrow(/replaces is not supported/);
+    });
+
     it('reads a non-default legacy identity only through an exact profile hit', () => {
       const profile: LocalCompatProfile = {
         name: 'test/legacy-default@0.6.9',

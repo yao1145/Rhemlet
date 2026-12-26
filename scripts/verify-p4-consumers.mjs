@@ -27,6 +27,7 @@ const write = (file, data) => writeFileSync(join(project, file), JSON.stringify(
 const digest = (bytes, algorithm = 'sha256') =>
   createHash(algorithm).update(bytes).digest(algorithm === 'sha512' ? 'base64' : 'hex');
 const integrity = bytes => 'sha512-' + digest(bytes, 'sha512');
+const tarballStem = name => name.replace(/^@/, '').replaceAll('/', '-');
 const report = { mode: flags.engine ? 'candidate' : 'published', node: process.version, platform: process.platform,
   formula: flags.functions ? 'document-function' : 'arithmetic', selector: !!flags.selector,
   packages: {}, passed: [], status: 'running' };
@@ -52,22 +53,24 @@ const npm = (name, args) => {
   }
 };
 const archives = {
-  '@rhemlet/engine': { path: flags.engine, version: '0.11.0', sha256: '338716b2661ade9f5bb1d2a84ca3ac9087112bf40ff566b8b105a83be6d70043' },
-  '@rhemlet/editor': { path: flags.editor, version: '0.4.0', sha256: '6a25ef77fb6f6a93fdf1368e4088c9754f36bc1d1b67e7aa20e9c9e050372fd0' },
+  '@rhemlet/engine': { path: flags.engine, version: '0.12.2', sha256: 'd74d2f8f8b3ff2dc158a126f5c91557e7eb089074b4b0ba2535f4fe2f2fcf64a' },
+  '@rhemlet/editor': { path: flags.editor, version: '0.5.2', sha256: 'a821751741c9641ac73d6f711f047aeb405e870f965a93b670886797e3f72486' },
 };
 
 if (flags.selector) archives['rhemlet-discount-selector'] = { path: flags.selector };
 
 function checkArchive(pkg, name, item) {
   let file;
+  const stem = tarballStem(name);
   if (item.path) {
     file = resolve(item.path);
   } else {
-    const url = 'https://registry.npmjs.org/' + name + '/-/' + name + '-' + item.version + '.tgz';
+    const tarballName = name.split('/').pop();
+    const url = 'https://registry.npmjs.org/' + name + '/-/' + tarballName + '-' + item.version + '.tgz';
     assert.equal(json('package-lock.json').packages['node_modules/' + name].resolved, url);
-    const [packed] = JSON.parse(npm('registry-' + name, ['pack', url, '--ignore-scripts', '--json',
+    const [packed] = JSON.parse(npm('registry-' + stem, ['pack', url, '--ignore-scripts', '--json',
       '--pack-destination', 'vendor']));
-    assert.equal(packed.filename, name + '-' + item.version + '.tgz');
+    assert.equal(packed.filename, stem + '-' + item.version + '.tgz');
     file = join(project, 'vendor', packed.filename);
   }
   assert.ok(lstatSync(file).isFile());
@@ -78,7 +81,7 @@ function checkArchive(pkg, name, item) {
   assert.equal(metadata.name, name);
   assert.match(metadata.version, /^\d+\.\d+\.\d+(?:-[\w.-]+)?$/);
   if (item.path) {
-    const relative = 'vendor/' + name + '-' + metadata.version + '-' + sha256.slice(0, 12) + '.tgz';
+    const relative = 'vendor/' + stem + '-' + metadata.version + '-' + sha256.slice(0, 12) + '.tgz';
     copyFileSync(file, join(project, relative));
     pkg.dependencies[name] = 'file:' + relative;
     file = join(project, relative);
@@ -120,7 +123,7 @@ function verifyTree(pkg) {
     'console.log(JSON.stringify(' + JSON.stringify(entries) + '.map(id => import.meta.resolve(id))))']));
   report.entries = {};
   entries.forEach((entry, i) => {
-    const name = entry.split('/')[0];
+    const name = entry.startsWith('@') ? entry.split('/').slice(0, 2).join('/') : entry.split('/')[0];
     const prefix = realpathSync(join(project, 'node_modules', name)) + sep;
     const path = realpathSync(fileURLToPath(urls[i]));
     assert.ok(path.startsWith(prefix), entry + ': escaped isolated install');

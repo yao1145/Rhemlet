@@ -1184,6 +1184,39 @@ describe('browser component state storage', () => {
     expect(() => createLocalBrowserStateStorage({ documentId: 'doc' }))
       .toThrow(/localStorage is unavailable/);
   });
+
+  it('parses historical pre-rename component state documents and migrates legacy browser storage keys', () => {
+    const key = 'doc:doc:state:demo';
+    const legacyPayload = {
+      format: 'reactive-md-component-state-document/v1',
+      records: {
+        [key]: {
+          format: 'reactive-md-component-state/v1',
+          component: 'example/game',
+          componentVersion: '1.0.0',
+          stateVersion: 1,
+          key,
+          documentId: 'doc',
+          data: { score: 9 },
+        },
+      },
+    };
+    const parsed = parseLocalComponentStateDocument(legacyPayload);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.document.format).toBe(LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT);
+      expect(parsed.records[key].format).toBe(LOCAL_COMPONENT_STATE_FORMAT);
+      expect(parsed.records[key].data).toEqual({ score: 9 });
+    }
+
+    const legacyKey = 'reactive-md:component-state:v1:doc';
+    const serialized = JSON.stringify(legacyPayload);
+    const storage = fakeStorage({ [legacyKey]: serialized });
+    const backend = createLocalBrowserStateStorage({ documentId: 'doc', storage });
+    expect(backend.read()).toBe(serialized);
+    expect(storage.getItem(backend.key)).toBe(serialized);
+    expect(storage.getItem(legacyKey)).toBeNull();
+  });
 });
 
 describe('component state page lifecycle', () => {

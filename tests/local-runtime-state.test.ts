@@ -463,6 +463,30 @@ describe('local state file validation', () => {
     if (!wrongFormat.ok) expect(wrongFormat.diagnostics.map((d) => d.code)).toContain('local.state.format');
   });
 
+  it('reads historical pre-rename state and macro state formats and normalizes them', async () => {
+    const { LOCAL_MACRO_STATE_FORMAT, parseLocalMacroState } = await import('../src/local/runtime/state-core');
+    const document = compile(STATE_FILE_SOURCE);
+    const base = jsonClone(createLocalStateFile(document, document.initialState));
+    const legacyState = parseLocalState({ ...base, format: 'reactive-md-state/v1' });
+    expect(legacyState.ok).toBe(true);
+    if (legacyState.ok) {
+      expect(legacyState.file.format).toBe(LOCAL_STATE_FORMAT);
+      expect(legacyState.file.parameters).toEqual(base.parameters);
+    }
+    const digest = `sha256:${'0'.repeat(64)}`;
+    const legacyMacro = parseLocalMacroState({
+      format: 'reactive-md-macro-state/v1',
+      sourceDigest: digest,
+      configKey: digest,
+      state: { '@macro:0': 1 },
+    });
+    expect(legacyMacro.ok).toBe(true);
+    if (legacyMacro.ok) {
+      expect(legacyMacro.file.format).toBe(LOCAL_MACRO_STATE_FORMAT);
+      expect(legacyMacro.file.state).toEqual({ '@macro:0': 1 });
+    }
+  });
+
   it('rejects missing, unknown and internal parameter keys', () => {
     const document = compile(STATE_FILE_SOURCE);
     const base = jsonClone(createLocalStateFile(document, document.initialState));

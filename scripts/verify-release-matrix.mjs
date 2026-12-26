@@ -23,6 +23,7 @@ const npmCli = process.env.npm_execpath || (process.platform === 'win32'
 const options = { windowsHide: true, maxBuffer: 32 * 1024 * 1024, env };
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
+const tarballStem = name => name.replace(/^@/, '').replaceAll('/', '-');
 const write = (file, data) => writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 const run = (bin, argv, cwd) => execFileSync(bin, argv, { ...options, cwd });
 const passed = [];
@@ -83,7 +84,7 @@ function install(dir, step, { lock = false, production = false } = {}) {
 // notices and the CLI. Only extract tarballs just produced by npm pack.
 const inventories = new Map();
 function rememberInventory(pkg, file) {
-  const unpacked = join(out, 'unpacked', pkg.name);
+  const unpacked = join(out, 'unpacked', tarballStem(pkg.name));
   mkdirSync(unpacked, { recursive: true });
   for (const { path } of pkg.files) {
     assert.ok(!path.startsWith('/') && !path.includes('\\') && !path.includes(':')
@@ -115,20 +116,21 @@ function pack(dir, name, notices = false) {
     task(dir, 'notices');
     if (!prepare) assert.equal(readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), before, name + ': stale notices');
   }
+  const stem = tarballStem(name);
   const flags = ['pack', '--ignore-scripts', '--json'];
-  const dry = JSON.parse(npm(dir, [...flags, '--dry-run'], name + '-dry'));
-  const real = JSON.parse(npm(dir, [...flags, '--pack-destination', out], name + '-pack'));
+  const dry = JSON.parse(npm(dir, [...flags, '--dry-run'], stem + '-dry'));
+  const real = JSON.parse(npm(dir, [...flags, '--pack-destination', out], stem + '-pack'));
   assert.deepEqual(real, dry, name + ': dry run and archive differ');
   const [pkg] = real;
   assert.equal(pkg.name, name);
-  assert.equal(pkg.filename, name + '-' + pkg.version + '.tgz');
+  assert.equal(pkg.filename, stem + '-' + pkg.version + '.tgz');
   const file = join(out, pkg.filename);
   const bytes = readFileSync(file);
   assert.equal(pkg.integrity, 'sha512-' + createHash('sha512').update(bytes).digest('base64'));
   rememberInventory(pkg, file);
   const sha256 = sha(bytes);
   return { name, version: pkg.version, file, sha256, integrity: pkg.integrity,
-    vendor: 'vendor/' + name + '-' + pkg.version + '-' + sha256.slice(0, 12) + '.tgz' };
+    vendor: 'vendor/' + stem + '-' + pkg.version + '-' + sha256.slice(0, 12) + '.tgz' };
 }
 function pins(dir, section, items) {
   const file = join(dir, 'package.json');

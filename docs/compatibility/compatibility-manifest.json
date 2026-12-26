@@ -22,14 +22,14 @@
       "engine": {
         "package": "@rhemlet/engine",
         "version": "0.12.2",
-        "tarball": "vendor/rhemlet-engine-0.12.2-c6d718a3184e.tgz",
-        "sha256": "c6d718a3184e215bdbf9ae37113e50a35478454f6af80307f744d8dda39c06c8"
+        "tarball": "vendor/rhemlet-engine-0.12.2-d74d2f8f8b3f.tgz",
+        "sha256": "d74d2f8f8b3ff2dc158a126f5c91557e7eb089074b4b0ba2535f4fe2f2fcf64a"
       },
       "editor": {
         "package": "@rhemlet/editor",
         "version": "0.5.2",
-        "tarball": "vendor/rhemlet-editor-0.5.2-c186596fff53.tgz",
-        "sha256": "c186596fff53d67afca3cc9149448a6abb316195be2611e29e5aec5c5b232aba"
+        "tarball": "vendor/rhemlet-editor-0.5.2-a821751741c9.tgz",
+        "sha256": "a821751741c9641ac73d6f711f047aeb405e870f965a93b670886797e3f72486"
       }
     }
   },

@@ -25,7 +25,7 @@ export function verifyMatrixEvidence(verification, commit, compatibility) {
   }
   const required = [
     'npm', 'engine-ci', 'engine-ls', 'Rhemlet-check', 'Rhemlet-notices',
-    'rhemlet-dry', 'rhemlet-pack', 'editor-ci', 'editor-ls', 'Rhemlet-Editor-check',
+    'rhemlet-engine-dry', 'rhemlet-engine-pack', 'editor-ci', 'editor-ls', 'Rhemlet-Editor-check',
     'Rhemlet-Editor-notices', 'rhemlet-editor-dry', 'rhemlet-editor-pack',
     'fixture-sdk-lock', 'fixture-sdk-ci', 'fixture-sdk-ls',
     ...['game-2048-package', 'tetris-package', 'sci-fi-theme'].flatMap(name => [

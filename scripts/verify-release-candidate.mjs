@@ -8,10 +8,11 @@ import { verifyMatrixEvidence } from './release-matrix-evidence.mjs';
 // Check the exact archive validated by packed-consumer tests before OIDC
 // publication. The manifest binds the archive to the checked-out source commit.
 const directory = path.resolve('artifacts/release-package');
+const tarballStem = name => name.replace(/^@/, '').replaceAll('/', '-');
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 const verification = JSON.parse(await readFile(path.join(directory, 'package-verification.json'), 'utf8'));
 const manifest = JSON.parse(await readFile(path.join(directory, 'release-manifest.json'), 'utf8'));
-const filename = `rhemlet-${pkg.version}.tgz`;
+const filename = `${tarballStem(pkg.name)}-${pkg.version}.tgz`;
 assert.equal(verification.name, '@rhemlet/engine');
 assert.equal(verification.version, pkg.version);
 assert.equal(verification.filename, filename);

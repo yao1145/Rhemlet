@@ -15,7 +15,13 @@ type CreateRuntime = (document: LocalDocument, options?: LocalRuntimeOptions) =>
 export { localSourceDigest };
 
 export const LOCAL_STATE_FORMAT = 'rhemlet-state/v1' as const;
+const LEGACY_LOCAL_STATE_FORMAT = 'reactive-md-state/v1' as const;
 export const LOCAL_MACRO_STATE_FORMAT = 'rhemlet-macro-state/v1' as const;
+const LEGACY_LOCAL_MACRO_STATE_FORMAT = 'reactive-md-macro-state/v1' as const;
+const isSupportedStateFormat = (format: unknown): boolean =>
+  format === LOCAL_STATE_FORMAT || format === LEGACY_LOCAL_STATE_FORMAT;
+const isSupportedMacroStateFormat = (format: unknown): boolean =>
+  format === LOCAL_MACRO_STATE_FORMAT || format === LEGACY_LOCAL_MACRO_STATE_FORMAT;
 
 const DEFAULT_MAX_STATE_LENGTH = 1024 * 1024;
 const DIGEST_PATTERN = /^fnv1a32:[0-9a-f]{8}$/;
@@ -134,7 +140,7 @@ export function parseLocalMacroState(input: unknown, options?: { maxLength?: num
     const length = typeof input === 'string' ? payloadLength(input, maxLength) : measureSerialized(input, maxLength);
     if (length === null || length > maxLength) return invalid('The macro state file exceeds the state size limit or is not JSON.');
     const value: unknown = typeof input === 'string' ? JSON.parse(input) : input;
-    if (!isPlainRecord(value) || Object.keys(value).length !== 4 || value.format !== LOCAL_MACRO_STATE_FORMAT
+    if (!isPlainRecord(value) || Object.keys(value).length !== 4 || !isSupportedMacroStateFormat(value.format)
       || typeof value.sourceDigest !== 'string' || !MACRO_DIGEST_PATTERN.test(value.sourceDigest)
       || typeof value.configKey !== 'string' || !MACRO_DIGEST_PATTERN.test(value.configKey) || !isPlainRecord(value.state)) {
       return invalid('Invalid macro state format, digest, configuration or binding record.');
@@ -216,7 +222,7 @@ function parseLocalStateUnsafe(input: unknown, maxLength: number): LocalStatePar
   if (!isPlainRecord(payload)) return failResult('local.state.shape', 'The state payload must be a JSON object.');
   if (Object.getOwnPropertySymbols(payload).length) fail('local.state.shape', 'The state payload cannot use symbol keys.');
   for (const key of Object.keys(payload)) if (!TOP_LEVEL_KEYS.has(key)) fail('local.state.key', `Unknown top-level state key "${key}".`);
-  if (payload.format !== LOCAL_STATE_FORMAT) fail('local.state.format', `Unsupported state format ${describeValue(payload.format)}; expected "${LOCAL_STATE_FORMAT}".`);
+  if (!isSupportedStateFormat(payload.format)) fail('local.state.format', `Unsupported state format ${describeValue(payload.format)}; expected "${LOCAL_STATE_FORMAT}".`);
   if (payload.syntax !== LOCAL_SYNTAX_VERSION) fail('local.state.syntax', `Unsupported state syntax ${describeValue(payload.syntax)}; expected "${LOCAL_SYNTAX_VERSION}".`);
   const sourceDigest = payload.sourceDigest;
   if (typeof sourceDigest !== 'string' || !DIGEST_PATTERN.test(sourceDigest)) {

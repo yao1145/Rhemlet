@@ -49,7 +49,7 @@ function readLegacyConfig(value: Record<string, unknown>, profiles: readonly Loc
     ? defaultPreset
     : readLocalPresetPackage({ ...defaultPreset, id: profile.preset.id, version: profile.preset.version });
   const components = readComponents(value.components, defaultPreset.components);
-  if (components.some((c) => c.replaces !== undefined)) fail('config', 'replaces is not supported by rhemlet-config/v1.');
+  if (components.some((c) => c.replaces !== undefined)) fail('config', `replaces is not supported by ${String(value.protocol)}.`);
   const assembly: LocalAssemblySnapshot = Object.freeze({
     protocol: LOCAL_ASSEMBLY_PROTOCOL,
     presets: Object.freeze([preset]),
@@ -58,7 +58,7 @@ function readLegacyConfig(value: Record<string, unknown>, profiles: readonly Loc
     themes: readInputThemes(value.themes),
   });
   const resolved = resolveLocalAssembly(assembly, { legacyProfiles: profiles });
-  const legacyKey = localLegacyV1Key(profile.preset, resolved.components);
+  const legacyKey = localLegacyV1Key(profile.preset, resolved.components, legacyRule.profile);
   const legacyKeys = resolved.legacyKeys.some((e) => e.key === legacyKey)
     ? resolved.legacyKeys
     : [...resolved.legacyKeys, Object.freeze({ profile: legacyRule.profile, key: legacyKey })];

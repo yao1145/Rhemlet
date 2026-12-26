@@ -32,6 +32,7 @@ export interface LocalBrowserStateStorage extends LocalComponentStateStorage {
 }
 
 export const LOCAL_COMPONENT_STATE_STORAGE_PREFIX = 'rhemlet:component-state:v1:';
+const LEGACY_LOCAL_COMPONENT_STATE_STORAGE_PREFIX = 'reactive-md:component-state:v1:';
 const MAX_KEY_PREFIX_LENGTH = 128;
 
 /** Anything that can write pending component state now. */
@@ -113,10 +114,26 @@ export function createLocalBrowserStateStorage(
   }
   const storage = options.storage ?? browserStorage();
   const key = `${keyPrefix}${documentId}`;
+  const legacyKey = keyPrefix === LOCAL_COMPONENT_STATE_STORAGE_PREFIX
+    ? `${LEGACY_LOCAL_COMPONENT_STATE_STORAGE_PREFIX}${documentId}`
+    : undefined;
 
   return Object.freeze({
     key,
-    read: (): unknown => storage.getItem(key),
+    read: (): unknown => {
+      const current = storage.getItem(key);
+      if (current !== null || legacyKey === undefined) return current;
+      const legacy = storage.getItem(legacyKey);
+      if (legacy !== null) {
+        try {
+          storage.setItem(key, legacy);
+          storage.removeItem(legacyKey);
+        } catch {
+          // Keep returning the legacy payload even when migration writes fail.
+        }
+      }
+      return legacy;
+    },
     write(document: LocalComponentStateDocument): void {
       const text = JSON.stringify(document);
       if (text.length > MAX_COMPONENT_STATE_DOCUMENT_INPUT) {

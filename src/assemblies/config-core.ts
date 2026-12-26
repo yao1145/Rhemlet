@@ -5,7 +5,7 @@ export { invalidConfigKey } from '../sdk/hash';
 import { localJsonByteLength, readLocalComponentManifest } from '../sdk/manifest';
 import { readLocalPresetPackage } from '../sdk/preset';
 import { defineLocalTheme, type LocalThemeInput, type LocalThemePackage } from '../sdk/theme';
-import { LOCAL_ASSEMBLY_PROTOCOL, LOCAL_CONFIG_PROTOCOL, LOCAL_CONFIG_PROTOCOL_V2 } from '../sdk/version';
+import { LEGACY_CONFIG_PROTOCOL, LOCAL_ASSEMBLY_PROTOCOL, LOCAL_CONFIG_PROTOCOL, LOCAL_CONFIG_PROTOCOL_V2 } from '../sdk/version';
 import type { LocalAssemblySnapshot, LocalConfig, LocalConfigInput, LocalPresetPackage } from '../sdk/types';
 import type { Diagnostic, LocalDocument } from '../local/types';
 import { CONFIG_KEYS, MAX_LOCAL_SDK_CONFIG_BYTES, checkKeys, fail, isPlainRecord } from '../sdk/config-validation';
@@ -138,13 +138,13 @@ export function readAssemblyConfig(value: unknown, legacy?: (value: Record<strin
   if (typeof value === 'object' && value !== null && trustedConfigs.has(value)) return value as LocalConfig;
   if (!isPlainRecord(value)) fail('config', 'must be an object.');
   checkKeys(value, CONFIG_KEYS, 'config');
-  if (value.protocol === LOCAL_CONFIG_PROTOCOL && legacy) {
+  if ((value.protocol === LOCAL_CONFIG_PROTOCOL || value.protocol === LEGACY_CONFIG_PROTOCOL) && legacy) {
     const config = legacy(value);
     trustedConfigs.add(config);
     return config;
   }
   if (value.protocol !== LOCAL_CONFIG_PROTOCOL_V2) {
-    fail('config.protocol', legacy ? `must be "${LOCAL_CONFIG_PROTOCOL_V2}" (or legacy "${LOCAL_CONFIG_PROTOCOL}").` : `must be "${LOCAL_CONFIG_PROTOCOL_V2}".`);
+    fail('config.protocol', legacy ? `must be "${LOCAL_CONFIG_PROTOCOL_V2}" (or legacy "${LOCAL_CONFIG_PROTOCOL}" / "${LEGACY_CONFIG_PROTOCOL}").` : `must be "${LOCAL_CONFIG_PROTOCOL_V2}".`);
   }
   return buildConfigFromAssembly(readLocalAssemblySnapshot(value.assembly));
 }

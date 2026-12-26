@@ -1,4 +1,4 @@
-import { localHash } from './hash';
+import { localHash, localLegacyHash } from './hash';
 import { readLocalFontAliases, type LocalFontAliases } from '../contracts/font-aliases';
 import { findLocalCompatProfile, type LocalCompatProfile } from './compat-profile';
 import {
@@ -11,6 +11,7 @@ import {
 import { localPresetDigest, readLocalPresetPackage } from './preset-core';
 import type { LocalStyleResource, LocalThemePackage } from './theme';
 import {
+  LEGACY_CONFIG_PROTOCOL,
   LOCAL_ASSEMBLY_PROTOCOL,
   LOCAL_CONFIG_PROTOCOL,
   LOCAL_CONFIG_PROTOCOL_V2,
@@ -390,11 +391,15 @@ export const localAssemblyKey = (
 export const localLegacyV1Key = (
   preset: { readonly id: string; readonly version: string },
   components: readonly LocalComponentDefinition[],
-): string => localHash(JSON.stringify({
-  protocol: LOCAL_CONFIG_PROTOCOL,
-  presets: [{ id: preset.id, version: preset.version }],
-  components: componentSummary(components, false),
-}));
+  protocol: string = LOCAL_CONFIG_PROTOCOL,
+): string => {
+  const payload = JSON.stringify({
+    protocol,
+    presets: [{ id: preset.id, version: preset.version }],
+    components: componentSummary(components, false),
+  });
+  return protocol === LEGACY_CONFIG_PROTOCOL ? localLegacyHash(payload) : localHash(payload);
+};
 
 export interface ResolveAssemblyOptions {
   readonly legacyProfiles?: readonly LocalCompatProfile[];
@@ -435,7 +440,7 @@ export function resolveLocalAssembly(
     : undefined;
   const legacyRule = legacyProfile?.legacyKeys[0];
   const legacyKeys = legacyProfile && legacyRule
-    ? [Object.freeze({ profile: legacyRule.profile, key: localLegacyV1Key(legacyProfile.preset, components) })]
+    ? [Object.freeze({ profile: legacyRule.profile, key: localLegacyV1Key(legacyProfile.preset, components, legacyRule.profile) })]
     : [];
   return Object.freeze({ presets, components, replacements: resolved.replacements, registry, themes, key, legacyKeys: Object.freeze(legacyKeys) });
 }

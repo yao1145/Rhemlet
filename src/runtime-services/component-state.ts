@@ -9,7 +9,13 @@ import { componentStateKey, resolveDocumentId } from './identity';
 import { normalizeRandomState, type LocalRandomState } from './random';
 
 export const LOCAL_COMPONENT_STATE_FORMAT = 'rhemlet-component-state/v1' as const;
+const LEGACY_LOCAL_COMPONENT_STATE_FORMAT = 'reactive-md-component-state/v1' as const;
 export const LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT = 'rhemlet-component-state-document/v1' as const;
+const LEGACY_LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT = 'reactive-md-component-state-document/v1' as const;
+const isSupportedComponentStateFormat = (format: unknown): boolean =>
+  format === LOCAL_COMPONENT_STATE_FORMAT || format === LEGACY_LOCAL_COMPONENT_STATE_FORMAT;
+const isSupportedComponentStateDocumentFormat = (format: unknown): boolean =>
+  format === LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT || format === LEGACY_LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT;
 
 export const MAX_COMPONENT_STATE_BYTES = 16 * 1024;
 export const MAX_COMPONENT_STATE_TOTAL_BYTES = 256 * 1024;
@@ -218,7 +224,7 @@ function normalizeRecord(value: unknown):
       return invalid('local.runtime.state.key', `Unknown component state key "${key}".`);
     }
   }
-  if (value.format !== LOCAL_COMPONENT_STATE_FORMAT) {
+  if (!isSupportedComponentStateFormat(value.format)) {
     return invalid('local.runtime.state.format', `Unsupported component state format; expected "${LOCAL_COMPONENT_STATE_FORMAT}".`);
   }
   const { component, componentVersion, stateVersion, key, documentId } = value;
@@ -284,7 +290,7 @@ function parseDocumentInput(input: unknown):
   if (!isPlainRecord(payload)) {
     return invalid('local.runtime.state.shape', 'The component state document must be a plain object.');
   }
-  if (payload.format !== LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT) {
+  if (!isSupportedComponentStateDocumentFormat(payload.format)) {
     return invalid('local.runtime.state.document-format', `Unsupported component state document format; expected "${LOCAL_COMPONENT_STATE_DOCUMENT_FORMAT}".`);
   }
   const configKey = payload.configKey;

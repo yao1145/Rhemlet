@@ -12,12 +12,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1100, height: 1000 }, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(`${server.resolvedUrls.local[0]}tests/browser/shared-theme-fixture.html`);
-  await expect(page.locator('#baseline article')).toBeVisible();
+  await page.goto(`${server.resolvedUrls.local[0]}tests/browser/shared-theme-fixture.html`, { timeout: 120_000 });
+  await expect(page.locator('#baseline article')).toBeVisible({ timeout: 60_000 });
   const firstLayer = await page.evaluate(() => Array.from(document.styleSheets)
     .flatMap(sheet => Array.from(sheet.cssRules))
-    .find(rule => /^@layer\s+rmd[.\s,]/.test(rule.cssText))?.cssText.split('{', 1)[0]);
-  assert.match(firstLayer ?? '', /^@layer\s+rmd\.reset\s*,\s*rmd\.defaults\s*,\s*rmd\.components\s*,\s*rmd\.themes\s*,\s*rmd\.overrides\s*;/);
+    .find(rule => /^@layer\s+rhm[.\s,]/.test(rule.cssText))?.cssText.split('{', 1)[0]);
+  assert.match(firstLayer ?? '', /^@layer\s+rhm\.reset\s*,\s*rhm\.defaults\s*,\s*rhm\.components\s*,\s*rhm\.themes\s*,\s*rhm\.overrides\s*;/);
   console.log('PASS public layer order precedes independently loaded component modules');
   await expect(page.locator('#shaped article')).toHaveCSS('--layer-probe', 'blue');
   console.log('PASS SDK normalization preserves authored sublayer cascade');

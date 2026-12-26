@@ -14,6 +14,7 @@ const [engineFile, editorFile, editor, demo] = args.map(path => resolve(path));
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const sha512 = bytes => 'sha512-' + createHash('sha512').update(bytes).digest('base64');
+const tarballStem = name => name.replace(/^@/, '').replaceAll('/', '-');
 const unpack = (file, entry) => execFileSync('tar', ['-xOf', file, 'package/' + entry],
   { windowsHide: true, maxBuffer: 32 * 1024 * 1024 });
 
@@ -35,7 +36,7 @@ function candidate(file, name, version, entries) {
     files.set(path, sha256(unpack(file, path.slice(2))));
   }
   return { name, version, files, sha256: digest, integrity: sha512(bytes),
-    vendor: 'vendor/' + name + '-' + version + '-' + digest.slice(0, 12) + '.tgz' };
+    vendor: 'vendor/' + tarballStem(name) + '-' + version + '-' + digest.slice(0, 12) + '.tgz' };
 }
 
 const engine = candidate(engineFile, '@rhemlet/engine', LOCAL_ENGINE_VERSION, ['./compiler', './compiler/v3.wasm', './sdk']);
