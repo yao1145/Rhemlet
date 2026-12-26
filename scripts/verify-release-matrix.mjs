@@ -17,7 +17,10 @@ const out = mkdtempSync(join(tmpdir(), 'rhm-release-'));
 console.log('Local evidence:', out);
 const env = { ...process.env, NO_COLOR: '1', npm_config_audit: 'false', npm_config_fund: 'false',
   npm_config_strict_peer_deps: 'true', npm_config_legacy_peer_deps: 'false', npm_config_force: 'false' };
-for (const key of ['DEMO_URL', 'RMD_V3_CONSUMER', 'RMD_V3_BROWSER_ROUNDS', 'PLAYWRIGHT_CHANNEL']) delete env[key];
+for (const key of [
+  'DEMO_URL', 'RMD_V3_CONSUMER', 'RHM_V3_CONSUMER',
+  'RMD_V3_BROWSER_ROUNDS', 'RHM_V3_BROWSER_ROUNDS', 'PLAYWRIGHT_CHANNEL',
+]) delete env[key];
 const npmCli = process.env.npm_execpath || (process.platform === 'win32'
   ? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js') : undefined);
 const options = { windowsHide: true, maxBuffer: 32 * 1024 * 1024, env };
