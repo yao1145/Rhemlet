@@ -1017,8 +1017,21 @@ describe('print stylesheet contract', () => {
     expect(printCss).toMatch(/\.md-document\s+\.local-visual-legend-item\s*\{[^}]*display:\s*inline-flex\s*!important;/);
     expect(printCss).toMatch(/\.md-document\s+\.local-visual-swatch\s*\{[^}]*print-color-adjust:\s*exact;/);
     expect(printCss).toMatch(/\.md-document\s+\.md-table\s+thead\s+th\s*\{[^}]*background:\s*var\(--surface-subtle\)\s*!important;/);
+    expect(printCss).toMatch(/\.md-document\s+\.md-table\s+th,\s*\.md-document\s+\.md-table\s+td\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*word-break:\s*normal;/);
     expect(printCss).toMatch(/\.md-document\s+\.md-inline-code\s*\{[^}]*border:\s*0;/);
     expect(printCss).toMatch(/\.md-document\s+\.md-task-checkbox\s*\{[^}]*accent-color:\s*var\(--control-selected\);/);
+  });
+
+  it('prevents document-level overflow-wrap: anywhere from shrinking table min-content column widths', () => {
+    const dataDisplayCss = readFileSync(new URL('../src/styles/primitives/data-display.css', import.meta.url), 'utf8');
+    const feedbackCss = readFileSync(new URL('../src/styles/components/feedback.css', import.meta.url), 'utf8');
+    const visualsCss = readFileSync(new URL('../src/components/shared/visuals.css', import.meta.url), 'utf8');
+
+    expect(dataDisplayCss).toMatch(/:where\(\.md-document\s+\.md-table:not\(\[data-rmd-appearance="custom"\]\)\)\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*word-break:\s*normal;/);
+    expect(dataDisplayCss).toMatch(/:where\(\.md-document\s+:is\(table,\s*\.md-table\)\s+th:not\(\[data-rmd-appearance="custom"\]\)\)\s*\{[^}]*word-break:\s*keep-all;/);
+    expect(feedbackCss).toMatch(/\.md-document\s+table,\s*\.md-document\s+\.md-table\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*word-break:\s*normal;/);
+    expect(feedbackCss).toMatch(/\.md-document\s+:is\(table,\s*\.md-table\)\s+th\s*\{[^}]*word-break:\s*keep-all;/);
+    expect(visualsCss).toMatch(/table\.local-visual-table:where\(\.md-document,\s*\.md-document\s+\*\)\s*\{[^}]*overflow-wrap:\s*break-word;[^}]*word-break:\s*normal;/);
   });
 
   it('prints the static choice indicator in its original color', () => {

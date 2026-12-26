@@ -135,6 +135,8 @@
   color: var(--ink);
   font-size: var(--text-sm, 14px);
   line-height: var(--leading-normal, 1.6);
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .md-document :is(table, .md-table) :is(th, td) {
@@ -150,6 +152,7 @@
   border-bottom: 1px solid var(--line-strong);
   color: var(--ink-soft);
   font-weight: var(--weight-semibold, 600);
+  word-break: keep-all;
 }
 
 .md-document :is(table, .md-table) tbody tr:last-child > :is(th, td) {

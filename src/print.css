@@ -565,12 +565,14 @@
   .md-document .md-table th,
   .md-document .md-table td {
     border-color: var(--line) !important;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .md-document .md-table thead th {
     background: var(--surface-subtle) !important;
     border-bottom-color: var(--line-strong) !important;
+    word-break: keep-all;
   }
 
   /* Keep blockquotes and list markers visible without heavy backgrounds. */

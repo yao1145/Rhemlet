@@ -108,6 +108,8 @@ table.local-visual-table:where(.md-document, .md-document *) {
   border-collapse: collapse;
   font-size: var(--text-sm);
   line-height: var(--leading-snug);
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .local-visual-table caption:where(.md-document, .md-document *) {

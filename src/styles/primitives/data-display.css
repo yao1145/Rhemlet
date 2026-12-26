@@ -17,6 +17,8 @@
   border-collapse: collapse;
   font-size: var(--text-sm);
   line-height: var(--leading-normal);
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 /* The wrapper scrolls wide tables without changing the table's native
@@ -47,6 +49,7 @@
   border-bottom-color: var(--line-strong);
   color: var(--ink-soft);
   font-weight: var(--weight-semibold);
+  word-break: keep-all;
 }
 
 :where(.md-document :is(table, .md-table) tbody tr:last-child > td:not([data-rmd-appearance="custom"])) {
