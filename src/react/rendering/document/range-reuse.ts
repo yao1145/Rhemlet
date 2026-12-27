@@ -11,13 +11,17 @@ const independent = new Set([
 ]);
 
 /** Per installed config. Unknown, deferred, slot, HTML, host and recovery nodes take the normal path. */
-export function createRangeReuse(config: LocalReactConfig) {
+export function createRangeReuse(config: LocalReactConfig, recoverRenderErrors = false) {
   const allowed = new Set(config.implementations.filter(isStockView).map(v => v.definition.name));
   const cache = new WeakMap<object, boolean>(), anchorIndependent = new WeakMap<object, boolean>();
   const accepts = (node: LocalNode, anchorsChanged: boolean): boolean => {
     if (anchorsChanged && (node.type === 'heading' || node.type === 'link' || node.name === 'jump'
       || node.name === 'anchor' || (node.type !== 'component' && node.attrs))) return false;
     if (node.macroUseRange || (node.attrs?.id !== undefined && node.type !== 'component')) return false;
+    // Recovery can display authored source and report absolute positions for these views.
+    // Refresh their scopes after a translation; unrelated prose remains reusable.
+    if (recoverRenderErrors && (node.type === 'component' || node.type === 'interpolation'
+      || node.type === 'math' || node.type === 'inlineMath')) return false;
     if (node.type === 'component' ? !allowed.has(node.name ?? '') : !independent.has(node.type)) return false;
     return !node.children || node.children.every(child => accepts(child, anchorsChanged));
   };

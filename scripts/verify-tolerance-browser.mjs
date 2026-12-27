@@ -4,7 +4,10 @@ import { chromium, expect } from '@playwright/test';
 import { createServer } from 'vite';
 
 const directory = 'artifacts/tolerance/browser';
-const server = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 0 }, appType: 'mpa' });
+const server = await createServer({
+  configFile: false, server: { host: '127.0.0.1', port: 0 }, appType: 'mpa',
+  optimizeDeps: { entries: ['tests/browser/html-compat-fixture.html', 'tests/browser/relaxed-translation.tsx'] },
+});
 let browser;
 try {
   await server.listen();
@@ -16,8 +19,14 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`${server.resolvedUrls.local[0]}tests/browser/html-compat-fixture.html`);
-    await page.waitForFunction(() => typeof window.setHtmlCase === 'function');
+    await page.goto(`${server.resolvedUrls.local[0]}tests/browser/html-compat-fixture.html`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => typeof window.setHtmlCase === 'function', undefined, { timeout: 120_000 });
+    if (width === 1280) {
+      const check = await page.evaluate(async () => (await import('/tests/browser/relaxed-translation.tsx')).checkRelaxedTranslation());
+      assert.equal(check.coldChecks, check.count);
+      assert.equal(check.editChecks, 0, 'translated prose links should not re-render');
+      assert.ok(check.allLinksPresent && check.navigationMatches && check.fallbackMatches && check.diagnosticMatches, JSON.stringify(check));
+    }
     const setCase = async (source, strict = false) => {
       await page.evaluate(({ source, strict }) => window.setHtmlCase(source, { strict }), { source, strict });
     };

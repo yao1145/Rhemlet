@@ -1291,6 +1291,24 @@ describe('translation-only worker subtrees', () => {
     expect(reuse(first.document.nodes[3], next.document.nodes[3])).toBe(true);
   });
 
+  it('reuses translated prose with error recovery but refreshes any subtree that can report a source error', () => {
+    const options = { strict: false };
+    const suffix = [
+      'A **stable** paragraph.',
+      '## Stable heading',
+      '> - One\n> - Two',
+      '<slider bind="count" label="Count" initial="1" min="0" max="2">',
+      'Value {{ count }}.',
+      'Formula $x^2$.',
+    ].join('\n\n');
+    const before = compileOk(`Hi\n\n${suffix}`, options);
+    const next = replayPatch(before, compileOk(`A longer opening\n\n${suffix}`, options));
+    const reuse = createRangeReuse({ implementations: defaultReactPreset.components } as LocalReactConfig, true);
+    expect(before.document.nodes.map((node, i) => reuse(node, next.document.nodes[i])))
+      .toEqual([false, true, true, true, false, false, false]);
+    expect(reuse(before.document.nodes[2], next.document.nodes[2], true)).toBe(false);
+  });
+
   it('never treats a user renderer sharing the default manifest as a stock view', () => {
     const base = compileOk(translatedOriginal);
     const next = replayPatch(base, compileOk(translatedEdited));

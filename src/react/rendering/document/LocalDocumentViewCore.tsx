@@ -316,8 +316,8 @@ function LocalDocumentViewLocal({
   );
   const reuseTranslated = useMemo(() => (
     renderedMode === 'interactive' && localRuntimeResetRevision(runtime) !== undefined
-      && !recoverRenderErrors && !hostRenderer && !trace && extensionContractsValid && !footnotes.entries.length && !hasAuthorStyles
-      ? createRangeReuse(effectiveReactConfig) : undefined
+      && !hostRenderer && !trace && extensionContractsValid && !footnotes.entries.length && !hasAuthorStyles
+      ? createRangeReuse(effectiveReactConfig, recoverRenderErrors) : undefined
   ), [renderedMode, runtime, recoverRenderErrors, hostRenderer, trace, extensionContractsValid, footnotes, hasAuthorStyles, effectiveReactConfig]);
   const readSourceNode = useCallback((id: string, initial?: LocalNode) => {
     const current = localRuntimeNode(runtime, id);
