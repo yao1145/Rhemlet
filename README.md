@@ -168,6 +168,7 @@ Across 50 single-character replacements in the middle of a 273,631-character nov
 | [Rhemlet](https://github.com/yao1145/Rhemlet) | Markdown compiler, runtime, React renderer and export tools | [`@rhemlet/engine`](https://www.npmjs.com/package/@rhemlet/engine) |
 | [Rhemlet Editor](https://github.com/yao1145/Rhemlet-Editor) | CodeMirror 6 editor with highlighting, completion and diagnostics | [`@rhemlet/editor`](https://www.npmjs.com/package/@rhemlet/editor) |
 | [Rhemlet Playground](https://github.com/yao1145/Rhemlet-Demo) | Browser-based editor, example library and live preview | [Open Playground](https://yaozi.raricy.com/) |
+| [Rhemlet for VS Code](https://github.com/yao1145/Rhemlet-VSCode) | VS Code extension with highlighting, live preview, diagnostics and offline export | [`rhemlet.rhemlet-vscode`](https://marketplace.visualstudio.com/items?itemName=rhemlet.rhemlet-vscode) |
 
 ## Documentation
 

@@ -168,6 +168,7 @@ Rhemlet 编译长篇小说和课程笔记的耗时中位数分别为 **4.79 ms**
 | [Rhemlet](https://github.com/yao1145/Rhemlet) | Markdown 编译器、运行时、React 渲染器与导出工具 | [`@rhemlet/engine`](https://www.npmjs.com/package/@rhemlet/engine) |
 | [Rhemlet Editor](https://github.com/yao1145/Rhemlet-Editor) | 基于 CodeMirror 6 的编辑器，提供语法高亮、补全和诊断 | [`@rhemlet/editor`](https://www.npmjs.com/package/@rhemlet/editor) |
 | [Rhemlet Playground](https://github.com/yao1145/Rhemlet-Demo) | 在线编辑、示例库与实时预览 | [打开在线编辑器](https://yaozi.raricy.com/) |
+| [Rhemlet for VS Code](https://github.com/yao1145/Rhemlet-VSCode) | VS Code 扩展，提供语法高亮、实时预览、诊断与离线导出 | [`rhemlet.rhemlet-vscode`](https://marketplace.visualstudio.com/items?itemName=rhemlet.rhemlet-vscode) |
 
 ## 文档
 
