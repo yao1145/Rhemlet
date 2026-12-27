@@ -11,9 +11,9 @@
 
 Rhemlet为 Markdown 增加了输入控件、表达式和交互组件。作者可以在同一份文档中编写正文、定义计算规则、绘制图表和流程图，或嵌入测验。交互逻辑在读者的浏览器中运行。文档可导出为单个 HTML 文件，读者无需注册账号、部署服务或执行构建即可离线使用。
 
-https://github.com/user-attachments/assets/4c66e777-670a-467e-9e00-bf6b8dd79209
+[![Rhemlet 宣传片《弦外之音》，时长 64 秒](demonstration/assets/resonance-poster.png)](https://raw.githubusercontent.com/yao1145/Rhemlet/main/demonstration/Rhemlet-Resonance-Web.mp4)
 
-**[打开在线编辑器 →](https://yaozi.raricy.com/)**　·　[下载原版（1080p，60 fps）](https://github.com/yao1145/ReactiveMD/raw/refs/heads/main/demonstration/ReactiveMD-Resonance.mp4)
+**[打开在线编辑器 →](https://yaozi.raricy.com/)**　·　[观看宣传片（1:04）](https://raw.githubusercontent.com/yao1145/Rhemlet/main/demonstration/Rhemlet-Resonance-Web.mp4)　·　[下载原版（1080p，60 fps）](https://github.com/yao1145/Rhemlet/raw/refs/heads/main/demonstration/Rhemlet-Resonance.mp4)
 
 ## 快速开始
 
