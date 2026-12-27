@@ -3,18 +3,12 @@ import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { exported as packageExport } from './compiler-soak-package.mjs';
 import { chromium, firefox, webkit, expect } from '@playwright/test';
 import { build } from 'vite';
 
-// Optionally exercise the npm-packed installation built by test:boundary.
-const consumer = process.env.RMD_V3_CONSUMER;
 function exported(id) {
-  if (!consumer) return fileURLToPath(import.meta.resolve(id));
-  const directory = join(consumer, 'node_modules/@rhemlet/engine');
-  const pkg = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
-  const entry = pkg.exports[id.replace(/^@rhemlet/engine/, '.')];
-  return join(directory, typeof entry === 'string' ? entry : entry.import);
+  return fileURLToPath(packageExport(id));
 }
 const worker = readFileSync(new URL('../artifacts/compiler-v3/compiler-v3-worker.js', import.meta.url));
 const wasm = readFileSync(exported('@rhemlet/engine/compiler/v3.wasm'));

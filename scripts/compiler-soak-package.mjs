@@ -11,7 +11,7 @@ const pkg = directory && JSON.parse(readFileSync(join(directory, 'package.json')
 
 export function exported(id) {
   if (!directory) return new URL(import.meta.resolve(id));
-  const entry = pkg.exports[id.replace(/^@rhemlet/engine/, '.')];
+  const entry = pkg.exports[id.replace(pkg.name, '.')];
   const target = typeof entry === 'string' ? entry : entry?.import;
   if (!target?.startsWith('./') || !resolve(directory, target).startsWith(directory + sep)) {
     throw new Error('Missing or unsafe candidate export: ' + id);
