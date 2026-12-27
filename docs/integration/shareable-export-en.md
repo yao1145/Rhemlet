@@ -12,11 +12,29 @@ When calling `createShareableHtml` directly, render `staticMarkup` with the same
 
 **Interactive HTML** is one self-contained `.html` file. It embeds the original source, the standalone browser runtime, React 19, the current stylesheet and print styles. Readers can open it through `file://` without Node.js, React, the @rhemlet/engine package or network access.
 
+Large interactive runtimes are losslessly gzip-compressed and stored as Base64 inside the file. The inline loader decompresses them without a network request or a new CSP permission, with a bundled JavaScript fallback. The document markup, styles, source and saved state remain readable in the HTML; third-party license notices are retained in an inert template, with each package’s attribution and version listed. An identical MIT grant and warranty can be printed once beneath different copyright lines; variants and distinct notices stay separate. For a directly inspectable runtime, pass `runtimeEncoding: "plain"` to `createShareableHtml` / `createLocalShareableHtml`, or use `--runtime-encoding plain` in the CLI.
+
 The first rendered pass is static. After the embedded runtime hydrates it, controls become interactive. With JavaScript disabled the same static values, tables, formulas and charts remain readable. Refreshing restores the exported baseline; the reader's changes are not persisted.
 
 **Static HTML** (`--mode static`) renders the document with read-only visual controls, disclosures, syntax-highlighted code blocks, formulas, and visuals without executable scripts or interactive `<input>`, `<select>`, `<textarea>`, and `<button>` elements. Action chrome such as copy buttons and panel reset controls is omitted, making the output suited to archives, static sites, email attachments, and PDF printing.
 
 **Static PDF** (preview) prints the static HTML through Chromium. All three formats use the same React renderer and evaluate conditional content, interpolations, tables, formulas, and charts against the selected state. [PDF export](pdf-export-en.md) covers the print engine, CLI flags and the current preview scope.
+
+### Full and Simplify
+
+`rhemlet build lesson.rmd -o lesson.html` produces the **full** offline export. The CLI examines the complete compiled document, including initially hidden branches. Plain prose and fixed formulas keep their rendered HTML and need no JavaScript. Forms and the 19 basic components use their normal React implementations with the matching, verified precompiled IR. They do not embed the Rust/Wasm compiler, author-script VM, KaTeX typesetter, code highlighter or diagram engine. Fixed formulas are typeset during export, including those first shown after an interaction. Full embeds the KaTeX CSS and WOFF2 fonts only when needed. Static mode remains script-free.
+
+```sh
+rhemlet build lesson.rmd --profile simplify -o lesson-light.html
+```
+
+**Simplify** makes the same feature selection and permits external styles. It links the exact released core/print CSS only when those files match the local styles byte-for-byte. Documents containing fixed math use KaTeX’s version-pinned CDN stylesheet and its fonts. Stylesheet links have SRI and anonymous CORS; no source, values or executable JavaScript are sent to or fetched from the CDN. A reader needs the network for the linked styles. If the CDN is unavailable the saved body and formula MathML are still present; use Full for guaranteed offline appearance.
+
+The small interactive player stays inline: it contains the pin for this exact document and the frozen formula table. An external player would need a separately versioned, integrity-checked bootstrap contract; an older CDN script is not a substitute.
+
+Diagrams, plots, highlighted code, macros, source recovery, author scripts, custom registries and unrecognized features currently retain the full offline host. No control changes to a screenshot. The CLI reports the reason when a requested Simplify export falls back. The inert notices template contains the retained playback/asset notices; stock scripts and their licenses are not added to a reader-only file.
+
+For SDK or Demo integrations, call `inspectShareableExport({source, compiled, mode, compileOptions})` before loading assets. Pass `profile` and `simplifyAssets` to `createShareableHtml`; the Node asset manifest provides `simplify-runtime`, `core-css`, `print-css`, `offline-math-css` and `adaptive-notices`. Set `simplifyAssets.css` to core CSS, a newline, then print CSS; `mathCss` to the offline math CSS; and `notices` to the parsed adaptive notices JSON **only for stock assets**. For custom notices, omit the subset or include your notices in each applicable subset. Keep the original `css` and `runtimeScript` for fallback. A host that defers the full script can retry only on `error.code === "RHEMLET_FULL_RUNTIME_REQUIRED"`. `onProfileResolved` reports the actual profile, assembly, network requirement and fallback reason. Without alternate assets the existing SDK calls keep their full offline behavior.
 
 ## CLI
 

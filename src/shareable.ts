@@ -23,6 +23,14 @@ import {
 import type { LocalCompileOptions, LocalCompileResult, LocalDocument, LocalHtmlPolicy } from './local/types';
 import { parseLocalComponentStateDocument, type LocalComponentStateDocument } from './runtime-services/component-state';
 import { normalizeDocumentId } from './runtime-services/identity';
+import { compressStandaloneRuntime } from './export/compact-runtime';
+import { renderLocalMathDisplay } from './local/evaluation/math/display';
+import { walkLocalNodes } from './local/source/source-context';
+import { CORE_STYLE_CDN, KATEX_CDN, hasPublishedCoreStyles, type ExportStylesheet } from './export/cdn-styles';
+import { staticMathKey, STATIC_MATH_SLOT, inspectShareableExport, ShareableFullRuntimeRequiredError,
+  type ShareableProfileSelection, type ShareableRuntimeProfile, type SimplifyExportAssets } from './export/simplify-profile';
+export { inspectShareableExport, ShareableFullRuntimeRequiredError } from './export/simplify-profile';
+export type { ShareableProfileSelection, ShareableRuntimeProfile, SimplifyExportAssets } from './export/simplify-profile';
 
 /** Version of the single-file HTML envelope, not of the document syntax. */
 export const SHAREABLE_HTML_FORMAT = 'rhemlet-html/v1' as const;
@@ -61,6 +69,12 @@ export interface ShareableHtmlOptions {
   css: string;
   mode?: ShareableHtmlMode;
   runtimeScript?: string;
+  /** Compress large inline runtimes by default; plain preserves a directly inspectable script. */
+  runtimeEncoding?: 'gzip' | 'plain';
+  /** Full (default), or use the smaller first-party offline profile when the entire document is supported. */
+  profile?: ShareableRuntimeProfile;
+  simplifyAssets?: SimplifyExportAssets;
+  onProfileResolved?: (selection: ShareableProfileSelection) => void;
   compiled?: Extract<LocalCompileResult, { ok: true }>;
   locale?: 'en' | 'zh';
   colorScheme?: 'light' | 'dark' | 'auto';
@@ -119,14 +133,16 @@ function normalizeCompileOptions(input: LocalCompileOptions | undefined): LocalC
   }
 }
 
-function envelopePolicy(interactive: boolean, policy: LocalHtmlPolicy): string {
+function envelopePolicy(interactive: boolean, policy: LocalHtmlPolicy, links: readonly ExportStylesheet[] = []): string {
   const frame = policy.enableExtendedHtml ? 'frame-src about: data: blob:' : "frame-src 'none'";
   const script = interactive
     ? `script-src 'unsafe-inline'${policy.enableJavaScript ? " 'wasm-unsafe-eval'" : ''}`
     : "script-src 'none'";
   const workers = interactive && policy.enableJavaScript ? 'worker-src blob:' : "worker-src 'none'";
   const network = interactive ? "connect-src 'none'; media-src 'none'; " : '';
-  return `default-src 'none'; img-src data:; style-src 'unsafe-inline'; ${script}; font-src data:; ${network}object-src 'none'; ${frame}; ${workers}; base-uri 'none'; form-action 'none'`;
+  const styles = links.map(link => ' ' + link.url).join('');
+  const fonts = links.includes(KATEX_CDN) ? ' ' + KATEX_CDN.fonts : '';
+  return `default-src 'none'; img-src data:; style-src 'unsafe-inline'${styles}; ${script}; font-src data:${fonts}; ${network}object-src 'none'; ${frame}; ${workers}; base-uri 'none'; form-action 'none'`;
 }
 
 function checkSnapshotCapabilities(markup: string, policy: LocalHtmlPolicy): void {
@@ -224,9 +240,6 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
   if (options.state.sourceDigest !== localSourceDigest(options.source)) {
     throw new Error('The state file does not belong to the exported source.');
   }
-  if (interactive && !options.runtimeScript?.trim()) {
-    throw new TypeError('Interactive HTML requires the standalone runtime script.');
-  }
 
   let macroState: LocalMacroStateFile | undefined;
   if (interactive && options.macroState !== undefined) {
@@ -298,22 +311,106 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
     ...(componentState === undefined ? {} : { componentState }),
   };
 
-  let script = options.runtimeScript ?? '';
-  if (interactive && options.compileOptions?.sourcePhase !== 'streaming' && script.includes(OFFLINE_IR_PIN)
-    && !/\]\([ \t]*<?data:image\//i.test(options.source)) {
-    const sealed = sealOfflineIr(projection ?? compileLocal(options.source, payload.compileOptions), options.source, payload.compileOptions);
+  let script = options.runtimeScript ?? '', css = options.css, noticeText = options.notices;
+  const requestedProfile = options.profile ?? 'full';
+  let profile: ShareableRuntimeProfile = 'full';
+  let assembly: ShareableProfileSelection['assembly'] = interactive ? 'standard' : 'static';
+  let reason: string | undefined, note: string | undefined;
+  let checked = projection || undefined;
+  const maySeal = options.compileOptions?.sourcePhase !== 'streaming' && !/\]\([ \t]*<?data:image\//i.test(options.source);
+  let sealed: ReturnType<typeof sealOfflineIr>;
+  const links: ExportStylesheet[] = [];
+  // Share the exact same feature decision in both delivery profiles. Custom hosts keep
+  // the supplied runtime and CSS. Unrecognized features never silently lose behavior.
+  if (options.simplifyAssets || requestedProfile === 'simplify') {
+    const assets = options.simplifyAssets;
+    checked ??= compileLocal(options.source, payload.compileOptions);
+    const plan = inspectShareableExport({ ...options, compiled: checked });
+    reason = plan.reason;
+    if (!reason && !assets) reason = 'The same-version adaptive export assets were not supplied.';
+    if (!reason && checked?.ok && assets) {
+      const reader = plan.assembly === 'static';
+      const formulas = new Map<string, string>();
+      let hasMath = false, formulaBytes = 0;
+      for (const node of walkLocalNodes(checked.document.nodes)) {
+        if (node.type !== 'math' && node.type !== 'inlineMath') continue;
+        hasMath = true;
+        if (reader) continue; // All formulas are already present in the SSR HTML.
+        const tex = node.value ?? '', display = node.type === 'math', key = staticMathKey(tex, display);
+        if (formulas.has(key)) continue;
+        // Even initially hidden branches receive exact, trusted markup for later updates.
+        const rendered = renderLocalMathDisplay(tex, display);
+        if (!rendered.html || rendered.issues.length || (formulaBytes += rendered.html.length) > 512 * 1024) {
+          reason = 'The math renderer or the pre-rendered formula budget requires the full host.'; break;
+        }
+        formulas.set(key, rendered.html);
+      }
+      if (!reason && !reader && (!assets.runtimeScript?.includes(OFFLINE_IR_PIN) || !assets.runtimeScript.includes(STATIC_MATH_SLOT))) {
+        reason = 'The official precompiled playback runtime was not supplied.';
+      }
+      if (!reason && hasMath && !assets.mathCss && requestedProfile === 'full' && assets.css) {
+        reason = 'The offline KaTeX stylesheet was not supplied.';
+      }
+      if (!reason && !reader) {
+        sealed = maySeal ? sealOfflineIr(checked, options.source, payload.compileOptions) : undefined;
+        if (!sealed) reason = 'The exact precompiled document cannot be restored by the smaller playback runtime.';
+      }
+      if (!reason) {
+        profile = requestedProfile;
+        assembly = reader ? 'static' : 'basic';
+        if (assets.notices && (!hasMath || assets.notices.math?.trim())) {
+          const subset = reader ? assets.notices.reader : assets.notices.basic;
+          if (subset?.trim()) noticeText = subset + (hasMath ? '\n\n' + assets.notices.math : '');
+        }
+        const core = assets.css?.trim() ? assets.css : undefined;
+        css = core ?? options.css;
+        if (core && hasPublishedCoreStyles(core)) {
+          if (profile === 'simplify') { links.push(...CORE_STYLE_CDN); css = ''; }
+          // The exact published styles have no continued CSS strings; fold formatting
+          // only in that verified artifact. Preserve custom CSS byte-for-byte.
+          else css = core.replace(/[\r\n]+[\t ]*/g, ' ');
+        }
+        if (profile === 'simplify' && !links.length) {
+          note = 'Core and print styles are kept inline: no byte-identical published stylesheet matches the supplied assets.';
+        }
+        if (hasMath && core) {
+          if (profile === 'simplify') links.push(KATEX_CDN);
+          else css = `${assets.mathCss}\n${css}`;
+        }
+        if (!reader) {
+          const bytes = new TextEncoder().encode(JSON.stringify([...formulas]));
+          const parts: string[] = [];
+          for (let i = 0; i < bytes.length; i += 0x6000) parts.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 0x6000))));
+          script = assets.runtimeScript.replaceAll(STATIC_MATH_SLOT, parts.join(''));
+        }
+      }
+    }
+  }
+  const live = interactive && assembly !== 'static';
+  if (live && !script.trim()) {
+    if (reason) throw new ShareableFullRuntimeRequiredError(reason);
+    throw new TypeError('Interactive HTML requires the standalone runtime script.');
+  }
+  if (live && maySeal && script.includes(OFFLINE_IR_PIN)) {
+    sealed ??= sealOfflineIr(checked ?? compileLocal(options.source, payload.compileOptions), options.source, payload.compileOptions);
     if (sealed) {
       payload.precompiled = sealed.file;
       script = script.replaceAll(OFFLINE_IR_PIN, sealed.pin);
     }
   }
 
-  const payloadScript = interactive
-    ? `<script type="application/rhemlet+json" data-rhemlet-auto>${serializeForScript(payload)}</script>
-<script>${escapeInlineScript(script)}</script>`
+  const runtimeMarkup = live
+    ? (options.runtimeEncoding === 'plain' ? undefined : compressStandaloneRuntime(script, escapeInlineScript))
+      ?? `<script>${escapeInlineScript(script)}</script>`
     : '';
-  const notices = options.notices?.trim()
-    ? `<template id="rhemlet-notices"><pre>${escapeHtml(options.notices)}</pre></template>`
+  const payloadScript = live
+    ? `<script type="application/rhemlet+json" data-rhemlet-auto>${serializeForScript(payload)}</script>
+${runtimeMarkup}`
+    : interactive ? `<template id="rhemlet-reader-source">${escapeHtml(JSON.stringify(payload))}</template>` : '';
+  options.onProfileResolved?.({ profile, assembly, requiresNetwork: links.length > 0, ...(reason ? { reason } : {}), ...(note ? { note } : {}) });
+  const linkedStyles = links.map(item => `<link rel="stylesheet" href="${item.url}" integrity="${item.integrity}" crossorigin="anonymous" referrerpolicy="no-referrer">`).join('\n');
+  const notices = noticeText?.trim()
+    ? `<template id="rhemlet-notices"><pre>${escapeHtml(noticeText)}</pre></template>`
     : '';
   const extensionMetadata = !interactive && options.extensions
     ? `<template id="rhemlet-extensions">${escapeHtml(JSON.stringify(options.extensions))}</template>`
@@ -325,16 +422,16 @@ export function createShareableHtml(options: ShareableHtmlOptions): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="${escapeMeta(envelopePolicy(interactive, optionCheck.html))}">
+<meta http-equiv="Content-Security-Policy" content="${escapeMeta(envelopePolicy(live, optionCheck.html, links))}">
 <meta name="generator" content="${escapeMeta(`${generator.name} ${generator.version}`)}">
 <meta name="rhemlet-html-format" content="${options.restoration ? SHAREABLE_HTML_FORMAT_V2 : SHAREABLE_HTML_FORMAT}">
 <meta name="rhemlet-syntax" content="${escapeMeta(options.state.syntax)}">
-<meta name="rhemlet-output" content="${mode}">
+<meta name="rhemlet-output" content="${mode}">${options.profile || options.simplifyAssets ? `\n<meta name="rhemlet-export-profile" content="${profile}">\n<meta name="rhemlet-export-assembly" content="${assembly}">` : ''}
 <meta name="rhemlet-state" content="${escapeMeta(options.state.sourceDigest)}">
 <meta name="rhemlet-images" content="${assets}">
 <meta name="rhemlet-image-count" content="${imageCount}">
 <title>${escapeHtml(options.title || 'Rhemlet document')}</title>
-<style>${escapeStyle(options.css)}${EXPORT_SHELL_CSS}</style>
+${linkedStyles}<style>${escapeStyle(css)}${EXPORT_SHELL_CSS}</style>
 </head>
 <body class="rhemlet-export">
 <div id="${targetId}" class="rhemlet-export-root">${options.staticMarkup}</div>

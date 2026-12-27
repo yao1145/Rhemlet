@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -33,7 +34,7 @@ import {
   resolveExportAsset,
   type ExportAssetId,
 } from '../src/export-assets/index';
-import { escapeInlineScript, resolveLocalStateBaseline, serializeForScript } from '../src/shareable';
+import { escapeInlineScript, inspectShareableExport, resolveLocalStateBaseline, serializeForScript } from '../src/shareable';
 import { createLocalShareableHtml } from '../src/export';
 import { findUnavailableExtensionMarkup, unavailableExtensionMessage } from '../src/export/render-markup';
 import { prepareLocalPrintHtml, waitForLocalPrintImages } from '../src/export/print-document';
@@ -103,6 +104,43 @@ function stateFixture() {
 /* Export asset manifest                                              */
 /* ------------------------------------------------------------------ */
 
+describe('adaptive offline and simplified export planning', () => {
+  const plan = (source: string, compileOptions?: LocalCompileOptions) =>
+    inspectShareableExport({ source, compiled: compileLocal(source, compileOptions), compileOptions });
+  it('keeps built-in controls on basic playback; pure prose and static math need no runtime', () => {
+    expect(plan('# Title\n\nHello')).toMatchObject({ assembly: 'static', hasMath: false });
+    expect(plan('# Title\n\n$x^2$')).toMatchObject({ assembly: 'static', hasMath: true });
+    expect(plan(SHAREABLE_SOURCE)).toMatchObject({ assembly: 'basic', hasMath: false });
+    expect(plan(SHAREABLE_SOURCE + '\n\n$x^2$')).toMatchObject({ assembly: 'basic', hasMath: true });
+  });
+  it('fails closed for rich components, syntax highlighting, macros, grants, hosts and unrecognized IR', () => {
+    for (const source of ['```ts\nconst x = 1;\n```',
+      '<diagram>\n<node id="a" label="A">\na\n</node>\n</diagram>',
+      '<macro name="greeting">\nHello\n</macro>\n\n<use macro="greeting">']) {
+      expect(plan(source).assembly).toBe('standard');
+    }
+    expect(plan('Hello', { enableJavaScript: true }).assembly).toBe('standard');
+    const compiled = compileResult('Hello');
+    expect(inspectShareableExport({ compiled, source: 'Hello', restoration: {} }).assembly).toBe('standard');
+    expect(inspectShareableExport({ compiled, source: 'Different' }).assembly).toBe('standard');
+    expect(inspectShareableExport({ compiled: { ...compiled, document: { ...compiled.document,
+      nodes: [{ id:'unknown', type:'future-node', range:{ start:0, end:5 } }] } }, source: 'Hello' }).assembly).toBe('standard');
+  });
+  it('gives hosts a typed full-runtime retry signal and does not replace custom notices', () => {
+    const compiled = compileResult('# Note');
+    const base = { title:'Note', source:'# Note', compiled, state:createLocalStateFile(compiled.document, {}),
+      staticMarkup:'<h1>Note</h1>', css:'body{}', profile:'simplify' as const };
+    expect(() => createShareableHtml(base)).toThrow(expect.objectContaining({ code:'RHEMLET_FULL_RUNTIME_REQUIRED' }));
+    const selection = vi.fn();
+    const html = createShareableHtml({ ...base, notices:'User supplied notice', onProfileResolved:selection,
+      simplifyAssets: { runtimeScript:'', css:'body{color:red}' } });
+    expect(selection).toHaveBeenCalledWith(expect.objectContaining({ assembly:'static', requiresNetwork:false }));
+    expect(html).toContain('User supplied notice');
+    expect(html).toContain('body{color:red}');
+    expect(html).not.toMatch(/<script|<link rel="stylesheet"/);
+  });
+});
+
 describe('export asset manifest', () => {
   it('publishes one frozen, versioned manifest', () => {
     const manifest = listExportAssets();
@@ -117,7 +155,7 @@ describe('export asset manifest', () => {
       'print-css',
       'notices',
       'package-json',
-      'runtime',
+      'runtime', 'simplify-runtime', 'adaptive-notices', 'offline-math-css', 'core-css',
     ]);
   });
 
@@ -286,6 +324,35 @@ describe('shareable HTML envelope', () => {
     } finally {
       runtime.dispose();
     }
+  });
+
+  it('compresses large standalone runtimes losslessly and deterministically without changing the export policy', () => {
+    const { runtime, file } = shareableFixture();
+    try {
+      const runtimeScript = `globalThis.marker = "</script>汉字😀";
+/*${'same content '.repeat(40000)}*/`;
+      const options = {
+        title: 'Compressed', source: runtime.document.source, state: file,
+        staticMarkup: '<article>Visible before hydration.</article>', css: 'body{}',
+        mode: 'interactive' as const, runtimeScript, notices: 'Original notice <kept>',
+      };
+      const html = createShareableHtml(options);
+      const payload = html.match(/<script type="application\/rhemlet\+gzip" data-rhemlet-runtime>([A-Za-z0-9+/=]+)<\/script>/)?.[1];
+      expect(payload).toBeDefined();
+      expect(gunzipSync(Buffer.from(payload!, 'base64')).toString('utf8')).toBe(runtimeScript);
+      expect(html).toBe(createShareableHtml(options));
+      expect(html).toContain('Visible before hydration.');
+      expect(html).toContain('Original notice &lt;kept&gt;');
+      expect(html).toContain('MIT License');
+      expect(html).not.toContain('globalThis.marker =');
+      expect(html).not.toContain('unsafe-eval');
+      const plain = createShareableHtml({ ...options, runtimeEncoding: 'plain' });
+      expect(plain).not.toContain('application/rhemlet+gzip');
+      expect(plain).toContain('globalThis.marker =');
+      expect(html.length).toBeLessThan(plain.length / 4);
+      const staticHtml = createShareableHtml({ ...options, mode: 'static' });
+      expect(staticHtml).not.toMatch(/<script\b/i);
+    } finally { runtime.dispose(); }
   });
 
   it('embeds only verified raster data URLs in the auto-mount payload', () => {

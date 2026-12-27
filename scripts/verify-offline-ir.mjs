@@ -18,9 +18,9 @@ const source = [
   '', 'Count: {{ n }}', '', '~~~text', '</script><script>window.leaked = true</script>', '~~~',
 ].join('\n');
 writeFileSync(input, source);
-function exportHtml(mode) {
-  const output = join(directory, mode + '.html');
-  const result = spawnSync(process.execPath, [cli, 'build', input, '--mode', mode, '-o', output],
+function exportHtml(mode, runtimeEncoding) {
+  const output = join(directory, runtimeEncoding ? `${mode}-${runtimeEncoding}.html` : `${mode}.html`);
+  const result = spawnSync(process.execPath, [cli, 'build', input, '--mode', mode, '-o', output, ...(runtimeEncoding ? ['--runtime-encoding', runtimeEncoding] : [])],
     { cwd: directory, encoding: 'utf8', windowsHide: true });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
@@ -28,6 +28,11 @@ function exportHtml(mode) {
 }
 const interactive = exportHtml('interactive');
 const staticFile = exportHtml('static');
+const plain = exportHtml('interactive', 'plain');
+assert.match(interactive, /application\/rhemlet\+gzip/);
+assert.doesNotMatch(plain, /application\/rhemlet\+gzip/);
+assert.ok(Buffer.byteLength(interactive) < Buffer.byteLength(plain) * 0.75, 'Runtime compression must materially reduce exported HTML');
+console.log('Compact HTML bytes', Buffer.byteLength(plain), '->', Buffer.byteLength(interactive));
 assert.doesNotMatch(staticFile, /<script\b/i);
 assert.doesNotMatch(interactive, /__RHM_OFFLINE_IR_SHA256/);
 const payloadPattern = /(<script type="application\/rhemlet\+json" data-rhemlet-auto>)([\s\S]*?)(<\/script>)/;
@@ -66,7 +71,7 @@ function finalHtml(kind) {
 const engine = process.env.PLAYWRIGHT_ENGINE ?? 'chromium';
 const browser = await ({ chromium, firefox, webkit }[engine]).launch({ headless: true });
 try {
-  for (const scenario of ['valid', 'missing', 'corrupt', 'forged', 'options', 'blocked']) {
+  for (const scenario of ['valid', 'fallback-decoder', 'missing', 'corrupt', 'forged', 'options', 'blocked']) {
     const payload = structuredClone(original);
     if (scenario === 'missing') delete payload.precompiled;
     if (scenario === 'corrupt' || scenario === 'blocked') payload.precompiled = '{';
@@ -86,7 +91,8 @@ try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { if (/^https?:/.test(request.url())) errors.push(request.url()); });
-    await page.addInitScript(blocked => {
+    await page.addInitScript(({ blocked, fallback }) => {
+      if (fallback) window.DecompressionStream = undefined;
       // The default CLI policy permits inline runtime JS, not Wasm compilation.
       // Count attempts, not successes: a source miss must replay under that CSP.
       window.attempts = 0;
@@ -94,15 +100,15 @@ try {
       else WebAssembly.Module = new Proxy(WebAssembly.Module, {
         construct(target, args) { window.attempts++; return Reflect.construct(target, args); },
       });
-    }, scenario === 'blocked');
+    }, { blocked: scenario === 'blocked', fallback: scenario === 'fallback-decoder' });
     await page.goto(pathToFileURL(file).href);
     await expect(page.locator('[data-rhemlet-compile]')).toHaveAttribute('data-rhemlet-compile',
-      scenario === 'valid' ? 'precompiled' : 'source');
+      ['valid', 'fallback-decoder'].includes(scenario) ? 'precompiled' : 'source');
     await expect(page.getByRole('heading', { name: 'Offline handoff' })).toBeVisible();
     await page.getByRole('slider', { name: 'Seats' }).press('ArrowRight');
     await expect(page.locator('.local-document')).toContainText('Count: 3');
     assert.equal(await page.evaluate(() => Boolean(window.leaked)), false);
-    assert.equal(await page.evaluate(() => window.attempts > 0), !['valid', 'blocked'].includes(scenario));
+    assert.equal(await page.evaluate(() => window.attempts > 0), !['valid', 'fallback-decoder', 'blocked'].includes(scenario));
     assert.deepEqual(errors, []);
     await page.close();
     console.log('PASS', engine, 'offline', scenario);

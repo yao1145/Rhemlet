@@ -241,7 +241,7 @@ async function verifyExportPaths() {
     './print.css',
     './package.json',
     './notices',
-    './assets/standalone.js',
+    './assets/standalone.js', './assets/standalone-simplify.js', './assets/offline-math.css', './assets/adaptive-notices.json',
   ]);
   const virtualExports = new Set([
     './presets/default/packs/react/component/*',

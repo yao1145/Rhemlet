@@ -33,7 +33,7 @@ const stableEntries = [
   './build', './vite', './vite/client', './pdf', './mcp', './standalone', './standalone/host',
   './testing', './testing/react', './testing/browser',
   './styles.css', './styles/minimal.css', './screen.css', './print.css',
-  './package.json', './notices', './assets/standalone.js',
+  './package.json', './notices', './assets/standalone.js', './assets/standalone-simplify.js', './assets/offline-math.css', './assets/adaptive-notices.json',
 ];
 function run(command, args, cwd = root) {
   const isNpm = command === npm;
@@ -521,7 +521,7 @@ for (const entry of ['@rhemlet/engine/sdk','@rhemlet/engine/presets/default','@r
 const manifest = listExportAssets();
 assert.equal(manifest.protocol, 'rhemlet-export-assets/v1');
 assert.ok(Object.isFrozen(manifest) && Object.isFrozen(manifest.assets), 'Export-asset manifest is not frozen');
-assert.deepEqual(manifest.assets.map(asset => asset.id), ['base-css', 'print-css', 'notices', 'package-json', 'runtime']);
+assert.deepEqual(manifest.assets.map(asset => asset.id), ['base-css', 'print-css', 'notices', 'package-json', 'runtime', 'simplify-runtime', 'adaptive-notices', 'offline-math-css', 'core-css']);
 for (const asset of manifest.assets) {
   const file = resolveExportAsset(asset.id);
   assert.equal(file.protocol, 'file:', 'Export asset is not a file URL: ' + asset.id);

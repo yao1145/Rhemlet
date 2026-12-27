@@ -12,11 +12,29 @@
 
 **交互式 HTML** 是一个自包含的 `.html` 文件。它内嵌原始源码、独立浏览器运行时、React 19、样式表和打印样式。读者通过 `file://` 打开即可交互，不需要 Node.js、React、@rhemlet/engine 包或网络连接。
 
+较大的交互运行时会无损 gzip 压缩后以 Base64 内嵌。运行时加载器使用浏览器解压功能，必要时使用内置 JavaScript 解压器，无须联网或放宽 CSP。正文、样式、源码及保存状态仍可直接读取；第三方许可证保留在不参与页面渲染的模板内，逐包标明版本及版权归属。不同版权声明下逐字一致的 MIT 授权与免责条款只附一份并注明引用，正文变体和附加声明分别保留。需要直接阅读运行时代码时，可在 `createShareableHtml` / `createLocalShareableHtml` 中指定 `runtimeEncoding: "plain"`，或使用 CLI 参数 `--runtime-encoding plain`。
+
 首次渲染是静态内容；内嵌运行时水合完成后再增强为控件。禁用 JavaScript 时，正文、当前值、表格、公式和图表仍然可读。读者刷新后回到导出基线，后续修改不会自动保存。
 
 **静态 HTML**（`--mode static`）以只读视觉形态渲染控件、折叠面板、语法高亮代码块、公式与可视化内容，不携带可执行运行时，也不包含 `<input>`、`<select>`、`<textarea>`、`<button>` 等交互元素。复制按钮、面板重置等操作控件会被移除，适合邮件附件、归档、静态站点和 PDF 打印。
 
 **静态 PDF**（预览）使用 Chromium 将静态 HTML 排版为分页文档。三个产物共用 React 渲染，使用所选状态计算条件内容、插值、表格、公式和图表。[PDF 导出](pdf-export-ch.md)介绍打印引擎、CLI 参数与当前的预览范围。
+
+### 完整版与简化版
+
+`rhemlet build lesson.rmd -o lesson.html` 默认生成**完整离线版**。CLI 检查整篇文档的编译结果，包括初始隐藏的条件分支。纯正文和固定公式只保留已渲染的 HTML，不需要 JavaScript。表单和 19 个基础组件复用原有 React 实现，从校验通过的预编译数据恢复交互，不内嵌 Rust/Wasm 编译器、作者脚本虚拟机、KaTeX 排版器、代码高亮器或图表布局引擎。固定公式在导出时排版，包括交互后才会显示的公式。完整版仅在需要时内嵌 KaTeX 样式与 WOFF2 字体。静态模式仍不生成脚本。
+
+```sh
+rhemlet build lesson.rmd --profile simplify -o lesson-light.html
+```
+
+**简化版**先做同样的功能裁剪，再允许外置样式。核心和打印样式与已发布文件逐字节匹配时，使用锁版本的 CDN 链接；含固定公式的文档额外引用 KaTeX 的 CDN 样式及字体。样式链接带 SRI 完整性校验和匿名 CORS，不上传正文或状态，也不从 CDN 执行 JavaScript。联网才能取得这些样式；断网时文件仍保留正文和公式 MathML，需要保证离线排版时用完整版。
+
+小型交互播放器仍内嵌：其中携带当前这篇文档预编译数据的校验值，以及条件分支需要的预排公式表。未来外置播放器需要单独发布、带完整性验证的启动接口，不能直接换成旧版本 CDN 脚本。
+
+图表、绘图、代码高亮、宏、语法恢复、作者脚本、自定义注册表和未知功能目前保留完整离线运行时，不会把控件悄悄换成截图。简化版如需回退，CLI 会给出原因。隐藏的声明模板保留实际使用的运行时与资源声明；纯阅读文档不会附带未使用的脚本及其许可证。
+
+SDK / Demo 可先调用 `inspectShareableExport({source, compiled, mode, compileOptions})` 决定加载哪些资源，再向 `createShareableHtml` 传入 `profile`、`simplifyAssets`。Node 资源清单新增 `simplify-runtime`、`core-css`、`offline-math-css` 与 `adaptive-notices`，打印样式仍用 `print-css`。令 `simplifyAssets.css` 为核心样式、一个换行和打印样式的拼接，`mathCss` 为离线公式样式；仅对原厂资产，把 `adaptive-notices` 的 JSON 解析后传给 `notices`。使用自定义声明时不要替换原声明，或把它追加到各适用子集。保留原 `css` 和 `runtimeScript` 以便回退；按需加载完整脚本的宿主可以仅在 `error.code === "RHEMLET_FULL_RUNTIME_REQUIRED"` 时补齐重试。`onProfileResolved` 返回实际版本、运行时组合、联网需求及回退原因。未提供候选资产的现有 SDK 调用保持原有完整离线行为。
 
 ## CLI
 

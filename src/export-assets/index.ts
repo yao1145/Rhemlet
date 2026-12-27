@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 /** Node-only build-time manifest for files hosts embed in exported HTML. */
 export const EXPORT_ASSETS_PROTOCOL = 'rhemlet-export-assets/v1';
 
-export type ExportAssetId = 'base-css' | 'print-css' | 'notices' | 'package-json' | 'runtime';
+export type ExportAssetId = 'base-css' | 'print-css' | 'notices' | 'package-json' | 'runtime' | 'simplify-runtime' | 'core-css' | 'offline-math-css' | 'adaptive-notices';
 
 export interface ExportAssetEntry {
   readonly id: ExportAssetId;
@@ -22,6 +22,10 @@ const ASSETS: readonly ExportAssetEntry[] = Object.freeze([
   ['notices', '@rhemlet/engine/notices', 'Third-party license notices embedded in exported HTML.'],
   ['package-json', '@rhemlet/engine/package.json', 'Installed package metadata; exports record its version as the generator version.'],
   ['runtime', '@rhemlet/engine/assets/standalone.js', 'Standalone browser runtime embedded in interactive exports.'],
+  ['simplify-runtime', '@rhemlet/engine/assets/standalone-simplify.js', 'Interactive offline playback for supported basic documents.'],
+  ['adaptive-notices', '@rhemlet/engine/assets/adaptive-notices.json', 'Complete third-party notices for the retained reader, basic runtime, and math resources.'],
+  ['offline-math-css', '@rhemlet/engine/assets/offline-math.css', 'KaTeX CSS with offline WOFF2 fonts.'],
+  ['core-css', '@rhemlet/engine/styles/core.css', 'Core document styles without KaTeX fonts and heavy visual packs.'],
 ].map(([id, specifier, description]) => Object.freeze({ id: id as ExportAssetId, specifier, description })));
 
 const MANIFEST: ExportAssetsManifest = Object.freeze({ protocol: EXPORT_ASSETS_PROTOCOL, assets: ASSETS });

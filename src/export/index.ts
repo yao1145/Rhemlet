@@ -11,7 +11,8 @@ import { findUnavailableExtensionMarkup, unavailableExtensionMessage } from './r
 
 export * from './restoration';
 export * from './component-state';
-export { escapeInlineScript } from '../shareable';
+export { escapeInlineScript, inspectShareableExport, ShareableFullRuntimeRequiredError } from '../shareable';
+export type { ShareableProfileSelection, ShareableRuntimeProfile, SimplifyExportAssets } from '../shareable';
 export { readLocalExportResources } from './resources';
 export { prepareLocalPrintHtml, waitForLocalPrintImages } from './print-document';
 export { validateLocalComponentContracts, validateLocalExtensionRequirements } from './requirements';

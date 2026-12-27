@@ -2,12 +2,18 @@ import { declaresExpressions } from './sdk/document-expressions';
 import { sha256Utf16 } from './contracts/sha256-utf16';
 import { localComponentConfigKey } from './assemblies/default-config';
 import { getLocalComponentRegistry } from './assemblies/default-registry';
-import { readLocalCompileOptions } from './assemblies/default-options';
+import { readLocalCompileOptionsWithCapabilities } from './assemblies/default-option-check';
+import { NO_PARSER_CAPABILITIES } from './local/parsing/parser-capabilities';
 import { validateLocalComponentContracts } from './export/requirements';
 import { compatibleDocumentExpressions } from './export/document-expressions';
 import { LOCAL_ENGINE_VERSION } from './sdk/version';
 import { LOCAL_SYNTAX_VERSION, type LocalCompileOptions, type LocalCompileResult } from './local/types';
-import { localWorkerOptionsKey } from './compiler/transport/worker-job';
+import { standardTransportKeys } from './assemblies/standard-option-keys';
+import { workerOptionsKey } from './compiler/transport/worker-job-core';
+
+// IR validation needs registry and option identity, never a parser, renderer or Wasm.
+const readLocalCompileOptions = (options?: LocalCompileOptions) => readLocalCompileOptionsWithCapabilities(options, NO_PARSER_CAPABILITIES);
+const localWorkerOptionsKey = (options?: LocalCompileOptions) => workerOptionsKey(standardTransportKeys, options);
 
 export const LOCAL_PRECOMPILED_FORMAT = 'rhemlet-ir/v1' as const;
 export const OFFLINE_IR_PIN = '__RHM_OFFLINE_IR_SHA256_V1_4AEFE7316D__';

@@ -6,3 +6,6 @@
 examples/conformance/history/** text eol=lf
 # The Demo pins this private preset by tarball digest on every platform.
 examples/p4-discount-selector/** text eol=lf
+# Reversible license audits retain whitespace in third-party verbatim text.
+THIRD_PARTY_NOTICES.md whitespace=-blank-at-eol
+scripts/licenses/OFL-1.1.txt whitespace=-blank-at-eol

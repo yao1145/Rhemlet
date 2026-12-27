@@ -1,11 +1,12 @@
 import { readFile, readdir, writeFile, access } from 'node:fs/promises';
+import { createLicenseCatalog, verifyRenderedLicenseCatalog } from './license-catalog.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Markdown is bundled by core; renderer code highlighting bundles lowlight.
 // The standalone IIFE also bundles React/DOM.
-const roots = ['remark-gfm', 'remark-parse', 'unified', '@lezer/markdown', '@lezer/common', 'parse5', 'lowlight', 'elkjs', 'katex', 'mafs', 'react', 'react-dom', 'motion', 'lucide-react', '@radix-ui/react-select', 'quickjs-emscripten-core', '@jitl/quickjs-singlefile-browser-release-sync'];
+const roots = ['remark-gfm', 'remark-parse', 'unified', '@lezer/markdown', '@lezer/common', 'parse5', 'lowlight', 'elkjs', 'katex', 'mafs', 'react', 'react-dom', 'motion', 'lucide-react', '@radix-ui/react-select', 'quickjs-emscripten-core', '@jitl/quickjs-singlefile-browser-release-sync', 'fflate'];
 const visited = new Map();
 async function findPackage(name, from) {
   let current = from;
@@ -39,10 +40,11 @@ const chemistry = await readFile(join(await findPackage('katex', root), 'dist/co
 const chemistryAttribution = chemistry.slice(chemistry.indexOf('/* eslint-disable */'), chemistry.indexOf('//\n// Coding Style')).replace(/[\t ]+$/gm, '');
 if (!chemistryAttribution.includes('Copyright (c) 2015-2018 Martin Hensel')) throw new Error('KaTeX mhchem attribution changed; review its bundled license.');
 const packages = [...visited.values()].sort((a, b) => `${a.name}@${a.version}`.localeCompare(`${b.name}@${b.version}`, 'en'));
+const catalog = createLicenseCatalog(packages.flatMap(p => p.texts.map(text => ({ license: p.license, text }))));
 const notice = [
   '# Third-party notices',
   '',
-  'Rhemlet bundles its Markdown, HTML parsing, syntax-highlighting, diagram-layout and KaTeX math typesetting dependencies, including KaTeX fonts and the mhchem extension. The author script worker bundles QuickJS and the Emscripten bindings. The standalone HTML runtime also bundles React, React DOM and scheduler. This file preserves license texts for those installed dependency trees, including supporting type packages. The library React entry uses host-provided React and React DOM peers.',
+  'Rhemlet bundles its Markdown, HTML parsing, syntax-highlighting, diagram-layout and KaTeX math typesetting dependencies, including KaTeX fonts and the mhchem extension. The author script worker bundles QuickJS and the Emscripten bindings. The standalone HTML runtime also bundles React, React DOM and scheduler; compressed HTML exports embed the fflate inflater. This file preserves license texts for those installed dependency trees, including supporting type packages. The library React entry uses host-provided React and React DOM peers.',
   '',
   'Regenerate after dependency updates with `node scripts/generate-notices.mjs`.',
   '',
@@ -57,8 +59,13 @@ const notice = [
     `Declared license: ${typeof pkg.license === 'string' ? pkg.license : JSON.stringify(pkg.license)}`,
     '',
     ...(pkg.name === 'elkjs' ? ['ELK source is available under the Eclipse Public License 2.0 at https://github.com/kieler/elkjs and https://github.com/eclipse-elk/elk.', ''] : []),
-    ...pkg.texts.flatMap(license => ['```text', license.trim(), '```', '']),
+    ...pkg.texts.flatMap(license => catalog.lines(license, `${pkg.name}@${pkg.version}`, pkg.license)),
   ]),
+  ...catalog.sharedLines(),
+  '## KaTeX font attributions and SIL Open Font License 1.1', '',
+  'Source: https://openfontlicense.org/open-font-license-official-text/', '',
+  (await readFile(join(root, 'scripts/licenses/katex-font-attributions.txt'), 'utf8')).trim(), '',
+  (await readFile(join(root, 'scripts/licenses/OFL-1.1.txt'), 'utf8')).trim(), '',
   '## KaTeX mhchem extension: upstream attribution',
   '',
   'The bundled mhchem extension includes code adapted from MathJax mhchem, licensed under Apache-2.0. Its upstream notice and license follow.',
@@ -66,5 +73,7 @@ const notice = [
   '```text', chemistryAttribution.trim(), '```', '',
   '```text', (await readFile(join(root, 'scripts/licenses/Apache-2.0.txt'), 'utf8')).trim(), '```', '',
 ].join('\n');
-await writeFile(resolve(root, 'THIRD_PARTY_NOTICES.md'), notice.replace(/\r\n?/g, '\n').replace(/[\t ]+$/gm, ''));
-console.log(`Preserved third-party license texts for ${packages.length} packages.`);
+const audit = verifyRenderedLicenseCatalog(notice, packages.map(p => ({ owner: p.name + '@' + p.version, texts:p.texts })));
+console.log(`Reconstructed all ${audit.originals} original installed notices from the printed package/body references.`);
+await writeFile(resolve(root, 'THIRD_PARTY_NOTICES.md'), notice.replace(/\r\n?/g, '\n'));
+console.log(`Preserved third-party license texts for ${packages.length} packages; ${catalog.bodies.size} distinct MIT grant/warranty block(s) shared by different attributions.`);

@@ -131,6 +131,8 @@ function paperSize(value) {
 const BUILD_SPEC = new Map([
   ['-o', { key: 'output' }], ['--output', { key: 'output' }],
   ['--mode', { key: 'mode' }], ['--format', { key: 'format' }],
+  ['--profile', { key: 'profile' }],
+  ['--runtime-encoding', { key: 'runtimeEncoding' }],
   ['--project-root', { key: 'projectRoot' }],
   ['--pdf-paper', { key: 'pdfPaper' }],
   ['--pdf-landscape', { key: 'pdfLandscape', boolean: true }],
@@ -174,6 +176,7 @@ export function parseBuildArgs(argv) {
   const mode = options.mode === undefined
     ? (format === 'pdf' ? 'static' : 'interactive')
     : choice(options.mode, '--mode', ['interactive', 'static']);
+  if (format === 'pdf' && options.profile === 'simplify') throw usageError('Simplify is an HTML profile. Use the offline full profile for PDF.');
   if (format === 'pdf' && mode !== 'static') throw usageError('PDF output requires static mode.');
   if (format !== 'pdf' && ['pdfPaper', 'pdfLandscape', 'pdfMargin', 'pdfBackground'].some((key) => options[key] !== undefined)) {
     throw usageError('PDF layout options require "--format pdf".');
@@ -219,6 +222,8 @@ export function parseBuildArgs(argv) {
 
   return {
     help: false, input, output, mode, format, projectRoot, pdf,
+    ...(options.profile === undefined ? {} : { profile: choice(options.profile, '--profile', ['full', 'simplify']) }),
+    ...(options.runtimeEncoding === undefined ? {} : { runtimeEncoding: choice(options.runtimeEncoding, '--runtime-encoding', ['gzip', 'plain']) }),
     ...(options.expressionFile === undefined ? {} : { expressionFile: requireText(options.expressionFile, '--document-expressions') }),
     stateFile, componentStateFile, documentId, randomSeed,
     assets: options.assets === undefined ? 'inline' : choice(options.assets, '--assets', ['inline', 'omit']),

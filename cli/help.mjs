@@ -72,6 +72,9 @@ Options:
       --mode <interactive|static>  Output mode (default interactive). Static
                                    output has no runtime script and no
                                    auto-mount payload.
+      --profile full|simplify    Full (default), or offline basic playback when supported
+  --runtime-encoding <gzip|plain>  Compress large runtimes (default gzip).
+                                    Use plain for a directly readable runtime.
       --state-file <file.json>     Export this validated state as the baseline
                                    instead of the document's initial values.
       --document-expressions FILE  Negotiated numeric declarations (UTF-8 JSON,

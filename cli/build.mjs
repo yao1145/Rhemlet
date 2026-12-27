@@ -81,7 +81,7 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
 
   const core = await loadCore(packageRoot, [
     'compileLocal', 'createLocalRuntime', 'createLocalStateFile',
-    'resolveLocalStateBaseline', 'resolveLocalComponentStateExport', 'createShareableHtml',
+    'resolveLocalStateBaseline', 'resolveLocalComponentStateExport', 'createShareableHtml', 'inspectShareableExport',
   ]);
 
   let compileOptions = project?.host.compileOptions;
@@ -172,8 +172,18 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
   const { urlPolicy, imageResolver } = createAssetPolicy(byUrl);
 
   /* ------------------------------------------------------------- build inputs */
-  const css = `${await readArtifactText(packageRoot, project ? 'minimalCss' : 'css')}\n${await readArtifactText(packageRoot, 'printCss')}`;
-  const runtimeScript = options.mode === 'interactive' && project === undefined ? await readArtifactText(packageRoot, 'standalone') : undefined;
+  const printCss = await readArtifactText(packageRoot, 'printCss');
+  const cssWithPrint = async key => `${await readArtifactText(packageRoot, key)}\n${printCss}`;
+  const exportPlan = project === undefined ? core.inspectShareableExport({ compiled, source, mode: options.mode, compileOptions }) : undefined;
+  const adaptive = exportPlan && !exportPlan.reason;
+  const css = await cssWithPrint(project ? 'minimalCss' : adaptive ? 'coreCss' : 'css');
+  const simplifyAssets = adaptive ? {
+    runtimeScript: exportPlan.assembly === 'basic' ? await readArtifactText(packageRoot, 'simplifyRuntime') : '',
+    notices: JSON.parse(await readArtifactText(packageRoot, 'adaptiveNotices')),
+    ...(exportPlan.hasMath && options.profile !== 'simplify' ? { mathCss: await readArtifactText(packageRoot, 'offlineMathCss') } : {}),
+    css,
+  } : undefined;
+  const runtimeScript = options.mode === 'interactive' && !adaptive && project === undefined ? await readArtifactText(packageRoot, 'standalone') : undefined;
   const embeddedImages = options.mode === 'interactive' && byUrl.size > 0 ? Object.fromEntries(byUrl) : undefined;
   const { createElement, renderToString } = await loadReact();
   const { LocalDocumentView } = await loadReactRenderer(packageRoot);
@@ -219,6 +229,12 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
     const htmlOptions = {
       title, source: baseline.document.source, compiled, compileOptions, state: stateFile,
       staticMarkup, css, mode: options.mode, locale: options.locale, colorScheme: options.colorScheme,
+      profile: options.profile ?? 'full', simplifyAssets, onProfileResolved: selection => {
+        if (selection.note) stderr.write(`rhemlet: ${selection.note}\n`);
+        if (selection.requiresNetwork) stdout.write('Simplify: this document loads version-pinned styles/fonts from jsDelivr.\n');
+        if (options.profile === 'simplify' && selection.reason) stderr.write(`rhemlet: using the full export profile: ${selection.reason}\n`);
+      },
+      ...(options.runtimeEncoding === undefined ? {} : { runtimeEncoding: options.runtimeEncoding }),
       generator, assets: options.assets, imageCount, notices,
       ...(runtimeScript === undefined ? {} : { runtimeScript }),
       ...(embeddedImages === undefined ? {} : { images: embeddedImages }),
@@ -227,7 +243,12 @@ export async function runBuild(options, { packageRoot, stdout, stderr }) {
       ...(componentState === undefined ? {} : { componentState }),
     };
     if (project === undefined) {
-      html = core.createShareableHtml(htmlOptions);
+      try { html = core.createShareableHtml(htmlOptions); }
+      catch (error) {
+        if (!adaptive || error?.code !== 'RHEMLET_FULL_RUNTIME_REQUIRED') throw error;
+        html = core.createShareableHtml({ ...htmlOptions, css: await cssWithPrint('css'),
+          runtimeScript: await readArtifactText(packageRoot, 'standalone') });
+      }
     } else {
       const { createLocalShareableHtml } = await import('@rhemlet/engine/export');
       html = createLocalShareableHtml({
