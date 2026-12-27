@@ -247,7 +247,8 @@ await compare('<number label="unfinished>', 'projection');
 await compare('<panel>\nParagraph\n</card>', 'projection');
 await compare('#\n\n'.repeat(10002), 'capacity');
 await compare('x\n\n'.repeat(5001), 'capacity');
-assert.equal(await compare('unfinished {{', 'bypass', { strict: false }, 'final'), 'indexed');
+// Loose final tries block checkpoints first (context fallback for unclosed expressions), then recovers.
+assert.equal(await compare('unfinished {{', 'context', { strict: false }, 'final'), 'indexed');
 assert.equal(await compare('unfinished {{', 'bypass', undefined, 'streaming'), 'indexed');
 await compare('# Title\n\nText', 'bypass', { limits: { maxSyntaxNodes: 1 } });
 await compare('Text', 'bypass', { config: {} });
@@ -598,10 +599,10 @@ function checkEdits(changes, options, phase = 'final') {
     }
   }
   await compare(first, 'bypass', { ...options, limits: { maxSyntaxNodes: 3 } });
-  await compare(first, 'bypass', { ...options, strict: false }, 'final');
+  await compare(first, 'accepted', { ...options, strict: false }, 'final');
   assert.equal(checkEdits([first, label, invalid, label, first.replace('max="5"', 'max="7"')], options), 1);
   assert.equal(checkEdits([first, first.replace('Introduction', 'New text')], options), 1);
-  assert.equal(checkEdits([first, label], { ...options, strict: false }), 0);
+  assert.equal(checkEdits([first, label], { ...options, strict: false }), 1);
   assert.equal(checkEdits([first, label], { ...options, limits: { maxSyntaxNodes: 100 } }), 0);
   assert.equal(checkEdits([first, label], options, 'streaming'), 0);
   const demo = { ...options, enableCss: true, enableJavaScript: false, enableExtendedHtml: false };
@@ -798,7 +799,7 @@ for (const newline of ['\n', '\r\n']) {
     changed, changed.replace('n * 3', 'n + 9'), source, source.replace('One', '输入法'),
     source.replace('One', '输\u0301入'), source.replace('One', '输入📚'), source.replace('One', '### New'),
     source.replace('One', ''), source]);
-  assert.equal(checkEdits([source, title, label, value], { strict: false }), 0);
+  assert.equal(checkEdits([source, title, label, value], { strict: false }), 2);
   assert.equal(checkEdits([source, title, label, value], { strict: true, sourcePhase: 'final' }), 2);
   checkEdits([source, title, label, value], { limits: { maxSyntaxNodes: 4 } });
   assert.equal(checkEdits([source, title, source], undefined, 'streaming'), 0);
