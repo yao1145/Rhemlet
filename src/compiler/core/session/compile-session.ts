@@ -53,7 +53,7 @@ export abstract class SharedCompileSession implements LocalWorkerCompileSession 
   readonly supportsDocumentExpressionUpdates = true;
   protected recordEdit?: (before: string, after: string, edit: ReturnType<typeof sourceChange>) => void;
   protected editPresentation?: (
-    previous: LocalCompileResult, source: string, edit: ReturnType<typeof sourceChange>, blocks: number, profile: boolean,
+    previous: LocalCompileResult, source: string, edit: ReturnType<typeof sourceChange>, blocks: number, profile: boolean, loose: boolean,
   ) => (RevisionResult & { sharedNodes?: number; leaf: LocalNode }) | undefined;
   protected abstract readonly frontend: CompilerFrontend;
   protected parserTimings?: Record<string, number>;
@@ -131,8 +131,8 @@ export abstract class SharedCompileSession implements LocalWorkerCompileSession 
         const edit = sourceChange(snapshot.source, source);
         this.recordEdit?.(snapshot.source, source, edit);
         const patch = this.editPresentation && !isStreaming && !observer && previous && !adjusted?.documentExpressions && !adjusted?.documentExpressionsV2
-          && adjusted?.strict !== false && adjusted?.limits === undefined && adjusted?.embedding === undefined && adjusted?.hostComponents === undefined
-          ? this.editPresentation(previous, source, edit, snapshot.blocks, collectPerformance) : undefined;
+          && adjusted?.limits === undefined && adjusted?.embedding === undefined && adjusted?.hostComponents === undefined
+          ? this.editPresentation(previous, source, edit, snapshot.blocks, collectPerformance, adjusted?.strict === false) : undefined;
         if (patch) {
           if (snapshot.parserSource === undefined && !snapshot.parser.advancePresentation?.(source, patch.leaf)) snapshot.parserSource = snapshot.source;
           compiled = patch;

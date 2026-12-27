@@ -1850,9 +1850,11 @@ describe('long-lived previews', () => {
   it('exposes retained cache sizes only under explicit profiling, including cache hits', () => {
     const session = createDispatchCompileSession();
     const options = { strict: false };
-    const source = '<slider bind="n" label="N" initial="2">\n\n{{ n * 2 }}\n\nReference [doc][r].\n\n[r]: https://example.org';
+    // A genuine loose recovery allocates the document parser; clean documents
+    // may now stay entirely in the Wasm checkpoint frontend.
+    const source = '<slider bind="n" label="N" initial="2">\n\n{{ n * 2 }}\n\nReference [doc][r].\n\n[r]: https://example.org\n\n</card>';
     try {
-      expect(session.compileShared(source, options, 'final', true).ok).toBe(true);
+      expect(session.compileShared(source, options, 'final', true).status).toBe('recovered');
       const stats = session.stats;
       expect(stats.semantic?.entries).toBeGreaterThan(0);
       expect(stats.parse?.entries).toBeGreaterThan(0);

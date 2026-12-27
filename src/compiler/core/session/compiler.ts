@@ -191,13 +191,21 @@ function createSession(
   const options = checked.ok && input ? Object.freeze({ ...input }) : input;
   const htmlIslands = checked.ok && options?.htmlIslands
     ? (options.htmlIslands === true ? { includeCodeBlocks: true } : options.htmlIslands) : undefined;
+  // The recovery parser is authoritative, not mandatory for every final revision.
+  // The V3 checkpoint frontend accepts only syntax it can represent; its local
+  // parser callbacks also receive the *original* loose option set.
+  const loosePreview = preview === 'final' && checked.ok && !checked.strict;
+  const looseProjection = !!projection && checked.ok && !checked.strict && !options?.limits
+    && !options?.embedding && !options?.hostComponents;
   const blockOptions: BlockOptions | undefined = !checked.ok || checked.sourcePhase === 'streaming' || preview === 'streaming'
     || checked.maxParseWork !== DEFAULT_MAX_LOCAL_PARSE_WORK || options?.embedding !== undefined
-    || (preview && !checked.strict) ? undefined : {
+    || (loosePreview && !looseProjection) ? undefined : {
     markdownBreaks: checked.markdownBreaks, gfm: !!checked.capabilities.markdownPlugins?.length,
     nativeHtml: !!checked.capabilities.html, maxMarkdownDepth: checked.maxMarkdownDepth,
     maxSyntaxNodes: checked.maxSyntaxNodes, components: checked.schemaByName,
-    externalNames: checked.externalComponentNames, ...(htmlIslands && { htmlIslands }),
+    // Loose final publications historically expose the authored nodes/IDs even
+    // when an HTML-island hint is supplied. Keep that public IR contract.
+    externalNames: checked.externalComponentNames, ...(htmlIslands && !looseProjection && { htmlIslands }),
   };
   const staticPublisher = checked.ok && !checked.documentExpressions && options?.embedding === undefined
     ? new StaticMarkdownPublisher(checked.config || !options?.hostComponents ? compilerComponentConfigKey(checked) : undefined) : undefined;
@@ -225,7 +233,7 @@ function createSession(
   const canProjectDocument = (retain || !!projection) && checked.ok && fragmentOptions.ok
     && options?.embedding === undefined && options?.hostComponents === undefined && !hasLoweredLimits;
   const canEditDocument = retain && canProjectDocument && options?.limits === undefined
-    && (options?.config === undefined || (!!projection && !!blockOptions && checked.strict));
+    && (options?.config === undefined || (!!projection && !!blockOptions && (checked.strict || looseProjection)));
   const emptyFacts = () => ({ hasElse: false, hasLegacyFence: false, hasDisplayMath: false });
   const clearRetained = () => { retainedProse = retainedControls = retainedNested = undefined; };
 
@@ -295,7 +303,7 @@ function createSession(
     } : undefined;
     const collectPerf = profile || options?.observer?.onTrace !== undefined;
     const recovered = preview === 'streaming' ? compileStreaming(assembly, text, options, services, collectPerf)
-      : preview && checked.ok && !checked.strict ? compileRecovering(assembly, text, options, services, collectPerf) : undefined;
+      : loosePreview && !initialTree ? compileRecovering(assembly, text, options, services, collectPerf) : undefined;
     let parsed: ParsedLocal | undefined = recovered?.parsed;
     const compiled = recovered ?? runSemantics(text, () => {
       if (!checked.ok) return invalidOptionsResult(checked);
@@ -307,6 +315,9 @@ function createSession(
         ...semanticServices(), parser, sourceIndex: retain || hasInlineImages ? undefined : projection?.sourceIndex,
       }, tree => { parsed = canEditDocument && !tree.diagnostics.length ? { ...tree, plans: undefined } : tree; }, mark);
     });
+    if (loosePreview && initialTree && (!compiled.result.ok || compiled.result.diagnostics.length || compiled.result.recoveries?.length)) {
+      return compileDocument(profile);
+    }
     const semanticTasks = 'semanticTasks' in compiled ? compiled.semanticTasks : undefined;
     if (profile) mark?.('publication-start');
     const published = shared && canEditDocument && !recovered ? (documentPublisher ??= new DocumentNodePublisher()).publish(compiled.result) : plainCompiledData(compiled.result);
@@ -397,7 +408,7 @@ function createSession(
       else {
         mark?.('checkpoint-start');
         const singlePass = !retain && input === undefined && !mark ? checked : undefined;
-        const candidate = projection && canProjectDocument && checked.strict && !previous
+        const candidate = projection && canProjectDocument && (checked.strict || looseProjection) && !previous
           ? projection.initial(source.toString(), blockOptions, singlePass, text => parseDocumentSyntax(text, checked), checked.maxParseWork) : undefined;
         if (candidate && 'publication' in candidate) {
           if (!singlePass || candidate.syntaxNodes > checked.maxSyntaxNodes) return compileDocument(profile);
@@ -408,6 +419,9 @@ function createSession(
           };
         }
         if (candidate && 'nodes' in candidate) { mark?.('checkpointMs'); return compileDocument(profile, undefined, candidate); }
+        // A rejected tagged document may require document-wide literal ranges.
+        // Do not reinterpret it as independent JS checkpoints in loose previews.
+        if (loosePreview && !previous && !candidate && source.toString().includes('<')) return compileDocument(profile);
         revision = candidate ?? parseRevision(source, blockOptions, previous, edit);
         mark?.('checkpointMs');
         work = revision.work;
@@ -416,7 +430,7 @@ function createSession(
       if (!(error instanceof DocumentContextRequired)) throw error;
       const patch = previous && bridgeCheckpoint(previous, original, edit, profile, publication);
       if (patch) return patch;
-      return previous && projection && canProjectDocument && checked.strict
+      return previous && projection && canProjectDocument && (checked.strict || looseProjection)
         ? run(undefined, undefined, undefined, undefined, undefined, profile) : compileDocument(profile);
     }
     const { tree, syntaxNodes } = revision;
@@ -473,6 +487,10 @@ function createSession(
       nodes: lowered = lowerSyntax(tree, hasLexical, undefined, false, { ownedAttrs: attrs, facts: checkpointFacts }),
       diagnostics: [], syntaxNodes, hasAuthorOrDeclarations, checkpointFacts,
     }), { ...semanticServices(), ownedCheckpointNodes: ownsNodes }, undefined, mark));
+    if (loosePreview && (!compiled.ok || compiled.diagnostics.length || compiled.recoveries?.length)) {
+      revision = undefined;
+      return compileDocument(profile);
+    }
     let owned: Set<object> | undefined;
     if (attrs && compiled.ok && !compiled.diagnostics.length && lowered
       && (ownsNodes ? compiled.document.nodes === lowered

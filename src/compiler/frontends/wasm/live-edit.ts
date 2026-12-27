@@ -176,11 +176,17 @@ function retainAuthoredEdit(
   if (parsed) retainMacroSyntax(after, parsed);
 }
 
+const isStructuralRecovery = (code: string) => code === 'local.recovery.unclosed'
+  || code === 'local.recovery.mismatch' || code === 'local.recovery.stray-close'
+  || code === 'local.html.repair' || code === 'local.html.literal';
+const unaffectedBy = (r: { start: number; end: number }, change: Change) =>
+  r.end <= change.from || (change.delta === 0 && change.oldTo <= r.start);
+
 /** Publish a path copy only for value-only changes in the final grammar. */
 export function editPresentation(
-  previous: LocalCompileResult, source: string, change: Change, blocks: number, profile: boolean,
+  previous: LocalCompileResult, source: string, change: Change, blocks: number, profile: boolean, loose = false,
 ): (RevisionResult & { sharedNodes?: number; leaf: LocalNode }) | undefined {
-  if (!previous.ok || previous.diagnostics.length || previous.recoveries?.length || previous.transientDiagnostics?.length
+  if (!previous.ok || previous.transientDiagnostics?.length
     || change.oldTo - change.from + change.newTo - change.from > 512 || source.length > MAX_LOCAL_DOCUMENT_LENGTH
     || source.length * 80 > DEFAULT_MAX_LOCAL_PARSE_WORK) return;
   const doc = previous.document;
@@ -198,6 +204,18 @@ export function editPresentation(
   }
   const root = path[0], leaf = path.at(-1);
   if (!leaf) return;
+  if (previous.diagnostics.length || previous.recoveries?.length) {
+    // A literal edit strictly inside an ordinary top-level paragraph cannot
+    // change tag matching or the resynchronizing heading. Keep recovery records
+    // only when their source ranges and diagnostic coordinates remain unchanged.
+    if (!loose || !previous.recoveries?.length || root.type !== 'paragraph'
+      || path.length !== 2 || root.children?.length !== 1 || leaf.type !== 'text'
+      || change.from <= leaf.range.start || change.oldTo >= leaf.range.end
+      || previous.diagnostics.some(d => d.severity !== 'warning' || !isStructuralRecovery(d.code)
+        || !unaffectedBy(d.range, change))
+      || previous.recoveries.some(r => !isStructuralRecovery(r.code)
+        || !unaffectedBy(r.causeRange, change) || !unaffectedBy(r.affectedRange, change))) return;
+  }
   let depth = 0;
   while (depth < path.length - 1 && isMarkdownContainer(doc, path[depth])) depth++;
   const block = path[depth];

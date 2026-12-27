@@ -138,6 +138,10 @@ export function planRhmRecovery(source: string, hooks: RhmRecoveryHooks): RhmRec
   };
 
   const skipDef = createDefinitionSkipper(hooks.definitions);
+  // The only lexical openings inspected by skipShield/readTag. Code and
+  // definition ranges also recognize interior offsets, so jumping to a marker
+  // inside one still skips the entire protected range.
+  const nextMarker = /[<\\`~${]/g;
   for (let index = 0; index < source.length;) {
     const defEnd = skipDef(index);
     if (defEnd !== null) { index = defEnd; continue; }
@@ -145,7 +149,11 @@ export function planRhmRecovery(source: string, hooks: RhmRecoveryHooks): RhmRec
     const insideContainer = stack.length > 0;
     const shielded = skipShield(source, index, insideContainer, !insideContainer, hooks);
     if (shielded !== null) { index = shielded; continue; }
-    if (source[index] !== '<') { index += 1; continue; }
+    if (source[index] !== '<') {
+      nextMarker.lastIndex = index + 1;
+      index = nextMarker.exec(source)?.index ?? source.length;
+      continue;
+    }
 
     const tag = hooks.readTag(index);
     if (!tag) { index += 1; continue; }
