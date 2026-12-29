@@ -13,7 +13,7 @@ Rhemlet为 Markdown 增加了输入控件、表达式和交互组件。作者可
 
 https://github.com/user-attachments/assets/d7b49def-a03e-425f-8868-b2d92a9e7bd5
 
-**[打开在线编辑器 →](https://yaozi.raricy.com/)**　·　[观看视频（1:24，720p）](https://raw.githubusercontent.com/yao1145/Rhemlet/main/demonstration/Rhemlet-Resonance-Web.mp4)　·　[下载视频（1080p，60 fps）](https://github.com/yao1145/Rhemlet/raw/refs/heads/main/demonstration/Rhemlet-Resonance.mp4)
+**[打开在线编辑器 →](https://yaozi.raricy.com/)**　·　[下载视频（1080p，60 fps）](https://github.com/yao1145/Rhemlet/raw/refs/heads/main/demonstration/Rhemlet-Resonance.mp4)
 
 ## 快速开始
 
