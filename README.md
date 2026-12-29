@@ -11,9 +11,9 @@
 
 Rhemlet extends Markdown with input controls, expressions and interactive components. A single document can combine prose, calculations, charts, tables, diagrams and quizzes. Interactions run locally in the browser. Readers can open a self-contained HTML export offline without an account, a server or a build step.
 
-https://github.com/user-attachments/assets/f6462e14-1afd-4650-a469-0b236e3a14fb
+https://github.com/user-attachments/assets/fb371531-aca2-456b-9746-2fbb1cbc4fbb
 
-**[Try it in your browser →](https://yaozi.raricy.com/)** · [Download the original (1080p, 60 fps)](https://github.com/yao1145/Rhemlet/raw/refs/heads/main/demonstration/Rhemlet-Resonance-EN.mp4)
+**[Try it in your browser →](https://yaozi.raricy.com/)** · [Watch (1:24, 720p)](https://raw.githubusercontent.com/yao1145/Rhemlet/main/demonstration/Rhemlet-Resonance-EN-Web.mp4) · [Download (1080p, 60 fps)](https://github.com/yao1145/Rhemlet/raw/refs/heads/main/demonstration/Rhemlet-Resonance-EN.mp4)
 
 ## Quick Start
 
