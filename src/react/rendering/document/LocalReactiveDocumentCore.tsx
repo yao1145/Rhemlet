@@ -12,6 +12,7 @@ import type { CompilerSelection } from '../../../local/compilation/backend';
 import { resolveLocalTheme } from '../../../themes/document-theme';
 import { localize } from '../../localization';
 import { formatLocalDiagnostic } from '../../../local/configuration/diagnostics';
+import { readEmbedding } from '../../../local/configuration/embedding';
 import { MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
 
 const DEFAULT_NETWORK_SCOPE = Symbol('implicit document identity');
@@ -54,9 +55,12 @@ export function LocalReactiveDocumentCore({
   }
   const implicitConfig = reactConfig === undefined && useBaseCompileConfig ? getBaseConfig() : undefined;
   const injectDefaultConfig = implicitConfig !== undefined && compileOptions?.config === undefined && compileOptions?.hostComponents === undefined;
+  const embeddingProfile = compileOptions?.embedding === undefined ? undefined : readEmbedding(compileOptions.embedding);
+  const embeddingAllowsIslands = embeddingProfile === undefined
+    || (embeddingProfile !== null && embeddingProfile.allowImages && embeddingProfile.expressions === 'evaluate');
   const autoHtmlIslands = compilerBackend !== 'v2' && !onSourceNavigate && !urlPolicy && !imageResolver && !trace
     && !staticFirst && sourcePhase !== 'streaming' && compileOptions?.sourcePhase !== 'streaming'
-    && compileOptions?.htmlIslands !== false && compileOptions?.embedding === undefined;
+    && compileOptions?.htmlIslands !== false && embeddingAllowsIslands;
   const resolvedHtmlIslands = autoHtmlIslands
     ? (compileOptions?.htmlIslands === true || compileOptions?.htmlIslands === undefined
       ? { includeCodeBlocks: true, locale: (locale === 'zh' ? 'zh' : 'en') as 'en' | 'zh', staticMode: mode === 'static' }

@@ -33,10 +33,13 @@ interface Projection {
 
 export function projectOneShot(
   parser: WasmParser, source: string, records: Uint32Array, direct: DirectCompiler | undefined,
+  markdownBreaks = false, maxSyntaxNodes = DEFAULT_MAX_LOCAL_SYNTAX_NODES,
 ): Projection | undefined {
   for (let at = 0; at < records.length; at += RECORD_WORDS) if (records[at] === Kind.Region) return;
-  const staticOnly = !direct && !/\{\{|\$|\\[\(\[]|reactive-md/i.test(source);
-  const options = direct ? { ...markdown, components: direct.options.schemaByName } : markdown;
+  const staticOnly = !direct && !markdownBreaks && !/\{\{|\$|\\[\(\[]|reactive-md/i.test(source);
+  const options = direct || markdownBreaks
+    ? { ...markdown, markdownBreaks, ...(direct && { components: direct.options.schemaByName }) }
+    : markdown;
   const cold: ColdSyntaxFacts = { ownedAttrs: [], displayFormulas: [], hasAuthorOrDeclarations: false };
   if (direct && records.length > 256 * RECORD_WORDS && !source.includes('<!--')) {
     const candidate = parser.plan(records, (forms, data) => direct.forms(source, forms, data));
@@ -44,7 +47,7 @@ export function projectOneShot(
     cold.plan = candidate.ops;
   }
   const revision = projectRevision(source, options, records, staticOnly, cold);
-  if (revision && 'nodes' in revision && revision.syntaxNodes !== undefined && revision.syntaxNodes <= DEFAULT_MAX_LOCAL_SYNTAX_NODES) {
+  if (revision && 'nodes' in revision && revision.syntaxNodes !== undefined && revision.syntaxNodes <= maxSyntaxNodes) {
     return { revision, syntaxNodes: revision.syntaxNodes, cold, options, records, staticOnly };
   }
 }

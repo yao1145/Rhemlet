@@ -5,6 +5,18 @@ import { compileLocalInternal, compileObserved, compileTracked, type LocalCompil
 
 export { compileObserved, type LocalCompilerServices } from './tracked';
 
+export function standardCompileCacheKey(options: LocalCompileOptions | undefined): string | undefined {
+  if (options === undefined) return '';
+  if (typeof options !== 'object' || options === null || Array.isArray(options)) return;
+  try {
+    if (options.observer !== undefined || options.sourcePhase !== undefined || options.htmlIslands !== undefined) return;
+    if (!standardAssembly.readOptions(options).ok) return;
+    return standardAssembly.compileKey(options);
+  } catch {
+    return;
+  }
+}
+
 export function compileLocalTracked(
   source: string, options?: LocalCompileOptions, services?: LocalCompilerServices,
   literalRanges?: readonly SourceRange[], collectPerformance = false,

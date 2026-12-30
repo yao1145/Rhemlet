@@ -247,13 +247,13 @@ await compare('<number label="unfinished>', 'projection');
 await compare('<panel>\nParagraph\n</card>', 'projection');
 await compare('#\n\n'.repeat(10002), 'capacity');
 await compare('x\n\n'.repeat(5001), 'capacity');
-// Loose final tries block checkpoints first (context fallback for unclosed expressions), then recovers.
+// Loose final and streaming try block checkpoints first (context fallback for unclosed expressions), then recover.
 assert.equal(await compare('unfinished {{', 'context', { strict: false }, 'final'), 'indexed');
-assert.equal(await compare('unfinished {{', 'bypass', undefined, 'streaming'), 'indexed');
+assert.equal(await compare('unfinished {{', 'context', undefined, 'streaming'), 'indexed');
 await compare('# Title\n\nText', 'bypass', { limits: { maxSyntaxNodes: 1 } });
 await compare('Text', 'bypass', { config: {} });
 await compare('Text', 'accepted', { observer: {} });
-await compare('Text', 'bypass', { embedding: {} });
+await compare('Text', 'accepted', { embedding: {} });
 for (const text of [
   '<theme name="default">\n\n' + control, '<!--note-->\n\n' + control,
   '<badge>a</badge> <badge>b</badge>  ', '<panel>\n[a][b]\n</panel>\n\n[b]: /b',

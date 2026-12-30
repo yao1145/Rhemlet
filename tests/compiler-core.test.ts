@@ -200,6 +200,8 @@ describe('public compiler dispatch', () => {
       automatic.compile(source);
       expect(automatic.stats.route).toBe('cached');
       automatic.compile(source + '...', undefined, 'streaming');
+      expect(automatic.stats.route).toBe('rust-blocks');
+      automatic.compile(source + '\n\n<card>unclosed', undefined, 'streaming');
       expect(automatic.stats.route).toBe('rust-index');
     } finally {
       automatic.dispose();
@@ -264,7 +266,7 @@ describe('synchronous one-shot frontend', () => {
     expect(observed.ok).toBe(true);
     expect(traces).toEqual(['compile-start', 'compile-end']);
     for (const options of [{ strict: false }, { limits: { maxSyntaxNodes: 1 } },
-      { sourcePhase: 'streaming' as const }, { markdownBreaks: true }]) {
+      { sourcePhase: 'streaming' as const }, { enableJavaScript: true }, { embedding: { allowExternalSlots: true } }]) {
       const text = control + '\n\n{{ missing }}';
       expect(compileLocal(text, options)).toStrictEqual(compileLocal(text, options, { backend: 'v2' }));
     }
@@ -277,6 +279,9 @@ describe('synchronous one-shot frontend', () => {
     }
     expect(compileLocal(control, undefined, { backend: 'v2' }).ok).toBe(true);
     expect(project).not.toHaveBeenCalled();
+    const text = control + '\n\n{{ missing }}';
+    expect(compileLocal(text, { markdownBreaks: true })).toStrictEqual(compileLocal(text, { markdownBreaks: true }, { backend: 'v2' }));
+    expect(project).toHaveBeenCalledTimes(1);
   });
 
   it('activates the direct compiler with the build-time component key and matches V2', () => {

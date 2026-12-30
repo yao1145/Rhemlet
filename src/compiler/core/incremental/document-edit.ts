@@ -420,7 +420,83 @@ export function editDocumentSyntax(
   const patch = editBlock(parsed.nodes, before, source, edit, parse, true);
   if (patch) return { parsed: updateDocumentSyntax(parsed, patch.nodes, edit, source.length - before.length), start: patch.start, end: patch.end, spans: 1 };
   return (features?.references ? editReferenceDefinition(parsed, before, source, edit, parse, maxNodes, features.referenceTheme) : undefined)
+    || editHtmlIsland(parsed, before, source, edit, parse, maxNodes)
     || editWindow(parsed, before, source, edit, parse, maxNodes, !!features?.append);
+}
+
+function editHtmlIsland(
+  parsed: ParsedLocal, before: string, source: string, edit: SourceEdit,
+  parse: (source: string) => ParsedLocal, maxNodes: number,
+): { parsed: ParsedLocal; start: number; end: number; spans: number } | undefined {
+  const { nodes, regionNodes, syntaxNodes } = parsed;
+  if (regionNodes === undefined || syntaxNodes === undefined || parsed.diagnostics.length || parsed.recoveries?.length
+    || edit.from < (parsed.themeRange?.end ?? 0) || edit.from < (parsed.versionDeclaration?.range.end ?? 0)) return;
+  const index = nodes.findIndex(n => n.type === 'htmlIsland' && n.range.start <= edit.from && edit.to <= n.range.end);
+  if (index === -1) return;
+  const island = nodes[index];
+  if (!island.id.startsWith('local-')) return;
+  const islandId = nodeIdNum(island);
+  if (islandId < regionNodes) return;
+  const { start, end } = island.range, delta = source.length - before.length, nextEnd = end + delta;
+  if (end - start > 32_768 || nextEnd - start > 32_768 || nextEnd < start) return;
+  if ((start > 0 && before[start - 1] !== '\n' && before[start - 1] !== '\r')
+    || (end < before.length && before[end] !== '\n' && before[end] !== '\r')) return;
+  const changed = before.slice(edit.from, edit.to) + source.slice(edit.from, edit.from + edit.inserted);
+  const newText = source.slice(start, nextEnd);
+  if (/[<>{}$\x60~[\]]/.test(changed) || changed.includes('<!--')
+    || (newText.includes('[') && nodes.some(n => n.type === 'definition'))) return;
+  const next = parse(newText);
+  if (!next.nodes.length || next.diagnostics.length || next.recoveries?.length || next.versionDeclaration || next.themeRange
+    || next.regionNodes !== 0 || next.syntaxNodes === undefined || next.hasAuthorOrDeclarations
+    || next.checkpointFacts?.hasLegacyFence || next.checkpointFacts?.hasElse) return;
+  const count = syntaxNodes + next.syntaxNodes - 1;
+  if (count > maxNodes) return;
+  for (const node of walkLocalNodes(next.nodes)) {
+    if (!node.id.startsWith('local-') || node.macroUseRange || node.inlineImageRange || node.syntheticBoundary || node.fallback) return;
+    const localId = nodeIdNum(node);
+    if (!Number.isInteger(localId) || localId < 0 || localId >= next.syntaxNodes) return;
+    node.id = 'local-' + (islandId + localId);
+    node.range = shiftRange(node.range, start);
+  }
+  const markdownDelta = next.syntaxNodes - 1;
+  const roots = [
+    ...nodes.slice(0, index),
+    ...next.nodes,
+    ...nodes.slice(index + 1).map(n => shiftMarkdown(n, regionNodes, 0, markdownDelta, edit, delta, true)),
+  ];
+  if (island.islandMeta?.headingSlugs?.length) {
+    const removed = new Map<string, number>();
+    for (const h of island.islandMeta.headings ?? []) {
+      removed.set(h.slug, (removed.get(h.slug) ?? 0) + 1);
+    }
+    const remainingSlugs = island.islandMeta.headingSlugs.filter(slug => {
+      const n = removed.get(slug) ?? 0;
+      if (n > 0) { removed.set(slug, n - 1); return false; }
+      return true;
+    });
+    if (remainingSlugs.length > 0) {
+      const survivingIndex = roots.findIndex(
+        (n, i) => (i < index || i >= index + next.nodes.length) && n.type === 'htmlIsland' && n.islandMeta,
+      );
+      if (survivingIndex !== -1) {
+        const surviving = roots[survivingIndex];
+        const nextSurviving: LocalNode = { ...surviving, islandMeta: { ...surviving.islandMeta!, headingSlugs: remainingSlugs } };
+        inheritStaticBlock(surviving, nextSurviving);
+        roots[survivingIndex] = nextSurviving;
+      }
+    }
+  }
+  return {
+    parsed: {
+      ...updateDocumentSyntax(parsed, roots, edit, delta),
+      syntaxNodes: count,
+      checkpointFacts: undefined,
+      hasAuthorOrDeclarations: undefined,
+      hasAuthorContent: undefined,
+      hasSemanticNodes: undefined,
+    },
+    start, end: nextEnd, spans: next.nodes.length,
+  };
 }
 
 function editWindow(

@@ -185,10 +185,11 @@ const unaffectedBy = (r: { start: number; end: number }, change: Change) =>
 /** Publish a path copy only for value-only changes in the final grammar. */
 export function editPresentation(
   previous: LocalCompileResult, source: string, change: Change, blocks: number, profile: boolean, loose = false,
+  maxParseWork = DEFAULT_MAX_LOCAL_PARSE_WORK,
 ): (RevisionResult & { sharedNodes?: number; leaf: LocalNode }) | undefined {
   if (!previous.ok || previous.transientDiagnostics?.length
     || change.oldTo - change.from + change.newTo - change.from > 512 || source.length > MAX_LOCAL_DOCUMENT_LENGTH
-    || source.length * 80 > DEFAULT_MAX_LOCAL_PARSE_WORK) return;
+    || source.length * 80 > maxParseWork) return;
   const doc = previous.document;
   if (doc.capabilities || doc.html) return;
   const before = doc.source, { delta } = change;

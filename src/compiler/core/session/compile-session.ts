@@ -1,3 +1,7 @@
+import {
+  DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH, DEFAULT_MAX_LOCAL_PARSE_WORK,
+  DEFAULT_MAX_LOCAL_RAW_BODY_CHARS, DEFAULT_MAX_LOCAL_SYNTAX_NODES,
+} from '../../../contracts/limits';
 import { invalidSourcePhaseResult, optionSourcePhase, readSourcePhase, withFinalStatus } from './source-phase';
 import type { LocalIncrementalStats, LocalWorkerCompileSession } from './worker-session';
 import { sourceChange } from '../../../local/source/source-change';
@@ -54,6 +58,7 @@ export abstract class SharedCompileSession implements LocalWorkerCompileSession 
   protected recordEdit?: (before: string, after: string, edit: ReturnType<typeof sourceChange>) => void;
   protected editPresentation?: (
     previous: LocalCompileResult, source: string, edit: ReturnType<typeof sourceChange>, blocks: number, profile: boolean, loose: boolean,
+    maxParseWork?: number,
   ) => (RevisionResult & { sharedNodes?: number; leaf: LocalNode }) | undefined;
   protected abstract readonly frontend: CompilerFrontend;
   protected parserTimings?: Record<string, number>;
@@ -94,7 +99,8 @@ export abstract class SharedCompileSession implements LocalWorkerCompileSession 
       }] };
     }
     const { readOptions, compileKey } = this.frontend.assembly;
-    const cacheable = typeof source === 'string' && (adjusted === undefined || readOptions(adjusted).ok);
+    const checkedOptions = typeof source === 'string' && adjusted !== undefined ? readOptions(adjusted) : undefined;
+    const cacheable = typeof source === 'string' && (checkedOptions === undefined || checkedOptions.ok);
     const key = cacheable ? compileKey(adjusted) : '', observer = adjusted?.observer;
     let snapshot = cacheable ? (isStreaming ? this.streaming : this.final) : undefined;
     let sessionReason: LocalIncrementalStats['sessionReason'];
@@ -130,9 +136,17 @@ export abstract class SharedCompileSession implements LocalWorkerCompileSession 
       else {
         const edit = sourceChange(snapshot.source, source);
         this.recordEdit?.(snapshot.source, source, edit);
-        const patch = this.editPresentation && !isStreaming && !observer && previous && !adjusted?.documentExpressions && !adjusted?.documentExpressionsV2
-          && adjusted?.limits === undefined && adjusted?.embedding === undefined && adjusted?.hostComponents === undefined
-          ? this.editPresentation(previous, source, edit, snapshot.blocks, collectPerformance, adjusted?.strict === false) : undefined;
+        const hasLoweredLimits = !!checkedOptions?.ok && adjusted?.limits !== undefined && (
+          checkedOptions.maxSyntaxNodes < DEFAULT_MAX_LOCAL_SYNTAX_NODES
+          || checkedOptions.maxParseWork < DEFAULT_MAX_LOCAL_PARSE_WORK
+          || checkedOptions.maxMarkdownDepth < DEFAULT_MAX_LOCAL_MARKDOWN_DEPTH
+          || checkedOptions.maxRawBodyChars < DEFAULT_MAX_LOCAL_RAW_BODY_CHARS
+        );
+        const embeddingCompatible = !checkedOptions || (checkedOptions.ok && checkedOptions.embedding.expressions === 'evaluate');
+        const patch = this.editPresentation && !isStreaming && previous && !adjusted?.documentExpressions && !adjusted?.documentExpressionsV2
+          && !hasLoweredLimits && embeddingCompatible
+          ? this.editPresentation(previous, source, edit, snapshot.blocks, collectPerformance, adjusted?.strict === false,
+            checkedOptions?.ok ? checkedOptions.maxParseWork : undefined) : undefined;
         if (patch) {
           if (snapshot.parserSource === undefined && !snapshot.parser.advancePresentation?.(source, patch.leaf)) snapshot.parserSource = snapshot.source;
           compiled = patch;

@@ -7,10 +7,15 @@ import { projectOneShot, publishOneShot, usesComponents } from './one-shot';
 import { evaluateOneShot } from './one-shot-semantics';
 import type { WasmParser } from './wasm';
 
-const defaults = new WeakMap<object, DirectCompiler>();
+const MAX_DEFAULT_DIRECT_CACHE = 4;
+const defaults = new Map<string, DirectCompiler>();
 const defaultDirect = (options: SinglePassDefaults) => {
-  let compiler = defaults.get(options);
-  if (!compiler) defaults.set(options, compiler = directCompiler(options, directProfile(options.schemaByName)));
+  const key = options.componentConfigKey;
+  let compiler = defaults.get(key);
+  if (!compiler) {
+    if (defaults.size >= MAX_DEFAULT_DIRECT_CACHE) defaults.delete(defaults.keys().next().value!);
+    defaults.set(key, compiler = directCompiler(options, directProfile(options.schemaByName)));
+  }
   return compiler;
 };
 
@@ -18,7 +23,7 @@ export function compileSdkOneShot(
   parser: WasmParser, source: string, records: Uint32Array, options: SinglePassDefaults,
 ): SinglePassPublication | undefined {
   const direct = usesComponents(source, records) ? defaultDirect(options) : undefined;
-  const candidate = projectOneShot(parser, source, records, direct);
+  const candidate = projectOneShot(parser, source, records, direct, options.markdownBreaks, options.maxSyntaxNodes);
   if (!candidate) return;
   const product = publishOneShot(source, candidate, direct, options.componentConfigKey);
   if (product) return { publication: product.result, syntaxNodes: candidate.syntaxNodes, semantics: product.strategy === 'static' ? 'static' : 'evaluated' };

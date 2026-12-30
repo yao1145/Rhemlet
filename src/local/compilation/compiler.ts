@@ -1,18 +1,23 @@
 import type { LocalCompileOptions, LocalCompileResult } from '../types';
 import { plainCompiledData } from '../../compiler/core/publication/compiled-data';
-import { compileObserved } from '../../compiler/core/semantics/document-compile';
+import { compileObserved, standardCompileCacheKey } from '../../compiler/core/semantics/document-compile';
 import type { CompilerInvocation } from './backend';
 import { compileOnce } from '../../compiler/dispatch/compiler';
 
-let lastDefaultCompile: Extract<LocalCompileResult, { ok: true }> | undefined;
+let lastCompile: { key: string; source: string; result: Extract<LocalCompileResult, { ok: true }> } | undefined;
 
 /** Compile to plain data that can cross a React Server Component boundary. */
 export function compileLocal(source: string, options?: LocalCompileOptions, selection?: CompilerInvocation): LocalCompileResult {
-  if (options === undefined && selection === undefined) {
-    if (lastDefaultCompile?.document.source === source) return plainCompiledData(lastDefaultCompile);
-    const compiled = compileOnce(source);
-    lastDefaultCompile = compiled.ok ? compiled : undefined;
-    return compiled.ok ? plainCompiledData(compiled) : compiled;
+  if (selection === undefined) {
+    const key = standardCompileCacheKey(options);
+    if (key !== undefined) {
+      if (lastCompile && lastCompile.key === key && lastCompile.source === source) {
+        return plainCompiledData(lastCompile.result);
+      }
+      const compiled = compileOnce(source, options);
+      lastCompile = compiled.ok ? { key, source, result: compiled } : undefined;
+      return compiled.ok ? plainCompiledData(compiled) : compiled;
+    }
   }
   return compileObserved(options, mark => compileOnce(source, options, selection, mark));
 }
