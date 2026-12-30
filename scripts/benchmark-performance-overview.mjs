@@ -24,6 +24,7 @@ const steps=[
     ['editing-dynamic','benchmark-editing-comparison.mjs',[],{EDITING_BEFORE:resolve(baseline),EDITING_DYNAMIC_ROWS:'1',EDITING_CASES:'list,table',EDITING_COMPARISON_REPORT:root+'/editing-dynamic.json'}],
   ]:[]),
   ['render','benchmark-render-pipeline.mjs',['--variants','after','--editor','full','--cases','paragraphs800,paragraphs2400,table1000,controls1000,controls5000','--samples','15','--output',root+'/render.json']],
+  ['options','benchmark-option-boundaries.mjs',['--samples','10','--warmups','2','--browser-samples','3','--output',root+'/options.json']],
   ['cm6','verify-codemirror-browser.mjs',['--demo','--memory','--edits=2000'],{},['artifacts/cm6/memory-results.json','cm6.json']],
   ['stages','benchmark-stages.mjs',['--iterations','15','--output',root+'/stages.json']],
 ];
