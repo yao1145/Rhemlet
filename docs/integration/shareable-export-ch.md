@@ -82,7 +82,7 @@ rhemlet lint "docs/**/*.rmd" --json --strict
 
 ## 迁移源码
 
-`rhemlet migrate` 把单份源码的修订声明迁移到 `local-draft-4`：
+`rhemlet migrate` 把单份源码的修订声明迁移到 `v1`：
 
 ```sh
 rhemlet migrate old.rmd --from local-draft-1 -o new.rmd
@@ -102,7 +102,7 @@ rhemlet migrate old.rmd --check --json
 ```json
 {
   "format": "rhemlet-state/v1",
-  "syntax": "local-draft-4",
+  "syntax": "v1",
   "sourceDigest": "fnv1a32:0123abcd",
   "parameters": {
     "people": 7,
@@ -237,7 +237,7 @@ handle.unmount();
 ```html
 <div id="doc"></div>
 <script type="application/rhemlet+json" data-rhemlet-auto>
-{"version":1,"target":"doc","source":"# Hello","state":{"format":"rhemlet-state/v1","syntax":"local-draft-4","sourceDigest":"fnv1a32:01209266","parameters":{}},"locale":"en","colorScheme":"auto","hydrate":false}
+{"version":1,"target":"doc","source":"# Hello","state":{"format":"rhemlet-state/v1","syntax":"v1","sourceDigest":"fnv1a32:01209266","parameters":{}},"locale":"en","colorScheme":"auto","hydrate":false}
 </script>
 ```
 

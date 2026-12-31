@@ -1044,7 +1044,7 @@ describe('LocalReactiveDocument streaming source phase', () => {
     const compileOptions = { strict: false };
     const quiz = '<select bind="choice" label="Pick">\n<option';
     for (const [source, expected] of [
-      ['<!-- rhemlet: local-draft-4', '&lt;!-- rhemlet: local-draft-4'],
+      ['<!-- rhemlet: v1', '&lt;!-- rhemlet: v1'],
       [quiz, '&lt;option'],
       ['# Keep this\n\n{{ missing }}', '{{ missing }}'],
       ['# Keep this\n\n{{ 1 / 0 }}', '{{ 1 / 0 }}'],
@@ -1145,7 +1145,7 @@ describe('local observability', () => {
     expect(JSON.stringify(report)).not.toContain('privateBinding');
     expect(JSON.stringify(report)).not.toContain('C:/Users/name');
     expect(report.document.sourceBytes).toBe(source.length);
-    expect(report.package.syntax).toBe('local-draft-4');
+    expect(report.package.syntax).toBe('v1');
     expect(report.diagnostics[0]).toMatchObject({
       phase: 'semantic', recoverable: false,
       details: { budget: 'maxCssBytes', limit: 12, actual: 16, unit: 'bytes' },

@@ -134,7 +134,7 @@ assert.throws(() => createCompilerV3Session(new WebAssembly.Module(
 // No suspended or partially rewritten private tree can become observable.
 const concurrent = [
   'Bad {{ unassigned }}', '<number label="" initial="bad">', control,
-  '<!-- rhemlet: local-draft-4 + macros -->\n\n' + component,
+  '<!-- rhemlet: v1 + macros -->\n\n' + component,
   '$$ \\notacommand $$', '<computed name="result" value="{{ unknown + 1 }}">',
 ];
 const concurrentProducts = await Promise.all(concurrent.map(source => compileColdV3(wasm, source, undefined, 'final')));
@@ -165,7 +165,7 @@ for (const text of [
   '| A | B |\n| :- | -: |\n| a | b |', '> quote\r\n> **next**',
   '1. one\n2. two', '- [x] done\n- [ ] pending', '$$ x^2 $$',
   '<panel>\n| Col |\n| --- |\n| \x60a\\|b\x60 |\n</panel>',
-  '<!-- rhemlet: local-draft-4 -->\n\n<theme name="default">\n\n# Title',
+  '<!-- rhemlet: v1 -->\n\n<theme name="default">\n\n# Title',
   '<!--a-->\r\n<!--b-->\r\n\r\nTitle', 'a <badge>ok</badge>!',
 ]) await compare(text, 'accepted');
 await compare('one\ntwo', 'accepted', { markdownBreaks: true });
@@ -289,7 +289,7 @@ for (const body of ['Done', '已完成', 'A {{ rate }}.', 'Alpha {{ rate }} {{ r
 }
 for (const value of ['0', '2', '1.25', '-0', '-1', '1000000', '01', '999999', '1e3', 'false', '{{ unknown }}']) {
   for (const prop of ['min', 'max', 'step', 'initial']) {
-    await compare('<!-- rhemlet: local-draft-4 + macros -->\n\n<slider label="Rate" ' + prop + '="' + value + '">');
+    await compare('<!-- rhemlet: v1 + macros -->\n\n<slider label="Rate" ' + prop + '="' + value + '">');
     await compare('<!-- header -->\n\n<number label="' + prop + '" ' + prop + '="' + value + '">');
   }
 }
@@ -359,7 +359,7 @@ for (const name of ['select', 'radio-group', 'choices']) {
     await compare('<' + name + ' label="Mode"' + attrs + '>\n<option value="one">First</option>\n</' + name + '>');
   }
 }
-for (const raw of ['<!-- rhemlet: local-draft-4 + macros -->\n\n' + knob,
+for (const raw of ['<!-- rhemlet: v1 + macros -->\n\n' + knob,
   '<computed name="price" value="{{ 3 }}">\n\n{{ price }}', knob + '\n\n{{ missing }}']) {
   const cold = await compileColdV3(wasm, raw, undefined, 'final');
   assert.equal(cold.semanticRoute, 'shared');
@@ -368,7 +368,7 @@ for (const raw of ['<!-- rhemlet: local-draft-4 + macros -->\n\n' + knob,
 const staticRegion = Array.from({ length: 45 }, (_, i) => '普通段落 ' + i + ' 😀').join('\n\n');
 for (const active of [control, '<computed name="dim" value="{{ 2 }}">\n\n{{ dim }}',
   '<if when="{{ true }}">\nVisible\n</if>', '{{ bad + }}', '$$ \\unknown $$', '<number label="One" bind="x">']) {
-  await compare('<!-- rhemlet: local-draft-4 + macros -->\n\n' + staticRegion + '\n\n' + active + '\n\n' + staticRegion);
+  await compare('<!-- rhemlet: v1 + macros -->\n\n' + staticRegion + '\n\n' + active + '\n\n' + staticRegion);
 }
 await compare('<if when="{{ true }}">\nVisible\n</if>\n\n' + staticRegion + '\n\n<else>\nHidden\n</else>');
 
@@ -377,7 +377,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 // Expansion can remove definitions, splice calls, append private
 // computations and leave large windows of untouched siblings in between.
 {
-  const head = '<!-- rhemlet: local-draft-4 + macros -->';
+  const head = '<!-- rhemlet: v1 + macros -->';
   const definition = '<macro name="sample" params="n">\n\n<computed name="double" value="{{n+n}}">\n\n{{ double }}\n\n</macro>';
   const use = '<use macro="sample" n="{{2}}">';
   const gap = ['before', '**rich**', '<badge>Test</badge>', '_after_'].join('\n\n');
@@ -398,7 +398,7 @@ for (const title of ['Example', '**Example**', '{{ n }}', '**{{ n }}**', '编号
     await compare(['<const name="n" value="{{ 3 }}">', '# ' + title, '## ' + title,
       '<anchor id="' + target + '">', '<jump to="' + target + '">go</jump>'].join('\n\n'));
 
-for (const file of ['tests/fixtures/compiler-v2-corpus.json', 'examples/conformance/local-draft-4.json']) {
+for (const file of ['tests/fixtures/compiler-v2-corpus.json', 'examples/conformance/v1.json']) {
   const corpus = JSON.parse(readFileSync(join(root, file), 'utf8'));
   for (const test of corpus.cases) {
     if (typeof test.source === 'string') await compare(test.source, undefined, test.options);
@@ -465,7 +465,7 @@ const wrappers = [
   s => '## 😀\n\n' + s + '\n\n[b]: /b', s => s + '\n\n[b]: https://example.com',
   s => '[b]\n\n' + s, s => '[b]: /b\n\n' + s, s => '[a][b]\n\n' + s + '\n\n[b]: /b',
   s => '# Start\n\n' + s + '\n\nNext.', s => '- content\n' + s, s => '    line\n' + s,
-  s => '<!-- rhemlet: local-draft-4 -->\n\n' + s,
+  s => '<!-- rhemlet: v1 -->\n\n' + s,
 ];
 for (const wrap of wrappers) for (const input of variants) {
   const source = wrap(input);

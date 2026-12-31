@@ -377,7 +377,7 @@ describe('theme prologue and document reference edits', () => {
 
   it.each([
     '<theme name="unknown">\n\n',
-    '<!-- rhemlet: local-draft-4 + macros -->\n\n' + header + '\n\n',
+    '<!-- rhemlet: v1 + macros -->\n\n' + header + '\n\n',
     header + '\n',
     header + '\r\n\n',
     header + '\n\n<panel>\n\n[read][id]\n\n</panel>\n\n',

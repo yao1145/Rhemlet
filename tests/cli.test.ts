@@ -778,7 +778,7 @@ describe('published migrate command migration', () => {
     const result = run(['migrate', '-'], source);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout.startsWith(bom)).toBe(true);
-    expect(result.stdout).toContain('<!-- rhemlet: local-draft-4 -->');
+    expect(result.stdout).toContain('<!-- rhemlet: v1 -->');
     expect(result.stdout).toContain('# Title\r\n\r\nBody text\r\n');
     expect(result.stdout).not.toContain('local-draft-1');
     expect(result.stderr).toBe('');
@@ -787,7 +787,7 @@ describe('published migrate command migration', () => {
   it('stamps the directive for an unversioned document with an explicit --from', () => {
     const result = run(['migrate', '--from', 'local-draft-1', '-'], '# Legacy\r\n');
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('<!-- rhemlet: local-draft-4 -->');
+    expect(result.stdout).toContain('<!-- rhemlet: v1 -->');
     expect(result.stdout).toContain('# Legacy\r\n');
   });
 
@@ -795,11 +795,11 @@ describe('published migrate command migration', () => {
     const draft3 = migrateFile('draft3.rmd', '<!-- rhemlet: local-draft-3 -->\n\n# Draft three\n');
     const check = run(['migrate', '--check', draft3]);
     expect(check.status).toBe(1);
-    expect(check.stdout).toMatch(/local-draft-3 -> local-draft-4/);
+    expect(check.stdout).toMatch(/local-draft-3 -> v1/);
 
     const migrated = run(['migrate', draft3]);
     expect(migrated.status, migrated.stderr).toBe(0);
-    expect(migrated.stdout).toContain('<!-- rhemlet: local-draft-4 -->');
+    expect(migrated.stdout).toContain('<!-- rhemlet: v1 -->');
     expect(migrated.stdout).toContain('# Draft three');
 
     const withElse = migrateFile('draft3-else.rmd', '<!-- rhemlet: local-draft-3 -->\n\n<else>Old literal</else>\n');
@@ -818,7 +818,7 @@ describe('published migrate command migration', () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toBe('');
     expect(readFileSync(input, 'utf8')).toBe(source);
-    expect(readFileSync(output, 'utf8')).toContain('local-draft-4');
+    expect(readFileSync(output, 'utf8')).toContain('v1');
 
     const again = run(['migrate', input, '-o', output]);
     expect(again.status).toBe(2);
@@ -833,17 +833,23 @@ describe('published migrate command migration', () => {
 describe('published migrate --check and --json reports', () => {
   it('reports needed changes with exit 1 and current documents with exit 0', () => {
     const old = migrateFile('old.rmd', '<!-- rhemlet: local-draft-1 -->\n\n# Old\n');
-    const current = migrateFile('current.rmd', '<!-- rhemlet: local-draft-4 -->\n\n# Current\n');
+    const current = migrateFile('current.rmd', '<!-- rhemlet: v1 -->\n\n# Current\n');
     const unversioned = migrateFile('unversioned.rmd', '# Unversioned\n');
 
     const needs = run(['migrate', '--check', old]);
     expect(needs.status, needs.stderr).toBe(1);
-    expect(needs.stdout).toMatch(/Migration needed: local-draft-1 -> local-draft-4/);
+    expect(needs.stdout).toMatch(/Migration needed: local-draft-1 -> v1/);
     expect(readFileSync(old, 'utf8')).toContain('local-draft-1');
 
     const upToDate = run(['migrate', '--check', current]);
     expect(upToDate.status).toBe(0);
-    expect(upToDate.stdout).toMatch(/Already current: local-draft-4/);
+    expect(upToDate.stdout).toMatch(/Already current: v1/);
+    const alias = migrateFile('alias.rmd', '<!-- rhemlet: local-draft-4 + macros -->\n\n# Current\n');
+    for (const from of ['v1', 'local-draft-4']) {
+      const report = run(['migrate', '--check', '--from', from, '--json', alias]);
+      expect(report.status).toBe(0);
+      expect(JSON.parse(report.stdout)).toMatchObject({ needsMigration: false, toVersion: 'v1' });
+    }
 
     const implicit = run(['migrate', '--check', unversioned]);
     expect(implicit.status).toBe(1);
@@ -861,7 +867,7 @@ describe('published migrate --check and --json reports', () => {
       ok: expect.any(Boolean),
       needsMigration: true,
       fromVersion: 'local-draft-1',
-      toVersion: 'local-draft-4',
+      toVersion: 'v1',
     });
     expect(Array.isArray(report.diagnostics)).toBe(true);
     expect(report).not.toHaveProperty('source');
@@ -877,10 +883,10 @@ describe('published migrate --check and --json reports', () => {
       ok: true,
       changed: true,
       fromVersion: 'local-draft-1',
-      toVersion: 'local-draft-4',
+      toVersion: 'v1',
     });
     expect(Array.isArray(report.edits)).toBe(true);
-    expect(report.source).toContain('<!-- rhemlet: local-draft-4 -->');
+    expect(report.source).toContain('<!-- rhemlet: v1 -->');
     expect(report.source).toContain('# Json');
   });
 
@@ -892,7 +898,7 @@ describe('published migrate --check and --json reports', () => {
     const report = JSON.parse(result.stdout);
     expect(report.output).toBe(output);
     expect(report).not.toHaveProperty('source');
-    expect(readFileSync(output, 'utf8')).toContain('local-draft-4');
+    expect(readFileSync(output, 'utf8')).toContain('v1');
   });
 });
 

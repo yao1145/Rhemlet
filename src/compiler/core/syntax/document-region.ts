@@ -1,6 +1,6 @@
 import { MAX_LOCAL_STRING_LENGTH } from '../../../contracts/limits';
 import {
-  LOCAL_SYNTAX_VERSION,
+  isCurrentSyntaxVersion, LOCAL_SYNTAX_VERSION,
   type Diagnostic, type LocalNode, type LocalRecovery, type LocalVersionDeclaration, type SourceRange,
 } from '../../../local/types';
 import { ParseWorkBudget } from '../../../local/parsing/parse-budget';
@@ -217,11 +217,11 @@ export function createRegionScanner({
       } else if (!match || /[\r\n]/.test(comment)) {
         error('local.version.malformed', `Use <!-- rhemlet: ${LOCAL_SYNTAX_VERSION} --> on one line.`, i, stop);
       } else {
-        const feature = match[2], macros = match[1] === LOCAL_SYNTAX_VERSION && feature === 'macros';
+        const feature = match[2], macros = isCurrentSyntaxVersion(match[1]) && feature === 'macros';
         headers.versionDeclaration = { version: match[1], range: { start: i, end: stop }, ...(macros && { features: ['macros'] }) };
         if (parent !== undefined || !standalone || skipThemePrefix(source, 0, i) !== i) {
           error('local.version.placement', 'The syntax declaration must be on its own line before the theme and document body.', i, stop);
-        } else if (match[1] !== LOCAL_SYNTAX_VERSION) {
+        } else if (!isCurrentSyntaxVersion(match[1])) {
           error('local.version.unsupported', { key: 'local.version.unsupported', params: { declared: match[1], supported: LOCAL_SYNTAX_VERSION } }, i, stop);
         } else if (feature && !macros) {
           error('local.version.feature', { key: 'local.version.feature', params: { feature } }, i, stop);

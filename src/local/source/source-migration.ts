@@ -2,7 +2,7 @@ import { compileLocal } from '../compilation/compiler';
 import { diagnosticEnglish, localDiagnosticDetails } from '../configuration/diagnostics';
 import { MAX_LOCAL_DIAGNOSTICS } from '../../contracts/limits';
 import { parseLocal, type ParsedLocal } from '../parsing/parser';
-import { LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalNode, type SourceRange } from '../types';
+import { isCurrentSyntaxVersion, LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalNode, type SourceRange } from '../types';
 
 export interface LocalSourceVersion {
   declaredVersion: string | null;
@@ -44,8 +44,12 @@ const NEW_TAGS = new Set([
 const DRAFT4_TAGS = new Set(['else', 'dataset']);
 const DRAFT2_TO_4_TAGS = new Set(['external', ...DRAFT4_TAGS]);
 const BIND_ATTRS = ['bind', 'bind-start', 'bind-end', 'bind-x', 'bind-y'] as const;
-const ACCEPTED_SOURCES = new Set(['local-draft-1', 'local-draft-2', 'local-draft-3', LOCAL_SYNTAX_VERSION]);
+const HISTORICAL_SOURCES = new Set(['local-draft-1', 'local-draft-2', 'local-draft-3']);
 const CURRENT_DECLARATION = `<!-- rhemlet: ${LOCAL_SYNTAX_VERSION} -->`;
+
+function effectiveVersion(version: string | null): string {
+  return version === null || isCurrentSyntaxVersion(version) ? LOCAL_SYNTAX_VERSION : version;
+}
 
 function versionInfo(parsed: ParsedLocal): LocalSourceVersion {
   const diagnostics = parsed.diagnostics.filter(item => item.code.startsWith('local.version.')
@@ -53,7 +57,7 @@ function versionInfo(parsed: ParsedLocal): LocalSourceVersion {
   const declaredVersion = parsed.versionDeclaration?.version ?? null;
   return {
     declaredVersion,
-    effectiveVersion: declaredVersion ?? LOCAL_SYNTAX_VERSION,
+    effectiveVersion: effectiveVersion(declaredVersion),
     supported: !diagnostics.some(item => item.severity === 'error'),
     range: parsed.versionDeclaration ? { ...parsed.versionDeclaration.range } : null,
     diagnostics,
@@ -81,11 +85,11 @@ function check(source: string, options: LocalUpgradeOptions = {}): { report: Loc
   const parsed = parseLocal(source);
   const info = versionInfo(parsed);
   const validOptions = options !== null && typeof options === 'object' && !Array.isArray(options);
-  const from = validOptions ? options.fromVersion ?? info.effectiveVersion : info.effectiveVersion;
+  const from = (validOptions ? options.fromVersion : undefined) ?? info.declaredVersion ?? info.effectiveVersion;
   const fromVersion = typeof from === 'string' ? from : '';
   const report: LocalUpgradeReport = {
     ok: false, fromVersion, toVersion: LOCAL_SYNTAX_VERSION,
-    needsMigration: !parsed.versionDeclaration || fromVersion !== LOCAL_SYNTAX_VERSION,
+    needsMigration: !parsed.versionDeclaration || !isCurrentSyntaxVersion(fromVersion),
     diagnostics: info.diagnostics.filter(item => item.code !== 'local.version.unsupported'),
   };
   const output = { report, declaration: parsed.versionDeclaration };
@@ -104,11 +108,11 @@ function check(source: string, options: LocalUpgradeOptions = {}): { report: Loc
   const add = (code: string, at: SourceRange, params?: Record<string, string>, severity?: 'error' | 'warning'): void => {
     append(issue(source, code, at, params, severity));
   };
-  if (!validOptions || typeof from !== 'string' || !ACCEPTED_SOURCES.has(fromVersion)
+  if (!validOptions || typeof from !== 'string' || (!isCurrentSyntaxVersion(fromVersion) && !HISTORICAL_SOURCES.has(fromVersion))
     || (options.allowSemanticChanges !== undefined && typeof options.allowSemanticChanges !== 'boolean')
-    || (options.fromVersion !== undefined && info.declaredVersion !== null && fromVersion !== info.declaredVersion)) {
+    || (options.fromVersion !== undefined && info.declaredVersion !== null && effectiveVersion(fromVersion) !== info.effectiveVersion)) {
     add('local.upgrade.from-version', range, {
-      from: fromVersion, detail: 'use local-draft-1, local-draft-2, local-draft-3 or local-draft-4 and match the source declaration',
+      from: fromVersion, detail: 'use v1, local-draft-1, local-draft-2, local-draft-3 or local-draft-4 and match the source declaration',
     });
     return output;
   }
@@ -118,7 +122,7 @@ function check(source: string, options: LocalUpgradeOptions = {}): { report: Loc
     ? source.slice(0, range.start) + source.slice(range.start, range.end).replace(/[^\r\n]/g, ' ') + source.slice(range.end)
     : source;
   const bodyParsed = body === source ? parsed : parseLocal(body);
-  if (fromVersion !== LOCAL_SYNTAX_VERSION) {
+  if (!isCurrentSyntaxVersion(fromVersion)) {
     const newlyActive = fromVersion === 'local-draft-1' ? NEW_TAGS : fromVersion === 'local-draft-2' ? DRAFT2_TO_4_TAGS : DRAFT4_TAGS;
     const visit = (nodes: LocalNode[]): void => {
       for (const node of nodes) {

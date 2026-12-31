@@ -33,7 +33,7 @@ if (!isMainThread) {
 
 function* revisions(edits) {
   const intro = [
-    '<!-- rhemlet: local-draft-4 + macros -->',
+    '<!-- rhemlet: v1 + macros -->',
     '<theme name="default">',
     '# 标题',
     'Before **details**',

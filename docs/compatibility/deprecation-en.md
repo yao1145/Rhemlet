@@ -18,4 +18,4 @@ Engine 0.12.2 pairs with editor `0.5.2` (peer `@rhemlet/engine@^0.12.2`); editor
 
 `LocalComponentPropValue` is the deprecated phase-one scalar alias. New extensions can use `LocalComponentValue` and narrow it where a scalar is required. The notice period for the alias starts with its first recorded release under this policy.
 
-Source migrations follow their own syntax revisions. Run the [source revision and migration tools](source-versioning-en.md) before upgrading across revisions. Export a fresh state file after migration to record the new source digest. Engine `0.12.x` uses `local-draft-4` and `rhemlet-state/v1`; `0.9.3` remains on `local-draft-3`.
+Source migrations follow their own syntax revisions. Run the [source revision and migration tools](source-versioning-en.md) before upgrading across revisions. Export a fresh state file after migration to record the new source digest. The current engine uses `v1` (alias `local-draft-4`) and `rhemlet-state/v1`; `0.9.3` remains on `local-draft-3`.

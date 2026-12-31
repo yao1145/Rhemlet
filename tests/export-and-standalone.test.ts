@@ -185,7 +185,7 @@ describe('export asset manifest', () => {
 describe('shareable HTML envelope', () => {
   it('keeps a range ordered when resetting an exported macro with a private endpoint', () => {
     const source = [
-      '<!-- rhemlet: local-draft-4 + macros -->',
+      '<!-- rhemlet: v1 + macros -->',
       '<macro name="interval" outputs="lo">',
       '<panel title="Range">',
       '<range-slider label="Interval" min="0" max="10" bind-start="lo" initial-start="1" initial-end="3">',
@@ -225,7 +225,7 @@ describe('shareable HTML envelope', () => {
 
   it('carries exact macro state only in interactive HTML and preserves private reset defaults', () => {
     const source = [
-      '<!-- rhemlet: local-draft-4 + macros -->',
+      '<!-- rhemlet: v1 + macros -->',
       '<macro name="counter">',
       '<panel>',
       '<number bind="count" label="Count" initial="1">',
@@ -285,7 +285,7 @@ describe('shareable HTML envelope', () => {
       expect(html).toContain('There are 7 people.');
       expect(html).toContain('rhemlet-html/v1');
       expect(html).toContain('content="static"');
-      expect(html).toContain('local-draft-4');
+      expect(html).toContain('v1');
       expect(html).toContain('@rhemlet/engine 0.4.0');
       expect(html).toContain('<title>A &lt;title&gt; &amp; "quotes"</title>');
       expect(html).toContain('default-src &#39;none&#39;');
@@ -1448,6 +1448,20 @@ const PRECOMPILED_SOURCE = [
 ].join('\n\n');
 
 describe('portable published IR', () => {
+  it('reads a draft-4 header and document without changing its source or bypassing the checksum', async () => {
+    const source = '<!-- rhemlet: local-draft-4 -->\n' + PRECOMPILED_SOURCE;
+    const result = compileResult(source);
+    const legacy = { ...result, document: { ...result.document, syntaxVersion: 'local-draft-4' as const } };
+    const [header, payload] = (await serializeLocalPrecompiled(legacy)).split('\n');
+    expect(JSON.parse(header).syntax).toBe('v1');
+    const file = JSON.stringify({ ...JSON.parse(header), syntax: 'local-draft-4' }) + '\n' + payload;
+    const read = await readLocalPrecompiled(file, source);
+    if (!read.ok) throw new Error(read.reason);
+    const runtime = createLocalRuntime(read.result.document);
+    try { expect(runtime.evaluate('total')).toBe(6); } finally { runtime.dispose(); }
+    expect(await readLocalPrecompiled(file + ' ', source)).toEqual({ ok: false, reason: 'corrupt' });
+  });
+
   it('round trips the full public result, including recovered diagnostics and exact UTF-16', async () => {
     for (const input of [PRECOMPILED_SOURCE, 'A\r\n\r\n\ud800😀', '<panel title="Test">\nbody']) {
       const options = { strict: false };

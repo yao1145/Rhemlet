@@ -1,6 +1,6 @@
 import { isTable, isRecord, snapshot } from '../evaluation/structured';
 import {
-  LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalBinding, type LocalComputation,
+  isCurrentSyntaxVersion, LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalBinding, type LocalComputation,
   type LocalDocument, type LocalNode, type LocalValidation, type LocalValue,
 } from '../types';
 import {
@@ -195,8 +195,8 @@ export function loadRuntimeCore(document: LocalDocument, expressions: Map<string
 
 export function runtimeDocumentProblem(document: LocalDocument | null | undefined): string | null {
   if (!document || document.syntax !== 'local') return 'createLocalRuntime requires a local interaction document.';
-  if ((document.syntaxVersion !== undefined && document.syntaxVersion !== LOCAL_SYNTAX_VERSION)
-    || (document.versionDeclaration && document.versionDeclaration.version !== LOCAL_SYNTAX_VERSION)) {
+  if ((document.syntaxVersion !== undefined && !isCurrentSyntaxVersion(document.syntaxVersion))
+    || (document.versionDeclaration && !isCurrentSyntaxVersion(document.versionDeclaration.version))) {
     return `createLocalRuntime requires ${LOCAL_SYNTAX_VERSION}; migrate the source before constructing a runtime.`;
   }
   return null;

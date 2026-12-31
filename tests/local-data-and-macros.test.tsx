@@ -115,12 +115,12 @@ function renderInteractive(document: LocalDocument, runtime: ReturnType<typeof c
 // ---------------------------------------------------------------------------
 
 describe('interaction macros', () => {
-  const header = '<!-- rhemlet: local-draft-4 + macros -->';
+  const header = '<!-- rhemlet: v1 + macros -->';
 
   it('reads and preserves the optional declaration', () => {
     const source = `\uFEFF<!-- note -->\r\n${header}\r\n\r\nBody`;
     expect(inspectLocalSourceVersion(source)).toMatchObject({
-      supported: true, declaredVersion: 'local-draft-4', features: ['macros'],
+      supported: true, declaredVersion: 'v1', features: ['macros'],
     });
     expect(migrateLocalSource(source)).toMatchObject({ ok: true, changed: false, source });
   });
@@ -135,7 +135,7 @@ describe('interaction macros', () => {
     });
   });
 
-  it.each(['', '<!-- rhemlet: local-draft-4 -->', header])('expands forward references with prologue %j', (prologue) => {
+  it.each(['', '<!-- rhemlet: v1 -->', header])('expands forward references with prologue %j', (prologue) => {
     const document = compileLines(...(prologue ? [prologue] : []), '<use macro="greeting">', '<macro name="greeting">', '**Hi**', '</macro>');
     expect(document.macroConfigKey).toBeTruthy();
     if (!prologue) expect(document.versionDeclaration).toBeUndefined();

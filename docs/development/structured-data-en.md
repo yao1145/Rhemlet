@@ -8,7 +8,7 @@ The [sample report](../../examples/local/structured-samples.rmd) keeps one sourc
 
 ## Semantics and compatibility
 
-The static `types` attribute opts each dataset into structured reads. Omitting it keeps draft-4 text queries. A typed dataset also occupies a normal declaration name. Ordered column names and types participate in the computation type and incremental inference cache key. The source digest covers the type declaration. Controls, external writes, host function signatures and state files retain their scalar and flat array contracts. Macro parameters can carry read-only tables.
+The static `types` attribute opts each dataset into structured reads. Omitting it keeps v1 text queries. A typed dataset also occupies a normal declaration name. Ordered column names and types participate in the computation type and incremental inference cache key. The source digest covers the type declaration. Controls, external writes, host function signatures and state files retain their scalar and flat array contracts. Macro parameters can carry read-only tables.
 
 `LocalValue` adds `LocalTable` and `LocalRecord`. A table contains `fields` and positional `rows`. A record holds the same fields and one array of `values`. Snapshots freeze fields, rows and cell arrays. Reloading JSON validates and freezes them again. Exhaustive consumers of `LocalValueKind` must handle the `table:` and `record:` prefixes followed by the ordered fields as JSON. Equality compares schema, row order and scalar values. Empty tables keep their fields. Indexing and iteration supply all records needed by the report, so record literals can wait.
 

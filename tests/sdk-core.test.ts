@@ -1264,7 +1264,7 @@ describe('SDK portable exports', () => {
 
   it('validates public and private values together in the default interactive mode', () => {
     const macroSource = [
-      '<!-- rhemlet: local-draft-4 + macros -->',
+      '<!-- rhemlet: v1 + macros -->',
       '<use macro="entry" bind-value="amount">',
       '<macro name="entry" outputs="value">',
       '<number label="Limit" bind="cap" initial="4">',
@@ -4005,7 +4005,7 @@ describe('portable syntax conformance fixtures', () => {
   }
 
   const syntaxSuite = JSON.parse(
-    readFileSync(new URL('../examples/conformance/local-draft-4.json', import.meta.url), 'utf8'),
+    readFileSync(new URL('../examples/conformance/v1.json', import.meta.url), 'utf8'),
   ) as { syntaxVersion: string; cases: Fixture[] };
 
   function findBinding(nodes: LocalNode[], name: string): LocalNode | undefined {
@@ -4044,9 +4044,9 @@ describe('portable syntax conformance fixtures', () => {
 });
 
 describe('public entry contract', () => {
-  it('publishes the local-draft-4 syntax revision as a literal constant', () => {
-    const revision: 'local-draft-4' = LOCAL_SYNTAX_VERSION;
-    expect(revision).toBe('local-draft-4');
+  it('publishes the v1 syntax revision as a literal constant', () => {
+    const revision: 'v1' = LOCAL_SYNTAX_VERSION;
+    expect(revision).toBe('v1');
   });
 
   it('loads the core entry without touching React', async () => {
@@ -4056,7 +4056,7 @@ describe('public entry contract', () => {
     });
     try {
       const core = await import('../src/index');
-      expect(core.LOCAL_SYNTAX_VERSION).toBe('local-draft-4');
+      expect(core.LOCAL_SYNTAX_VERSION).toBe('v1');
       expect(core.LOCAL_STATE_FORMAT).toBe('rhemlet-state/v1');
       expect(core.SHAREABLE_HTML_FORMAT).toBe('rhemlet-html/v1');
       expect(typeof core.compileLocal).toBe('function');

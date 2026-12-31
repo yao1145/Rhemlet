@@ -675,7 +675,7 @@ IIFE 产物，暴露全局 `Rhemlet`，加载时对 `application/rhemlet+json` �
 | 包版本 | `0.12.2` | 引擎发布 |
 | SDK 契约 | `0.7.0`（`LOCAL_SDK_VERSION`） | 组件、预设与配置清单 |
 | 能力清单 | `rhemlet-capabilities/v1`（`LOCAL_CAPABILITY_MANIFEST_FORMAT`） | 能力清单 JSON |
-| 语法修订 | `local-draft-4`（`LOCAL_SYNTAX_VERSION`） | 文档源码 |
+| 语法修订 | `v1`（`LOCAL_SYNTAX_VERSION`） | 文档源码 |
 | 状态文件 | `rhemlet-state/v1`（`LOCAL_STATE_FORMAT`） | 导出的参数 |
 | 宏状态 | `rhemlet-macro-state/v1`（`LOCAL_MACRO_STATE_FORMAT`） | 对应确切源码和编译配置的私有控件值 |
 | 组件状态 | `rhemlet-component-state/v1` | 组件状态 sidecar |

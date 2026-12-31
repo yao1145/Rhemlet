@@ -2,7 +2,7 @@
 
 **English** · [中文](local-interaction-syntax-ch.md)
 
-Syntax identifier: `local-draft-4`, 2026-11-30. If this is your first time with the syntax, read the [beginner guide](../guides/local-guide-en.md) first; this document is the complete specification. Hosts select local interaction mode through `compileLocal` and `LocalReactiveDocument`, see [integration notes](../integration/local-integration-en.md). See [Versions and compatibility](../compatibility/compatibility-en.md) for package version relationships, 0.x compatibility rules and migration, and [Source revisions and migration](../compatibility/source-versioning-en.md) for the optional revision directive and `rhemlet migrate`. Complete examples are in the [example index](../../examples/local/README.md).
+Syntax identifier: `v1` (formerly `local-draft-4`). If this is your first time with the syntax, read the [beginner guide](../guides/local-guide-en.md) first; this document is the complete specification. Hosts select local interaction mode through `compileLocal` and `LocalReactiveDocument`, see [integration notes](../integration/local-integration-en.md). See [Versions and compatibility](../compatibility/compatibility-en.md) for package version relationships, 0.x compatibility rules and migration, and [Source revisions and migration](../compatibility/source-versioning-en.md) for the optional revision directive and `rhemlet migrate`. Complete examples are in the [example index](../../examples/local/README.md).
 
 ## 1. Positioning and scope
 
@@ -10,7 +10,7 @@ The default document path accepts the [P0 HTML](html-compatibility-en.md#p0-html
 
 Named values, formatting and date functions, cross-field validation, conditional tones, arrays, bounded table-row generation, generated chart rows, column display formats and dynamic selector options are part of this revision: [5.4 Named values](#54-named-values), [5.5 Formatting, strings and dates](#55-formatting-strings-and-dates), [5.6 Arrays and aggregates](#56-arrays-and-aggregates), [4.4 Cross-field validation](#44-cross-field-validation), [6 Inputs and parameter panels](#6-inputs-and-parameter-panels) for dynamic options, [7.2 Conditional tones](#72-conditional-tones), [9.3 Charts](#93-charts) and [9.5 Generated tables](#95-generated-tables).
 
-`local-draft-4` adds sibling `<else>` branches, keyed Markdown datasets, conversion, collection, rounding and date helpers, and the bounded array transforms `filter`, `map` and `sortBy`. Sources that explicitly declared `local-draft-3` must migrate before this engine accepts them; the new helper and transform names may still be used as binding and declaration names.
+`v1` adds sibling `<else>` branches, keyed Markdown datasets, conversion, collection, rounding and date helpers, and the bounded array transforms `filter`, `map` and `sortBy`. Sources that explicitly declared `local-draft-3` must migrate before this engine accepts them; the new helper and transform names may still be used as binding and declaration names.
 
 See [Diagnostics and counting rules](diagnostics-counting-en.md) for source positions, text lengths and resource units. String `len()` and text-control length constraints count Unicode code points.
 
@@ -20,7 +20,7 @@ The base language requires only two connection rules: `bind` names an input, and
 
 This revision does not include external service calls, form submission, asynchronous resources, named actions, event handlers, programmable collection edits, general loop templates or arbitrary scripts. Legacy `state/data/computed/actions` configuration blocks are not part of this syntax. Expressions can produce string or numeric arrays; checklist and multi-select components produce string arrays. Tables can use prose Markdown or bounded local row generation through `data-table`; charts accept the same generated rows through `<column>` children.
 
-By default a document only keeps in-memory state for the current instance. Reopening starts from initial values; persistence is not part of the author syntax. No language version declaration, component import or YAML is required. A document may optionally declare its revision with one `<!-- rhemlet: local-draft-4 -->` line in the prologue, before the theme and body; unversioned documents use the current revision. See [Source revisions and migration](../compatibility/source-versioning-en.md). Hosts should explicitly select draft parsing mode and must not guess by mixing old and new syntax.
+By default a document only keeps in-memory state for the current instance. Reopening starts from initial values; persistence is not part of the author syntax. No language version declaration, component import or YAML is required. A document may optionally declare its revision with one `<!-- rhemlet: v1 -->` line in the prologue, before the theme and body; unversioned documents use the current revision. See [Source revisions and migration](../compatibility/source-versioning-en.md). Keep existing files intact to preserve the source digest used by saved state. For engines that only recognize the old name, omit the directive or use `local-draft-4`.
 
 Documents may select a theme with `<theme name="default">` before the body; omission uses `default`. This is static metadata, not a component. Custom themes must be registered by the host and support both color schemes; see the [theme protocol](theme-protocol-en.md).
 
@@ -122,7 +122,7 @@ The parser identifies code, math regions and tag boundaries first, then interpre
 
 ### 4.1 Naming and types
 
-`bind` uses `[A-Za-z_][A-Za-z0-9_]*` and is case-sensitive. Variable types are determined by the component, not guessed from text content. `x`, `y`, `pi`, `e`, `true`, `false`, `null` and the pre-draft-4 expression function names are reserved. The draft-4 helpers `number`, `string`, `range`, `join`, `split`, `dateAdd`, `formatDate` and `ifBlank`, and the transforms `filter`, `map` and `sortBy`, may also be bindings or declarations; a following `(` selects the call form.
+`bind` uses `[A-Za-z_][A-Za-z0-9_]*` and is case-sensitive. Variable types are determined by the component, not guessed from text content. `x`, `y`, `pi`, `e`, `true`, `false`, `null` and the pre-v1 expression function names are reserved. The v1 helpers `number`, `string`, `range`, `join`, `split`, `dateAdd`, `formatDate` and `ifBlank`, and the transforms `filter`, `map` and `sortBy`, may also be bindings or declarations; a following `(` selects the call form.
 
 | Component | Public value | Default initial value |
 | --- | --- | --- |
@@ -311,7 +311,7 @@ A failed calculation propagates its expression error when a consumer reads it. T
 
 Declaration diagnostics use `local.computation.*`: `placement`, `name`, `reserved`, `duplicate`, `value`, `unknown`, `cycle`, `const`, `expression` and `budget`. Expression type errors keep the existing `local.expression.*` codes, and diagnostics include source ranges, lines and columns. The graph uses an iterative dependency order, so long chains do not require recursive evaluation. Existing source, syntax-node, expression and value budgets still apply, and cycle reports are capped by the diagnostic budget.
 
-The older expression function names are reserved identifiers. A binding or declaration cannot use `sum`, `formatNumber`, `dateDiff` or any other pre-draft-4 function listed in [5.1](#51-expression-set); the compiler reports the conflict with a reserved-name diagnostic. The draft-4 helpers `number`, `string`, `range`, `join`, `split`, `dateAdd`, `formatDate` and `ifBlank`, and the transforms `filter`, `map` and `sortBy`, are not reserved: a name followed by `(` is a function call, and a bare name is a variable reference.
+The older expression function names are reserved identifiers. A binding or declaration cannot use `sum`, `formatNumber`, `dateDiff` or any other pre-v1 function listed in [5.1](#51-expression-set); the compiler reports the conflict with a reserved-name diagnostic. The v1 helpers `number`, `string`, `range`, `join`, `split`, `dateAdd`, `formatDate` and `ifBlank`, and the transforms `filter`, `map` and `sortBy`, are not reserved: a name followed by `(` is a function call, and a bare name is a variable reference.
 
 ### 5.5 Formatting, strings and dates
 

@@ -7,7 +7,7 @@ import { assertDistinctPaths } from './fs-utils.mjs';
 import { migrateHelp } from './help.mjs';
 import { loadCore } from './package.mjs';
 
-const FROM_VERSIONS = ['local-draft-1', 'local-draft-2', 'local-draft-3', 'local-draft-4'];
+const FROM_VERSIONS = ['v1', 'local-draft-1', 'local-draft-2', 'local-draft-3', 'local-draft-4'];
 
 const MESSAGES = {
   missingInput: { en: (_v, h) => `Supply one input document or - for stdin.\n${h}`, zh: (_v, h) => `请提供一个输入文档，或用 - 读取标准输入。\n${h}` },

@@ -2,6 +2,12 @@
 
 **English** · [中文](CHANGELOG-ch.md)
 
+## Unreleased
+
+The current syntax identifier is `v1`. Both `<!-- rhemlet: local-draft-4 -->` and `<!-- reactive-md: local-draft-4 -->` remain valid. Both prefixes support `+ macros`.
+
+For a legacy declaration, `declaredVersion` preserves `local-draft-4`. Both `effectiveVersion` and the compiled `syntaxVersion` are `v1`. The migration tool treats the two names as equivalent, reports `needsMigration: false` and preserves the original text. New state files use `v1`. Readers also accept `local-draft-4` and still check the source digest.
+
 ## 0.12.2
 
 Adds capability manifests and the `rhemlet capabilities` command, project-aware `lint`, symbol navigation, Worker-first and IR-prepared Standard browser entries, PDF support detection and faithful print output, and separate inline Base64 image budgets. The companion editor is `@rhemlet/editor@0.5.2` (engine peer `^0.12.2`, analysis Worker built from engine 0.12.2). See the [release notes](docs/releases/release-0.12.2-en.md).

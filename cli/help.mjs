@@ -118,7 +118,7 @@ Migrate a document's syntax revision metadata. By default the migrated source
 is written to stdout and the input file is left unchanged. Use - for stdin.
 
 Options:
-      --from <local-draft-1|local-draft-2|local-draft-3|local-draft-4>
+      --from <v1|local-draft-1|local-draft-2|local-draft-3|local-draft-4>
                                    Source revision to migrate from (default: the
                                    declared revision, or the current revision
                                    when none is declared). Unversioned
@@ -150,7 +150,7 @@ Exit codes: 0 success, 1 migration needed or blocked, 2 usage or I/O error.
 文件。用 - 读取标准输入。
 
 选项：
-      --from <local-draft-1|local-draft-2|local-draft-3|local-draft-4>
+      --from <v1|local-draft-1|local-draft-2|local-draft-3|local-draft-4>
                                    迁移的起始修订版本（默认取文档声明的版本；
                                    未声明时取当前版本）。未声明的历史文档必须
                                    指定 --from local-draft-1、local-draft-2

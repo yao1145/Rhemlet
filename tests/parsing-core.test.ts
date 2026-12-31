@@ -1773,7 +1773,7 @@ describe('shared source facts', () => {
 });
 
 describe('source syntax revision gate', () => {
-  const header = '<!-- rhemlet: local-draft-4 -->';
+  const header = '<!-- rhemlet: v1 -->';
 
   it('rejects an unsupported explicit version before evaluating declarations', () => {
     const result = compileLocal('<!-- rhemlet: local-draft-99 -->\n<const name="bad" value="{{ 1 / 0 }}">');
@@ -1783,7 +1783,7 @@ describe('source syntax revision gate', () => {
   });
 
   it('requires migration for explicitly historical revisions', () => {
-    for (const revision of ['local-draft-1', 'local-draft-3']) {
+    for (const revision of ['local-draft-1', 'local-draft-2', 'local-draft-3', 'v2']) {
       expect(compileLocal(`<!-- rhemlet: ${revision} -->\n# Old`).diagnostics)
         .toEqual([expect.objectContaining({ code: 'local.version.unsupported', severity: 'error' })]);
     }
@@ -1794,9 +1794,9 @@ describe('source syntax revision gate', () => {
     const result = compileLocal(source);
     expect(result.diagnostics).toEqual([]);
     if (!result.ok) throw new Error('Expected a valid document');
-    expect(result.document.syntaxVersion).toBe('local-draft-4');
+    expect(result.document.syntaxVersion).toBe('v1');
     expect(result.document.versionDeclaration).toEqual({
-      version: 'local-draft-4', range: { start: source.indexOf(header), end: source.indexOf(header) + header.length },
+      version: 'v1', range: { start: source.indexOf(header), end: source.indexOf(header) + header.length },
     });
     expect(result.document.nodes.find((node) => node.name === 'number')?.range.start).toBe(source.indexOf('<number'));
     const runtime = createLocalRuntime(result.document);
@@ -1807,7 +1807,7 @@ describe('source syntax revision gate', () => {
     const result = compileLocal('<number bind="n" label="Count">');
     expect(result.diagnostics).toEqual([]);
     if (!result.ok) throw new Error('Expected a valid document');
-    expect(result.document.syntaxVersion).toBe('local-draft-4');
+    expect(result.document.syntaxVersion).toBe('v1');
     expect(result.document.versionDeclaration).toBeUndefined();
   });
 
@@ -1815,7 +1815,7 @@ describe('source syntax revision gate', () => {
     [`${header}\n${header}\n# Body`, 'local.version.duplicate'],
     ['<!-- rhemlet: something -->\n# Body', 'local.version.malformed'],
     ['<!-- rhemlet local-draft-99 -->\n# Body', 'local.version.malformed'],
-    ['<!-- rhemlet: local-draft-4\n# Body', 'local.version.malformed'],
+    ['<!-- rhemlet: v1\n# Body', 'local.version.malformed'],
     [`# Body\n${header}`, 'local.version.placement'],
     [`<theme name="default">\n${header}\n# Body`, 'local.version.placement'],
     [`<panel>\n${header}\n</panel>`, 'local.version.placement'],
@@ -1832,15 +1832,33 @@ describe('source syntax revision gate', () => {
 });
 
 describe('source upgrade and migration APIs', () => {
-  const header = '<!-- rhemlet: local-draft-4 -->';
+  const header = '<!-- rhemlet: v1 -->';
   const number = '<number bind="count" label="Count" initial="2" min="0" max="10">\n\n{{ count * 3 }}';
+
+  it.each(['rhemlet', 'reactive-md'])('accepts both spellings under %s without migrating source', prefix => {
+    for (const version of ['v1', 'local-draft-4']) {
+      const source = '<!-- ' + prefix + ': ' + version + ' -->\r\n' + number;
+      const compiled = compileLocal(source);
+      expect(compiled.diagnostics).toEqual([]);
+      if (!compiled.ok) throw new Error('Expected a valid document');
+      expect(compiled.document).toMatchObject({ source, syntaxVersion: 'v1', versionDeclaration: { version } });
+      expect(inspectLocalSourceVersion(source)).toMatchObject({
+        declaredVersion: version, effectiveVersion: 'v1', supported: true, diagnostics: [],
+      });
+      for (const fromVersion of [undefined, 'local-draft-4', 'v1']) {
+        expect(migrateLocalSource(source, { fromVersion })).toMatchObject({
+          ok: true, toVersion: 'v1', needsMigration: false, changed: false, source, edits: [], diagnostics: [],
+        });
+      }
+    }
+  });
 
   it('validates historical source declarations without rewriting valid source or losing offsets', () => {
     const legacy = (version: string) => `<!-- reactive-md: ${version} -->`;
     const header = legacy('local-draft-4 + macros');
     const current = `\uFEFF${header}\r\n\r\nText`;
     expect(inspectLocalSourceVersion(current)).toMatchObject({
-      declaredVersion: 'local-draft-4', features: ['macros'], supported: true,
+      declaredVersion: 'local-draft-4', effectiveVersion: 'v1', features: ['macros'], supported: true,
       range: { start: 1, end: 1 + header.length },
     });
     const compiled = compileLocal(current);
@@ -1848,12 +1866,12 @@ describe('source upgrade and migration APIs', () => {
     expect(migrateLocalSource(current)).toMatchObject({ ok: true, changed: false, source: current });
     const draft3 = `${legacy('local-draft-3')}\r\n\r\nBody`;
     const migrated = migrateLocalSource(draft3);
-    expect(migrated).toMatchObject({ ok: true, changed: true, source: '<!-- rhemlet: local-draft-4 -->\r\n\r\nBody' });
+    expect(migrated).toMatchObject({ ok: true, changed: true, source: '<!-- rhemlet: v1 -->\r\n\r\nBody' });
     expect(migrateLocalSource(migrated.source).changed).toBe(false);
     for (const [source, code] of [
       [legacy('local-draft-9'), 'local.version.unsupported'],
       [legacy('not-a-version'), 'local.version.malformed'],
-      [legacy('local-draft-4') + '\n<!-- rhemlet: local-draft-4 -->', 'local.version.duplicate'],
+      [legacy('local-draft-4') + '\n<!-- rhemlet: v1 -->', 'local.version.duplicate'],
     ]) {
       expect(inspectLocalSourceVersion(source).diagnostics.map(d => d.code)).toContain(code);
       const result = compileLocal(source);
@@ -1866,12 +1884,12 @@ describe('source upgrade and migration APIs', () => {
 
   it('inspects versions without evaluating declarations', () => {
     expect(inspectLocalSourceVersion(`${header}\n<const name="bad" value="{{ 1 / 0 }}">`))
-      .toMatchObject({ declaredVersion: 'local-draft-4', effectiveVersion: 'local-draft-4', supported: true, diagnostics: [] });
+      .toMatchObject({ declaredVersion: 'v1', effectiveVersion: 'v1', supported: true, diagnostics: [] });
     expect(inspectLocalSourceVersion('<!-- rhemlet: local-draft-9 -->'))
       .toMatchObject({ declaredVersion: 'local-draft-9', supported: false });
     expect(inspectLocalSourceVersion('<!-- rhemlet: local-draft-3 -->'))
       .toMatchObject({ declaredVersion: 'local-draft-3', supported: false });
-    expect(inspectLocalSourceVersion(number)).toMatchObject({ declaredVersion: null, effectiveVersion: 'local-draft-4', supported: true });
+    expect(inspectLocalSourceVersion(number)).toMatchObject({ declaredVersion: null, effectiveVersion: 'v1', supported: true });
   });
 
   it('pins unversioned source and preserves BOM, CRLF, code and body bytes', () => {
@@ -1930,7 +1948,7 @@ describe('source upgrade and migration APIs', () => {
     const draft2 = '<!-- rhemlet: local-draft-2 -->\n\n# Draft two\n';
     const migrated = migrateLocalSource(draft2);
     expect(migrated).toMatchObject({ ok: true, fromVersion: 'local-draft-2', changed: true });
-    expect(migrated.source).toContain('<!-- rhemlet: local-draft-4 -->');
+    expect(migrated.source).toContain('<!-- rhemlet: v1 -->');
 
     const withExternal = '<!-- rhemlet: local-draft-2 -->\n\n<external name="rate" type="number">\n';
     const blocked = migrateLocalSource(withExternal);
@@ -1949,7 +1967,7 @@ describe('source upgrade and migration APIs', () => {
     const draft3 = '<!-- rhemlet: local-draft-3 -->\n\n# Draft three\n';
     const migrated = migrateLocalSource(draft3);
     expect(migrated).toMatchObject({ ok: true, fromVersion: 'local-draft-3', changed: true });
-    expect(migrated.source).toContain('<!-- rhemlet: local-draft-4 -->');
+    expect(migrated.source).toContain('<!-- rhemlet: v1 -->');
     expect(compileLocal(migrated.source).ok).toBe(true);
 
     const orphan = '<!-- rhemlet: local-draft-3 -->\n\n<else>Old literal</else>\n';
@@ -1984,7 +2002,7 @@ describe('source upgrade and migration APIs', () => {
 
     const unversioned = migrateLocalSource(number, { fromVersion: 'local-draft-3' });
     expect(unversioned.ok).toBe(true);
-    expect(unversioned.source).toContain('<!-- rhemlet: local-draft-4 -->');
+    expect(unversioned.source).toContain('<!-- rhemlet: v1 -->');
 
     const unversionedElse = migrateLocalSource(`${number}\n<else>Old literal</else>\n`, { fromVersion: 'local-draft-3' });
     expect(unversionedElse.ok).toBe(false);

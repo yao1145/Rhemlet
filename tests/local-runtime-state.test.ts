@@ -1486,7 +1486,7 @@ describe('external read-only data', () => {
       expect(runtime.snapshot().state.priceCny).toBeCloseTo(928.8, 10);
       const file = exportLocalState(runtime);
       expect(file.parameters).toEqual({ priceUsd: 129 });
-      expect(file.syntax).toBe('local-draft-4');
+      expect(file.syntax).toBe('v1');
     } finally {
       runtime.dispose();
     }
@@ -2274,7 +2274,7 @@ const expectedExampleState: Record<string, Record<string, LocalValue>> = {
   'structured-samples': { threshold: 20 },
 };
 
-describe('local-draft-4 examples', () => {
+describe('v1 examples', () => {
   const compileExample = (id: string) => compile(exampleDocs[id]);
 
   it('contains fourteen runnable examples and one intentional diagnostic document', () => {
@@ -2411,7 +2411,7 @@ describe('local-draft-4 examples', () => {
 /* V2 core controls: colors, text, jump, multi-select, slots, etc.    */
 /* ------------------------------------------------------------------ */
 
-describe('local-draft-4 colors', () => {
+describe('v1 colors', () => {
   it('accepts only named CSS colors and #RGB/#RRGGBB', () => {
     for (const value of ['red', 'RebeccaPurple', '#abc', '#A1B2C3']) expect(isLocalColor(value)).toBe(true);
     for (const value of [

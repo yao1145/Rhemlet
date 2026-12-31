@@ -2,7 +2,9 @@
 
 **English** · [中文](README-ch.md)
 
-[local-draft-4.json](local-draft-4.json) is the current copyable minimal semantic conformance suite containing source documents, compilation results, initial parameters, state writes and expected text. The data is distributed with the npm package so other tools or implementations can read the same JSON. `local-draft-1.json`, `local-draft-2.json` and `local-draft-3.json` remain retained fixtures for earlier revisions.
+[v1.json](v1.json) is the current copyable minimal semantic conformance suite containing source documents, compilation results, initial parameters, state writes and expected text. The data is distributed with the npm package so other tools or implementations can read the same JSON. `local-draft-1.json`, `local-draft-2.json` and `local-draft-3.json` remain retained fixtures for earlier revisions.
+
+Tools using the previous path can still read [local-draft-4.json](local-draft-4.json) with the original declaration.
 
 - `syntaxVersion` matches the core export `LOCAL_SYNTAX_VERSION`.
 - `ok` is the expected compilation result; `codes` is the deduplicated set of expected diagnostic codes, and when omitted no diagnostics are expected. A successful compile can still contain degradation warnings.
@@ -10,9 +12,9 @@
 - `actions` finds controls by `bind` and submits `value`; when `codes` is present the write is expected to be rejected, otherwise it is expected to succeed.
 - `text` is evaluated with the updated state and the result should equal `expectedText`.
 
-The runner lives at `tests/conformance.test.ts` in the repository; run `npm test` to check it. This suite covers shared parameters, hidden initialization, write constraints, code isolation, diagnostics, multi-slot controls, multiple selection, generated-table selection, a computed-value aggregate recalculation and the conversion, collection, rounding and date expression helpers, and generated data with dynamic options. It does not cover validation hints, generated table rendering, HTML export, author tooling or browser behavior; those have dedicated tests and the release gate. Full syntax conformance also includes other language tests and browser checks, with rules in the [syntax specification](../../docs/reference/local-interaction-syntax-en.md). See the [compatibility notes](../../docs/compatibility/compatibility-en.md) for cross-version guarantees on diagnostic codes.
+The runner lives at `tests/sdk-core.test.ts` in the repository; run `npm test` to check it. This suite covers shared parameters, hidden initialization, write constraints, code isolation, diagnostics, multi-slot controls, multiple selection, generated-table selection, a computed-value aggregate recalculation and the conversion, collection, rounding and date expression helpers, and generated data with dynamic options. It does not cover validation hints, generated table rendering, HTML export, author tooling or browser behavior; those have dedicated tests and the release gate. Full syntax conformance also includes other language tests and browser checks, with rules in the [syntax specification](../../docs/reference/local-interaction-syntax-en.md). See the [compatibility notes](../../docs/compatibility/compatibility-en.md) for cross-version guarantees on diagnostic codes.
 
-The conformance sources are unversioned and use the current `local-draft-4` revision. The optional prologue version declaration is compile metadata and does not change these semantic cases. Version rejection and migration behavior have dedicated tests and historical fixtures. See [Source revisions and migration](../../docs/compatibility/source-versioning-en.md).
+Most conformance sources omit the directive and use the current `v1` revision. The optional prologue version declaration is compile metadata and does not change these semantic cases. Version rejection and migration behavior have dedicated tests and historical fixtures. See [Source revisions and migration](../../docs/compatibility/source-versioning-en.md).
 
 ## Component protocol conformance
 

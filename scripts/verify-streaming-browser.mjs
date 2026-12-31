@@ -134,8 +134,8 @@ try {
 
   // Both recovery modes show source text and keep runtime diagnostics through
   // the phase transition. A subsequent healthy revision clears those reports.
-  await page.evaluate(() => window.streamingHarness.setSource('<!-- rhemlet: local-draft-4', 'streaming', false));
-  await expect(article.locator('[data-local-fallback]')).toContainText('<!-- rhemlet: local-draft-4');
+  await page.evaluate(() => window.streamingHarness.setSource('<!-- rhemlet: v1', 'streaming', false));
+  await expect(article.locator('[data-local-fallback]')).toContainText('<!-- rhemlet: v1');
   await expect(page.locator('#transient-last')).toContainText('local.version.malformed');
   await expect(documentRoot.locator('[role=alert]')).toHaveCount(0);
   await page.evaluate(() => window.streamingHarness.setSource('# Kept\n\n{{ 1 / 0 }}\n\n{{ missing }}', 'streaming', false));

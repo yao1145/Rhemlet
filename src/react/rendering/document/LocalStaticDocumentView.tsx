@@ -12,7 +12,7 @@ import { diagnosticEnglish } from '../../../local/configuration/diagnostics';
 import { scopeAuthorStyles } from '../../../local/css/author-css';
 import { collectLocalFootnotes } from '../../../local/parsing/footnotes';
 import { createHeadingAnchors } from '../../../local/parsing/heading-anchors';
-import { LOCAL_SYNTAX_VERSION, type Diagnostic } from '../../../local/types';
+import { isCurrentSyntaxVersion, type Diagnostic } from '../../../local/types';
 import { resolveLocalTheme } from '../../../themes/document-theme';
 import { activeLocalFontAliases } from '../../../contracts/font-aliases';
 import { LocalFontAliasesContext } from '../../font-aliases';
@@ -37,7 +37,7 @@ export type LocalStaticDocumentViewProps = Pick<LocalDocumentViewProps,
 
 export function staticDocumentDiagnostics({ document, reactConfig }: LocalStaticDocumentViewProps): Diagnostic[] {
   const key = 'local.render.runtime-required';
-  if (document.syntax !== 'local' || document.syntaxVersion !== LOCAL_SYNTAX_VERSION
+  if (document.syntax !== 'local' || !isCurrentSyntaxVersion(document.syntaxVersion)
     || document.requiresRuntime !== false || localDocumentRequiresRuntime(document)) {
     return [{ ...extensionDiagnostic(key, diagnosticEnglish({ key })), messageKey: key }];
   }

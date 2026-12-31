@@ -5,7 +5,7 @@ import { parseInline, type InlineOptions } from './references';
 import type { GreenNode } from '../../core/syntax/syntax';
 import { SOURCE_REVISION, SOURCE_REVISION_PREFIX } from '../../../local/parsing/source-revision';
 import { standaloneTheme, themeNameFrom, themeTagAt } from '../../../local/parsing/theme-declaration';
-import { LOCAL_SYNTAX_VERSION } from '../../../local/types';
+import { isCurrentSyntaxVersion } from '../../../local/types';
 
 export function shiftFresh(nodes: readonly GreenNode[], delta: number): readonly GreenNode[] {
   if (delta) for (const node of nodes) {
@@ -40,7 +40,7 @@ export function readHeader(source: string, start: number, end: number, header: P
     if (!value.endsWith('-->') || value.indexOf('-->') !== value.length - 3 || value.startsWith('<!-->')) return false;
     const match = SOURCE_REVISION.exec(value);
     if (match) {
-      if (header.versionDeclaration || header.theme || match[1] !== LOCAL_SYNTAX_VERSION
+      if (header.versionDeclaration || header.theme || !isCurrentSyntaxVersion(match[1])
         || (match[2] && match[2] !== 'macros') || (end < source.length && !/^\r?\n/.test(source.slice(end, end + 2)))) return false;
       header.versionDeclaration = { version: match[1], range: { start, end: start + value.length }, ...(match[2] && { features: ['macros'] }) };
     } else if (SOURCE_REVISION_PREFIX.test(value)) return false;

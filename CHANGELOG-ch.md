@@ -2,6 +2,12 @@
 
 **中文** · [English](CHANGELOG.md)
 
+## 未发布
+
+当前语法标识为 `v1`。旧声明 `<!-- rhemlet: local-draft-4 -->` 和 `<!-- reactive-md: local-draft-4 -->` 继续有效，两种前缀都支持 `+ macros`。
+
+读取旧声明时，`declaredVersion` 保留 `local-draft-4`，`effectiveVersion` 和编译结果的 `syntaxVersion` 为 `v1`。迁移工具将两个名称视为同一修订，返回 `needsMigration: false` 并保留原文。新状态文件写入 `v1`，读取时也接受 `local-draft-4`，仍需匹配源码摘要。
+
 ## 0.12.2
 
 新增能力清单 API 与 `rhemlet capabilities` 命令、支持项目配置的 `lint`、符号导航、Worker 优先与 IR 预准备 Standard 浏览器入口、PDF 支持检测与高保真打印输出，并将内嵌 Base64 图片拆分为独立预算。配套编辑器为 `@rhemlet/editor@0.5.2`（引擎 peer `^0.12.2`，分析 Worker 使用引擎 0.12.2 构建）。详见[发布说明](docs/releases/release-0.12.2-ch.md)。

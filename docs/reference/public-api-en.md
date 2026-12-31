@@ -673,7 +673,7 @@ The DOM-free toolbar commands, re-exported from `@rhemlet/engine/authoring`, wit
 | Package version | `0.12.2` | Engine releases |
 | SDK contract | `0.7.0` (`LOCAL_SDK_VERSION`) | Component, preset and configuration manifests |
 | Capability manifest | `rhemlet-capabilities/v1` (`LOCAL_CAPABILITY_MANIFEST_FORMAT`) | Capability manifest JSON |
-| Syntax revision | `local-draft-4` (`LOCAL_SYNTAX_VERSION`) | Document source |
+| Syntax revision | `v1` (`LOCAL_SYNTAX_VERSION`) | Document source |
 | State file | `rhemlet-state/v1` (`LOCAL_STATE_FORMAT`) | Exported parameters |
 | Macro state | `rhemlet-macro-state/v1` (`LOCAL_MACRO_STATE_FORMAT`) | Private controls for the exact source and compilation configuration |
 | Component state | `rhemlet-component-state/v1` | Component-state sidecar |

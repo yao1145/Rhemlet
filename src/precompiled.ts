@@ -7,7 +7,7 @@ import { NO_PARSER_CAPABILITIES } from './local/parsing/parser-capabilities';
 import { validateLocalComponentContracts } from './export/requirements';
 import { compatibleDocumentExpressions } from './export/document-expressions';
 import { LOCAL_ENGINE_VERSION } from './sdk/version';
-import { LOCAL_SYNTAX_VERSION, type LocalCompileOptions, type LocalCompileResult } from './local/types';
+import { isCurrentSyntaxVersion, LEGACY_SYNTAX_VERSION, LOCAL_SYNTAX_VERSION, type LocalCompileOptions, type LocalCompileResult } from './local/types';
 import { standardTransportKeys } from './assemblies/standard-option-keys';
 import { workerOptionsKey } from './compiler/transport/worker-job-core';
 
@@ -71,7 +71,7 @@ function compatible(result: Success, options?: LocalCompileOptions): boolean {
   if (result.status !== undefined && (parsed.sourcePhase !== 'final' || (result.status !== 'valid' && result.status !== 'recovered'))) return false;
   if (policy && (policy.enableJavaScript !== parsed.html.enableJavaScript
     || policy.enableExtendedHtml !== parsed.html.enableExtendedHtml || policy.enableCss !== parsed.html.enableCss)) return false;
-  if (doc.syntax !== 'local' || doc.syntaxVersion !== LOCAL_SYNTAX_VERSION
+  if (doc.syntax !== 'local' || !isCurrentSyntaxVersion(doc.syntaxVersion)
     || !Array.isArray(doc.nodes) || !doc.bindings || !doc.initialState || !Array.isArray(result.diagnostics)
     || (doc.componentConfigKey !== undefined && doc.componentConfigKey !== localComponentConfigKey(options?.config))) return false;
   const installed = getLocalComponentRegistry(options?.config);
@@ -106,7 +106,7 @@ export async function readLocalPrecompiled(file: string, source: string, options
     const split = file.indexOf('\n');
     if (file.length > MAX_CHARS || split <= 0 || split > 2048) return miss('corrupt');
     const header = JSON.parse(file.slice(0, split));
-    if (header.format !== LOCAL_PRECOMPILED_FORMAT || header.engine !== LOCAL_ENGINE_VERSION || header.syntax !== LOCAL_SYNTAX_VERSION) {
+    if (header.format !== LOCAL_PRECOMPILED_FORMAT || header.engine !== LOCAL_ENGINE_VERSION || !isCurrentSyntaxVersion(header.syntax)) {
       return miss('version');
     }
     const ids = await identity(source, options);
@@ -122,8 +122,8 @@ export async function readLocalPrecompiled(file: string, source: string, options
   } catch { return miss('corrupt'); }
 }
 
-const offlineKey = (options?: LocalCompileOptions): string => JSON.stringify([
-  LOCAL_PRECOMPILED_FORMAT, LOCAL_ENGINE_VERSION, LOCAL_SYNTAX_VERSION,
+const offlineKey = (options?: LocalCompileOptions, syntax: string = LOCAL_SYNTAX_VERSION): string => JSON.stringify([
+  LOCAL_PRECOMPILED_FORMAT, LOCAL_ENGINE_VERSION, syntax,
   localWorkerOptionsKey(options), options?.sourcePhase, localComponentConfigKey(options?.config),
 ]);
 
@@ -141,6 +141,7 @@ export function readOfflineIr(file: string | undefined, source: string, options?
   try {
     if (typeof file !== 'string' || file.length > MAX_CHARS || sha256Utf16(file) !== OFFLINE_IR_PIN) return;
     const [key, result] = JSON.parse(file, decode) as [string, Success];
-    if (key === offlineKey(options) && result.ok === true && result.document.source === source && compatible(result, options)) return result;
+    if (key !== offlineKey(options) && key !== offlineKey(options, LEGACY_SYNTAX_VERSION)) return;
+    if (result.ok === true && result.document.source === source && compatible(result, options)) return result;
   } catch { /* Do not allow a missing/corrupt/incompatible sidecar to break hydration. */ }
 }

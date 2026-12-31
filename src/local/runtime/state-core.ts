@@ -1,7 +1,7 @@
 import { MAX_LOCAL_DIAGNOSTICS } from '../../contracts/limits';
 import { restoreLocalRuntimeValues } from './runtime-core';
 import {
-  LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalDocument,
+  isCurrentSyntaxVersion, LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalDocument,
   type LocalRuntime, type LocalRuntimeOptions, type LocalValue,
 } from '../types';
 import { localCodeUnitPrefix } from '../source/source-context';
@@ -223,7 +223,7 @@ function parseLocalStateUnsafe(input: unknown, maxLength: number): LocalStatePar
   if (Object.getOwnPropertySymbols(payload).length) fail('local.state.shape', 'The state payload cannot use symbol keys.');
   for (const key of Object.keys(payload)) if (!TOP_LEVEL_KEYS.has(key)) fail('local.state.key', `Unknown top-level state key "${key}".`);
   if (!isSupportedStateFormat(payload.format)) fail('local.state.format', `Unsupported state format ${describeValue(payload.format)}; expected "${LOCAL_STATE_FORMAT}".`);
-  if (payload.syntax !== LOCAL_SYNTAX_VERSION) fail('local.state.syntax', `Unsupported state syntax ${describeValue(payload.syntax)}; expected "${LOCAL_SYNTAX_VERSION}".`);
+  if (!isCurrentSyntaxVersion(payload.syntax)) fail('local.state.syntax', `Unsupported state syntax ${describeValue(payload.syntax)}; expected "${LOCAL_SYNTAX_VERSION}".`);
   const sourceDigest = payload.sourceDigest;
   if (typeof sourceDigest !== 'string' || !DIGEST_PATTERN.test(sourceDigest)) {
     fail('local.state.digest', 'sourceDigest must match "fnv1a32:" followed by 8 lowercase hexadecimal digits.');

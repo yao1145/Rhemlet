@@ -22,7 +22,7 @@ export const LOCAL_DIAGNOSTIC_MESSAGES = {
   'local.extension.load': { en: 'Loading component…', zh: '正在加载组件…' },
   'local.extension.load-failed': { en: 'The component could not be loaded.', zh: '组件加载失败。' },
   'local.version.unsupported': { en: 'This reader accepts {supported}; migrate {declared} or use a compatible reader.', zh: '此阅读器支持 {supported}；请迁移 {declared} 或使用兼容的阅读器。' },
-  'local.version.malformed': { en: 'Use <!-- rhemlet: local-draft-4 --> on one line.', zh: '请在单独一行使用 <!-- rhemlet: local-draft-4 -->。' },
+  'local.version.malformed': { en: 'Use <!-- rhemlet: v1 --> on one line.', zh: '请在单独一行使用 <!-- rhemlet: v1 -->。' },
   'local.version.feature': { en: 'Source feature {feature} is not supported.', zh: '当前引擎不支持源码能力 {feature}。' },
   'local.macro.conflict': { en: 'The registered component {name} conflicts with the macro syntax.', zh: '已注册组件 {name} 与宏语法重名。' },
   'local.macro.definition': { en: 'Check the macro definition and its placement.', zh: '请检查宏定义的名称、声明和位置。' },

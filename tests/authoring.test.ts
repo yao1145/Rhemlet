@@ -173,7 +173,7 @@ function offsetOf(source: string, needle: string, occurrence = 0): number {
 describe('SDK authoring catalog, lookup, and insertion', () => {
   it('skips parsing only when the insertion point cannot be inside a component', () => {
     const source = [
-      '<!-- rhemlet: local-draft-4 + macros -->',
+      '<!-- rhemlet: v1 + macros -->',
       '# Introduction 🚀',
       '<hint>',
       '<number bind="count" label="Test">',

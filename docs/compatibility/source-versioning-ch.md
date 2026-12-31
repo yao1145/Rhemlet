@@ -9,10 +9,10 @@
 源码用一行 HTML 注释声明修订：
 
 ```markdown
-<!-- rhemlet: local-draft-4 -->
+<!-- rhemlet: v1 -->
 ```
 
-更名前的文件可以保留 `<!-- reactive-md: local-draft-4 -->`，也支持 `+ macros` 形式。两种写法声明同一修订。无需改写有效旧文件，原有的源码摘要与状态仍然匹配。
+当前语法标识为 `v1`。旧声明 `<!-- rhemlet: local-draft-4 -->` 和 `<!-- reactive-md: local-draft-4 -->` 继续有效，两种前缀都支持 `+ macros`。旧文件可保留原文，避免改变存档依赖的源码摘要。较早的引擎只识别旧名称，面向这些引擎时可省略声明或使用 `local-draft-4`。
 
 该指令属于文档前导区，位于 `<theme>` 声明和正文之前。BOM、空行和普通 Markdown 注释可以出现在它前面。只允许一条指令。
 
@@ -24,9 +24,9 @@
 
 | 源码 | 结果 |
 | --- | --- |
-| 没有指令 | 按当前修订 `local-draft-4` 解析；不新增警告 |
-| `local-draft-4` | 正常解析 |
-| `local-draft-4 + macros` | 兼容旧文档。显式声明宏时，注册了同名组件会触发 `local.macro.conflict` |
+| 没有指令 | 按当前修订 `v1` 解析；不新增警告 |
+| `v1` | 正常解析 |
+| `v1 + macros` | 兼容旧文档。显式声明宏时，注册了同名组件会触发 `local.macro.conflict` |
 | `local-draft-1`、`local-draft-2` 或 `local-draft-3` | 以 `local.version.*` 诊断拒绝；先迁移 |
 | 未知、格式错误、重复或位置错误的指令 | 以 `local.version.*` 诊断拒绝 |
 
@@ -57,7 +57,9 @@ const info = inspectLocalSourceVersion(source);
 - `range` 指向原始源码中的指令；没有指令时为 `null`。
 - `diagnostics` 使用 `local.version.*` 前缀报告格式错误、重复、位置错误、旧修订或未知声明。
 
-无指令源码返回 `declaredVersion: null`、`effectiveVersion: 'local-draft-4'`、`supported: true`，不产生版本诊断。
+读取旧声明时，`declaredVersion` 保留 `local-draft-4`，`effectiveVersion` 和编译结果的 `syntaxVersion` 为 `v1`。迁移工具将两个名称视为同一修订，返回 `needsMigration: false` 并保留原文。新状态文件写入 `v1`，读取时也接受 `local-draft-4`，仍需匹配源码摘要。
+
+无指令源码返回 `declaredVersion: null`、`effectiveVersion: 'v1'`、`supported: true`，不产生版本诊断。
 
 ## 检查升级
 
@@ -68,7 +70,7 @@ const check = checkLocalUpgrade(source);
 // {
 //   ok: boolean,
 //   fromVersion: string,
-//   toVersion: 'local-draft-4',
+//   toVersion: 'v1',
 //   needsMigration: boolean,
 //   diagnostics: Diagnostic[]
 // }
@@ -85,7 +87,7 @@ type LocalUpgradeOptions = {
 const check = checkLocalUpgrade(oldSource, { fromVersion: 'local-draft-1' });
 ```
 
-无版本声明的历史文档需要传入 `fromVersion: 'local-draft-1'`、`'local-draft-2'` 或 `'local-draft-3'`，才会执行对应检查。显式 `fromVersion` 与声明不一致时，检查被拒绝。迁移源接受 `local-draft-1` 至 `local-draft-3` 以及当前的 `local-draft-4`；旧版 YAML 修订和未知名称会被拒绝。
+无版本声明的历史文档需要传入 `fromVersion: 'local-draft-1'`、`'local-draft-2'` 或 `'local-draft-3'`，才会执行对应检查。显式 `fromVersion` 与声明不一致时，检查被拒绝。迁移源接受 `local-draft-1` 至 `local-draft-3` 以及 `v1` 和它的别名 `local-draft-4`；旧版 YAML 修订和未知名称会被拒绝。
 
 `needsMigration` 表示源码需要写入或替换声明：无声明源码需要补上当前指令，当前源码已经完整，draft-1 源码需要替换指令。版本变化本身可以识别、但存在阻止安全迁移的条件时，`ok` 为 `false`。
 
@@ -98,7 +100,7 @@ const result = migrateLocalSource(oldSource, { fromVersion: 'local-draft-1' });
 // {
 //   ok: boolean,
 //   fromVersion: string,
-//   toVersion: 'local-draft-4',
+//   toVersion: 'v1',
 //   needsMigration: boolean,
 //   diagnostics: Diagnostic[],
 //   source: string,
@@ -109,7 +111,7 @@ const result = migrateLocalSource(oldSource, { fromVersion: 'local-draft-1' });
 
 迁移只写入或替换元数据注释，保留正文。正文原始字节、UTF-8 BOM 和 CRLF 换行保持不变；操作幂等，已迁移到当前版本的源码返回 `changed: false` 和相同文本。`edits` 定位每处替换。迁移被阻止时不产生迁移结果，调用方传入的内容保持不变。
 
-把 `local-draft-1` 源码迁移到 `local-draft-4` 之前，迁移会阻止：
+把 `local-draft-1` 源码迁移到 `v1` 之前，迁移会阻止：
 
 - 使用 17 个新增保留表达式名的绑定：`sum`、`average`、`minOf`、`maxOf`、`formatNumber`、`formatPercent`、`formatScientific`、`formatCurrency`、`trim`、`lower`、`upper`、`startsWith`、`endsWith`、`replace`、`slice`、`dateCompare`、`dateDiff`；
 - 代码之外出现的、在旧修订中不执行的新增标签名：`jump`、`anchor`、`text`、`section`、`multi-select`、`range-slider`、`coordinate`、`quiz`、`steps`、`step`、`computed`、`const`、`validation`、`data-table`、`column`、`external`、`else`、`dataset`；
@@ -118,9 +120,9 @@ const result = migrateLocalSource(oldSource, { fromVersion: 'local-draft-1' });
 
 诊断给出准确位置。迁移不重命名标识符、不改写表达式，也不激活原先按原文显示的标签；这些属于作者对源码的修改。
 
-### draft-3 到 draft-4
+### draft-3 到 v1
 
-普通 `local-draft-3` 源码只需把声明替换为 `local-draft-4`，正文保持不变。draft-4 激活同级 `<else>` 分支和 `<dataset>` 声明。
+普通 `local-draft-3` 源码只需把声明替换为 `v1`，正文保持不变。v1 激活同级 `<else>` 分支和 `<dataset>` 声明。
 
 代码块、行内代码、注释和惰性回退区域之外的 `<else>` 与 `<dataset>` 会在源码位置触发 `local.upgrade.tag` 并阻止迁移。把示例写为字面代码，或在升级后按新的语法添加这些标签。
 
@@ -154,7 +156,7 @@ rhemlet migrate old.rmd --from local-draft-1 --accept-semantic-changes -o new.rm
 | 选项 | 含义 |
 | --- | --- |
 | `[file\|-]` | 输入文件；`-` 表示标准输入 |
-| `--from local-draft-1\|local-draft-2\|local-draft-3\|local-draft-4` | 源修订；默认取声明或当前修订 |
+| `--from local-draft-1\|local-draft-2\|local-draft-3\|local-draft-4\|v1` | 源修订；默认取声明或当前修订 |
 | `--check` | 只报告是否需要迁移，从不写入 |
 | `--json` | 标准输出结构化报告，且是唯一的 stdout 内容 |
 | `-o, --output <file>` | 新建文件；拒绝任何已存在的路径，包括输入文件本身 |
@@ -169,6 +171,6 @@ rhemlet migrate old.rmd --from local-draft-1 --accept-semantic-changes -o new.rm
 
 ## 范围
 
-迁移处理声明的元数据变化，并检查正文能否跨越修订边界。它不是旧版读取器：不解释 YAML `state`/`data`/`computed`/`actions` 配置块、directive 或其他 draft 之前的语法，也不改写正文。在 `local-draft-4` 下已经无法编译的源码会保持阻止状态，直到作者修复报告的位置。
+迁移处理声明的元数据变化，并检查正文能否跨越修订边界。它不是旧版读取器：不解释 YAML `state`/`data`/`computed`/`actions` 配置块、directive 或其他 draft 之前的语法，也不改写正文。在 `v1` 下已经无法编译的源码会保持阻止状态，直到作者修复报告的位置。
 
-引擎 `0.12.x` 使用 `local-draft-4`。`0.9.3` 仍使用 `local-draft-3`；普通 draft-3 源码通过替换元数据迁移，迁移检查会标出新激活的 `<else>` 与 `<dataset>`。从 `local-draft-2` 迁移也会检查 `<external>`；从 `local-draft-1` 迁移覆盖所有更新标签。状态文件同时记录语法修订和源摘要，迁移后应重新导出状态文件。
+当前引擎使用 `v1`。`0.9.3` 仍使用 `local-draft-3`；普通 draft-3 源码通过替换元数据迁移，迁移检查会标出新激活的 `<else>` 与 `<dataset>`。从 `local-draft-2` 迁移也会检查 `<external>`；从 `local-draft-1` 迁移覆盖所有更新标签。状态文件同时记录语法修订和源摘要，迁移后应重新导出状态文件。

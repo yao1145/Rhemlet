@@ -214,7 +214,7 @@ export interface LocalDocument {
   legacyMacroConfigKey?: string;
   documentExpressions?: import('../sdk/document-expressions').LocalDocumentExpressionIdentity;
   documentExpressionsV2?: import('../sdk/document-expressions').LocalDocumentExpressionIdentityV2;
-  syntaxVersion?: 'local-draft-4';
+  syntaxVersion?: typeof LOCAL_SYNTAX_VERSION | typeof LEGACY_SYNTAX_VERSION;
   html?: LocalHtmlPolicy;
   capabilities?: LocalDocumentCapabilities;
   versionDeclaration?: LocalVersionDeclaration;
@@ -384,4 +384,10 @@ export type LocalSubmissionFieldsResult =
 export const localKey = (node: LocalNode): string => node.attrs?.bind ?? `@${node.id}`;
 
 /** The local syntax revision accepted and rendered by this build. */
-export const LOCAL_SYNTAX_VERSION = 'local-draft-4' as const;
+export const LOCAL_SYNTAX_VERSION = 'v1' as const;
+export const LEGACY_SYNTAX_VERSION = 'local-draft-4' as const;
+
+/** Both spellings identify the same syntax. Keep the original source for state digests. */
+export function isCurrentSyntaxVersion(version: unknown): boolean {
+  return version === LOCAL_SYNTAX_VERSION || version === LEGACY_SYNTAX_VERSION;
+}
