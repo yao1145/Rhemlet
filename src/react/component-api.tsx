@@ -1,10 +1,11 @@
 import type { ComponentType, CSSProperties, ReactNode } from 'react';
 import { optionValues, usesDynamicOptions } from '../local/evaluation/choice-values';
 import { datasetName } from '../local/evaluation/expression/internal-names';
+import { isTable, snapshot as tableSnapshot } from '../local/evaluation/structured';
 import { nextConditionalSiblingIndex } from '../local/parsing/conditional-branches';
 import type {
   Diagnostic, LocalNode, LocalRuntime, LocalSnapshot, LocalSubmissionFieldCheck,
-  LocalSubmissionFieldsResult, LocalValue, SourceRange,
+  LocalSubmissionFieldsResult, LocalTable, LocalValue, SourceRange,
 } from '../local/types';
 import type { LocalRenderMode, LocalSourceTarget } from './rendering/render-types';
 import type { LocalUrlPolicy } from './rendering/document/LocalDocumentView';
@@ -20,9 +21,9 @@ import type { LocalComponentStateHandle } from '../runtime-services/component-st
 import type { LocalClock, LocalScheduler } from '../runtime-services/scheduler';
 import { unavailableNetwork, type ComponentNetwork } from '../runtime-services/network';
 
-/** A public component value. Arrays are the immutable collection form. */
+/** A public component value. Arrays and tables are immutable snapshots. */
 export type LocalComponentValue =
-  | string | number | boolean | null | readonly string[] | readonly number[];
+  | string | number | boolean | null | readonly string[] | readonly number[] | LocalTable;
 
 /** @deprecated phase-one alias; scalar-only views can keep using it. */
 export type LocalComponentPropValue = string | number | boolean | null;
@@ -288,14 +289,15 @@ export function formatComponentNumber(value: number): string {
   return Number(value.toFixed(6)).toString();
 }
 
-/** Public values are immutable; kernel arrays are copied on the way out. */
+/** Public values are immutable; kernel arrays are copied and tables are frozen snapshots. */
 export function publicComponentValue(value: LocalValue | undefined): LocalComponentValue {
+  if (isTable(value)) return tableSnapshot(value);
   if (Array.isArray(value)) return Object.freeze(value.slice()) as LocalComponentValue;
   return value === undefined || typeof value === 'object' ? null : value;
 }
 
 const kernelValue = (value: LocalComponentValue): LocalValue =>
-  (Array.isArray(value) ? value.slice() : value) as LocalValue;
+  (Array.isArray(value) ? value.slice() : isTable(value) ? tableSnapshot(value) : value) as LocalValue;
 
 export type LenientPropRead = { ok: true; value: LocalComponentValue } | { ok: false; error: unknown };
 

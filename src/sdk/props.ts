@@ -1,10 +1,59 @@
-import type { LocalHostBindingSchema, LocalValue } from '../contracts/runtime-types';
+import type { LocalField, LocalHostBindingSchema, LocalScalar, LocalTable, LocalValue } from '../contracts/runtime-types';
 import { isLocalColor } from '../contracts/color-values';
+import {
+  MAX_LOCAL_ARRAY_LENGTH, MAX_LOCAL_DATA_TABLE_COLUMNS, MAX_LOCAL_DATA_TABLE_ROWS,
+  MAX_LOCAL_HOST_NAME_LENGTH, MAX_LOCAL_STRING_LENGTH, MAX_LOCAL_VALUE_CHARACTERS,
+} from '../contracts/limits';
 import { parseNumberLiteral, parsePositiveNumberLiteral } from '../contracts/number-literal';
 import type { LocalComponentDefinition, LocalComponentProp } from './types';
 
 /** Typed, resolved values handed to a component implementation. */
-export type LocalResolvedProps = Readonly<Record<string, string | number | boolean | null>>;
+export type LocalResolvedProps = Readonly<Record<string, string | number | boolean | LocalTable | null>>;
+
+function isTableObject(value: unknown): value is LocalTable {
+  return typeof value === 'object' && value !== null && (value as { kind?: unknown }).kind === 'table';
+}
+
+function freezeTableSnapshot(
+  definition: LocalComponentDefinition,
+  name: string,
+  value: unknown,
+): LocalTable {
+  if (!isTableObject(value)) {
+    throw propError(definition, name, 'expected a table.');
+  }
+  const { fields, rows } = value;
+  if (!Array.isArray(fields) || fields.length === 0 || fields.length > MAX_LOCAL_DATA_TABLE_COLUMNS
+    || !fields.every((f) => f && typeof f.name === 'string' && f.name.length > 0 && f.name.length <= MAX_LOCAL_HOST_NAME_LENGTH
+      && (f.type === 'number' || f.type === 'string' || f.type === 'boolean'))
+    || new Set(fields.map((f) => f.name)).size !== fields.length
+    || !Array.isArray(rows) || rows.length > MAX_LOCAL_DATA_TABLE_ROWS
+    || rows.length * fields.length > MAX_LOCAL_ARRAY_LENGTH) {
+    throw propError(definition, name, 'received an invalid table schema or dimensions.');
+  }
+  if (Object.isFrozen(value) && Object.isFrozen(fields) && Object.isFrozen(rows)
+    && fields.every((f) => Object.isFrozen(f)) && rows.every((r) => Array.isArray(r) && Object.isFrozen(r))) {
+    return value;
+  }
+  const frozenFields: readonly LocalField[] = Object.freeze(fields.map(({ name: fieldName, type }) => Object.freeze({ name: fieldName, type })));
+  let characters = frozenFields.reduce((total, field) => total + field.name.length, 0);
+  const frozenRows: readonly (readonly LocalScalar[])[] = Object.freeze(rows.map((row) => {
+    if (!Array.isArray(row) || row.length !== frozenFields.length) {
+      throw propError(definition, name, 'received a table row with invalid width.');
+    }
+    return Object.freeze(row.map((cell, i) => {
+      const expected = frozenFields[i].type;
+      if (cell !== null && (typeof cell !== expected || (typeof cell === 'number' && !Number.isFinite(cell)))) {
+        throw propError(definition, name, `received an invalid value in column "${frozenFields[i].name}".`);
+      }
+      if (typeof cell === 'string' && (cell.length > MAX_LOCAL_STRING_LENGTH || (characters += cell.length) > MAX_LOCAL_VALUE_CHARACTERS)) {
+        throw propError(definition, name, 'table text exceeds the character budget.');
+      }
+      return cell as LocalScalar;
+    }));
+  }));
+  return Object.freeze({ kind: 'table' as const, fields: frozenFields, rows: frozenRows });
+}
 
 /** Effective scalar binding constraints after resolving prop references. */
 export interface LocalResolvedBindingConstraints {
@@ -93,7 +142,7 @@ function resolveProp(
   prop: LocalComponentProp,
   raw: string | undefined,
   runtime: LocalPropRuntime,
-): string | number | boolean | null {
+): string | number | boolean | LocalTable | null {
   if (raw === undefined) {
     if (prop.required === true && prop.default === undefined) throw propError(definition, name, 'is required but was not provided.');
     if (prop.default === undefined || prop.default === null) return null;
@@ -106,6 +155,14 @@ function resolveProp(
     if (prop.dynamic === false) throw propError(definition, name, 'does not accept interpolations.');
   }
   const expression = fullExpression(raw);
+
+  if (prop.kind === 'table') {
+    if (expression === null) {
+      throw propError(definition, name, 'requires one full table interpolation.');
+    }
+    const evaluated = evaluateProp(definition, name, expression, runtime);
+    return freezeTableSnapshot(definition, name, evaluated);
+  }
 
   if (prop.kind === 'string' || prop.kind === 'enum') {
     if (expression !== null) {
@@ -163,7 +220,7 @@ export function resolveLocalComponentProps(
       throw new Error(`Local component <${definition.name}> does not declare attribute "${name}".`);
     }
   }
-  const output: Record<string, string | number | boolean | null> = {};
+  const output: Record<string, string | number | boolean | LocalTable | null> = {};
   for (const name of Object.keys(definition.props)) {
     const raw = Object.hasOwn(attrs, name) && typeof attrs[name] === 'string' ? attrs[name] : undefined;
     output[name] = resolveLocalComponentProp(definition, name, raw, runtime);
@@ -178,7 +235,7 @@ export function resolveLocalComponentProp(
   raw: string | undefined,
   runtime: LocalPropRuntime,
   literal = false,
-): string | number | boolean | null {
+): string | number | boolean | LocalTable | null {
   const prop = definition.props[name];
   if (!prop) throw propError(definition, name, 'is not declared.');
   if (literal && raw !== undefined && prop.kind === 'string') return checkText(definition, name, prop, raw);

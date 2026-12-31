@@ -1,5 +1,5 @@
 import type { LocalValue, LocalValueKind } from '../../types';
-import { fieldsOf, isRecord, isTable, rowKind, structuredKind, summaryPlan } from '../structured';
+import { derivePlan, fieldsOf, isRecord, isTable, projectionPlan, rowKind, structuredKind, summaryPlan } from '../structured';
 import { datasetName } from './internal-names';
 import type { Ast } from './syntax';
 import { LocalExpressionError, VALID_KINDS } from './values';
@@ -20,6 +20,10 @@ const SIMPLE_SIGNATURES: Record<string, SimpleSig> = {
   average: [[['number-array', 'Function average requires a numeric array']], 'number'],
   minOf: [[['number-array', 'Function minOf requires a numeric array']], 'number'],
   maxOf: [[['number-array', 'Function maxOf requires a numeric array']], 'number'],
+  variance: [[['number-array', 'Function variance requires a numeric array'], str('Function variance requires a string mode', true)], 'number'],
+  stddev: [[['number-array', 'Function stddev requires a numeric array'], str('Function stddev requires a string mode', true)], 'number'],
+  median: [[['number-array', 'Function median requires a numeric array']], 'number'],
+  quantile: [[['number-array', 'Function quantile requires a numeric array'], num('Function quantile requires a numeric probability')], 'number'],
   formatNumber: [[
     numOrNull('Function formatNumber requires a number or null'),
     num('Function formatNumber requires numeric fraction digits', true),
@@ -226,6 +230,24 @@ export function inferAst(ast: Ast, env: Record<string, LocalValueKind>): LocalVa
     }
     case 'call': {
       if (ast.name === 'filter' || ast.name === 'map' || ast.name === 'sortBy') return inferTransform(ast, env);
+      if (ast.name === 'derive') {
+        const source = inferAst(ast.args[0], env);
+        const fields = fieldsOf(source);
+        const record = rowKind(source);
+        if (!fields || !record) typeError('Expected a table.', ast.args[0].start);
+        const nameArg = ast.args[1];
+        const columnName = derivePlan(fields, nameArg.kind === 'literal' ? nameArg.value : undefined, nameArg.kind === 'literal', nameArg.start);
+        const valueKind = inferAst(ast.args[2], { ...env, item: record, index: 'number' });
+        if (valueKind !== 'number' && valueKind !== 'string' && valueKind !== 'boolean') {
+          typeError(
+            valueKind === 'null'
+              ? 'Function derive requires a column expression with a number, string or boolean type (not pure null).'
+              : `Function derive requires a number, string or boolean column value, got ${kindName(valueKind)}.`,
+            ast.args[2].start,
+          );
+        }
+        return structuredKind({ kind: 'table', fields: [...fields, { name: columnName, type: valueKind }], rows: [] });
+      }
       const args = ast.args.map(arg => inferAst(arg, env));
       if (Object.hasOwn(SIMPLE_SIGNATURES, ast.name)) {
         const [specs, result] = SIMPLE_SIGNATURES[ast.name];
@@ -239,6 +261,12 @@ export function inferAst(ast: Ast, env: Record<string, LocalValueKind>): LocalVa
             requireKind(actual, expected, ast.start, message);
           }
         }
+        if ((ast.name === 'variance' || ast.name === 'stddev') && ast.args[1]?.kind === 'literal' && typeof ast.args[1].value === 'string') {
+          const mode = ast.args[1].value;
+          if (mode !== 'sample' && mode !== 'population') {
+            throw new LocalExpressionError('expression-domain', `Invalid ${ast.name} mode "${mode}"; expected "sample" or "population".`, ast.args[1].start);
+          }
+        }
         return result;
       }
       if (UNARY_MATH_NAMES.has(ast.name)) {
@@ -250,6 +278,16 @@ export function inferAst(ast: Ast, env: Record<string, LocalValueKind>): LocalVa
         return 'number';
       }
       switch (ast.name) {
+        case 'select': {
+          const fields = fieldsOf(args[0]);
+          if (!fields || !rowKind(args[0])) typeError('Expected a table.', ast.args[0].start);
+          const plan = projectionPlan(fields, ast.args.slice(1).map(arg => ({
+            value: arg.kind === 'literal' ? arg.value : undefined,
+            isLiteral: arg.kind === 'literal',
+            offset: arg.start,
+          })));
+          return structuredKind({ kind: 'table', fields: plan.output, rows: [] });
+        }
         case 'summarize': {
           const fields = fieldsOf(args[0]);
           if (!fields || !rowKind(args[0])) typeError('Expected a table.', ast.args[0].start);

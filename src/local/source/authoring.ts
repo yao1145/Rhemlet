@@ -220,7 +220,7 @@ function fieldCompletions(source: string, offset: number, start: number, roots: 
   if (!field || insideExpressionString(expression, 0, field.index)) return;
   let target = field[1];
   if (target === 'item') {
-    const callback = Array.from(expression.slice(0, field.index).matchAll(/\b(?:filter|map|sortBy)\s*\(\s*(\w+)\s*,/g)).at(-1);
+    const callback = Array.from(expression.slice(0, field.index).matchAll(/\b(?:filter|map|sortBy|derive)\s*\(\s*(\w+)\s*,/g)).at(-1);
     if (callback) target = callback[1];
     else {
       const view = roots.find(node => (node.name === 'data-table' || node.name === 'chart')
@@ -247,7 +247,7 @@ function fieldCompletions(source: string, offset: number, start: number, roots: 
         }));
     }
     if (node.name !== 'const' && node.name !== 'computed') return;
-    target = /^\s*\{\{\s*(?:(?:filter|sortBy)\s*\(\s*)*(\w+)/.exec(node.attrs?.value ?? '')?.[1] ?? '';
+    target = /^\s*\{\{\s*(?:(?:filter|sortBy|select|derive)\s*\(\s*)*(\w+)/.exec(node.attrs?.value ?? '')?.[1] ?? '';
   }
 }
 

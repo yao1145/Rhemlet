@@ -1,4 +1,4 @@
-import type { LocalValueKind } from '../contracts/runtime-types';
+import type { LocalTable, LocalValueKind } from '../contracts/runtime-types';
 import type { LocalFontAliases } from '../contracts/font-aliases';
 import type {
   KernelBindingConstraint,
@@ -23,7 +23,7 @@ export * from './version';
 export type { LocalFontAliases } from '../contracts/font-aliases';
 
 export type LocalComponentForm = 'leaf' | 'inline' | 'container';
-export type LocalComponentPropKind = 'string' | 'number' | 'boolean' | 'enum';
+export type LocalComponentPropKind = 'string' | 'number' | 'boolean' | 'enum' | 'table';
 
 /** Shared value kinds; bindings use the same vocabulary as runtime values. */
 export type LocalComponentBindingKind = LocalValueKind;
@@ -68,11 +68,12 @@ export type LocalDeclaredComponent<P extends LocalComponentDefinition['props']> 
   };
 
 type DeclaredScalar<T extends LocalComponentProp> =
+  T extends { kind: 'table' } ? LocalTable :
   T extends { kind: 'number' } ? number :
   T extends { kind: 'boolean' } ? boolean :
   T extends { kind: 'enum'; enum: readonly (infer V extends string)[] }
     ? T extends { allowPositiveNumber: true } ? string : V :
-  T extends { kind: 'string' | 'enum' } ? string : string | number | boolean;
+  T extends { kind: 'string' | 'enum' } ? string : string | number | boolean | LocalTable;
 
 /**
  * React keeps a failed dynamic prop as null and reports a diagnostic. Even

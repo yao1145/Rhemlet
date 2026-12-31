@@ -10,7 +10,7 @@ import type {
 /** Theme-free component schema vocabulary owned by the language kernel. */
 export type LocalComponentForm = 'leaf' | 'inline' | 'container';
 export type LocalChildRule = KernelChildRule;
-export type LocalPropKind = 'string' | 'number' | 'boolean' | 'enum';
+export type LocalPropKind = 'string' | 'number' | 'boolean' | 'enum' | 'table';
 export type LocalPropSchema = KernelPropSchema;
 export type LocalBindingFamily =
   | 'text' | 'number' | 'boolean' | 'choice' | 'date' | 'timer' | 'checklist'

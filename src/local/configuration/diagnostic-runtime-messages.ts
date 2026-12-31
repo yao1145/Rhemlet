@@ -42,6 +42,7 @@ export const LOCAL_RUNTIME_DIAGNOSTIC_MESSAGES = {
   'type.number': { en: 'Expected a number here, but the expression evaluates to {kind}.', zh: '此处需要数字，但表达式结果为 {kind}。' },
   'type.boolean': { en: 'Expected a boolean here, but the expression evaluates to {kind}.', zh: '此处需要布尔值，但表达式结果为 {kind}。' },
   'type.string': { en: 'Expected a string here, but the expression evaluates to {kind}.', zh: '此处需要字符串，但表达式结果为 {kind}。' },
+  'type.table': { en: 'Expected a table here, but the expression evaluates to {kind}.', zh: '此处需要表格，但表达式结果为 {kind}。' },
   'type.arrayNoDisplay': { en: 'Arrays cannot be displayed directly; convert them first with a function such as len.', zh: '数组不能直接显示；请先用 len 等函数转换。' },
   'attribute.fullInterpolation': { en: 'The {name} attribute of <{component}> must be a full interpolation.', zh: '<{component}> 的 {name} 属性必须是完整插值。' },
   'anchor.idInvalid': { en: 'Anchor id "{id}" must match [A-Za-z_][A-Za-z0-9_-]*.', zh: '锚点 id“{id}”必须匹配 [A-Za-z_][A-Za-z0-9_-]*。' },

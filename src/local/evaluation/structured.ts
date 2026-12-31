@@ -79,6 +79,84 @@ export const records = (table: LocalTable): LocalRecord[] =>
 export const selectRows = (table: LocalTable, indexes: readonly number[]): LocalTable =>
   frozen({ kind: 'table', fields: table.fields, rows: Object.freeze(indexes.map(i => table.rows[i])) });
 
+export interface ProjectionColumnArg {
+  readonly value: unknown;
+  readonly isLiteral: boolean;
+  readonly offset: number;
+}
+
+/** Validate literal column names for `select(table, col1, col2, ...)`. */
+export function projectionPlan(
+  fields: readonly LocalField[],
+  columns: readonly ProjectionColumnArg[],
+): { indexes: number[]; output: LocalField[] } {
+  const indexes: number[] = [];
+  const output: LocalField[] = [];
+  const seen = new Set<string>();
+  for (const column of columns) {
+    if (!column.isLiteral || typeof column.value !== 'string') {
+      throw new LocalExpressionError('expression-type', 'Function select requires literal column names.', column.offset);
+    }
+    const name = column.value;
+    if (seen.has(name)) {
+      throw new LocalExpressionError('expression-type', `Duplicate column "${name}".`, column.offset);
+    }
+    const index = fields.findIndex(field => field.name === name);
+    if (index < 0) {
+      throw new LocalExpressionError('expression-type', `Unknown column "${name}".`, column.offset);
+    }
+    seen.add(name);
+    indexes.push(index);
+    output.push(fields[index]);
+  }
+  return { indexes, output };
+}
+
+export function projectColumns(table: LocalTable, plan: ReturnType<typeof projectionPlan>): LocalTable {
+  const rows = table.rows.map(row => plan.indexes.map(index => row[index]));
+  return snapshot({ kind: 'table', fields: plan.output, rows });
+}
+
+/** Validate the target column name for `derive(table, colName, expr)`. */
+export function derivePlan(
+  fields: readonly LocalField[],
+  name: unknown,
+  isLiteral: boolean,
+  offset: number,
+): string {
+  if (!isLiteral || typeof name !== 'string') {
+    throw new LocalExpressionError('expression-type', 'Function derive requires a literal column name.', offset);
+  }
+  if (name.length === 0 || name.length > MAX_FIELD_NAME) {
+    throw new LocalExpressionError('expression-value', `Column name must be 1 to ${MAX_FIELD_NAME} characters.`, offset);
+  }
+  if (fields.some(field => field.name === name)) {
+    throw new LocalExpressionError('expression-type', `Column "${name}" already exists.`, offset);
+  }
+  if (fields.length + 1 > MAX_LOCAL_DATA_TABLE_COLUMNS) {
+    throw new LocalExpressionError('expression-budget', `Table exceeds the ${MAX_LOCAL_DATA_TABLE_COLUMNS}-column limit.`, offset);
+  }
+  return name;
+}
+
+export function deriveColumn(
+  table: LocalTable,
+  name: string,
+  type: LocalField['type'],
+  values: readonly LocalScalar[],
+  offset: number,
+): LocalTable {
+  if (table.fields.length + 1 > MAX_LOCAL_DATA_TABLE_COLUMNS) {
+    throw new LocalExpressionError('expression-budget', `Table exceeds the ${MAX_LOCAL_DATA_TABLE_COLUMNS}-column limit.`, offset);
+  }
+  if (table.rows.length * (table.fields.length + 1) > MAX_LOCAL_ARRAY_LENGTH) {
+    throw new LocalExpressionError('expression-value', 'Invalid table schema or table dimensions.', offset);
+  }
+  const fields: LocalField[] = [...table.fields, { name, type }];
+  const rows = table.rows.map((row, index) => [...row, values[index]]);
+  return snapshot({ kind: 'table', fields, rows });
+}
+
 /** Stable first-seen groups. Missing measures do not contribute to aggregates. */
 export function summaryPlan(fields: readonly LocalField[], key: unknown, measure: unknown, keyOffset: number, measureOffset: number) {
   const group = fields.findIndex(field => field.name === key);

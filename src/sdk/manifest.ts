@@ -71,7 +71,7 @@ const RESERVED_SLOT_NAMES: ReadonlySet<string> = new Set(['setMany']);
 export const DANGEROUS_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
 const validatedDefinitions = new WeakSet<object>();
 
-const PROP_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'enum']);
+const PROP_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'enum', 'table']);
 const FORMS: ReadonlySet<string> = new Set(['leaf', 'inline', 'container']);
 const BINDING_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'null', 'array', 'number-array']);
 const FAMILIES: ReadonlySet<string> = new Set([
@@ -474,7 +474,7 @@ function readProp(value: unknown, path: string): LocalComponentProp {
   if (!isPlainRecord(value)) fail(path, 'must be an object.');
   checkKeys(value, PROP_KEYS, path);
   if (typeof value.kind !== 'string' || !PROP_KINDS.has(value.kind)) {
-    fail(`${path}.kind`, 'must be "string", "number", "boolean" or "enum".');
+    fail(`${path}.kind`, 'must be "string", "number", "boolean", "enum" or "table".');
   }
   const typedKind = value.kind as LocalComponentPropKind;
   const out: Record<string, unknown> = { kind: typedKind };
@@ -482,6 +482,12 @@ function readProp(value: unknown, path: string): LocalComponentProp {
     if (value[flag] !== undefined) out[flag] = readBoolean(value[flag], `${path}.${flag}`);
   }
   if (out.static === true && out.dynamic === true) fail(path, 'cannot be both static and dynamic.');
+  if (typedKind === 'table') {
+    if (out.static === true) fail(path, '"table" props are always dynamic and cannot be static.');
+    if (out.dynamic === false) fail(path, '"table" props are always dynamic and cannot set dynamic: false.');
+    if (value.default !== undefined) fail(`${path}.default`, 'is not supported for kind "table".');
+    out.dynamic = true;
+  }
   if (value.coerce !== undefined) {
     if (value.coerce !== 'text') fail(`${path}.coerce`, 'must be "text".');
     if (typedKind !== 'string') fail(`${path}.coerce`, 'is only valid for kind "string".');

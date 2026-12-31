@@ -269,7 +269,7 @@ export interface LocalDocumentCapabilities {
   readonly actionTargets: Readonly<Record<string, string>>;
 }
 
-export type LocalHostPropKind = 'string' | 'number' | 'boolean' | 'enum';
+export type LocalHostPropKind = 'string' | 'number' | 'boolean' | 'enum' | 'table';
 export interface LocalHostPropSchema {
   readonly kind: LocalHostPropKind;
   readonly required?: boolean;

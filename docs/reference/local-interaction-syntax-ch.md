@@ -233,7 +233,7 @@ Rhemlet 用于本地交互文档：作者写 Markdown、放置输入控件，读
 | 常用函数 | len、contains、clamp |
 | 格式化 | formatNumber、formatPercent、formatScientific、formatCurrency |
 | 字符串 | trim、lower、upper、startsWith、endsWith、replace、slice、ifBlank |
-| 数组 | join、split、range、filter、map、sortBy、sum、average、minOf、maxOf |
+| 数组 | join、split、range、filter、map、sortBy、select、derive、summarize、sum、average、minOf、maxOf、variance、stddev、median、quantile |
 | 日期 | dateCompare、dateDiff、dateAdd、formatDate |
 | 常量 | pi、e |
 
@@ -381,6 +381,10 @@ null 格式化为空字符串，其余参数严格检查类型，不把字符串
 | `average(values)` | 算术平均值，空数组返回 null |
 | `minOf(values)` | 最小项，空数组返回 null |
 | `maxOf(values)` | 最大项，空数组返回 null |
+| `variance(values, mode?)` | 样本方差（分母 `n - 1`，长度小于 2 时返回 null）或 `'population'` 总体方差（分母 `n`，长度为 1 时返回 0，空数组返回 null）；使用 Welford 算法并在中间结果非有限时报错 |
+| `stddev(values, mode?)` | `variance(values, mode?)` 的平方根 |
+| `median(values)` | 等价于 `quantile(values, 0.5)`，空数组返回 null |
+| `quantile(values, p)` | 在排序副本上按 `(n - 1) * p` 线性插值，`p` 须为 `[0, 1]` 内的有限数字；空数组返回 null |
 
 聚合只接受数字数组，不自动转换看起来像数字的字符串。结果使用有限的 JavaScript 数字，求和或结果溢出会产生表达式错误；`average` 先求和再除以项数，中间求和溢出也会报错。空聚合产生的 null 沿用可空表达式规则，需要时先判断再参与数值运算。标量 `min`、`max` 保持原有签名与行为。
 
@@ -477,7 +481,7 @@ null 格式化为空字符串，其余参数严格检查类型，不把字符串
 
 用 `samples[0]['数值']` 读取第一行的数值。列名使用字符串字面量。`filter` 和稳定排序 `sortBy` 保留表结构，`map` 可投影为字符串或数值数组。表格与图表都能用 `rows="{{ kept }}"` 读取派生表。每行的 `item` 是记录，`index` 从 0 开始。
 
-`summarize(samples, 'id', '数值')` 按首次出现顺序分组，返回 `group`、`count`、`sum`、`average` 四列。空数值跳过，整组为空时计数与和为 0，均值为 `null`。参见[结构化数据 RFC](../development/structured-data-ch.md)。
+`summarize(samples, 'id', '数值')` 按首次出现顺序分组，返回 `group`、`count`、`sum`、`average` 四列。空数值跳过，整组为空时计数与和为 0，均值为 `null`。`select(samples, 'id', '数值')` 按参数顺序投影不重复的字面量列名并保留行顺序。`derive(samples, 'scaled', item['数值'] * 2)` 在末尾追加一个行作用域标量列（支持可推导基础类型的可空分支）。参见[结构化数据 RFC](../development/structured-data-ch.md)。
 
 ## 6. 输入与参数面板
 

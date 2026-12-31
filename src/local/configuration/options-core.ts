@@ -98,7 +98,7 @@ const STANDARD_PRESET = DEFAULT_COMPILER_PRESET;
 const HOST_COMPONENTS_KEY = 'local.options.invalid.host-components';
 const HOST_BODY_KEY = 'local.options.invalid.host-body';
 const HOST_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
-const HOST_PROP_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'enum']);
+const HOST_PROP_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'boolean', 'enum', 'table']);
 const HOST_FORMS: ReadonlySet<string> = new Set(['leaf', 'inline', 'container']);
 const HOST_BINDING_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'boolean']);
 const HOST_BINDING_FIELDS = new Set(['kind', 'initialRule', 'min', 'max', 'step', 'options', 'exclusive']);
@@ -343,6 +343,9 @@ function readLocalHostComponents(
         }
         prop[flag] = raw[flag];
       }
+      if (kind === 'table' && prop.static === true) {
+        return invalidHost(`${lead} property "${propName}" "table" props are always dynamic and cannot be static.`);
+      }
       const hasEnum = hasDefined(raw, 'enum');
       if (kind !== 'enum') {
         if (hasEnum) return invalidHost(`${lead} property "${propName}" has "enum" but kind is "${kind}".`);
@@ -399,6 +402,10 @@ const escapeSdkEnumValue = (value: string): string => value.replace(/[.*+?^${}()
 
 /** Lower one SDK prop to the internal host schema shape. */
 function lowerSdkProp(prop: LocalComponentProp): LocalHostPropSchema {
+  if (prop.kind === 'table') {
+    const required = prop.required === true && prop.default === undefined;
+    return { kind: 'table', ...(required ? { required: true } : {}) };
+  }
   const isStatic = prop.static === true || prop.dynamic === false;
   const required = prop.required === true && prop.default === undefined;
   if (prop.kind === 'enum' && prop.allowPositiveNumber) {

@@ -259,7 +259,7 @@ function approximateExpressionIdentifiers(source: string, start: number, end: nu
       let lookahead = i;
       while (lookahead < end && isWhitespace(source[lookahead])) lookahead++;
       if (lookahead < end && source[lookahead] === '(') {
-        hasScopedCall ||= name === 'filter' || name === 'map' || name === 'sortBy' || isDatasetFunction(name);
+        hasScopedCall ||= name === 'filter' || name === 'map' || name === 'sortBy' || name === 'derive' || isDatasetFunction(name);
         continue;
       }
       if (name === 'true' || name === 'false' || name === 'null' || name === 'pi' || name === 'e' || RESERVED_NAMES.has(name)) continue;

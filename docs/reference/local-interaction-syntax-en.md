@@ -235,7 +235,7 @@ Interpolation can appear in paragraphs, headings, emphasis, lists, plain table c
 | Common functions | len, contains, clamp |
 | Formatting | formatNumber, formatPercent, formatScientific, formatCurrency |
 | Strings | trim, lower, upper, startsWith, endsWith, replace, slice, ifBlank |
-| Arrays | join, split, range, filter, map, sortBy, sum, average, minOf, maxOf |
+| Arrays | join, split, range, filter, map, sortBy, select, derive, summarize, sum, average, minOf, maxOf, variance, stddev, median, quantile |
 | Dates | dateCompare, dateDiff, dateAdd, formatDate |
 | Constants | pi, e |
 
@@ -385,6 +385,10 @@ Indexing is zero based: `values[0]` reads the first element. The index must be a
 | `average(values)` | Arithmetic mean; empty input gives null |
 | `minOf(values)` | Smallest numeric member; empty input gives null |
 | `maxOf(values)` | Largest numeric member; empty input gives null |
+| `variance(values, mode?)` | Sample variance (`n - 1`, null when length < 2) or `'population'` variance (`n`, 0 for length 1, null when empty); Welford accumulation rejects non-finite intermediates |
+| `stddev(values, mode?)` | Square root of `variance(values, mode?)` |
+| `median(values)` | Equivalent to `quantile(values, 0.5)`; empty input gives null |
+| `quantile(values, p)` | Linear interpolation at `(n - 1) * p` on a sorted copy for finite `p` in `[0, 1]`; empty input gives null |
 
 Aggregates accept numeric arrays, with no conversion of numeric-looking strings. Results use finite JavaScript numbers; an overflow in the sum or result is an expression error. `average` divides the sum by the count, so an overflowing intermediate sum is also an error. Null from an empty aggregate follows the existing nullable-expression rules, so guard it before numeric operations when needed. Scalar `min` and `max` keep their existing signatures and behavior.
 
@@ -479,7 +483,7 @@ List column types in header order in `types`. Choose `string`, `number` or `bool
 
 Use `samples[0]['数值']` to read the first measurement. Field selectors are string literals. `filter` and stable `sortBy` retain the schema. `map` projects a string or numeric array. Both views can use `rows="{{ kept }}"`. Each `item` is a record and `index` starts at zero.
 
-`summarize(samples, 'id', '数值')` returns `group`, `count`, `sum` and `average` in first-seen group order. It skips null measures. A group with no measurements has zero count, zero sum and a null average. See the [structured data RFC](../development/structured-data-en.md).
+`summarize(samples, 'id', '数值')` returns `group`, `count`, `sum` and `average` in first-seen group order. It skips null measures. A group with no measurements has zero count, zero sum and a null average. `select(samples, 'id', '数值')` projects unique literal column names in argument order while preserving row order. `derive(samples, 'scaled', item['数值'] * 2)` appends one row-scoped scalar column (including nullable branches with an inferable base type) at the end. See the [structured data RFC](../development/structured-data-en.md).
 
 ## 6. Inputs and parameter panels
 

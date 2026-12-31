@@ -1,15 +1,21 @@
-import type { LocalValue, LocalValueKind } from '../../types';
+import type { LocalField, LocalScalar, LocalValue, LocalValueKind } from '../../types';
 import { MAX_LOCAL_VALUE_CHARACTERS } from '../../../contracts/limits';
 import { countLocalCodePoints } from '../../source/source-context';
 import { selectDataset } from '../dataset';
-import { isRecord, isTable, records, sameStructure, selectRows, snapshot, summarize, summaryPlan } from '../structured';
-import { averageNumberArray, maxNumberArray, minNumberArray, rangeNumbers, sumNumberArray } from './collection-functions';
+import {
+  deriveColumn, derivePlan, isRecord, isTable, projectColumns, projectionPlan, records,
+  rowKind, sameStructure, selectRows, snapshot, structuredKind, summarize, summaryPlan,
+} from '../structured';
+import {
+  averageNumberArray, checkVarianceMode, maxNumberArray, medianNumberArray, minNumberArray,
+  quantileNumberArray, rangeNumbers, stddevNumberArray, sumNumberArray, varianceNumberArray,
+} from './collection-functions';
 import {
   addDates, compareDates, diffDates, endsWithText, formatCalendarDate, joinValues,
   lowerText, parseNumberText, replaceLiteral, sliceCodePoints, splitText, startsWithText, trimText, upperText,
 } from './data-functions';
 import { formatCurrency, formatNumber, formatPercent, formatScientific, LocalFunctionError } from './formatting';
-import { literalKind } from './inference';
+import { inferAst, literalKind } from './inference';
 import { datasetName, isMacroArgument } from './internal-names';
 import type { Ast } from './syntax';
 import type { TransformStage } from './transform-budget';
@@ -245,6 +251,57 @@ function checkHomogeneousScalar(
   const next = typeof value === 'string' ? 'string' : typeof value === 'number' && Number.isFinite(value) ? 'number' : null;
   if (!next || (kind !== null && kind !== next)) fail(message, offset, code);
   return next;
+}
+
+function collectAstReferences(ast: Ast, out: Set<string>): void {
+  const stack: Ast[] = [ast];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (node.kind === 'reference') {
+      if (node.name !== 'item' && node.name !== 'index') out.add(node.name);
+    } else if (node.kind === 'unary') stack.push(node.operand);
+    else if (node.kind === 'binary') stack.push(node.left, node.right);
+    else if (node.kind === 'conditional') stack.push(node.test, node.consequent, node.alternate);
+    else if (node.kind === 'index') stack.push(node.target, node.index);
+    else if (node.kind === 'array') stack.push(...node.elements);
+    else if (node.kind === 'extension' || node.kind === 'call') stack.push(...node.args);
+  }
+}
+
+function runtimeKindOf(value: LocalValue): LocalValueKind {
+  if (isTable(value) || isRecord(value)) return structuredKind(value);
+  if (Array.isArray(value)) return value.length > 0 && typeof value[0] === 'string' ? 'array' : 'number-array';
+  return literalKind(value);
+}
+
+function inferDeriveColumnType(
+  expr: Ast,
+  table: import('../../types').LocalTable,
+  env: Record<string, LocalValue>,
+  budget: Budget,
+): LocalField['type'] {
+  const kinds: Record<string, LocalValueKind> = {
+    item: rowKind(structuredKind(table))!,
+    index: 'number',
+  };
+  const references = new Set<string>();
+  collectAstReferences(expr, references);
+  for (const name of references) {
+    if (!hasBinding(env, name)) continue;
+    const value = isMacroArgument(name) ? readMacroArgument(env, name, budget.stage) : env[name];
+    kinds[name] = runtimeKindOf(value);
+  }
+  const inferred = inferAst(expr, kinds);
+  if (inferred !== 'number' && inferred !== 'string' && inferred !== 'boolean') {
+    fail(
+      inferred === 'null'
+        ? 'Function derive requires a column expression with a number, string or boolean type (not pure null).'
+        : `Function derive requires a number, string or boolean column value.`,
+      expr.start,
+      'expression-type',
+    );
+  }
+  return inferred;
 }
 
 /** Bottom-up stable merge sort over source indexes; ties keep source order. */
@@ -647,6 +704,67 @@ function evalNode(ast: Ast, env: Record<string, LocalValue>, budget: Budget, dep
         return checkValue(value, ast.name, ast.start);
       }
       if (ast.name === 'filter' || ast.name === 'map' || ast.name === 'sortBy') return evalTransform(ast, env, budget, depth);
+      if (ast.name === 'select') {
+        const active = budget.active;
+        budget.active = true;
+        try {
+          const [source, ...columnArgs] = ast.args;
+          const table = evalNode(source, env, budget, depth + 1);
+          if (!isTable(table)) fail('Expected a table.', source.start, 'expression-type');
+          const plan = projectionPlan(table.fields, columnArgs.map(arg => ({
+            value: arg.kind === 'literal' ? arg.value : undefined,
+            isLiteral: arg.kind === 'literal',
+            offset: arg.start,
+          })));
+          chargeTransformWork(budget, table.rows.length * plan.output.length + plan.output.length, ast.start);
+          return projectColumns(table, plan);
+        } finally { budget.active = active; }
+      }
+      if (ast.name === 'derive') {
+        const active = budget.active;
+        budget.active = true;
+        try {
+          checkEnv(env);
+          const [source, nameArg, expr] = ast.args;
+          const table = evalNode(source, env, budget, depth + 1);
+          if (!isTable(table)) fail('Expected a table.', source.start, 'expression-type');
+          const columnName = derivePlan(table.fields, nameArg.kind === 'literal' ? nameArg.value : undefined, nameArg.kind === 'literal', nameArg.start);
+          chargeTransformWork(budget, table.rows.length * table.fields.length, ast.start);
+          const rowRecords = records(table);
+          const scope = iterationScope(env);
+          const values: LocalScalar[] = [];
+          let columnType: LocalField['type'] | null = null;
+          let characters = 0;
+          for (let i = 0; i < rowRecords.length; i += 1) {
+            countIteration(budget, ast.start);
+            scope.item = rowRecords[i];
+            scope.index = i;
+            const cell = evalCallback(expr, scope, budget, depth + 1);
+            if (cell === null) {
+              values.push(null);
+              continue;
+            }
+            const cellType = typeof cell === 'number' && Number.isFinite(cell) ? 'number'
+              : typeof cell === 'string' ? 'string'
+                : typeof cell === 'boolean' ? 'boolean'
+                  : null;
+            if (!cellType || (columnType !== null && columnType !== cellType)) {
+              fail('Function derive requires matching number, string or boolean column values (or null).', expr.start, 'expression-type');
+            }
+            columnType = cellType;
+            if (cellType === 'string') {
+              const text = cell as string;
+              if (text.length > MAX_STRING_LENGTH || (characters += text.length) > MAX_LOCAL_VALUE_CHARACTERS) {
+                fail('Table text exceeds the character budget.', expr.start, 'expression-budget');
+              }
+              chargeTransformWork(budget, text.length, expr.start);
+            }
+            values.push(cell as LocalScalar);
+          }
+          const resolvedType = columnType ?? inferDeriveColumnType(expr, table, env, budget);
+          return deriveColumn(table, columnName, resolvedType, values, ast.start);
+        } finally { budget.active = active; }
+      }
       if (ast.name === 'summarize') {
         const active = budget.active;
         budget.active = true;
@@ -657,6 +775,32 @@ function evalNode(ast: Ast, env: Record<string, LocalValue>, budget: Budget, dep
           const plan = summaryPlan(table.fields, key.kind === 'literal' && key.value, measure.kind === 'literal' && measure.value, key.start, measure.start);
           chargeTransformWork(budget, table.rows.length * 4, ast.start);
           return summarize(table, plan, ast.start);
+        } finally { budget.active = active; }
+      }
+      if (ast.name === 'variance' || ast.name === 'stddev') {
+        const active = budget.active;
+        budget.active = true;
+        try {
+          const values = requireNumberArray(evalNode(ast.args[0], env, budget, depth + 1), ast.args[0].start, `Function ${ast.name} requires a numeric array`, budget);
+          const modeRaw = ast.args[1] === undefined ? undefined : evalNode(ast.args[1], env, budget, depth + 1);
+          const modeText = modeRaw === undefined ? undefined : requireString(modeRaw, ast.args[1].start, `Function ${ast.name} requires a string mode`);
+          const mode = runLocalFunction(ast.args[1]?.start ?? ast.start, () => checkVarianceMode(modeText, ast.name));
+          return runLocalFunction(ast.start, () => ast.name === 'variance' ? varianceNumberArray(values, mode) : stddevNumberArray(values, mode));
+        } finally { budget.active = active; }
+      }
+      if (ast.name === 'median' || ast.name === 'quantile') {
+        const active = budget.active;
+        budget.active = true;
+        try {
+          const values = requireNumberArray(evalNode(ast.args[0], env, budget, depth + 1), ast.args[0].start, `Function ${ast.name} requires a numeric array`, budget);
+          const sortWork = values.length * Math.ceil(Math.log2(values.length + 1));
+          chargeTransformWork(budget, sortWork, ast.start);
+          if (ast.name === 'median') {
+            return runLocalFunction(ast.start, () => medianNumberArray(values));
+          }
+          const p = requireNumber(evalNode(ast.args[1], env, budget, depth + 1), ast.args[1].start, 'Function quantile requires a numeric probability');
+          if (p < 0 || p > 1) fail('Quantile probability p must be a finite number between 0 and 1.', ast.args[1].start, 'expression-domain');
+          return runLocalFunction(ast.start, () => quantileNumberArray(values, p));
         } finally { budget.active = active; }
       }
       const args = ast.args.map(arg => evalNode(arg, env, budget, depth + 1));

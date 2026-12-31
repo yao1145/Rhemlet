@@ -399,7 +399,8 @@ Use `@rhemlet/engine/presets/default/packs/css/<pack>.css` for a whole pack, or 
 | Themes | `defineLocalTheme`, `composeLocalTheme`, `collectLocalThemeCss`, `isLocalInlineCss`, `LocalStyleResource` |
 | Assembly | `localAssemblyIdentity`, `localAssemblySeal`, `localConfigKeyMatches` |
 | Compatibility | `LOCAL_COMPAT_PROFILES`, `findLocalCompatProfile`, `localCompatProfiles` |
-| Props and bindings | `resolveLocalComponentProps`, `resolveLocalComponentProp`, `resolveLocalComponentBindingConstraints`, `localBindingAttributeNames`, `localComponentHostBinding` |
+| Props and bindings | `resolveLocalComponentProps`, `resolveLocalComponentProp`, `resolveLocalComponentBindingConstraints`, `localBindingAttributeNames`, `localComponentHostBinding` (supports dynamic read-only `kind: 'table'` props resolved to frozen `LocalTable` snapshots) |
+| Data types | `LocalTable`, `LocalRecord`, `LocalField`, `LocalScalar` |
 | Versions and protocols | `LOCAL_SDK_VERSION`, `LOCAL_COMPONENT_PROTOCOL`, `LOCAL_PRESET_PROTOCOL`, `LOCAL_REACT_PRESET_PROTOCOL`, `LOCAL_CONFIG_PROTOCOL`, `LOCAL_CONFIG_PROTOCOL_V2`, `LOCAL_EXTENSIONS_PROTOCOL`, `LOCAL_ASSEMBLY_PROTOCOL`, `localVersionSatisfies`, `parseLocalVersionRange` |
 | Style contract | `LOCAL_STYLE_CONTRACT`, `LOCAL_STYLE_LAYERS`, `LOCAL_THEME_STYLE_LAYER`, `LOCAL_STYLE_LAYER_ORDER` |
 

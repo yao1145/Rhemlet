@@ -13,11 +13,11 @@ export const BUILTIN_FUNCTIONS = [
   'abs', 'sqrt', 'floor', 'ceil', 'round', 'min', 'max', 'pow',
   'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'exp', 'log',
   'len', 'contains', 'clamp', 'number', 'string',
-  'sum', 'average', 'minOf', 'maxOf', 'range', 'join', 'split',
+  'sum', 'average', 'minOf', 'maxOf', 'variance', 'stddev', 'median', 'quantile', 'range', 'join', 'split',
   'formatNumber', 'formatPercent', 'formatScientific', 'formatCurrency',
   'trim', 'lower', 'upper', 'startsWith', 'endsWith', 'replace', 'slice', 'ifBlank',
   'dateCompare', 'dateDiff', 'dateAdd', 'formatDate',
-  'filter', 'map', 'sortBy', 'summarize', 'lookup', 'row', 'column',
+  'filter', 'map', 'sortBy', 'select', 'derive', 'summarize', 'lookup', 'row', 'column',
 ] as const;
 
 export type BuiltinName = (typeof BUILTIN_FUNCTIONS)[number];
@@ -46,7 +46,8 @@ export const VALID_KINDS: ReadonlySet<string> = new Set(['string', 'number', 'bo
  */
 export const VARIABLE_FUNCTION_NAMES: ReadonlySet<string> = new Set([
   'number', 'string', 'range', 'join', 'split', 'dateAdd', 'formatDate', 'ifBlank',
-  'filter', 'map', 'sortBy', 'summarize', 'lookup', 'row', 'column',
+  'variance', 'stddev', 'median', 'quantile',
+  'filter', 'map', 'sortBy', 'select', 'derive', 'summarize', 'lookup', 'row', 'column',
 ]);
 
 /** Names that cannot be used as a document binding. */

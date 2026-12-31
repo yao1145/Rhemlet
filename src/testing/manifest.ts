@@ -27,12 +27,14 @@ const INVALID_RAW: Readonly<Record<string, string>> = {
   number: 'not-a-number',
   boolean: 'maybe',
   enum: '__invalid__',
+  table: 'not-a-table',
 };
 const INVALID_DEFAULT: Readonly<Record<string, unknown>> = {
   number: 'not-a-number',
   boolean: 'yes',
   enum: '__invalid__',
   string: 42,
+  table: 'not-a-table',
 };
 
 function rejectCase(id: string, run: () => unknown, expected?: string): LocalComplianceCaseResult {

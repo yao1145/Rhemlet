@@ -1573,7 +1573,7 @@ describe('capability manifest and CLI', () => {
 
     it('exposes accurate signatures, structured parameters and returns for all built-in functions', () => {
       const manifest = createLocalCapabilityManifest();
-      expect(manifest.functions.builtin).toHaveLength(51);
+      expect(manifest.functions.builtin).toHaveLength(57);
       for (const fn of manifest.functions.builtin) {
         expect(fn.parameters.length, fn.name).toBeGreaterThanOrEqual(fn.minArity);
         expect(typeof fn.returns, fn.name).toBe('string');

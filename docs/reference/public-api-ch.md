@@ -399,7 +399,8 @@ const host = createRhemlet({ plugins: [card, badge] });
 | 主题 | `defineLocalTheme`、`composeLocalTheme`、`collectLocalThemeCss`、`isLocalInlineCss`、`LocalStyleResource` |
 | 装配 | `localAssemblyIdentity`、`localAssemblySeal`、`localConfigKeyMatches` |
 | 兼容档位 | `LOCAL_COMPAT_PROFILES`、`findLocalCompatProfile`、`localCompatProfiles` |
-| 属性与绑定 | `resolveLocalComponentProps`、`resolveLocalComponentProp`、`resolveLocalComponentBindingConstraints`、`localBindingAttributeNames`、`localComponentHostBinding` |
+| 属性与绑定 | `resolveLocalComponentProps`、`resolveLocalComponentProp`、`resolveLocalComponentBindingConstraints`、`localBindingAttributeNames`、`localComponentHostBinding`（支持解析为冻结 `LocalTable` 快照的动态只读 `kind: 'table'` 属性） |
+| 数据类型 | `LocalTable`、`LocalRecord`、`LocalField`、`LocalScalar` |
 | 版本与协议 | `LOCAL_SDK_VERSION`、`LOCAL_COMPONENT_PROTOCOL`、`LOCAL_PRESET_PROTOCOL`、`LOCAL_REACT_PRESET_PROTOCOL`、`LOCAL_CONFIG_PROTOCOL`、`LOCAL_CONFIG_PROTOCOL_V2`、`LOCAL_EXTENSIONS_PROTOCOL`、`LOCAL_ASSEMBLY_PROTOCOL`、`localVersionSatisfies`、`parseLocalVersionRange` |
 | 样式契约 | `LOCAL_STYLE_CONTRACT`、`LOCAL_STYLE_LAYERS`、`LOCAL_THEME_STYLE_LAYER`、`LOCAL_STYLE_LAYER_ORDER` |
 

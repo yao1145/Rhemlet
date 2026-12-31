@@ -113,8 +113,8 @@ const SYNTAX_DEFINITION = {
     itemBinding: 'item' as const,
     indexBinding: 'index' as const,
     recordAccessSyntax: "item['fieldName']" as const,
-    appliesTo: ['filter', 'map', 'sortBy', 'data-table/column', 'chart/column'] as readonly string[],
-    excludedFrom: ['summarize'] as readonly string[],
+    appliesTo: ['filter', 'map', 'sortBy', 'derive', 'data-table/column', 'chart/column'] as readonly string[],
+    excludedFrom: ['select', 'summarize'] as readonly string[],
     rules: [
       "Use string literal bracket keys such as item['fieldName'] to read typed dataset fields.",
       'Nested transforms shadow outer item and index bindings.',
@@ -142,6 +142,16 @@ const SYNTAX_DEFINITION = {
       map: {
         signature: 'map(source, projection)' as string,
         returnsArray: true as const,
+        bindsItemAndIndex: true as const,
+      },
+      select: {
+        signature: 'select(table, columnLiteral, ...columnLiterals)' as string,
+        preservesTable: true as const,
+        bindsItemAndIndex: false as const,
+      },
+      derive: {
+        signature: 'derive(table, columnLiteral, expression)' as string,
+        preservesTable: true as const,
         bindsItemAndIndex: true as const,
       },
       summarize: {
@@ -337,6 +347,10 @@ const BUILTIN_METADATA: Readonly<Record<BuiltinName, BuiltinMetadata>> = {
   average: arrayStat('average', 'number | null'),
   minOf: arrayStat('minOf', 'number | null'),
   maxOf: arrayStat('maxOf', 'number | null'),
+  variance: fn('array', 'variance(numbers, mode?)', [req('numbers', 'number[]'), opt('mode', "'sample' | 'population'", 'sample')], 'number | null'),
+  stddev: fn('array', 'stddev(numbers, mode?)', [req('numbers', 'number[]'), opt('mode', "'sample' | 'population'", 'sample')], 'number | null'),
+  median: arrayStat('median', 'number | null'),
+  quantile: fn('array', 'quantile(numbers, p)', [req('numbers', 'number[]'), req('p', 'number')], 'number | null'),
   range: fn('array', 'range(start, end, step?)', [req('start', 'number'), req('end', 'number'), opt('step', 'number', 1)], 'number[]'),
   join: fn('array', 'join(items, separator?)', [req('items', 'string[] | number[]'), opt('separator', 'string', ',')], 'string'),
   split: fn('array', 'split(text, separator)', [req('text', 'string'), req('separator', 'string')], 'string[]'),
@@ -359,6 +373,8 @@ const BUILTIN_METADATA: Readonly<Record<BuiltinName, BuiltinMetadata>> = {
   filter: fn('transform', 'filter(source, condition)', [req('source', 'string[] | number[] | table'), req('condition', 'boolean')], 'string[] | number[] | table'),
   map: fn('transform', 'map(source, projection)', [req('source', 'string[] | number[] | table'), req('projection', 'string | number')], 'string[] | number[]'),
   sortBy: fn('transform', 'sortBy(source, key, order?)', [req('source', 'string[] | number[] | table'), req('key', 'string | number'), opt('order', "'asc' | 'desc'", 'asc')], 'string[] | number[] | table'),
+  select: fn('transform', 'select(table, columnLiteral, ...columnLiterals)', [req('table', 'table'), req('columnLiteral', 'string'), rest('columnLiterals', 'string')], 'table'),
+  derive: fn('transform', 'derive(table, columnLiteral, expression)', [req('table', 'table'), req('columnLiteral', 'string'), req('expression', 'number | string | boolean | null')], 'table'),
   summarize: fn('transform', 'summarize(table, groupColumnLiteral, measureColumnLiteral)', [req('table', 'table'), req('groupColumnLiteral', 'string'), req('measureColumnLiteral', 'string')], 'table', ['group', 'count', 'sum', 'average']),
   lookup: fn('dataset', 'lookup(dataset, selectorLiteral, columnLiteral?)', [req('dataset', 'dataset'), req('selectorLiteral', 'string | number'), opt('columnLiteral', 'string | number')], 'string | string[] | null'),
   row: datasetSlice('row'),

@@ -15,7 +15,7 @@ export type KernelChildRule =
   | 'quiz' | 'options' | 'tabs' | 'steps' | 'components';
 
 export interface KernelPropSchema {
-  kind: 'string' | 'number' | 'boolean' | 'enum';
+  kind: 'string' | 'number' | 'boolean' | 'enum' | 'table';
   required?: boolean;
   static?: boolean;
   dynamic?: boolean;

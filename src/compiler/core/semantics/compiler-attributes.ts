@@ -263,6 +263,16 @@ function validatePropValue(name: string, prop: KernelPropSchema, info: AttrState
     return;
   }
 
+  if (prop.kind === 'table') {
+    if (singleFullInterpolation(raw) && tryDynamic(name, info, state)) return;
+    return report(
+      'local.attribute.type',
+      legacy ? 'local.host.attribute.type' : 'local.attribute.type.table',
+      legacy ? { name, value: raw, kind: 'table' } : { name },
+      end,
+    );
+  }
+
   const dynamicAllowed = prop.static !== true && prop.dynamic !== false && (prop.dynamic === true || legacy);
   if (dynamicAllowed && tryDynamic(name, info, state)) return;
 

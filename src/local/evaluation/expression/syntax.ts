@@ -10,7 +10,7 @@ import {
 type TokenKind = 'number' | 'string' | 'ident' | 'punct' | 'eof';
 interface Token { kind: TokenKind; value: string; start: number; number?: number }
 type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '==' | '!=' | '<' | '<=' | '>' | '>=' | '&&' | '||' | '??';
-type TransformName = 'filter' | 'map' | 'sortBy' | 'summarize';
+type TransformName = 'filter' | 'map' | 'sortBy' | 'derive' | 'summarize';
 
 export type Ast =
   | { kind: 'literal'; value: LocalValue; start: number }
@@ -33,7 +33,7 @@ const STRING_ESCAPES: Record<string, string> = {
 const BINARY_PRECEDENCE: readonly (readonly BinaryOperator[])[] = [
   ['??'], ['||'], ['&&'], ['==', '!='], ['<', '<=', '>', '>='], ['+', '-'], ['*', '/', '%'],
 ];
-const TRANSFORM_NAMES: ReadonlySet<string> = new Set<TransformName>(['filter', 'map', 'sortBy', 'summarize']);
+const TRANSFORM_NAMES: ReadonlySet<string> = new Set<TransformName>(['filter', 'map', 'sortBy', 'derive', 'summarize']);
 
 /** Iteration-scope names bound by a transform's callback argument. */
 export const ITERATION_NAMES: ReadonlySet<string> = new Set(['item', 'index']);
@@ -45,12 +45,13 @@ export const ARITY: Readonly<Record<BuiltinName, readonly [number, number]>> = {
   asin: [1, 1], acos: [1, 1], atan: [1, 1], exp: [1, 1], log: [1, 1],
   len: [1, 1], contains: [2, 2], clamp: [3, 3], number: [1, 1], string: [1, 1],
   sum: [1, 1], average: [1, 1], minOf: [1, 1], maxOf: [1, 1],
+  variance: [1, 2], stddev: [1, 2], median: [1, 1], quantile: [2, 2],
   range: [2, 3], join: [1, 2], split: [2, 2],
   formatNumber: [1, 4], formatPercent: [1, 3], formatScientific: [1, 3], formatCurrency: [1, 4],
   trim: [1, 1], lower: [1, 1], upper: [1, 1], startsWith: [2, 2],
   endsWith: [2, 2], replace: [3, 3], slice: [2, 3], ifBlank: [2, 2],
   dateCompare: [2, 2], dateDiff: [2, 3], dateAdd: [2, 3], formatDate: [1, 2],
-  filter: [2, 2], map: [2, 2], sortBy: [2, 3], summarize: [3, 3], lookup: [2, 3], row: [2, 2], column: [2, 2],
+  filter: [2, 2], map: [2, 2], sortBy: [2, 3], select: [2, Number.MAX_SAFE_INTEGER], derive: [3, 3], summarize: [3, 3], lookup: [2, 3], row: [2, 2], column: [2, 2],
 };
 
 function lex(source: string): Token[] {
@@ -344,6 +345,19 @@ export class Parser {
       const args: Ast[] = [];
       if (this.isPunct(')')) return args;
       args.push(this.parseConditional(depth + 1));
+      if (name === 'derive') {
+        if (this.isPunct(',')) {
+          this.next();
+          args.push(this.parseConditional(depth + 1));
+        }
+        if (this.isPunct(',')) {
+          this.next();
+          this.transformScopeDepth += 1;
+          try { args.push(this.parseConditional(depth + 1)); } finally { this.transformScopeDepth -= 1; }
+          while (this.isPunct(',')) { this.next(); args.push(this.parseConditional(depth + 1)); }
+        }
+        return args;
+      }
       if (this.isPunct(',')) {
         this.next();
         this.transformScopeDepth += 1;

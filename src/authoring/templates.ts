@@ -83,6 +83,8 @@ function requiredSample(prop: TemplateProp, lead: string): string {
         throw new Error(`${lead} is a required pattern-constrained string; provide an authoring.insertText.`);
       }
       return '';
+    case 'table':
+      throw new Error(`${lead} is a required table property; provide an authoring.insertText.`);
     default:
       throw new Error(`${lead} has an unsupported property kind; provide an authoring.insertText.`);
   }

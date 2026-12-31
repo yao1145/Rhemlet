@@ -20,10 +20,11 @@ import type { AttrMap, AttrState } from './compiler-structure';
 import { MAX_LOCAL_DATA_TABLE_ROWS } from '../../../contracts/limits';
 import type { ReportForNode } from './compiler-embedding';
 
-const PROP_EXPECTED: Partial<Record<string, 'number' | 'boolean' | 'string'>> = {
+const PROP_EXPECTED: Partial<Record<string, 'number' | 'boolean' | 'string' | 'table'>> = {
   number: 'number',
   boolean: 'boolean',
   enum: 'string',
+  table: 'table',
 };
 
 const isTransformError = (error: LocalExpressionError): boolean =>
@@ -133,7 +134,7 @@ export function validateExpressions(
   const validate = (
     expression: string,
     base: number,
-    expected: 'text' | 'number' | 'boolean' | 'string',
+    expected: 'text' | 'number' | 'boolean' | 'string' | 'table',
     attribute?: { node: LocalNode; name: string; segment?: number },
   ): LocalValueKind | null => {
     const checked = checkExpression(state, report, expression, base, env ??= expressionEnv(state), true, true, attribute);
@@ -142,6 +143,10 @@ export function validateExpressions(
     if (expected === 'text') {
       if (kind === 'array' || kind === 'number-array' || kind.startsWith('table:') || kind.startsWith('record:')) {
         report('local.type', { key: 'local.type.array' }, base, undefined);
+      }
+    } else if (expected === 'table') {
+      if (!kind.startsWith('table:')) {
+        report('local.type', { key: 'local.type.table', params: { kind: typeName(kind) } }, base, undefined);
       }
     } else if (kind !== expected) {
       report('local.type', { key: `local.type.${expected}`, params: { kind: typeName(kind) } }, base, undefined);

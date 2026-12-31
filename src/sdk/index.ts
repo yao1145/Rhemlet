@@ -1,4 +1,5 @@
 export * from './types';
+export type { LocalField, LocalRecord, LocalScalar, LocalTable } from '../contracts/runtime-types';
 export * from './manifest';
 export * from './compat-profile';
 export * from './config';
