@@ -10,7 +10,7 @@ const COMPONENT_ID = /^[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/;
 const SEMANTIC_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const SCAFFOLD_PACKAGE_VERSION = '0.1.0';
 // Kept in sync with package.json and src/sdk/version.ts by scripts/check-versions.mjs.
-const SCAFFOLD_ENGINE_VERSION = '0.12.2';
+const SCAFFOLD_ENGINE_VERSION = '0.13.0';
 const SCAFFOLD_SDK_VERSION = '0.7.0';
 const SCAFFOLD_COMPONENT_PROTOCOL = 'rhemlet-component/v1';
 const SCAFFOLD_PRESET_PROTOCOL = 'rhemlet-preset/v1';

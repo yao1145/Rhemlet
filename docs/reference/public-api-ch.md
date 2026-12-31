@@ -8,8 +8,8 @@
 
 | 包 | 版本 | 职责 |
 | --- | --- | --- |
-| `@rhemlet/engine` | `0.12.2` | 编译器、运行时、作者服务、SDK、React 与 SSR 渲染、导出、构建适配 |
-| `@rhemlet/editor` | `0.5.2` | CodeMirror 6 源码编辑器、工具栏、编辑器侧导航 |
+| `@rhemlet/engine` | `0.13.0` | 编译器、运行时、作者服务、SDK、React 与 SSR 渲染、导出、构建适配 |
+| `@rhemlet/editor` | `0.6.0` | CodeMirror 6 源码编辑器、工具栏、编辑器侧导航 |
 | `rhemlet-demo` | 私有 | 站点、示例与部署，不提供对外接口 |
 
 引擎只提供 ESM 入口，Node 侧要求 Node.js 22.12 或更新版本。React 19 与 Vite 8 都是可选 peer，各自只服务一部分入口。
@@ -672,7 +672,7 @@ IIFE 产物，暴露全局 `Rhemlet`，加载时对 `application/rhemlet+json` �
 
 | 常量 | 值 | 作用范围 |
 | --- | --- | --- |
-| 包版本 | `0.12.2` | 引擎发布 |
+| 包版本 | `0.13.0` | 引擎发布 |
 | SDK 契约 | `0.7.0`（`LOCAL_SDK_VERSION`） | 组件、预设与配置清单 |
 | 能力清单 | `rhemlet-capabilities/v1`（`LOCAL_CAPABILITY_MANIFEST_FORMAT`） | 能力清单 JSON |
 | 语法修订 | `v1`（`LOCAL_SYNTAX_VERSION`） | 文档源码 |
@@ -687,7 +687,7 @@ IIFE 产物，暴露全局 `Rhemlet`，加载时对 `application/rhemlet+json` �
 | 诊断报告 | `rhemlet-diagnostic/v1` | 诊断报告的格式版本 |
 | 组件协议 | `rhemlet-component/v1`、`component-protocol-3` | 组件贡献 |
 | 主题协议 | `rhemlet-theme-1` | 文档主题 |
-| 编辑器包 | `0.5.2` | 编辑器发布，peer `@rhemlet/engine: ^0.12.2` |
+| 编辑器包 | `0.6.0` | 编辑器发布，peer `@rhemlet/engine: ^0.13.0` |
 
 每个常量独立演进：一次包发布可以引入新的 HTML 信封而不动语法修订，新的主题协议也不会改变 SDK 契约。
 

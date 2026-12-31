@@ -8,8 +8,8 @@ Three packages exist. Each has its own version and release workflow.
 
 | Package | Version | Responsibility |
 | --- | --- | --- |
-| `@rhemlet/engine` | `0.12.2` | Compiler, runtime, authoring services, SDK, React and SSR rendering, export, build adapters |
-| `@rhemlet/editor` | `0.5.2` | CodeMirror 6 source editor, toolbar, editor-side navigation |
+| `@rhemlet/engine` | `0.13.0` | Compiler, runtime, authoring services, SDK, React and SSR rendering, export, build adapters |
+| `@rhemlet/editor` | `0.6.0` | CodeMirror 6 source editor, toolbar, editor-side navigation |
 | `rhemlet-demo` | private | Website, examples and deployment. No public API |
 
 The engine ships ESM only and targets Node.js 22.12 or newer in Node builds. React 19 and Vite 8 are optional peers, each used by a subset of the entries.
@@ -670,7 +670,7 @@ The DOM-free toolbar commands, re-exported from `@rhemlet/engine/authoring`, wit
 
 | Constant | Value | Scope |
 | --- | --- | --- |
-| Package version | `0.12.2` | Engine releases |
+| Package version | `0.13.0` | Engine releases |
 | SDK contract | `0.7.0` (`LOCAL_SDK_VERSION`) | Component, preset and configuration manifests |
 | Capability manifest | `rhemlet-capabilities/v1` (`LOCAL_CAPABILITY_MANIFEST_FORMAT`) | Capability manifest JSON |
 | Syntax revision | `v1` (`LOCAL_SYNTAX_VERSION`) | Document source |
@@ -685,7 +685,7 @@ The DOM-free toolbar commands, re-exported from `@rhemlet/engine/authoring`, wit
 | Diagnostic report | `rhemlet-diagnostic/v1` | Diagnostic report format version |
 | Component protocol | `rhemlet-component/v1`, `component-protocol-3` | Component contribution |
 | Theme protocol | `rhemlet-theme-1` | Document themes |
-| Editor package | `0.5.2` | Editor releases, peer `@rhemlet/engine: ^0.12.2` |
+| Editor package | `0.6.0` | Editor releases, peer `@rhemlet/engine: ^0.13.0` |
 
 Each constant is versioned independently: a package release can ship a new HTML envelope without moving the syntax revision, and a new theme protocol does not change the SDK contract.
 

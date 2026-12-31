@@ -21,7 +21,7 @@ npm run preview
 
 Open the printed URL under `/guides/quote/`. For a quick check, `npm test -- chromium` runs one browser. The build uses public package exports and the installed CLI. The tests open the production files, not the Vite development server. They write browser versions, requested Worker and Wasm paths, and lifecycle counts to `dist/consumer-check.json`.
 
-The lock installs `@rhemlet/engine@0.12.2`, `@rhemlet/editor@0.5.2`, React and React DOM 19.3.1, Vite 8.3.5 and Playwright Test 1.64.1. The editor declares `@rhemlet/engine@^0.12.2`; React and React DOM must satisfy `^19.0.0`. Vite is an optional engine peer (`^8.0.0`) used by this host. Run `npm ls @rhemlet/engine react react-dom` if hooks fail or types disagree. Resolve incompatible ranges rather than bypassing the peer check.
+The lock installs `@rhemlet/engine@0.13.0`, `@rhemlet/editor@0.6.0`, React and React DOM 19.3.1, Vite 8.3.5 and Playwright Test 1.64.1. The editor declares `@rhemlet/engine@^0.13.0`; React and React DOM must satisfy `^19.0.0`. Vite is an optional engine peer (`^8.0.0`) used by this host. Run `npm ls @rhemlet/engine react react-dom` if hooks fail or types disagree. Resolve incompatible ranges rather than bypassing the peer check.
 
 ## Four paths, one source
 

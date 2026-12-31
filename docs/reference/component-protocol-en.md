@@ -2,7 +2,7 @@
 
 **English** · [中文](component-protocol-ch.md)
 
-Protocol revision `component-protocol-3` · applicable syntax `v1` · current package version `0.12.2`
+Protocol revision `component-protocol-3` · applicable syntax `v1` · current package version `0.13.0`
 
 Components are the building blocks of the Rhemlet language. This protocol defines the shared contract for contribution, implementation and acceptance, connecting author syntax, the compiler, the runtime, the React reference adapter and machine conformance data. Authors writing documents follow the [local interaction syntax specification](../reference/local-interaction-syntax-en.md); hosts integrating follow [local mode integration](../integration/local-integration-en.md); this document is for contributors, reviewers and tests.
 
@@ -22,7 +22,7 @@ Rhemlet maintains the following independent version axes:
 
 | Version axis | Current value | Determines |
 | --- | --- | --- |
-| Package version | `0.5.2` | npm release, core and React entries, upgrade compatibility rules |
+| Package version | `0.13.0` | npm release, core and React entries, upgrade compatibility rules |
 | Syntax revision | `v1` | Tags, attributes and expressions authors can write |
 | Protocol revision | `component-protocol-3` | Component contribution requirements, acceptance gates and machine data semantics |
 | Theme protocol | `rhemlet-theme-1` | Theme registration, style variables, color schemes and theme acceptance |

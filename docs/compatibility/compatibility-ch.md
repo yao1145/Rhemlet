@@ -2,9 +2,9 @@
 
 **中文** · [English](compatibility-en.md)
 
-Rhemlet 目前是 0.x 预览版。本页说明包版本、语法版本、可持久化的内容、诊断契约和当前平台范围。显式修订声明、迁移 API 与 `rhemlet migrate` 见[源码修订与迁移](source-versioning-ch.md)，公开 API 与样式接入见[本地模式集成](../integration/local-integration-ch.md)，最近一次发布见[0.12.2 发布说明](../releases/release-0.12.2-ch.md)，较早版本见[0.12.1 发布说明](../releases/release-0.12.1-ch.md)、[0.12.0 发布说明](../releases/release-0.12.0-ch.md)、[0.11.3 发布说明](../releases/release-0.11.3-ch.md)、[0.11.2 发布说明](../releases/release-0.11.2-ch.md)与[0.11.0 发布说明](../releases/release-0.11.0-ch.md)，更早版本见[0.10.0 发布说明](../releases/release-0.10.0-ch.md)、[0.9.3 发布说明](../releases/release-0.9.3-ch.md)、[0.9.2 发布说明](../releases/release-0.9.2-ch.md)、[0.9.1 发布说明](../releases/release-0.9.1-ch.md)和[0.9.0 发布说明](../releases/release-0.9.0-ch.md)，该 minor 系列见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。
+Rhemlet 目前是 0.x 预览版。本页说明包版本、语法版本、可持久化的内容、诊断契约和当前平台范围。显式修订声明、迁移 API 与 `rhemlet migrate` 见[源码修订与迁移](source-versioning-ch.md)，公开 API 与样式接入见[本地模式集成](../integration/local-integration-ch.md)，最近一次发布见[0.13.0 发布说明](../releases/release-0.13.0-ch.md)，较早版本见[0.12.2 发布说明](../releases/release-0.12.2-ch.md)、[0.12.1 发布说明](../releases/release-0.12.1-ch.md)、[0.12.0 发布说明](../releases/release-0.12.0-ch.md)、[0.11.3 发布说明](../releases/release-0.11.3-ch.md)、[0.11.2 发布说明](../releases/release-0.11.2-ch.md)与[0.11.0 发布说明](../releases/release-0.11.0-ch.md)，更早版本见[0.10.0 发布说明](../releases/release-0.10.0-ch.md)、[0.9.3 发布说明](../releases/release-0.9.3-ch.md)、[0.9.2 发布说明](../releases/release-0.9.2-ch.md)、[0.9.1 发布说明](../releases/release-0.9.1-ch.md)和[0.9.0 发布说明](../releases/release-0.9.0-ch.md)，该 minor 系列见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。
 
-0.12.2 是 0.12.1 的补丁版本。语法修订、SDK 契约、组块协议与主题协议均未改变。它新增能力清单与 CLI 支持、符号导航、Worker 优先与 IR 预准备 Standard 浏览器入口、PDF 支持检测与打印版式一致性，并将内嵌 Base64 图片拆分为独立预算。切换引擎版本时请一起更新页面、Worker 资源与预编译文档。
+0.13.0 将当前语法标识更新为 `v1`，同时继续接受 `local-draft-4` 源码与产物。SDK 契约、组块协议与主题协议均未改变。它新增数据变换与统计内置函数、动态只读 `kind: 'table'` SDK 组件属性、按文档能力裁剪的离线与简化 HTML 导出，以及 Compiler V3 与容错阅读器的性能改进。切换引擎版本时请一起更新页面、Worker 资源与预编译文档。
 
 ## 版本对应
 
@@ -12,9 +12,9 @@ Rhemlet 目前是 0.x 预览版。本页说明包版本、语法版本、可持�
 
 | 项目 | 当前值 | 说明 |
 | --- | --- | --- |
-| 包版本 | `0.12.2` | 稳定版本，latest 渠道 |
-| 分发标签 | `latest`：`0.12.2` | `next` 独立维护；使用该渠道前请查询 npm |
-| SDK 契约 | `0.7.0` | `LOCAL_SDK_VERSION`；与包版本独立，`0.12.2` 不改变它 |
+| 包版本 | `0.13.0` | 稳定版本，latest 渠道 |
+| 分发标签 | `latest`：`0.13.0` | `next` 独立维护；使用该渠道前请查询 npm |
+| SDK 契约 | `0.7.0` | `LOCAL_SDK_VERSION`；与包版本独立，`0.13.0` 不改变它 |
 | 语法版本 | `v1` | `LOCAL_SYNTAX_VERSION` 的当前值。兼容 `0.10.0` 引入的同一修订名称 `local-draft-4` |
 | 源码修订指令 | 可选 `<!-- rhemlet: v1 -->` | 文档前导区中的一行；无指令源码继续按当前修订解析 |
 | 组块协议 | `component-protocol-3` | 贡献与验收契约，见[组块协议](../reference/component-protocol-ch.md)；不是运行时版本选择参数 |
@@ -23,7 +23,7 @@ Rhemlet 目前是 0.x 预览版。本页说明包版本、语法版本、可持�
 | 无样式 React 入口 | `@rhemlet/engine/react/unstyled` | 不依赖样式表的 React 渲染器 |
 | 核心入口 | `@rhemlet/engine` | 编译、表达式与运行时，不加载 React |
 | React 入口 | `@rhemlet/engine/react` | `LocalReactiveDocument`、`LocalDocumentView` |
-| 编辑器入口 | `@rhemlet/editor` | 独立 `0.5.2` 包中的 `ReactiveMarkdownEditor` 及其类型，引擎 peer 为 `^0.12.2`；需要 React 19。引擎 0.8 及之后的版本不再导出 `@rhemlet/engine/editor` |
+| 编辑器入口 | `@rhemlet/editor` | 独立 `0.6.0` 包中的 `ReactiveMarkdownEditor` 及其类型，引擎 peer 为 `^0.13.0`；需要 React 19。引擎 0.8 及之后的版本不再导出 `@rhemlet/engine/editor` |
 | 渲染器样式入口 | `@rhemlet/engine/styles.css` | 文档与组块样式，由宿主显式引入 |
 | 屏幕样式入口 | `@rhemlet/engine/screen.css` | `@rhemlet/engine/styles.css` 的别名 |
 | 打印样式入口 | `@rhemlet/engine/print.css` | 可选的文档打印布局与页边距 |
@@ -34,6 +34,7 @@ Rhemlet 目前是 0.x 预览版。本页说明包版本、语法版本、可持�
 
 | 编辑器 | 引擎 peer | 配对引擎 |
 | --- | --- | --- |
+| `0.6.0` | `^0.13.0` | `0.13.0` |
 | `0.5.2` | `^0.12.2` | `0.12.2` |
 | `0.5.1` | `^0.12.1` | `0.12.1` |
 | `0.5.0` | `^0.12.0` | `0.12.0` |
@@ -158,4 +159,4 @@ Node 端消费指在 Node 中导入 `@rhemlet/engine`、调用 `compileLocal` �
 语言范围见[语法规范](../reference/local-interaction-syntax-ch.md)，安全边界与宿主责任见[安全策略](../../SECURITY-ch.md)。
 
 
-当前语法修订的完整规则见[本地交互语法规范](../reference/local-interaction-syntax-ch.md)，升级清单见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。`0.12.2` 使用 `latest` 渠道。
+当前语法修订的完整规则见[本地交互语法规范](../reference/local-interaction-syntax-ch.md)，升级清单见[0.4.0 发布与迁移](../releases/release-0.4.0-ch.md)。`0.13.0` 使用 `latest` 渠道。

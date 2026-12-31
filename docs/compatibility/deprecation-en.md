@@ -14,7 +14,7 @@ Security vulnerabilities, data corruption and mandatory upstream platform change
 
 ## Current host migrations
 
-Engine 0.12.2 pairs with editor `0.5.2` (peer `@rhemlet/engine@^0.12.2`); editor `0.5.1` pairs with engine 0.12.1, editor `0.5.0` pairs with engine 0.12.0, editor `0.4.2` pairs with engine 0.11.3, editor `0.4.1` pairs with engine 0.11.2, and editor `0.4.0` covers engines 0.11.0 and 0.11.1. Editor `0.3.1` pairs with the 0.10.x line, and `0.2.1` with 0.9.x. Check the [version table](compatibility-en.md) when upgrading across minor versions. Existing editor entries and component imports remain available.
+Engine 0.13.0 pairs with editor `0.6.0` (peer `@rhemlet/engine@^0.13.0`); editor `0.5.2` pairs with engine 0.12.2, editor `0.5.1` pairs with engine 0.12.1, editor `0.5.0` pairs with engine 0.12.0, editor `0.4.2` pairs with engine 0.11.3, editor `0.4.1` pairs with engine 0.11.2, and editor `0.4.0` covers engines 0.11.0 and 0.11.1. Editor `0.3.1` pairs with the 0.10.x line, and `0.2.1` with 0.9.x. Check the [version table](compatibility-en.md) when upgrading across minor versions. Existing editor entries and component imports remain available.
 
 `LocalComponentPropValue` is the deprecated phase-one scalar alias. New extensions can use `LocalComponentValue` and narrow it where a scalar is required. The notice period for the alias starts with its first recorded release under this policy.
 

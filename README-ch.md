@@ -172,7 +172,7 @@ Rhemlet 编译长篇小说和课程笔记的耗时中位数分别为 **4.79 ms**
 
 ## 文档
 
-[写第一篇文档](docs/guides/local-guide-ch.md) · [语法速查](docs/reference/local-interaction-syntax-ch.md) · [性能实测](docs/development/performance-overview-ch.md) · [版本兼容性](docs/compatibility/compatibility-ch.md) · [0.12.2 发布说明](docs/releases/release-0.12.2-ch.md)
+[写第一篇文档](docs/guides/local-guide-ch.md) · [语法速查](docs/reference/local-interaction-syntax-ch.md) · [性能实测](docs/development/performance-overview-ch.md) · [版本兼容性](docs/compatibility/compatibility-ch.md) · [0.13.0 发布说明](docs/releases/release-0.13.0-ch.md)
 
 ### 贡献与许可
 

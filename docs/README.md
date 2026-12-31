@@ -17,9 +17,9 @@ Documents are grouped by purpose. Each topic has an English version (`-en.md`); 
 
 - **Authors**: read the [beginner guide](guides/local-guide-en.md), then the syntax reference. Runnable examples are in [examples/local](../examples/local/README.md).
 - **Integrators**: check the [public API reference](reference/public-api-en.md) for every entry, then read [local mode integration](integration/local-integration-en.md). Copyable projects are in [examples/integration](../examples/integration/README.md).
-- If you are upgrading, check [compatibility](compatibility/compatibility-en.md) and the release notes for your target version. The main guides cover 0.12.2.
+- If you are upgrading, check [compatibility](compatibility/compatibility-en.md) and the release notes for your target version. The main guides cover 0.13.0.
 
-0.12.2 adds capability manifests and the capabilities CLI, project-aware lint, symbol navigation, Worker-first and IR-prepared Standard browser entries, PDF support detection and print fidelity, and separate inline Base64 image budgets. Read the [0.12.2 release notes](releases/release-0.12.2-en.md) for the changes and the [0.12.1 release notes](releases/release-0.12.1-en.md) for the previous release.
+0.13.0 adopts `v1` as the current syntax identifier with `local-draft-4` compatibility, adds data-transform and statistics builtins plus read-only `kind: 'table'` props, tailors offline and simplified HTML exports to document capabilities, and improves Compiler V3 and tolerant-reader performance. Read the [0.13.0 release notes](releases/release-0.13.0-en.md) for the changes and the [0.12.2 release notes](releases/release-0.12.2-en.md) for the previous release.
 
 ## Guides
 
@@ -94,6 +94,7 @@ Documents are grouped by purpose. Each topic has an English version (`-en.md`); 
 
 | Version | English |
 | --- | --- |
+| 0.13.0 | [English](releases/release-0.13.0-en.md) |
 | 0.12.2 | [English](releases/release-0.12.2-en.md) |
 | 0.12.1 | [English](releases/release-0.12.1-en.md) |
 | 0.12.0 | [English](releases/release-0.12.0-en.md) |

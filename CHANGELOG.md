@@ -2,11 +2,9 @@
 
 **English** · [中文](CHANGELOG-ch.md)
 
-## Unreleased
+## 0.13.0
 
-The current syntax identifier is `v1`. Both `<!-- rhemlet: local-draft-4 -->` and `<!-- reactive-md: local-draft-4 -->` remain valid. Both prefixes support `+ macros`.
-
-For a legacy declaration, `declaredVersion` preserves `local-draft-4`. Both `effectiveVersion` and the compiled `syntaxVersion` are `v1`. The migration tool treats the two names as equivalent, reports `needsMigration: false` and preserves the original text. New state files use `v1`. Readers also accept `local-draft-4` and still check the source digest.
+Adopts `v1` as the current syntax identifier while keeping `local-draft-4` sources and artifacts valid. Adds six data-transform and statistics builtins (`select`, `derive`, `variance`, `stddev`, `median`, `quantile`) and dynamic read-only `kind: 'table'` SDK component props, tailors offline and simplified HTML export to document capabilities, preserves Compiler V3 fast paths across non-default compile options, retains checkpoints in clean loose previews, and reuses verified prose shifts in tolerant readers. The companion editor is `@rhemlet/editor@0.6.0` (engine peer `^0.13.0`, analysis Worker built from engine 0.13.0). See the [release notes](docs/releases/release-0.13.0-en.md).
 
 ## 0.12.2
 

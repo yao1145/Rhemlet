@@ -3,18 +3,18 @@
   "schema": "rhemlet-compatibility/v1",
   "engine": {
     "name": "@rhemlet/engine",
-    "version": "0.12.2"
+    "version": "0.13.0"
   },
   "editor": {
     "name": "@rhemlet/editor",
-    "version": "0.5.2",
-    "enginePeer": "^0.12.2",
+    "version": "0.6.0",
+    "enginePeer": "^0.13.0",
     "repository": "Rhemlet-Editor"
   },
   "previous": {
-    "engine": "0.12.1",
-    "editor": "0.5.1",
-    "enginePeer": "^0.12.1"
+    "engine": "0.12.2",
+    "editor": "0.5.2",
+    "enginePeer": "^0.12.2"
   },
   "demo": {
     "repository": "Rhemlet-Demo",
@@ -40,7 +40,7 @@
     "theme": "rhemlet-theme-1"
   },
   "verified": {
-    "date": "2026-12-25",
+    "date": "2026-12-31",
     "node": "22.19.0",
     "browsers": [
       "Playwright Chromium",
@@ -64,10 +64,10 @@
     }
   },
   "install": {
-    "command": "npm install @rhemlet/engine@0.12.2 @rhemlet/editor@0.5.2 react@^19.0.0 react-dom@^19.0.0",
+    "command": "npm install @rhemlet/engine@0.13.0 @rhemlet/editor@0.6.0 react@^19.0.0 react-dom@^19.0.0",
     "packages": {
-      "@rhemlet/engine": "0.12.2",
-      "@rhemlet/editor": "0.5.2",
+      "@rhemlet/engine": "0.13.0",
+      "@rhemlet/editor": "0.6.0",
       "react": "^19.0.0",
       "react-dom": "^19.0.0"
     },

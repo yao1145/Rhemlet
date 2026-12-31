@@ -2,7 +2,7 @@
 
 **中文** · [English](component-protocol-en.md)
 
-协议修订 `component-protocol-3` · 适用语法 `v1` · 当前包版本 `0.12.2`
+协议修订 `component-protocol-3` · 适用语法 `v1` · 当前包版本 `0.13.0`
 
 Rhemlet 的组块就是语言中的组件。本协议规定组块在贡献、实现和验收中的共同契约，连接作者语法、编译器、运行时、React 参考适配器和机器验收数据。作者写文档时以[本地交互语法规范](../reference/local-interaction-syntax-ch.md)为准；宿主接入以[本地模式集成](../integration/local-integration-ch.md)为准；本文供贡献者、评审和测试使用。
 
@@ -22,7 +22,7 @@ Rhemlet 分别维护以下版本轴：
 
 | 版本轴 | 当前值 | 决定什么 |
 | --- | --- | --- |
-| 包版本 | `0.5.2` | npm 发布、核心与 React 入口、升级兼容规则 |
+| 包版本 | `0.13.0` | npm 发布、核心与 React 入口、升级兼容规则 |
 | 语法修订 | `v1` | 作者可以写出的标签、属性和表达式 |
 | 协议修订 | `component-protocol-3` | 组块贡献要求、验收门槛和机器数据语义 |
 | 主题协议 | `rhemlet-theme-1` | 主题登记、样式变量、深浅模式与主题验收 |

@@ -21,7 +21,7 @@ npm run preview
 
 打开终端给出的 `/guides/quote/` 地址。只检查一个浏览器可用 `npm test -- chromium`。构建使用公开包入口和安装到本项目的 CLI。测试直接读取生产文件，浏览器版本、Worker 和 Wasm 请求路径、订阅与卸载计数写入 `dist/consumer-check.json`。
 
-锁文件固定 `@rhemlet/engine@0.12.2`、`@rhemlet/editor@0.5.2`、React 与 React DOM 19.3.1、Vite 8.3.5 和 Playwright Test 1.64.1。Editor 要求 `@rhemlet/engine@^0.12.2`，React 与 React DOM 的兼容范围均为 `^19.0.0`。引擎将 Vite 声明为可选 peer（`^8.0.0`），本例用它构建。遇到 Hook 报错或类型不一致，先运行 `npm ls @rhemlet/engine react react-dom`，按兼容范围消除重复实例。
+锁文件固定 `@rhemlet/engine@0.13.0`、`@rhemlet/editor@0.6.0`、React 与 React DOM 19.3.1、Vite 8.3.5 和 Playwright Test 1.64.1。Editor 要求 `@rhemlet/engine@^0.13.0`，React 与 React DOM 的兼容范围均为 `^19.0.0`。引擎将 Vite 声明为可选 peer（`^8.0.0`），本例用它构建。遇到 Hook 报错或类型不一致，先运行 `npm ls @rhemlet/engine react react-dom`，按兼容范围消除重复实例。
 
 ## 四条路径如何验收
 

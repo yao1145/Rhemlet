@@ -2,11 +2,9 @@
 
 **中文** · [English](CHANGELOG.md)
 
-## 未发布
+## 0.13.0
 
-当前语法标识为 `v1`。旧声明 `<!-- rhemlet: local-draft-4 -->` 和 `<!-- reactive-md: local-draft-4 -->` 继续有效，两种前缀都支持 `+ macros`。
-
-读取旧声明时，`declaredVersion` 保留 `local-draft-4`，`effectiveVersion` 和编译结果的 `syntaxVersion` 为 `v1`。迁移工具将两个名称视为同一修订，返回 `needsMigration: false` 并保留原文。新状态文件写入 `v1`，读取时也接受 `local-draft-4`，仍需匹配源码摘要。
+将当前语法标识更新为 `v1`，同时继续接受 `local-draft-4` 源码与产物。新增 6 个数据变换与统计内置函数（`select`、`derive`、`variance`、`stddev`、`median`、`quantile`）及动态只读 `kind: 'table'` SDK 组件属性，按文档实际能力裁剪离线与简化 HTML 导出，在非默认编译选项下保留 Compiler V3 快速路径，在无错误的宽松预览中保留检查点，并在容错阅读器中复用已验证的正文偏移。配套编辑器为 `@rhemlet/editor@0.6.0`（引擎 peer `^0.13.0`，分析 Worker 使用引擎 0.13.0 构建）。详见[发布说明](docs/releases/release-0.13.0-ch.md)。
 
 ## 0.12.2
 

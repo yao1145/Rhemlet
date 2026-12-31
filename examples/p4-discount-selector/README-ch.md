@@ -5,7 +5,7 @@
 在 React 19 项目中安装两个匹配的本地包。这个私有示例未发布到 npm。
 
 ```sh
-npm install --strict-peer-deps react@19 react-dom@19 ./rhemlet-engine-0.12.2.tgz ./rhemlet-discount-selector-0.1.0.tgz
+npm install --strict-peer-deps react@19 react-dom@19 ./rhemlet-engine-0.13.0.tgz ./rhemlet-discount-selector-0.1.0.tgz
 ```
 
 ```tsx
@@ -31,4 +31,4 @@ export function Quote() {
 
 默认导出的预设和具名导出的 `discountSelector` 只包含数据。向 Worker 传递组装好的配置，只有宿主导入 `/react`。SSR、浏览器接管和离线构建要注册同一预设。静态页面显示折扣值，离线交互页需要包含该预设的宿主包，默认通用包无法执行自定义渲染器。
 
-本例从 `rhemlet init preset` 脚手架改写。在本目录安装 0.12.2 引擎包和 React 依赖，再运行 `npm run check`、`npm pack`。P4 的状态钩子能把版本 1 的整数折扣迁移为版本 2 的历史记录，保存时才写回。当前示例要求引擎 0.12.2，请勿绕过 peer 校验。版本不兼容或数据损坏时，对比记录从空白开始。
+本例从 `rhemlet init preset` 脚手架改写。在本目录安装 0.13.0 引擎包和 React 依赖，再运行 `npm run check`、`npm pack`。P4 的状态钩子能把版本 1 的整数折扣迁移为版本 2 的历史记录，保存时才写回。当前示例要求引擎 0.13.0，请勿绕过 peer 校验。版本不兼容或数据损坏时，对比记录从空白开始。
