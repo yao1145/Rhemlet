@@ -21,15 +21,15 @@
     "candidates": {
       "engine": {
         "package": "@rhemlet/engine",
-        "version": "0.12.2",
-        "tarball": "vendor/rhemlet-engine-0.12.2-39fec4650306.tgz",
-        "sha256": "39fec465030688605352891e37ab8b26f4796ab70a11683c2b1ac4d5fc26f505"
+        "version": "0.13.0",
+        "tarball": "vendor/rhemlet-engine-0.13.0-d2c02cd9cf35.tgz",
+        "sha256": "d2c02cd9cf35cb109b2db18726069e6b93582059e68e93ce3d32ec5d4db8c47a"
       },
       "editor": {
         "package": "@rhemlet/editor",
-        "version": "0.5.2",
-        "tarball": "vendor/rhemlet-editor-0.5.2-a9fb1258d7fd.tgz",
-        "sha256": "a9fb1258d7fd90ce0f31e90fd3c4388ec694e5562b9fc9cea6596037cf8f553e"
+        "version": "0.6.0",
+        "tarball": "vendor/rhemlet-editor-0.6.0-6b7be2f04496.tgz",
+        "sha256": "6b7be2f04496c442200ab19372e3742e0cc12f265c226abed0a0bdfc1e623601"
       }
     }
   },
