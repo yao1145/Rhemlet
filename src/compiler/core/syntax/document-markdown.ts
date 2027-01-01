@@ -227,7 +227,11 @@ export function createMarkdownConverter({
       for (let i = 0; i < children.length; i++) {
         const raw = children[i], label = raw.type === 'link' && raw.children.length === 1 ? raw.children[0] : undefined;
         const cut = label?.type === 'text' && label.position ? label.value.indexOf(MARKER_PREFIX + MARK_OPEN) : -1;
-        const from = cut < 0 ? -1 : label.position.start.offset + cut, slot = markers.get(from), next = children[i + 1];
+        const markerEnd = cut < 0 ? -1 : label.value.indexOf(MARK_CLOSE, cut + MARKER_PREFIX.length);
+        // The label is decoded Markdown text. Find the synthetic marker in
+        // the source instead of adding its decoded index to a raw offset.
+        const from = markerEnd < 0 ? -1 : masked.indexOf(label.value.slice(cut, markerEnd + MARK_CLOSE.length), label.position.start.offset);
+        const slot = markers.get(from), next = children[i + 1];
         if (cut <= 0 || !slot || from >= raw.position.end.offset || raw.position.end.offset >= slot.end
           || next?.type !== 'text' || !next.value.startsWith(MARKER_SUFFIX)) { result.push(raw); continue; }
         const position = { start: raw.position.start, end: { offset: from } };

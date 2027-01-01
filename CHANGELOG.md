@@ -6,6 +6,11 @@
 
 Adopts `v1` as the current syntax identifier while keeping `local-draft-4` sources and artifacts valid. Adds six data-transform and statistics builtins (`select`, `derive`, `variance`, `stddev`, `median`, `quantile`) and dynamic read-only `kind: 'table'` SDK component props, tailors offline and simplified HTML export to document capabilities, preserves Compiler V3 fast paths across non-default compile options, retains checkpoints in clean loose previews, and reuses verified prose shifts in tolerant readers. The companion editor is `@rhemlet/editor@0.6.0` (engine peer `^0.13.0`, analysis Worker built from engine 0.13.0). See the [release notes](docs/releases/release-0.13.0-en.md).
 
+### Fixes on main (not yet released)
+
+- Preserve authored source ranges for GFM autolinks, including HTML character references, backslash escapes and repeated addresses; retain interpolation boundaries next to bare URLs. Keep Rhemlet interpolation and math source literal in Markdown link/image destinations and titles.
+- Preserve compiled result column types in derived tables when filtered rows are empty or all values are null.
+
 ## 0.12.2
 
 Adds capability manifests and the `rhemlet capabilities` command, project-aware `lint`, symbol navigation, Worker-first and IR-prepared Standard browser entries, PDF support detection and faithful print output, and separate inline Base64 image budgets. The companion editor is `@rhemlet/editor@0.5.2` (engine peer `^0.12.2`, analysis Worker built from engine 0.12.2). See the [release notes](docs/releases/release-0.12.2-en.md).

@@ -1,9 +1,12 @@
+import { decodeString } from 'micromark-util-decode-string';
+
 /**
  * remark-gfm links some bare URLs and e-mail addresses in a tree transform
- * (for example after an unbalanced `[`). The nodes it inserts have no position,
- * but the document converter reads offsets from every text node.
+ * (for example after an unbalanced '['). The nodes it inserts have no position.
+ * Character references and escapes can also create autolink text.
  */
-const CANDIDATE = /@|:\/\/|www\./i;
+const CANDIDATE = /[@&\\]|:\/\/|www\./i;
+const ESCAPE_OR_REFERENCE = /\\([!-/:-@[-`{-~])|&(#(?:\d{1,7}|x[\da-f]{1,6})|[\da-z]{1,31});|\0/gi;
 
 interface MarkdownNode {
   type: string;
@@ -14,38 +17,79 @@ interface MarkdownNode {
 
 const at = (start: number, end: number) => ({ start: { offset: start }, end: { offset: end } });
 
-/** Find decoded text in the source; the second pass allows backslash escapes. */
-function locate(source: string, text: string, from: number, to: number): { start: number; end: number } | undefined {
-  const exact = source.indexOf(text, from);
-  if (exact >= 0 && exact + text.length <= to) return { start: exact, end: exact + text.length };
-  const escaped = new RegExp(text.replace(/[^]/g, ch => (/[!-/:-@[-`{-~]/.test(ch) ? `\\\\?\\${ch}` : ch))).exec(source.slice(from, to));
-  return escaped ? { start: from + escaped.index, end: from + escaped.index + escaped[0].length } : undefined;
+interface Replacement {
+  /** Decoded UTF-16 offsets. */
+  start: number; end: number;
+  /** Authored UTF-16 offsets (relative to the run). */
+  from: number; to: number;
 }
 
-/** Place one run of inserted `text` and `link` siblings between two known offsets. */
+/** Decode once for the whole run, recording only non-identity spans. */
+function decodedRun(source: string, from: number, to: number) {
+  const substitutions: Replacement[] = [];
+  let delta = 0;
+  const text = source.slice(from, to).replace(ESCAPE_OR_REFERENCE, (match, _escape, _reference, offset: number) => {
+    const decoded = match === '\0' ? '\ufffd' : decodeString(match);
+    if (decoded !== match) {
+      substitutions.push({ start: offset + delta, end: offset + delta + decoded.length, from: offset, to: offset + match.length });
+      delta += decoded.length - match.length;
+    }
+    return decoded;
+  });
+
+  const rawOffset = (offset: number, endBoundary: boolean): number => {
+    let low = 0, high = substitutions.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (substitutions[mid].start < offset || (!endBoundary && substitutions[mid].start === offset)) low = mid + 1;
+      else high = mid;
+    }
+    const replacement = substitutions[low - 1];
+    if (!replacement) return from + offset;
+    if (offset < replacement.end) return from + (endBoundary ? replacement.to : replacement.from);
+    return from + offset + replacement.to - replacement.end;
+  };
+  return { text, range: (start: number, end: number) => {
+    const begin = rawOffset(start, false);
+    return at(begin, end === start ? begin : rawOffset(end, true));
+  } };
+}
+
+/** Find decoded text in source order; continuation prefixes are not part of a text node. */
+function locate(text: string, value: string, from: number): { start: number; end: number } | undefined {
+  if (!value.length) return { start: from, end: from };
+  if (text.startsWith(value, from)) return { start: from, end: from + value.length };
+  // A blockquote/list continuation can insert indentation and '>' between
+  // lines. Locate line segments monotonically rather than guessing offsets.
+  let start: number | undefined, cursor = from;
+  for (const part of value.split(/(?<=\n)|(?<=\r)(?!\n)/)) {
+    if (!part.length) continue;
+    const index = text.indexOf(part, cursor);
+    if (index < 0) return undefined;
+    start ??= index;
+    cursor = index + part.length;
+  }
+  return { start: start ?? from, end: cursor };
+}
+
+/** Place one run of inserted text/link siblings between two known offsets. */
 function positionRun(run: readonly MarkdownNode[], source: string, from: number, to: number): void {
-  let cursor = from;
+  const decoded = decodedRun(source, from, to);
+  const values = run.map(node => node.type === 'link' ? node.children?.[0]?.value ?? '' : node.value ?? '');
+  // The usual case is a contiguous run. Find it as a whole so formatting
+  // delimiters outside the text cannot be mistaken for a leading literal.
+  const joined = values.join('');
+  const whole = /[\r\n]/.test(joined) ? -1 : decoded.text.indexOf(joined);
+  let cursor = whole < 0 ? 0 : whole;
   for (let i = 0; i < run.length; i++) {
-    const lead = run[i].type === 'text' ? run[i] : undefined, link = lead ? run[i + 1] : run[i];
-    const label = link?.type === 'link' ? link.children?.[0] : undefined;
-    if (!label) {
-      const value = lead?.value ?? '';
-      const end = source.startsWith(value, cursor) ? Math.min(to, cursor + value.length) : to;
-      run[i].position = at(cursor, end);
-      cursor = end;
-      continue;
-    }
-    const literal = label.value ?? '', before = lead?.value ?? '';
-    const whole = before ? locate(source, before + literal, cursor, to) : undefined;
-    const range = (whole && locate(source, literal, whole.end - literal.length, whole.end))
-      ?? locate(source, literal, cursor, to) ?? { start: cursor, end: to };
-    if (lead) {
-      lead.position = at(whole?.start ?? cursor, range.start);
-      i++;
-    }
-    label.position = at(range.start, range.end);
-    link.position = at(range.start, range.end);
-    cursor = range.end;
+    const value = values[i], node = run[i];
+    const found = whole < 0 ? locate(decoded.text, value, cursor) : { start: cursor, end: cursor + value.length };
+    // Positionless plugin nodes still need valid bounded ranges, even if a
+    // literal cannot be aligned. Do not attribute the rest of the run to it.
+    const range = found && value.length ? decoded.range(found.start, found.end) : decoded.range(cursor, cursor);
+    node.position = range;
+    if (node.type === 'link' && node.children?.[0]) node.children[0].position = range;
+    if (found) cursor = found.end;
   }
 }
 
