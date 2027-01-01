@@ -9,6 +9,7 @@ import { SourceContext, localCodeUnitPrefix, walkLocalNodes } from '../../../loc
 import { ParseBudgetError, ParseWorkBudget, type ParseSessionCache } from '../../../local/parsing/parse-budget';
 import { MAX_LOCAL_DIAGNOSTIC_LENGTH, MAX_LOCAL_DIAGNOSTICS, MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
 import { diagnosticEnglish, localDiagnosticDetails, renderLocalDiagnostic, type LocalDiagnosticDetails } from '../../../local/configuration/diagnostics';
+import { positionAutolinks } from '../../../local/parsing/autolink-positions';
 import { markdownTreeFacts, parseMarkdownBlocks, type MarkdownStructure } from '../../../local/parsing/markdown-blocks';
 import { HTML_NAMES, LocalBudgetError, MARK_CLOSE, MARK_OPEN, NATIVE_HTML_VOID, rangeEndAt, type DefinitionRange } from './document-internals';
 import { parsePlainParagraphs } from '../../../local/parsing/plain-paragraphs';
@@ -181,7 +182,7 @@ function parseBody(
   const generalParse = (text: string): any => {
     const cached = cache?.readTree(text);
     if (cached?.hit) return cached.value;
-    const tree = markdown.parse(text);
+    const tree = positionAutolinks(markdown.parse(text), text);
     cache?.writeTree(text, tree);
     return tree;
   };
