@@ -203,6 +203,53 @@ describe('data kernel builtins', () => {
       expect(result.rows).toEqual([]);
     });
 
+    describe('keeps the compiled column type when no row has a value', () => {
+      const document = (expression: string) => [
+        '<dataset name="sales" key="id" types="string,number">',
+        '',
+        '| id | amount |',
+        '| --- | --- |',
+        '| a | 1 |',
+        '| b | 2 |',
+        '',
+        '</dataset>',
+        '',
+        '<input bind="q" label="Query" initial="">',
+        '',
+        '<multi-select bind="picked" label="Picked">',
+        '<option value="a">A</option>',
+        '<option value="b">B</option>',
+        '</multi-select>',
+        '',
+        '<computed name="shown" value="{{ filter(sales, startsWith(item[\'id\'], q)) }}">',
+        '<computed name="mean" value="{{ average(map(shown, item[\'amount\'] ?? 0)) }}">',
+        '<computed name="firstId" value="{{ len(shown) > 0 ? \'a\' : null }}">',
+        `<computed name="out" value="{{ ${expression} }}">`,
+        '',
+        '{{ len(out) }}',
+      ].join('\n');
+
+      it.each([
+        ["derive(shown, 'x', contains(picked, item['id']))", 'boolean', 0],
+        ["derive(shown, 'x', (item['amount'] ?? 0) - mean)", 'number', 0],
+        ["derive(shown, 'x', mean)", 'number', 0],
+        ["derive(shown, 'x', firstId)", 'string', 0],
+        ["derive(sales, 'x', mean)", 'number', 2],
+      ])('%s', (expression, type, rows) => {
+        const compiled = compileLocal(document(expression));
+        if (!compiled.ok) throw new Error(compiled.diagnostics.map((item) => item.message).join('\n'));
+        const runtime = createLocalRuntime(compiled.document);
+        expect((runtime.evaluate('out') as LocalTable).rows).toHaveLength(2);
+        expect(runtime.setParameter('q', 'none')).toEqual([]);
+        const out = runtime.evaluate('out') as LocalTable;
+        expect(out.fields.at(-1)).toEqual({ name: 'x', type });
+        expect(out.rows).toHaveLength(rows);
+        expect(tableKind(out.fields)).toBe(compiled.document.computations!.out.type);
+        // Expressions evaluated by components share the same environment.
+        expect((runtime.evaluate(expression) as LocalTable).fields).toEqual(out.fields);
+      });
+    });
+
     it('rejects pure null, duplicate/invalid/overlong column names, and structured values', () => {
       expect(failure(() => compileExpression("derive(sales, 'n', null)").inferType({ sales: tableKind(salesFields) })).code).toBe('expression-type');
       expect(failure(() => compileExpression("derive(sales, 'n', null)").evaluate({ sales })).code).toBe('expression-type');

@@ -1,12 +1,12 @@
 import { MAX_LOCAL_DIAGNOSTICS } from '../../contracts/limits';
 import type { SemanticGraphPort } from '../../contracts/semantic-graph';
 import type { LocalDiagnosticDetails } from '../configuration/diagnostics';
-import type { LocalComputation, LocalTable, LocalValue, LocalValueKind, SourceRange } from '../types';
+import type { LocalComputation, LocalDocument, LocalTable, LocalValue, LocalValueKind, SourceRange } from '../types';
 import {
   compileExpression, createTransformStage, expressionDependencyOffset,
   localValueBudgetError, LocalExpressionError, MAX_TRANSFORM_STAGE_WORK, type LocalExpression,
 } from './expression/compile';
-import { currentMacroArgumentStage } from './expression/evaluation';
+import { currentMacroArgumentStage, declareEnvironmentKinds } from './expression/evaluation';
 import { datasetName, isMacroArgument } from './expression/internal-names';
 import type { TransformStage } from './expression/transform-budget';
 import { structuredKind } from './structured';
@@ -250,6 +250,7 @@ export function resolveComputationGraph(
   const constStage = createTransformStage();
   const constValues: Record<string, LocalValue> = {};
   const constEnv: Record<string, LocalValue> = {};
+  declareEnvironmentKinds(constEnv, kinds);
   const failedConstRead = new Error('failed constant read');
   incremental?.removeOutputs('const-value', present);
   const markFailedConst = (name: string) => {
@@ -305,6 +306,14 @@ export function resolveComputationGraph(
   return { computations, kinds, order: order.filter(name => !failed.has(name)), expressions, constValues };
 }
 
+/** Compiled kinds of the controls and external values that computations read. */
+export function documentInputKinds(document: Pick<LocalDocument, 'bindings' | 'externals'>): Record<string, LocalValueKind> {
+  const kinds: Record<string, LocalValueKind> = {};
+  for (const [name, { type }] of Object.entries(document.bindings)) kinds[name] = type;
+  for (const [name, { type }] of Object.entries(document.externals ?? {})) kinds[name] = type;
+  return kinds;
+}
+
 /** Evaluate `computed` declarations against a control snapshot. */
 export function evaluateComputations(
   computations: Record<string, LocalComputation>,
@@ -314,10 +323,14 @@ export function evaluateComputations(
   constValues: Record<string, LocalValue>,
   unavailable: ReadonlyMap<string, LocalExpressionError> = new Map(),
   transactionStage?: TransformStage,
+  inputKinds: Readonly<Record<string, LocalValueKind>> = {},
 ): ComputationEvaluation {
   const values: Record<string, LocalValue> = {};
   const stage = transactionStage ?? createTransformStage();
   const env: Record<string, LocalValue> = { ...controls };
+  const kinds: Record<string, LocalValueKind> = { ...inputKinds };
+  for (const [name, meta] of Object.entries(computations)) kinds[name] = meta.type;
+  declareEnvironmentKinds(env, kinds);
   for (const [key, error] of unavailable) {
     Object.defineProperty(env, key, { enumerable: true, configurable: true, get() { throw error; } });
   }

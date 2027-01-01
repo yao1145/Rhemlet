@@ -1,5 +1,5 @@
 import { compileExpression, type LocalExpression } from '../evaluation/expression/compile';
-import { evaluateComputations, orderComputations } from '../evaluation/computations';
+import { documentInputKinds, evaluateComputations, orderComputations } from '../evaluation/computations';
 import type { LocalDocument, LocalNode, LocalValue } from '../types';
 import { walkLocalNodes } from '../source/source-context';
 import type { LocalComponentDefinition } from '../../sdk/types';
@@ -80,7 +80,8 @@ export function createHeadingAnchors(
       try { expressions.set(name, compileExpression(meta.source)); } catch { /* ignore invalid hand-built metadata */ }
     }
     const { order } = orderComputations(document.computations);
-    return (environment = evaluateComputations(document.computations, order, expressions, document.initialState, constants).environment);
+    return (environment = evaluateComputations(document.computations, order, expressions, document.initialState, constants,
+      undefined, undefined, documentInputKinds(document)).environment);
   };
 
   const ids = new Map<LocalNode, string>();

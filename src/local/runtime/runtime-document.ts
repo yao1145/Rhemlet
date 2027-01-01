@@ -1,7 +1,7 @@
 import { isTable, isRecord, snapshot } from '../evaluation/structured';
 import {
   isCurrentSyntaxVersion, LOCAL_SYNTAX_VERSION, type Diagnostic, type LocalBinding, type LocalComputation,
-  type LocalDocument, type LocalNode, type LocalValidation, type LocalValue,
+  type LocalDocument, type LocalNode, type LocalValidation, type LocalValue, type LocalValueKind,
 } from '../types';
 import {
   compileExpression, createTransformStage, LocalExpressionError,
@@ -13,7 +13,7 @@ import { kernelDocumentMetadata, kernelValueRules, type KernelValueRule } from '
 import { cloneValue, diagnosticFor, normalizeComputationError, parameterDiagnostic } from './runtime-values';
 import { walkLocalNodes } from '../source/source-context';
 import { diagnosticEnglish, localDiagnosticDetails, type LocalDiagnosticDetails } from '../configuration/diagnostics';
-import { orderComputations } from '../evaluation/computations';
+import { documentInputKinds, orderComputations } from '../evaluation/computations';
 import { isLocalValidation, localLineStarts } from '../evaluation/validation';
 import { componentContract, uniqueStateNode } from '../../runtime-services/component-identity';
 import { normalizeStateKey } from '../../runtime-services/identity';
@@ -45,6 +45,7 @@ export interface RuntimeCore {
   cyclicComputations: string[];
   computationExpressions: Map<string, LocalExpression>;
   constValues: Record<string, LocalValue>;
+  inputKinds: Readonly<Record<string, LocalValueKind>>;
   constErrors: Map<string, LocalExpressionError>;
   cycleErrors: Map<string, LocalExpressionError>;
   validationRules: RuntimeValidationRule[];
@@ -188,7 +189,7 @@ export function loadRuntimeCore(document: LocalDocument, expressions: Map<string
     document, nodeIndex, controls, slotKeys, publicNames, publicSlotOwners, initial,
     valueRules, legacyValueRules, slotRelations, bindingByNode,
     computationMetadata, computationNames, computationOrder, cyclicComputations,
-    computationExpressions, constValues, constErrors, cycleErrors,
+    computationExpressions, constValues, inputKinds: documentInputKinds(document), constErrors, cycleErrors,
     validationRules, validationLineStarts,
   };
 }
