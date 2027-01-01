@@ -13,7 +13,7 @@ Rhemlet extends Markdown with input controls, expressions and interactive compon
 
 https://github.com/user-attachments/assets/fb371531-aca2-456b-9746-2fbb1cbc4fbb
 
-**[Try it in your browser →](https://yaozi.raricy.com/)** · [Download (1080p, 60 fps)](https://github.com/yao1145/Rhemlet/raw/refs/heads/main/demonstration/Rhemlet-Resonance-EN.mp4)
+**[Try it in your browser →](https://yaozi.raricy.com/)** · [Download (1080p, 60 fps)](https://github.com/yao1145/Rhemlet/releases/download/media/Rhemlet-Resonance-EN.mp4)
 
 ## Quick Start
 
