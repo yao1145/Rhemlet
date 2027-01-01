@@ -6,6 +6,11 @@
 
 将当前语法标识更新为 `v1`，同时继续接受 `local-draft-4` 源码与产物。新增 6 个数据变换与统计内置函数（`select`、`derive`、`variance`、`stddev`、`median`、`quantile`）及动态只读 `kind: 'table'` SDK 组件属性，按文档实际能力裁剪离线与简化 HTML 导出，在非默认编译选项下保留 Compiler V3 快速路径，在无错误的宽松预览中保留检查点，并在容错阅读器中复用已验证的正文偏移。配套编辑器为 `@rhemlet/editor@0.6.0`（引擎 peer `^0.13.0`，分析 Worker 使用引擎 0.13.0 构建）。详见[发布说明](docs/releases/release-0.13.0-ch.md)。
 
+### main 分支修复（尚未发布）
+
+- 修复 GFM 裸链接的源码区间，覆盖 HTML 字符引用、反斜杠转义与重复地址；保留裸链接相邻的插值边界。Markdown 链接、图片的地址与标题中的插值和公式保留源码字面量。
+- 当筛选结果为空或列值全为 null 时，派生表保留编译阶段确定的新列类型。
+
 ## 0.12.2
 
 新增能力清单 API 与 `rhemlet capabilities` 命令、支持项目配置的 `lint`、符号导航、Worker 优先与 IR 预准备 Standard 浏览器入口、PDF 支持检测与高保真打印输出，并将内嵌 Base64 图片拆分为独立预算。配套编辑器为 `@rhemlet/editor@0.5.2`（引擎 peer `^0.12.2`，分析 Worker 使用引擎 0.12.2 构建）。详见[发布说明](docs/releases/release-0.12.2-ch.md)。

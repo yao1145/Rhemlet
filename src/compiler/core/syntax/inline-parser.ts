@@ -82,7 +82,7 @@ function readBareLink(text: string, from: number, start: number, end: number): G
 export function parseInline(text: string, start: number, end: number, options: InlineOptions): GreenNode[] | undefined {
   const pieces: GreenNode[] = [], openers: Delimiter[] = [];
   let cursor = start, plainStart = start, interpolationEnd = -1, checks = 0;
-  let hasEntities = false, hasAttention = false, hasStrikethrough = false;
+  let hasDecodedText = false, hasAttention = false, hasStrikethrough = false;
   const searchLimit = (end - start) * 4 + 128;
   const flush = (to: number) => { if (plainStart < to) pieces.push({ type: 'text', from: plainStart, to, value: text.slice(plainStart, to) }); };
   const emit = (node: GreenNode) => { flush(node.from); pieces.push(node); cursor = plainStart = node.to; };
@@ -159,7 +159,7 @@ export function parseInline(text: string, start: number, end: number, options: I
     }
     if (current === '\\') {
       if (next === '[' || next === '`' || (next === '\\' && text[cursor + 2] === '[')) return;
-      if (escapable.test(next)) { emit({ type: 'text', from: cursor, to: cursor + 2, value: next }); continue; }
+      if (escapable.test(next)) { hasDecodedText = true; emit({ type: 'text', from: cursor, to: cursor + 2, value: next }); continue; }
     }
     if (current === '[') {
       const close = text.indexOf(']', cursor + 1);
@@ -207,7 +207,7 @@ export function parseInline(text: string, start: number, end: number, options: I
     if (current === '&') {
       const entity = readEntity(text, cursor, end);
       if (!entity) return;
-      hasEntities = true;
+      hasDecodedText = true;
       emit(entity);
       continue;
     }
@@ -223,7 +223,7 @@ export function parseInline(text: string, start: number, end: number, options: I
   }
   flush(end);
   const nodes = pieces.length <= 1 ? pieces : combineText(pieces);
-  if (hasEntities && options.gfm) {
+  if (hasDecodedText && options.gfm) {
     for (const pending = [...nodes]; pending.length;) {
       const node = pending.pop()!;
       if (node.type === 'text' && /@|www\.|:\/\//i.test(node.value!)) return;
