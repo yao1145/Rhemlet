@@ -212,7 +212,7 @@ export function createRuntimeWithRegistry(lookup: DefinitionLookup, document: Lo
     }
     const inputs = { ...controlsState, ...externalValues };
     const evaluated = loaded.computationNames.length
-      ? evaluateComputations(loaded.computationMetadata, loaded.computationOrder, loaded.computationExpressions, inputs, loaded.constValues, missing, stage)
+      ? evaluateComputations(loaded.computationMetadata, loaded.computationOrder, loaded.computationExpressions, inputs, loaded.constValues, missing, stage, loaded.inputKinds)
       : undefined;
     const environment = evaluated ? evaluated.environment : { ...inputs };
     for (const [key, error] of evaluated ? [...loaded.constErrors, ...loaded.cycleErrors] : missing) {

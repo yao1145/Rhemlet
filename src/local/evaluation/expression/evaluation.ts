@@ -274,6 +274,25 @@ function runtimeKindOf(value: LocalValue): LocalValueKind {
   return literalKind(value);
 }
 
+const environmentKinds = new WeakMap<object, Readonly<Record<string, LocalValueKind>>>();
+
+/**
+ * Record the compiled kinds of an environment's variables. A value alone cannot
+ * tell a missing number from a missing string, or an empty string array from an
+ * empty number array.
+ */
+export function declareEnvironmentKinds(env: Record<string, LocalValue>, kinds: Readonly<Record<string, LocalValueKind>>): void {
+  environmentKinds.set(env, kinds);
+}
+
+function declaredKinds(env: Record<string, LocalValue>): Readonly<Record<string, LocalValueKind>> | undefined {
+  // Iteration scopes inherit from the environment they were created in.
+  for (let scope: object | null = env; scope; scope = Object.getPrototypeOf(scope)) {
+    const kinds = environmentKinds.get(scope);
+    if (kinds) return kinds;
+  }
+}
+
 function inferDeriveColumnType(
   expr: Ast,
   table: import('../../types').LocalTable,
@@ -286,8 +305,14 @@ function inferDeriveColumnType(
   };
   const references = new Set<string>();
   collectAstReferences(expr, references);
+  const declared = declaredKinds(env);
   for (const name of references) {
     if (!hasBinding(env, name)) continue;
+    const kind = declared && Object.hasOwn(declared, name) ? declared[name] : undefined;
+    if (kind !== undefined) {
+      kinds[name] = kind;
+      continue;
+    }
     const value = isMacroArgument(name) ? readMacroArgument(env, name, budget.stage) : env[name];
     kinds[name] = runtimeKindOf(value);
   }
