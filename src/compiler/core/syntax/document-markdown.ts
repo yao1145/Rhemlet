@@ -14,6 +14,7 @@ const MARKER_SUFFIX = '](rhm-internal:placeholder)';
 const MARKDOWN_WHITESPACE = /^[ \t\r\n]*$/;
 const NODE_FIELDS = ['value', 'depth', 'ordered', 'start', 'checked', 'url', 'title', 'alt', 'lang', 'align'] as const;
 const MARKER_RE = new RegExp(`${MARK_BOUNDARY}?(${MARK_OPEN}[0-9]+${MARK_CLOSE})${MARK_BOUNDARY}?`, 'g');
+const PLACEHOLDER_RE = new RegExp(`${MARK_BOUNDARY}?!\\[(${MARK_OPEN}[0-9]+${MARK_CLOSE})\\]\\(rhm-internal:placeholder\\)${MARK_BOUNDARY}?`, 'g');
 const BLOCK_UNWRAP = new Set(['math', 'fallback', 'footnoteDefinition', 'authorCss', 'authorJavaScript', 'extendedHtmlRaw']);
 
 interface MarkdownConverterOptions {
@@ -151,10 +152,11 @@ export function createMarkdownConverter({
     }
 
     let markerSlots: Map<string, { node: LocalNode }> | undefined;
-    const restoreAlt = (alt: string) => {
-      if (alt.indexOf(MARK_OPEN) < 0) return alt;
+    /** Put the authored source back where Markdown kept a placeholder as literal text. */
+    const restoreSource = (text: string, pattern: RegExp) => {
+      if (text.indexOf(MARK_OPEN) < 0) return text;
       markerSlots ??= new Map([...markers.values()].map(slot => [slot.marker, slot]));
-      return alt.replace(MARKER_RE, (whole, marker: string) => {
+      return text.replace(pattern, (whole, marker: string) => {
         const slot = markerSlots!.get(marker);
         return slot ? source.slice(slot.node.range.start, slot.node.range.end) : whole;
       });
@@ -186,12 +188,12 @@ export function createMarkdownConverter({
         }
       }
       if (raw.type === 'text') {
-        let begin = raw.position.start.offset, finish = raw.position.end.offset, value = raw.value as string;
+        let begin = raw.position.start.offset, finish = raw.position.end.offset, value = restoreSource(raw.value as string, PLACEHOLDER_RE);
         while (begin < finish && emphasisBoundaries.has(begin)) { begin++; value = value.slice(1); }
         while (finish > begin && emphasisBoundaries.has(finish - 1)) { finish--; value = value.slice(0, -1); }
         return begin !== raw.position.start.offset || finish !== raw.position.end.offset
           ? textNodes({ ...raw, value, position: { start: { offset: begin }, end: { offset: finish } } }, sourceAt(begin, from), sourceAt(finish, to))
-          : textNodes(raw, from, to);
+          : textNodes(value === raw.value ? raw : { ...raw, value }, from, to);
       }
       if (raw.type === 'footnoteReference' || raw.type === 'footnoteDefinition') {
         const label = typeof raw.label === 'string' && raw.label ? raw.label : String(raw.identifier ?? '');
@@ -211,17 +213,41 @@ export function createMarkdownConverter({
       }
       const result = node(raw.type, from, to);
       for (const key of NODE_FIELDS) if (raw[key] !== undefined) (result as any)[key] = raw[key];
-      if (typeof result.alt === 'string') result.alt = restoreAlt(result.alt);
+      if (typeof result.alt === 'string') result.alt = restoreSource(result.alt, MARKER_RE);
+      if (typeof result.url === 'string') result.url = restoreSource(result.url, PLACEHOLDER_RE);
+      if (typeof result.title === 'string') result.title = restoreSource(result.title, PLACEHOLDER_RE);
       if (children) result.children = children;
       if (raw.type === 'table' && result.children) unescapeTablePipes(result.children);
       return [result];
+    }
+
+    /** A bare URL swallows the start of a following placeholder; end the link there and keep the token. */
+    function splitAutolinks(children: any[]): any[] {
+      const result: any[] = [];
+      for (let i = 0; i < children.length; i++) {
+        const raw = children[i], label = raw.type === 'link' && raw.children.length === 1 ? raw.children[0] : undefined;
+        const cut = label?.type === 'text' && label.position ? label.value.indexOf(MARKER_PREFIX + MARK_OPEN) : -1;
+        const from = cut < 0 ? -1 : label.position.start.offset + cut, slot = markers.get(from), next = children[i + 1];
+        if (cut <= 0 || !slot || from >= raw.position.end.offset || raw.position.end.offset >= slot.end
+          || next?.type !== 'text' || !next.value.startsWith(MARKER_SUFFIX)) { result.push(raw); continue; }
+        const position = { start: raw.position.start, end: { offset: from } };
+        result.push(
+          { ...raw, url: raw.url.slice(0, raw.url.indexOf(MARKER_PREFIX + MARK_OPEN)), position, children: [{ ...label, value: label.value.slice(0, cut), position }] },
+          { type: 'image', url: 'rhm-internal:placeholder', alt: slot.marker, position: { start: { offset: from }, end: { offset: slot.end } } },
+        );
+        const rest = next.value.slice(MARKER_SUFFIX.length);
+        if (rest) result.push({ ...next, value: rest, position: { start: { offset: slot.end }, end: next.position.end } });
+        i++;
+      }
+      return result;
     }
 
     const frames: { raw: any; index: number; children?: LocalNode[] }[] = [{ raw: tree, index: 0, children: [] }];
     while (frames.length) {
       const frame = frames.at(-1)!;
       if (frame.raw.children && frame.index < frame.raw.children.length) {
-        const raw = frame.raw.children[frame.index++];
+        let raw = frame.raw.children[frame.index++];
+        if (markers.size && raw.children?.some((child: any) => child.type === 'link')) raw = { ...raw, children: splitAutolinks(raw.children) };
         frames.push({ raw, index: 0, children: raw.children ? [] : undefined });
         continue;
       }
