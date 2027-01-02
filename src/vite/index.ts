@@ -8,7 +8,7 @@ import { buildLocalStandaloneBundle, LocalBuildError } from '../build';
 import { isRecord, messageOf, normalizePath } from '../build/diagnostics';
 import type { LocalReactHost } from '../react/package';
 import { readLocalFontAliases, type LocalFontAliases } from '../contracts/font-aliases';
-import { discoverDirectories, type DirectoryDiscovery } from './discovery';
+import { canonicalPath, discoverDirectories, type DirectoryDiscovery } from './discovery';
 import {
   createDirectoryRegistration, discoveredThemes, discoveryMetadata,
   mergeDiscoveredAssets, type DirectoryRegistrationSource,
@@ -269,9 +269,9 @@ export function rhemlet(options: RhemletViteOptions = {}): Plugin {
     return Object.freeze({
       discovery, registration,
       ...(minimalRegistration === undefined ? {} : { minimalRegistration }),
-      themeRoot: resolve(config.root, themeOption ?? 'theme'),
-      pluginRoot: resolve(config.root, pluginOption ?? 'plugin'),
-      files: new Set(discovery.files.map(normalizePath)),
+      themeRoot: canonicalPath(resolve(config.root, themeOption ?? 'theme')),
+      pluginRoot: canonicalPath(resolve(config.root, pluginOption ?? 'plugin')),
+      files: new Set(discovery.files.map((file) => normalizePath(canonicalPath(file)))),
     });
   }
 
@@ -293,7 +293,7 @@ export function rhemlet(options: RhemletViteOptions = {}): Plugin {
 
   function classify(file: string): 'style' | 'structure' | 'none' {
     if (mode.kind !== 'directories') return 'none';
-    const target = normalizePath(file);
+    const target = normalizePath(canonicalPath(file));
     if (insidePath(target, normalizePath(pluginRoot))) {
       const name = target.slice(target.lastIndexOf('/') + 1);
       return PLUGIN_ENTRY.test(name) || name === 'component.css' || knownFiles.has(target) ? 'structure' : 'none';
@@ -336,13 +336,13 @@ export function rhemlet(options: RhemletViteOptions = {}): Plugin {
     if (pending[slot]) return pending[slot]!;
     const task = (async () => {
       if (slot === 'full' && mode.kind === 'manual') {
-        return buildHost(config, { entry: manualEntry }, (file) => watched.add(file));
+        return buildHost(config, { entry: manualEntry }, (file) => watched.add(normalizePath(canonicalPath(file))));
       }
       const current = await snapshot();
       const registration = slot === 'minimal' ? current.minimalRegistration : current.registration;
       if (!registration) throw new Error('rhemlet includeMinimal is required for the minimal bundle.');
-      for (const file of current.discovery.files) watched.add(normalizePath(file));
-      const built = await buildHost(config, { registration }, (file) => watched.add(file));
+      for (const file of current.discovery.files) watched.add(normalizePath(canonicalPath(file)));
+      const built = await buildHost(config, { registration }, (file) => watched.add(normalizePath(canonicalPath(file))));
       return 'error' in built ? built : mergeDiscoveredAssets(built, current.discovery.assets);
     })();
     pending[slot] = task;
@@ -363,23 +363,24 @@ export function rhemlet(options: RhemletViteOptions = {}): Plugin {
     configResolved(value) {
       config = value;
       if (mode.kind === 'manual') {
-        manualEntry = resolve(config.root, mode.entry);
+        manualEntry = canonicalPath(resolve(config.root, mode.entry));
         watched.add(normalizePath(manualEntry));
       } else {
-        themeRoot = resolve(config.root, themeOption ?? 'theme');
-        pluginRoot = resolve(config.root, pluginOption ?? 'plugin');
+        themeRoot = canonicalPath(resolve(config.root, themeOption ?? 'theme'));
+        pluginRoot = canonicalPath(resolve(config.root, pluginOption ?? 'plugin'));
       }
     },
     configureServer(server) {
       if (mode.kind !== 'directories') return;
       server.watcher.add([themeRoot, pluginRoot]);
       const onDirectory = (directory: string): void => {
-        const target = normalizePath(directory);
+        const target = normalizePath(canonicalPath(directory));
         if (insidePath(target, normalizePath(themeRoot)) || insidePath(target, normalizePath(pluginRoot))) fullReload(server);
       };
       const onFile = (file: string): void => {
-        const kind = classify(file);
-        if (kind === 'structure' || (normalizePath(file).endsWith('/theme.css') && insidePath(normalizePath(file), normalizePath(themeRoot)))) fullReload(server);
+        const target = normalizePath(canonicalPath(file));
+        const kind = classify(target);
+        if (kind === 'structure' || (target.endsWith('/theme.css') && insidePath(target, normalizePath(themeRoot)))) fullReload(server);
         else if (kind === 'style') void refreshThemeStyles(server);
       };
       const events: readonly (readonly [string, (path: string) => void])[] = [
@@ -445,12 +446,13 @@ export function rhemlet(options: RhemletViteOptions = {}): Plugin {
       }
     },
     watchChange(id) {
-      const file = normalizePath(id);
+      if (id.startsWith('\0')) return;
+      const file = normalizePath(canonicalPath(id));
       if (mode.kind === 'directories' && classify(file) !== 'none') invalidateAll();
       else if (watched.has(file)) { pending.full = undefined; pending.minimal = undefined; }
     },
     async handleHotUpdate(context): Promise<void | []> {
-      const file = normalizePath(context.file);
+      const file = normalizePath(canonicalPath(context.file));
       if (mode.kind === 'manual') {
         if (!watched.has(file)) return;
         pending.full = undefined;
@@ -458,7 +460,7 @@ export function rhemlet(options: RhemletViteOptions = {}): Plugin {
         context.server.ws.send({ type: 'full-reload' });
         return [];
       }
-      const kind = classify(context.file);
+      const kind = classify(file);
       if (kind === 'structure' || (kind !== 'style' && watched.has(file))) { fullReload(context.server); return []; }
       if (kind === 'style') { await refreshThemeStyles(context.server); return []; }
     },

@@ -665,7 +665,7 @@ describe('Rhemlet Vite adapter', () => {
       const host = await load.call({ addWatchFile }, HOST);
       expect(host).toContain('virtual:rhemlet/registration');
       const registration = await load.call({ addWatchFile }, REGISTRATION);
-      const entry = realpathSync(join(root, 'plugin/card/index.ts')).replaceAll('\\', '/');
+      const entry = realpathSync.native(join(root, 'plugin/card/index.ts')).replaceAll('\\', '/');
       expect(registration).toContain('file: ' + JSON.stringify(entry));
       expect(addWatchFile).toHaveBeenCalledWith(entry);
       const styleId = createHash('sha256').update(resolved.root).digest('hex').slice(0, 16);
@@ -725,13 +725,18 @@ describe('Rhemlet Vite adapter', () => {
       const payload = send.mock.calls.at(-1)?.[0] as {
         data: { themes: { file: string; theme: { name: string } }[]; discovery: { files: string[] } };
       };
-      const sheet = realpathSync(join(root, 'theme/paper/theme.css')).replaceAll('\\', '/');
+      const sheet = realpathSync.native(join(root, 'theme/paper/theme.css')).replaceAll('\\', '/');
       expect(payload.data.themes.map((entry) => entry.theme.name)).toContain('paper');
       expect(payload.data.themes[0].file).toBe(sheet);
       expect(payload.data.discovery.files).toContain(sheet);
 
       await handle.call({}, hotContext(server, join(root, 'plugin', 'card', 'index.ts')));
       expect(send).toHaveBeenCalledWith({ type: 'full-reload' });
+
+      send.mockClear();
+      await handle.call({}, hotContext(server, join(root, 'theme', 'paper', '..', 'paper', 'theme.css')));
+      expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'custom', event: 'rhemlet:themes' }));
+      expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'full-reload' }));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -744,7 +749,8 @@ describe('Rhemlet Vite adapter', () => {
       await resolveConfig({ configFile: false, root, plugins: [plugin] }, 'serve');
       const { server, send, listeners, watcher, close } = createFakeServer();
       (plugin.configureServer as unknown as (server: ViteDevServer) => void).call({}, server);
-      expect(watcher.add).toHaveBeenCalledWith(expect.arrayContaining([join(root, 'theme'), join(root, 'plugin')]));
+      const canonicalRoot = realpathSync.native(root);
+      expect(watcher.add).toHaveBeenCalledWith(expect.arrayContaining([join(canonicalRoot, 'theme'), join(canonicalRoot, 'plugin')]));
       const onDirectory = listeners.get('addDir');
       expect(onDirectory).toBeTruthy();
       onDirectory?.(join(root, 'theme'));

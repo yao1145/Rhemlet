@@ -10,6 +10,11 @@ import layout from '../src/components/packs/layout';
 import data from '../src/components/packs/data';
 import { createLocalConfig } from '../src/sdk/config';
 import { defineLocalTheme } from '../src/sdk/theme';
+import { MAX_INLINE_IMAGE_BYTES } from '../src/contracts/limits';
+import { standardAssembly } from '../src/assemblies/default-options';
+import { LocalParseCache } from '../src/local/parsing/parse-cache';
+import { hasInlineImageCache } from '../src/compiler/core/syntax/inline-images';
+import { walkLocalNodes } from '../src/local/source/source-context';
 import type { LocalCompileOptions } from '../src/local/types';
 
 const chip = defineReactComponentPackage({
@@ -407,5 +412,188 @@ describe('theme prologue and document reference edits', () => {
         expect(session.compileShared!(text, options, 'final')).toStrictEqual(js(text));
       }
     } finally { session.dispose(); }
+  });
+});
+
+describe('compiler V3 inline base64 image pre-substitution', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  const smallImg = `![Small](${png})`;
+  const largeImg = smallImg.replace('CYII=', 'CYII' + 'A'.repeat(1_200_000) + '=');
+  const prose = '# Intro\n\nSome prose.\n\n' + 'Paragraph text.\n\n'.repeat(20);
+
+  it('compiles >1 MiB base64 image documents through Wasm V3 with exact V2 parity and fast warm edits', () => {
+    const sourceA = largeImg + '\n\n' + prose + 'End A';
+    const sourceB = largeImg + '\n\n' + prose + 'End B';
+    const v3 = createLocalCompileSession();
+    const v2 = createCompilerV2CompileSession();
+    try {
+      const aV3 = v3.compileShared!(sourceA);
+      const aV2 = v2.compileShared!(sourceA);
+      expect(aV3.ok).toBe(true);
+      expect(aV3).toStrictEqual(aV2);
+      expect(v3.stats.backend).toBe('v3');
+      expect(['rust-blocks', 'rust-hybrid']).toContain(v3.stats.route);
+      expect(v3.stats.wasm?.accepted).toBeGreaterThanOrEqual(1);
+      expect(v3.stats.wasm?.transferredCodeUnits ?? Infinity).toBeLessThan(10_000);
+      if (aV3.ok) {
+        expect(aV3.document.source).toBe(sourceA);
+        const imgA = [...walkLocalNodes(aV3.document.nodes)].find(n => n.type === 'image')!;
+        expect(imgA.url).toBeUndefined();
+        expect('url' in imgA).toBe(false);
+        expect(imgA.inlineImageRange).toEqual({ start: sourceA.indexOf('data:'), end: sourceA.indexOf(')') });
+
+        const bV3 = v3.compileShared!(sourceB);
+        const bV2 = v2.compileShared!(sourceB);
+        expect(bV3.ok).toBe(true);
+        expect(bV3).toStrictEqual(bV2);
+        expect(v3.stats.backend).toBe('v3');
+        expect(['presentation', 'shared-edit', 'rust-blocks', 'rust-hybrid']).toContain(v3.stats.route);
+        if (bV3.ok) {
+          const imgB = [...walkLocalNodes(bV3.document.nodes)].find(n => n.type === 'image')!;
+          expect(imgB.id).toBe(imgA.id);
+          expect(imgB.inlineImageRange).toEqual(imgA.inlineImageRange);
+          expect(bV3.document.source).toBe(sourceB);
+        }
+      }
+    } finally {
+      v3.dispose();
+      v2.dispose();
+    }
+  });
+
+  it('preserves diagnostics, confirmation fallback, and byte budget edges on V3', () => {
+    const v3 = createLocalCompileSession();
+    try {
+      const warnDoc = largeImg + '\n\n<slidr />\n\n# After';
+      const warnActual = v3.compile(warnDoc);
+      const warnExpected = compileLocal(warnDoc, undefined, { backend: 'v2' });
+      expect(warnActual).toStrictEqual(warnExpected);
+      expect(v3.stats.backend).toBe('v3');
+      expect(['rust-blocks', 'rust-hybrid', 'rust-index']).toContain(v3.stats.route);
+
+      const errDoc = largeImg + ' {{missingValue}}';
+      expect(v3.compile(errDoc)).toStrictEqual(compileLocal(errDoc, undefined, { backend: 'v2' }));
+
+      const fenced = '~~~\n' + largeImg + '\n~~~';
+      const fencedRes = v3.compile(fenced);
+      expect(fencedRes.ok).toBe(false);
+      expect(fencedRes.diagnostics[0]?.messageKey).toBe('local.budget.document');
+
+      const validThenFenced = largeImg + '\n\nBody';
+      expect(v3.compile(validThenFenced).ok).toBe(true);
+      const nowFenced = '~~~\n' + validThenFenced + '\n~~~';
+      const nowFencedRes = v3.compile(nowFenced);
+      expect(nowFencedRes.ok).toBe(false);
+      expect(nowFencedRes.diagnostics[0]?.messageKey).toBe('local.budget.document');
+
+      const payload = 'A'.repeat(Math.ceil(MAX_INLINE_IMAGE_BYTES / 3) * 4 - 2);
+      const exact = `![x](data:image/png;base64,${payload}==)`;
+      const over = `![x](data:image/png;base64,${payload}Q=)`;
+      expect(v3.compile(exact).ok).toBe(true);
+      const overRes = v3.compile(over);
+      expect(overRes.ok).toBe(false);
+      expect(overRes.diagnostics[0]?.messageKey).toBe('local.budget.inlineImage');
+    } finally {
+      v3.dispose();
+    }
+  });
+
+  it('evicts cached inline image spans when LocalParseCache is cleared or disposed', () => {
+    const cache = new LocalParseCache(standardAssembly);
+    const source = largeImg + '\n\n# Title';
+    expect(cache.parse(source).diagnostics).toEqual([]);
+    expect(hasInlineImageCache(cache)).toBe(true);
+    cache.clear();
+    expect(hasInlineImageCache(cache)).toBe(false);
+
+    expect(cache.parse(source).diagnostics).toEqual([]);
+    expect(hasInlineImageCache(cache)).toBe(true);
+    cache.dispose();
+    expect(hasInlineImageCache(cache)).toBe(false);
+  });
+
+  it('re-scans when edits complete or un-fence a second inline image >32 chars away', () => {
+    const v3 = createLocalCompileSession();
+    const v2 = createCompilerV2CompileSession();
+    try {
+      const padding = 'A'.repeat(120);
+      const incomplete = largeImg + '\n\n![Second](' + png.replace('CYII=', 'CYII' + padding + '=');
+      const completed = incomplete + ')';
+      expect(v3.compileShared!(incomplete)).toStrictEqual(v2.compileShared!(incomplete));
+      const completedV3 = v3.compileShared!(completed);
+      const completedV2 = v2.compileShared!(completed);
+      expect(completedV3).toStrictEqual(completedV2);
+      if (completedV3.ok) {
+        const imgs = [...walkLocalNodes(completedV3.document.nodes)].filter(n => n.type === 'image');
+        expect(imgs).toHaveLength(2);
+        expect(imgs[1].inlineImageRange).toEqual({
+          start: completed.lastIndexOf('data:'),
+          end: completed.lastIndexOf(')'),
+        });
+      }
+
+      const fenced = largeImg + '\n\n~~~\n' + 'x'.repeat(60) + '\n' + smallImg + '\n~~~';
+      const unfenced = fenced.replace('~~~\n', '');
+      expect(v3.compileShared!(fenced)).toStrictEqual(v2.compileShared!(fenced));
+      const unfencedV3 = v3.compileShared!(unfenced);
+      const unfencedV2 = v2.compileShared!(unfenced);
+      expect(unfencedV3).toStrictEqual(unfencedV2);
+      if (unfencedV3.ok) {
+        const imgs = [...walkLocalNodes(unfencedV3.document.nodes)].filter(n => n.type === 'image');
+        expect(imgs).toHaveLength(2);
+        expect(imgs[1].inlineImageRange).toEqual({
+          start: unfenced.lastIndexOf('data:'),
+          end: unfenced.lastIndexOf(')'),
+        });
+      }
+    } finally {
+      v3.dispose();
+      v2.dispose();
+    }
+  });
+
+  it('preserves status, transientDiagnostics, route reset, and guarded sourcePhase on inline image errors', () => {
+    const v3 = createLocalCompileSession();
+    const v2 = createCompilerV2CompileSession();
+    try {
+      const payload = 'A'.repeat(Math.ceil(MAX_INLINE_IMAGE_BYTES / 3) * 4 - 2);
+      const over = `![x](data:image/png;base64,${payload}Q=)`;
+
+      const finalRes = v3.compileShared!(over, undefined, 'final');
+      expect(finalRes.ok).toBe(false);
+      expect(finalRes.status).toBe('failed');
+      expect(finalRes.diagnostics[0]?.messageKey).toBe('local.budget.inlineImage');
+
+      const streamRes = v3.compileShared!(over, undefined, 'streaming');
+      expect(streamRes.ok).toBe(false);
+      expect(streamRes.status).toBe('failed');
+      expect(streamRes.transientDiagnostics).toEqual([]);
+      expect(streamRes.diagnostics[0]?.messageKey).toBe('local.budget.inlineImage');
+
+      // Ensure fallback from Pass 1 does not retain stale Wasm route/regions
+      const fenced = '~~~\n' + largeImg + '\n~~~';
+      const fallbackRes = v3.compileShared!(fenced);
+      expect(fallbackRes.ok).toBe(false);
+      expect(fallbackRes.diagnostics[0]?.messageKey).toBe('local.budget.document');
+      expect(v3.stats.route).toBe('js');
+      expect(v3.stats.wasm?.fallbackRegions).toEqual([]);
+
+      // Guard against throwing sourcePhase getter (matches SharedCompileSession / V2 via optionSourcePhase)
+      let reads = 0;
+      const throwingOnce = Object.defineProperty({}, 'sourcePhase', {
+        enumerable: true,
+        get() {
+          if (++reads === 1) throw new Error('boom');
+          return 'final';
+        },
+      }) as LocalCompileOptions;
+      expect(() => v3.compileShared!(smallImg, throwingOnce)).not.toThrow();
+      const v3Throw = v3.compileShared!(smallImg, throwingOnce);
+      const v2Throw = v2.compileShared!(smallImg, throwingOnce);
+      expect(v3Throw).toStrictEqual(v2Throw);
+    } finally {
+      v3.dispose();
+      v2.dispose();
+    }
   });
 });

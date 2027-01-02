@@ -1,6 +1,6 @@
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
-import type { Dirent, Stats } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { existsSync, realpathSync, type Dirent, type Stats } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { createLocalConfig } from '../assemblies/default-config';
 import type { LocalConfig } from '../sdk/types';
 import {
@@ -47,10 +47,20 @@ const COMPONENT_STYLESHEET = 'component.css';
 const PLUGIN_ENTRIES = Object.freeze(['index.ts', 'index.tsx', 'index.js', 'index.jsx', 'mts', 'mjs'].map((e) => (e.startsWith('index.') ? e : `index.${e}`)));
 const THEME_METADATA_KEYS = new Set(['id', 'name', 'version', 'protocol', 'colorSchemes', 'fonts']);
 
+/** Resolve symlinks and Windows 8.3 short names using the nearest existing ancestor. */
+export function canonicalPath(file: string): string {
+  const absolute = resolve(file);
+  if (existsSync(absolute)) {
+    try { return realpathSync.native(absolute); } catch { /* Fall back to the nearest existing ancestor. */ }
+  }
+  const parent = dirname(absolute);
+  if (parent === absolute) return absolute;
+  return join(canonicalPath(parent), basename(absolute));
+}
+
 async function canonicalRoot(root: string): Promise<string> {
   if (typeof root !== 'string' || !root) throw new TypeError('discoverDirectories requires a project root path.');
-  const normalized = resolve(root);
-  return realpath(normalized).catch(() => normalized);
+  return canonicalPath(root);
 }
 
 async function resolveScanDirectory(root: string, value: string | undefined, fallback: string, label: string): Promise<string> {
@@ -59,7 +69,7 @@ async function resolveScanDirectory(root: string, value: string | undefined, fal
   const directory = resolve(root, candidate);
   if (!isInside(root, directory)) throw new Error(`${label} "${candidate}" resolves outside the project root.`);
   let real: string;
-  try { real = await realpath(directory); }
+  try { real = realpathSync.native(directory); }
   catch { return directory; }
   if (!isInside(root, real)) throw new Error(`${label} "${candidate}" resolves outside the project root through a symbolic link.`);
   return real;

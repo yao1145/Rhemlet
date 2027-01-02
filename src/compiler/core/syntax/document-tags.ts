@@ -30,6 +30,8 @@ interface TagScannerOptions {
 }
 
 const TAG_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const TAG_HEADER_RE = /<(\/?)([A-Za-z][A-Za-z0-9_-]*)(?=[\s/>])/y;
+const TICKS_RE = /`+/y;
 const MAX_LOCAL_NAME_LENGTH = 128;
 const MAX_FOOTNOTE_LABEL_LENGTH = 1_000;
 const ROOT_FENCE_LINE = /^ {0,3}$/;
@@ -97,9 +99,12 @@ export function createTagScanner({
   const beginsLine = (offset: number) => /^[ \t]*$/.test(source.slice(sourceContext.lineStartAt(offset), offset));
 
   function readTagHeader(start: number, limit: number, quoteAware: boolean) {
-    const match = /^<(\/?)([A-Za-z][A-Za-z0-9_-]*)(?=[\s/>])/.exec(source.slice(start, limit));
+    TAG_HEADER_RE.lastIndex = start;
+    const match = TAG_HEADER_RE.exec(source);
     if (!match) return null;
-    const head = start + match[0].length, boundary = source[head];
+    const head = start + match[0].length;
+    if (head >= limit) return null;
+    const boundary = source[head];
     let scanLimit = limit;
     if ((boundary === ' ' || boundary === '\t' || boundary === '\n' || boundary === '\r') && !known.has(match[2].toLowerCase()) && !beginsLine(start)) {
       const newline = source.indexOf('\n', head);
@@ -201,6 +206,55 @@ export function createTagScanner({
     return { lower, closing, self: !closing && /\/\s*$/.test(rest), rest, ...scan, start, head, end: close };
   }
 
+  const containerCloseIndex = new Map<number, {
+    scannedFrom: number;
+    opens: Map<number, { name: string; close: { start: number; end: number } | null }>;
+  }>();
+
+  function indexContainerClosingTags(start: number, name: string, limit: number): { start: number; end: number } | null {
+    const cached = containerCloseIndex.get(limit);
+    if (cached && start >= cached.scannedFrom) {
+      const entry = cached.opens.get(start);
+      if (entry && entry.name === name) return entry.close;
+      if (entry) return findClosingTag(start, name, limit, true, false, false);
+    }
+    const opens = new Map<number, { name: string; close: { start: number; end: number } | null }>();
+    const stacks = new Map<string, number[]>();
+    const rootEntry = { name, close: null as { start: number; end: number } | null };
+    opens.set(start, rootEntry);
+    stacks.set(name, [start]);
+    for (let i = start; i < limit;) {
+      const shield = protectedEnd(i, limit, true);
+      if (shield !== null) { i = shield; continue; }
+      if (source.startsWith('<!--', i)) { i = htmlCommentEnd(source, i, limit); continue; }
+      if (source[i] === '<') {
+        const tag = scanTag(i, limit);
+        if (tag) {
+          if (tag.closing) {
+            const stack = stacks.get(tag.name);
+            if (stack && stack.length) {
+              const openAt = stack.pop()!;
+              const entry = opens.get(openAt);
+              if (entry) entry.close = { start: i, end: tag.end };
+            }
+          } else if (!tag.self) {
+            let stack = stacks.get(tag.name);
+            if (!stack) stacks.set(tag.name, stack = []);
+            stack.push(tag.end);
+            opens.set(tag.end, { name: tag.name, close: null });
+          }
+          i = tag.end;
+          continue;
+        }
+      }
+      i++;
+    }
+    if (!cached || start < cached.scannedFrom) {
+      containerCloseIndex.set(limit, { scannedFrom: start, opens });
+    }
+    return rootEntry.close;
+  }
+
   function findClosingTag(
     start: number, name: string, limit: number, insideContainer: boolean, htmlMode: boolean, ignoreCase = false,
   ): { start: number; end: number } | null {
@@ -296,7 +350,9 @@ export function createTagScanner({
     if (ch === '\\') return Math.min(end, i + 2);
     if (ch !== '`' && ch !== '~') return null;
     if ((insideContainer ? CONTAINER_FENCE_LINE : ROOT_FENCE_LINE).test(source.slice(sourceContext.lineStartAt(i), i))) {
-      const fence = /^(?:(`{3,})[^`\n]*|(~{3,})[^\n]*)(?:\n|$)/.exec(source.slice(i, end));
+      const lineEnd = source.indexOf('\n', i);
+      const fenceLimit = lineEnd >= 0 && lineEnd < end ? lineEnd + 1 : end;
+      const fence = /^(?:(`{3,})[^`\n]*|(~{3,})[^\n]*)(?:\n|$)/.exec(source.slice(i, fenceLimit));
       if (fence) {
         const run = fence[1] ?? fence[2];
         const close = new RegExp(`^${insideContainer ? '[ \\t]*' : ' {0,3}'}${run[0]}{${run.length},}[ \\t]*\\r?$`, 'gm');
@@ -306,7 +362,9 @@ export function createTagScanner({
       }
     }
     if (ch !== '`') return null;
-    const ticks = /^`+/.exec(source.slice(i, end))![0];
+    TICKS_RE.lastIndex = i;
+    const ticks = TICKS_RE.exec(source)![0];
+    if (i + ticks.length > end) return end;
     for (let next = source.indexOf(ticks, i + ticks.length); next >= 0 && next < end; next = source.indexOf(ticks, next + ticks.length)) {
       if (source[next - 1] !== '`' && source[next + ticks.length] !== '`') return next + ticks.length;
     }
@@ -325,6 +383,7 @@ export function createTagScanner({
           if (open) { indent = Math.min(indent, open[1].length); fenceChar = open[2][0]; fenceLength = open[2].length; }
           else if (text.trim() !== '') indent = Math.min(indent, /^[ \t]*/.exec(text)![0].length);
         }
+        if (indent === 0) return 0;
       }
       if (stop >= end) break;
       pos = stop + 1;
@@ -336,7 +395,10 @@ export function createTagScanner({
     tagAt, scanTag, htmlLiteralEnd, beginsLine, footnoteLabelAt, definitionLabelAt,
     htmlTagAt, selectHtmlAttributes, buildHtmlNode, protectedEnd, commonIndent, rawBodyClose,
     htmlCloseEnd: (start: number, name: string, limit: number, insideContainer: boolean) => findClosingTag(start, name, limit, insideContainer, true),
-    unknownTagEnd: (start: number, name: string, limit: number, insideContainer: boolean, ignoreCase = false) => findClosingTag(start, name, limit, insideContainer, false, ignoreCase),
+    unknownTagEnd: (start: number, name: string, limit: number, insideContainer: boolean, ignoreCase = false) =>
+      insideContainer && !ignoreCase
+        ? indexContainerClosingTags(start, name, limit)
+        : findClosingTag(start, name, limit, insideContainer, false, ignoreCase),
     interpolationEnd: (start: number, end: number) => scanInterpolationEnd(source, start, end),
   };
 }

@@ -24,6 +24,7 @@ import { closestName } from '../../../contracts/schema-core';
 
 const TAG_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const PROSE_RUN = /[^\\\x60~<{$\[]+/y;
+const CONTAINER_HINT = /(?:^|[\r\n])(?:[ \t]{0,3}>|[ \t]*(?:[-+*]|\d{1,9}[.)])(?=[ \t]|[\r\n]|$))/;
 const HTML_BLOCK = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'details', 'blockquote', 'pre', 'ul', 'ol', 'li']);
 const DECLARATION_NAMES: ReadonlySet<string> = new Set(['css', 'javascript']);
 const TABLE_VALUE_ATTRS = new Set(['colspan', 'rowspan', 'span', 'scope', 'align']);
@@ -84,7 +85,7 @@ export function createRegionScanner({
     htmlTagAt, htmlCloseEnd, selectHtmlAttributes, buildHtmlNode, protectedEnd,
     unknownTagEnd, interpolationEnd, commonIndent, rawBodyClose,
   } = scanner;
-  let delimiter = 0, codeIndex = 0, scriptSeen = false, headerBlocked = false;
+  let delimiter = 0, codeIndex = 0, scriptSeen = false, headerBlocked = false, cleanContainerEnd = 0;
 
   const pushFallback = (tokens: Token[], from: number, to: number, block: boolean): number => {
     tokens.push({ start: from, end: to, block, node: node('fallback', from, to, { value: source.slice(from, to) }) });
@@ -470,26 +471,49 @@ export function createRegionScanner({
     let regionDefinitions: readonly DefinitionRange[] = options.definitions ?? rootDefinitionRanges;
     let mathLiterals: readonly SourceRange[] = rootMathLiterals;
     let containerCode: readonly SourceRange[] = [];
+    const prevCleanContainerEnd = cleanContainerEnd;
     if (parent) {
       const bodyEnd = unknownTagEnd(start, parent, end, true)?.start ?? end;
       contentIndent = commonIndent(start, bodyEnd);
-      const mapped = new MappedSource(sourceContext);
-      mapped.original(start, bodyEnd, contentIndent);
-      mapped.finish(bodyEnd);
-      work.mappingSegments += mapped.segmentCount;
-      const text = mapped.text();
-      let facts: { definitions: SourceRange[]; mathLiterals: SourceRange[]; codeRanges: SourceRange[] };
-      if (!/[\[:@]|www\./i.test(text) && !/^[ \t>*+\-0-9.)]*(?: {4}|\t|`{3}|~{3})/m.test(text)) {
-        budget.charge(text.length + 1, 0, Math.max(1, text.length));
-        ensureDepth(text);
-        facts = { definitions: [], mathLiterals: [], codeRanges: [] };
-      } else facts = markdownTreeFacts(parseMarkdown(text), false);
-      const translate = (r: SourceRange): SourceRange => ({ start: mapped.at(r.start, bodyEnd), end: mapped.at(r.end, bodyEnd) });
-      mathLiterals = facts.mathLiterals.map(translate).sort((a, b) => a.start - b.start);
-      containerCode = facts.codeRanges.map(translate)
-        .filter(r => r.end > r.start && r.start >= start && r.end <= bodyEnd).sort((a, b) => a.start - b.start);
-      regionDefinitions = facts.definitions.map(translate)
-        .filter(r => r.end > r.start && r.start >= start && r.end <= bodyEnd).sort((a, b) => a.start - b.start || b.end - a.end);
+      const startsWithLineBreak = start < bodyEnd && (source[start] === '\n' || source[start] === '\r');
+      const endsAtLineBreak = bodyEnd === start || source[bodyEnd - 1] === '\n' || source[bodyEnd - 1] === '\r';
+      if (!contentIndent && startsWithLineBreak && endsAtLineBreak && bodyEnd <= cleanContainerEnd) {
+        const bodyLen = bodyEnd - start;
+        budget.charge(bodyLen + 1, 0, Math.max(1, bodyLen));
+        mathLiterals = [];
+        containerCode = [];
+        regionDefinitions = [];
+      } else {
+        let text: string, translate: (r: SourceRange) => SourceRange;
+        if (!contentIndent) {
+          text = source.slice(start, bodyEnd);
+          translate = (r: SourceRange): SourceRange => ({ start: r.start + start, end: r.end + start });
+        } else {
+          const mapped = new MappedSource(sourceContext);
+          mapped.original(start, bodyEnd, contentIndent);
+          mapped.finish(bodyEnd);
+          work.mappingSegments += mapped.segmentCount;
+          text = mapped.text();
+          translate = (r: SourceRange): SourceRange => ({ start: mapped.at(r.start, bodyEnd), end: mapped.at(r.end, bodyEnd) });
+        }
+        let facts: { definitions: SourceRange[]; mathLiterals: SourceRange[]; codeRanges: SourceRange[] };
+        if (!/[\[:@]|www\./i.test(text) && !/^[ \t>*+\-0-9.)]*(?: {4}|\t|`{3}|~{3})/m.test(text)) {
+          budget.charge(text.length + 1, 0, Math.max(1, text.length));
+          ensureDepth(text);
+          if (!contentIndent && startsWithLineBreak && endsAtLineBreak
+            && !CONTAINER_HINT.test(text) && !(text.charCodeAt(0) === 0xfeff && CONTAINER_HINT.test(text.slice(1)))) {
+            cleanContainerEnd = Math.max(cleanContainerEnd, bodyEnd);
+          }
+          facts = { definitions: [], mathLiterals: [], codeRanges: [] };
+        } else facts = markdownTreeFacts(parseMarkdown(text), false);
+        mathLiterals = facts.mathLiterals.length ? facts.mathLiterals.map(translate).sort((a, b) => a.start - b.start) : [];
+        containerCode = facts.codeRanges.length
+          ? facts.codeRanges.map(translate).filter(r => r.end > r.start && r.start >= start && r.end <= bodyEnd).sort((a, b) => a.start - b.start)
+          : [];
+        regionDefinitions = facts.definitions.length
+          ? facts.definitions.map(translate).filter(r => r.end > r.start && r.start >= start && r.end <= bodyEnd).sort((a, b) => a.start - b.start || b.end - a.end)
+          : [];
+      }
     } else if (start > 0 && options.definitions !== undefined && !footnoteMode) {
       mathLiterals = markdownTreeFacts(parseMarkdown(source.slice(start, end))).mathLiterals
         .map(r => ({ start: r.start + start, end: r.end + start })).sort((a, b) => a.start - b.start);
@@ -674,7 +698,10 @@ export function createRegionScanner({
             error('local.tag.name', { key: 'local.tag.name', params: { name: tag.name } }, i, i + 1 + tag.name.length);
           }
           if (tag.closing) {
-            if (tag.name === parent) return { tokens, end: tag.end, contentEnd: i, indent: commonIndent(start, i) };
+            if (tag.name === parent) {
+              cleanContainerEnd = prevCleanContainerEnd;
+              return { tokens, end: tag.end, contentEnd: i, indent: commonIndent(start, i) };
+            }
             if (externalNames.has(tag.name) && known.get(tag.name)?.form === 'leaf') {
               error('local.host.structure', { key: 'local.host.structure.leaf', params: { component: tag.name } }, i, tag.end);
             } else {
@@ -717,6 +744,7 @@ export function createRegionScanner({
       }
       i++;
     }
+    cleanContainerEnd = prevCleanContainerEnd;
     if (parent) error('local.tag.unclosed', { key: 'local.tag.unclosed.pair', params: { name: parent } }, openStart, Math.min(source.length, Math.max(openEnd, openStart + 1)));
     return { tokens, end, contentEnd: end, indent: parent ? commonIndent(start, end) : 0 };
   }

@@ -5,6 +5,11 @@ import { LocalParseCache } from '../../../local/parsing/parse-cache';
 import { SourceContext, type LexicalIndex } from '../../../local/source/source-context';
 import { SharedCompileSession } from '../../core/session/compile-session';
 import { compileRevision, type CompilerFrontend, type InitialParser } from '../../core/session/compiler';
+import { optionSourcePhase, readSourcePhase, withFinalStatus } from '../../core/session/source-phase';
+import {
+  buildInlineImageSubstitution, confirmAndRestoreInlineImageResult, mayContainInlineImages,
+  substituteInlineImages, type InlineImageReference,
+} from '../../core/syntax/inline-images';
 import { advancePresentation, editPresentation } from './live-edit';
 import { projectRevision, type RegionProjection } from './project';
 import type { compileSdkOneShot } from './sdk-one-shot';
@@ -32,6 +37,8 @@ class IndexedDocumentSession extends LocalParseCache {
 }
 
 /** Wasm-assisted session. The host can share a compiled module across documents. */
+interface InlineImageState { source: string; body: string; refs: InlineImageReference[]; bodyHasDataImage: boolean }
+
 export class CompilerV3Session extends SharedCompileSession {
   private presentationEdits = 0;
   private retainedBlocks = 0;
@@ -41,6 +48,7 @@ export class CompilerV3Session extends SharedCompileSession {
   private accepted = 0;
   private indexed = 0;
   private regions: RegionProjection['regions'] = [];
+  private inlineState: { final?: InlineImageState; streaming?: InlineImageState } = {};
   private readonly fallbacks: Record<Fallback, number> = { context: 0, fence: 0, capacity: 0, projection: 0 };
   protected readonly frontend: CompilerFrontend;
 
@@ -56,7 +64,41 @@ export class CompilerV3Session extends SharedCompileSession {
 
   override compileShared(...args: Parameters<SharedCompileSession['compileShared']>) {
     this.resetTrace();
-    return super.compileShared(...args);
+    const [source, options, phase, collectPerformance] = args;
+    if (phase !== undefined && readSourcePhase(phase) === undefined) return super.compileShared(...args);
+    const effective = (phase !== undefined ? readSourcePhase(phase) : undefined) ?? optionSourcePhase(options);
+    const slot: 'final' | 'streaming' = effective === 'streaming' ? 'streaming' : 'final';
+    if (typeof source !== 'string' || !mayContainInlineImages(source)) {
+      this.inlineState[slot] = undefined;
+      return super.compileShared(...args);
+    }
+    const previous = this.inlineState[slot];
+    let sub = substituteInlineImages(source, previous);
+    for (let pass = 0; sub.refs.length && pass < 2; pass++) {
+      const compiled = super.compileShared(sub.body, options, phase, collectPerformance);
+      if (!compiled.ok) {
+        this.inlineState[slot] = undefined;
+        this.resetTrace();
+        return super.compileShared(source, options, phase, collectPerformance);
+      }
+      const restored = confirmAndRestoreInlineImageResult(source, sub.refs, compiled);
+      if (restored.status === 'ok') {
+        this.inlineState[slot] = { source, body: sub.body, refs: sub.refs, bodyHasDataImage: sub.bodyHasDataImage };
+        return restored.result;
+      }
+      if (restored.status === 'budget') {
+        this.inlineState[slot] = undefined;
+        return slot === 'streaming'
+          ? { ...restored.result, status: 'failed' as const, transientDiagnostics: [] }
+          : withFinalStatus(restored.result, effective);
+      }
+      sub = restored.confirmed.length
+        ? buildInlineImageSubstitution(source, restored.confirmed)
+        : { body: source, refs: [], bodyHasDataImage: true };
+    }
+    this.inlineState[slot] = undefined;
+    this.resetTrace();
+    return super.compileShared(source, options, phase, collectPerformance);
   }
 
   override get stats(): SharedCompileSession['stats'] {
@@ -162,12 +204,33 @@ export class CompilerV3Session extends SharedCompileSession {
   };
 
   compileSingle(source: string, options?: Parameters<typeof compileRevision>[2], mark?: (stage: string) => void) {
-    const { result } = compileRevision(this.frontend, source, options, mark);
+    let result: ReturnType<typeof compileRevision>['result'];
+    if (typeof source === 'string' && mayContainInlineImages(source)) {
+      let sub = substituteInlineImages(source);
+      let resolved: typeof result | undefined;
+      for (let pass = 0; sub.refs.length && pass < 2; pass++) {
+        const compiled = compileRevision(this.frontend, sub.body, options, mark).result;
+        if (!compiled.ok) break;
+        const restored = confirmAndRestoreInlineImageResult(source, sub.refs, compiled);
+        if (restored.status === 'ok' || restored.status === 'budget') { resolved = restored.result; break; }
+        sub = restored.confirmed.length
+          ? buildInlineImageSubstitution(source, restored.confirmed)
+          : { body: source, refs: [], bodyHasDataImage: true };
+      }
+      if (resolved) {
+        result = resolved;
+      } else {
+        this.resetTrace();
+        result = compileRevision(this.frontend, source, options, mark).result;
+      }
+    } else {
+      result = compileRevision(this.frontend, source, options, mark).result;
+    }
     const route: CompilerReport['route'] = this.route === 'presentation' ? 'js' : this.route;
     const { syntaxFallback, fallbackCodeUnits } = this.stats;
     return { result, route, ...(syntaxFallback && { syntaxFallback }), ...(fallbackCodeUnits !== undefined && { fallbackCodeUnits }) };
   }
 
-  override clear() { super.clear(); this.resetTrace(); this.parser?.clear(); }
-  override dispose() { super.dispose(); this.parser = undefined; }
+  override clear() { super.clear(); this.inlineState = {}; this.resetTrace(); this.parser?.clear(); }
+  override dispose() { super.dispose(); this.inlineState = {}; this.parser = undefined; }
 }

@@ -2029,3 +2029,56 @@ describe('source upgrade and migration APIs', () => {
     expect(() => renameLocalBinding(`<!-- rhemlet: local-draft-99 -->\n${number}`, 'count', 'people')).toThrow(/safely/);
   });
 });
+
+describe('deep component container nesting', () => {
+  const nested = (depth: number) => '<panel>\n'.repeat(depth) + 'x' + '\n</panel>'.repeat(depth);
+
+  it('accepts depths 50 and 100 and rejects 101, 1000, and unclosed 1000 with exact ranges', () => {
+    expect(parseLocal(nested(50)).diagnostics).toEqual([]);
+    expect(parseLocal(nested(100)).diagnostics).toEqual([]);
+
+    for (const source of [nested(101), nested(1000), '<panel>\n'.repeat(1000)]) {
+      const parsed = parseLocal(source);
+      expect(parsed.nodes).toEqual([]);
+      expect(parsed.diagnostics).toContainEqual(expect.objectContaining({
+        code: 'local.budget',
+        messageKey: 'local.budget.nesting',
+        line: 101,
+        column: 1,
+        range: { start: 800, end: 807 },
+        params: { limit: 100 },
+      }));
+    }
+  });
+
+  it('preserves container parsing for indented, mismatched, and mid-line nested containers', () => {
+    const indented = '  <panel>\n    <panel>\n      - item\n    </panel>\n  </panel>';
+    expect(parseLocal(indented).diagnostics).toEqual([]);
+
+    const midLine = '<panel>\nhello<panel>- item</panel>\n</panel>';
+    const midParsed = parseLocal(midLine);
+    expect(midParsed.diagnostics).toEqual([]);
+    const inner = midParsed.nodes[0]?.children?.find(c => c.type === 'component' && c.name === 'panel')
+      ?? midParsed.nodes[0]?.children?.[0]?.children?.find(c => c.type === 'component' && c.name === 'panel');
+    expect(inner?.children?.[0]?.type).toBe('list');
+
+    const mismatch = parseLocal('<panel><card></panel>');
+    expect(mismatch.diagnostics.some(d => d.code === 'local.tag.mismatch')).toBe(true);
+    expect(mismatch.diagnostics.some(d => d.code === 'local.tag.unclosed')).toBe(true);
+  });
+
+  it('still runs ensureDepth when an inner container ends with a list marker right before its closing tag', () => {
+    const parsed = parseLocal('<panel>\n<panel>\n-</panel>\n</panel>', { limits: { maxMarkdownDepth: 1 } });
+    expect(parsed.diagnostics).toEqual([]);
+    expect(parsed.work?.maxMarkdownDepth).toBe(1);
+  });
+
+  it('shields fenced lines inside bounded HTML regions without scanning past the region end', () => {
+    const flatten = (nodes: readonly LocalNode[]): LocalNode[] =>
+      nodes.flatMap(n => [n, ...flatten(n.children ?? [])]);
+    for (const src of ['<div>\n~~~<slider /></div>', '<div>\n```<slider /></div>']) {
+      const parsed = parseLocal(src);
+      expect(flatten(parsed.nodes).some(n => n.type === 'component' && n.name === 'slider')).toBe(false);
+    }
+  });
+});

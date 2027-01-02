@@ -1,4 +1,5 @@
 import { parseDocumentSyntax, type ParsedLocal } from '../../compiler/core/syntax/document-parser';
+import { clearInlineImageCache } from '../../compiler/core/syntax/inline-images';
 import type { SessionAssembly } from '../configuration/session-assembly';
 import type { LocalCompileOptions, SourceRange } from '../types';
 import type { SourceContext } from '../source/source-context';
@@ -91,6 +92,7 @@ export class LocalParseCache implements ParseSessionCache {
     this.inline.clear();
     this.trees.clear();
     this.counts = emptyCounts();
+    clearInlineImageCache(this);
   }
 
   counters(): ParseSessionCounters { return { ...this.counts }; }
