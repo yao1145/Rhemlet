@@ -1,18 +1,18 @@
-# Cross-repository candidate checks
+# Four-repository candidate checks
 
 **English** · [中文](release-matrix-ch.md)
 
 Run from a trusted Rhemlet checkout. Install Node.js 22.12+, npm, Git, tar, Rust with the `wasm32-unknown-unknown` target, Playwright Chromium/Firefox/WebKit and a browser for the PDF tests. With cached dependencies you can set `npm_config_offline=true`.
 
 ```sh
-node scripts/verify-release-matrix.mjs --prepare . ../Rhemlet-Editor ../Rhemlet-Demo
-node scripts/verify-release-matrix.mjs . ../Rhemlet-Editor ../Rhemlet-Demo
+node scripts/verify-release-matrix.mjs --prepare . ../Rhemlet-Editor ../Rhemlet-Demo ../Rhemlet-VSCode
+node scripts/verify-release-matrix.mjs . ../Rhemlet-Editor ../Rhemlet-Demo ../Rhemlet-VSCode
 ```
 
-Transfer and commit the candidate files **between these two commands**. Both commands pin the three HEADs and Git trees and build only in the printed temporary directory. Neither includes uncommitted edits, publishes a package or deploys the site.
+Transfer and commit the candidate files **between these two commands**. The runner accepts three or four repositories; omitting `../Rhemlet-VSCode` checks only the first three. It pins each repository's HEAD and Git tree and builds only in the printed temporary directory, excluding uncommitted edits and performing no publication or deployment.
 
-1. **Prepare.** Update the required versions, protocols and tests in the three repositories. `--prepare` builds the engine, builds Editor and private examples against its tarball, and regenerates the Demo lock in isolated snapshots. Review `pins.json` and transfer the new Editor and Demo `vendor/` files, `package.json`, `package-lock.json` and updated notices. Update the Demo inventory and the versions and full digests in the engine's `docs/compatibility/compatibility-manifest.json`. The manifest is excluded from the package; other changes to published files require a fresh preparation. Commit before verifying. A `staged-only` run is not acceptance.
-2. **Verify.** Run without the flag. Each checkout must pass `npm ci --strict-peer-deps` and `npm ls --all` without re-locking. All six rebuilt packages must match the committed archives byte for byte, including the corresponding lock and install records. The checks cover engine, Editor and Demo builds and tests, Rust and public API differential checks, default and explicit Workers, no Worker, unavailable Wasm, precompiled recovery, browser interactions, SSR hydration, script-free static output, CLI, PDF and offline export. Browser coverage does not imply physical-device or native Safari testing.
+1. **Prepare.** Update the required versions, protocols and tests in all four repositories. `--prepare` builds the engine, builds Editor, private examples and the VS Code extension against its tarball, and regenerates their lockfiles in isolated snapshots. Review `pins.json` and transfer the new Editor, Demo and VS Code `vendor/` files, `package.json`, `package-lock.json` and updated notices. Update the Demo inventory and the versions and full digests in the engine's `docs/compatibility/compatibility-manifest.json`. The manifest is excluded from the package; other changes to published files require a fresh preparation. Commit before verifying. A `staged-only` run is not acceptance.
+2. **Verify.** Run without the flag. Each participating checkout must pass `npm ci --strict-peer-deps` and `npm ls --all` without re-locking. All six rebuilt packages must match the committed archives byte for byte, including the corresponding lock and install records. The checks cover engine, Editor, Demo and VS Code extension builds and tests, Rust and public API differential checks, default and explicit Workers, no Worker, unavailable Wasm, precompiled recovery, browser interactions, SSR hydration, script-free static output, CLI, PDF and offline export. Browser coverage does not imply physical-device or native Safari testing.
 
 A verified run also produces `release-package/`: the tested engine tarball, `package-verification.json` (required checks, commits, trees and digests), and `release-manifest.json`. Attach exactly those three files to the corresponding GitHub Release. Run the publishing workflow on that same version tag and supply the same commit as its checkout ref. The job rejects incomplete evidence, changed bytes and registry collisions. No new archive is created during publication.
 

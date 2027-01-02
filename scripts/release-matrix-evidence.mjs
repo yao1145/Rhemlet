@@ -10,6 +10,11 @@ export function verifyMatrixEvidence(verification, commit, compatibility) {
     assert.match(matrix.refs[name].commit, /^[0-9a-f]{40}$/);
     assert.match(matrix.refs[name].tree, /^[0-9a-f]{40}$/);
   }
+  const hasVscode = Boolean(matrix.refs['Rhemlet-VSCode']);
+  if (hasVscode) {
+    assert.match(matrix.refs['Rhemlet-VSCode'].commit, /^[0-9a-f]{40}$/);
+    assert.match(matrix.refs['Rhemlet-VSCode'].tree, /^[0-9a-f]{40}$/);
+  }
   assert.equal(matrix.refs.Rhemlet.commit, commit);
   assert.equal(compatibility.engine.version, verification.version);
   for (const { package: name, version, sha256 } of Object.values(compatibility.demo.candidates)) {
@@ -18,6 +23,12 @@ export function verifyMatrixEvidence(verification, commit, compatibility) {
       assert.equal(version, verification.version);
       assert.equal(sha256, verification.sha256);
     }
+  }
+  if (compatibility.vscode?.candidates?.engine) {
+    const { package: name, version, sha256 } = compatibility.vscode.candidates.engine;
+    assert.equal(matrix.digests[name], sha256, name + ': vscode candidate is not the one pinned in source');
+    assert.equal(version, verification.version);
+    assert.equal(sha256, verification.sha256);
   }
   for (const name of ['@rhemlet/engine', '@rhemlet/editor', 'rhemlet-game-2048-package',
     'rhemlet-tetris-package', 'rhemlet-sci-fi-theme', 'rhemlet-discount-selector']) {
@@ -33,7 +44,7 @@ export function verifyMatrixEvidence(verification, commit, compatibility) {
       'rhemlet-' + name + '-dry', 'rhemlet-' + name + '-pack',
     ]),
     'p4-discount-selector-check', 'rhemlet-discount-selector-dry', 'rhemlet-discount-selector-pack',
-    'demo-ci', 'demo-ls', 'consumer-gate', 'Rhemlet-compatibility-verify',
+    'demo-ci', 'demo-ls', ...(hasVscode ? ['vscode-ci', 'vscode-ls', 'Rhemlet-VSCode-check'] : []), 'consumer-gate', 'Rhemlet-compatibility-verify',
     'p4-arithmetic', 'p4-functions-selector',
     'Rhemlet-test-streaming-browser', 'Rhemlet-test-static-embed-browser',
     'Rhemlet-test-preset-scaffold', 'production-lock', 'production-ci', 'production-ls',

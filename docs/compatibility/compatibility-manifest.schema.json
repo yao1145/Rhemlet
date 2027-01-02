@@ -5,7 +5,7 @@
   "description": "Cross-package versions, protocols, Demo candidates, verified versions, the recommended install set and the optional previous verified combination.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["$schema", "schema", "engine", "editor", "demo", "protocols", "verified", "runtimes", "install"],
+  "required": ["$schema", "schema", "engine", "editor", "demo", "vscode", "protocols", "verified", "runtimes", "install"],
   "properties": {
     "$schema": { "const": "./compatibility-manifest.schema.json" },
     "schema": { "const": "rhemlet-compatibility/v1" },
@@ -44,6 +44,24 @@
           "properties": {
             "engine": { "$ref": "#/$defs/candidate" },
             "editor": { "$ref": "#/$defs/candidate" }
+          }
+        }
+      }
+    },
+    "vscode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "repository", "candidates"],
+      "properties": {
+        "name": { "const": "rhemlet-vscode" },
+        "version": { "$ref": "#/$defs/semver" },
+        "repository": { "type": "string", "minLength": 1 },
+        "candidates": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["engine"],
+          "properties": {
+            "engine": { "$ref": "#/$defs/candidate" }
           }
         }
       }

@@ -224,10 +224,11 @@ function scopeBlocks(source: string, depth: number): string[] {
 }
 
 function scopedSelector(selector: string): boolean {
-  return selector !== '' && selector.length <= 512
-    && !/[{}@;\u0000-\u0008\u000b\u000e-\u001f\u007f]/.test(selector)
-    && !/:root\b/i.test(selector)
-    && !/(^|[\s>+~,])(?:html|body)(?:$|[\s.#:[>+~,])/i.test(selector);
+  if (selector === '' || selector.length > 512) return false;
+  if (/[{}@;\u0000-\u0008\u000b\u000e-\u001f\u007f]/.test(selector)) return false;
+  const decoded = decodeCssEscapes(selector);
+  return !/:root\b/i.test(decoded)
+    && !/(^|[\s>+~,])(?:html|body)(?:$|[\s.#:[>+~,])/i.test(decoded);
 }
 
 function safeAtRuleParams(params: string): string | null {

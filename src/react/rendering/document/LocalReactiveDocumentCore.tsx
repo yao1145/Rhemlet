@@ -5,7 +5,7 @@ import type {
 } from '../../../local/types';
 import { assertExtensionProps } from './view-render-context';
 import type { SessionAssembly } from '../../../assemblies/session-assembly';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRuntimeWithRegistry, notifyLocalRuntime, updateLocalRuntime } from '../../../local/runtime/runtime-core';
 import { cloneParameterValues, composeDiagnostics, diagnosticsSignature, parameterRecordsEqual, themesSignature } from './view-revision';
 import type { CompilerSelection } from '../../../local/compilation/backend';
@@ -16,6 +16,7 @@ import { readEmbedding } from '../../../local/configuration/embedding';
 import { MAX_LOCAL_DOCUMENT_LENGTH } from '../../../contracts/limits';
 
 const DEFAULT_NETWORK_SCOPE = Symbol('implicit document identity');
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 type LocalReactiveDocumentCoreProps = LocalReactiveDocumentProps & BaseConfigProps & {
   readonly useBaseCompileConfig?: boolean;
@@ -111,43 +112,40 @@ export function LocalReactiveDocumentCore({
 
   const compileSession = useRef<SharedCompileSession | null>(null);
   const sessionOptionsKey = useRef<string | null>(null);
-  const result = useMemo(() => {
-    if (!compileSession.current || sessionOptionsKey.current !== optionsKey) {
-      compileSession.current?.dispose();
-      compileSession.current = createSession({ backend: compilerBackend });
-      sessionOptionsKey.current = optionsKey;
-    }
-    const session = compileSession.current;
-    return typeof session.compileShared === 'function'
+  const retiredSessions = useRef<SharedCompileSession[]>([]);
+  const compiled = useMemo(() => {
+    const reuse = compileSession.current !== null && sessionOptionsKey.current === optionsKey;
+    const session = reuse ? compileSession.current! : createSession({ backend: compilerBackend });
+    const nextResult = typeof session.compileShared === 'function'
       ? session.compileShared(source, effectiveCompileOptions, phase)
       : session.compile(source, effectiveCompileOptions, phase);
+    return { session, optionsKey, result: nextResult };
   }, [source, optionsKey, phase]);
+  const result = compiled.result;
 
   const runtimeRef = useRef<LocalRuntime | null>(null);
   const runtimeOptionsKey = useRef<string | null>(null);
   const retiredRuntimes = useRef<LocalRuntime[]>([]);
   const pendingNotify = useRef(false);
-  const retireRuntime = (owned: LocalRuntime) => { flushState(owned); retiredRuntimes.current.push(owned); };
+  const failedInitResult = useRef<LocalCompileResult | null>(null);
+  const [commitVersion, setCommitVersion] = useState(0);
 
-  let runtime = runtimeRef.current;
-  if (!result.ok) {
-    runtime = null;
-  } else {
-    const nextDocument = result.document;
-    if (runtime && runtimeOptionsKey.current !== runtimeKey) { retireRuntime(runtime); runtime = runtimeRef.current = null; }
-    if (!runtime) {
-      runtime = runtimeRef.current = safeInit(nextDocument);
-    } else if (runtime.document !== nextDocument) {
-      let adopted = false;
-      try {
-        const update = updateLocalRuntime(runtime, nextDocument, { notify: false });
-        adopted = update.ok;
-        if (update.ok && update.changed) pendingNotify.current = true;
-      } catch { adopted = false; }
-      if (!adopted) { retireRuntime(runtime); runtime = runtimeRef.current = safeInit(nextDocument); }
+  const runtimeSelection = useMemo(() => {
+    if (!result.ok || failedInitResult.current === result) {
+      return { runtime: null as LocalRuntime | null, document: null as LocalDocument | null, needsAdopt: false };
     }
-    runtimeOptionsKey.current = runtimeKey;
-  }
+    const nextDocument = result.document;
+    const current = runtimeRef.current;
+    if (current && runtimeOptionsKey.current === runtimeKey) {
+      if (current.document === nextDocument) {
+        return { runtime: current, document: nextDocument, needsAdopt: false };
+      }
+      return { runtime: current, document: current.document, needsAdopt: true };
+    }
+    return { runtime: safeInit(nextDocument), document: nextDocument, needsAdopt: false };
+  }, [result, runtimeKey, commitVersion]);
+  const runtime = runtimeSelection.runtime;
+  const effectiveDocument = runtimeSelection.document;
 
   const mounted = useRef(0), lastTransientSignature = useRef(''), reportedTransient = useRef(false);
   const transientDiagnostics = result.transientDiagnostics ?? [];
@@ -184,12 +182,38 @@ export function LocalReactiveDocumentCore({
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
+  useIsomorphicLayoutEffect(() => {
+    if (!result.ok || !runtimeSelection.needsAdopt) return;
+    const current = runtimeRef.current;
+    if (!current || current !== runtimeSelection.runtime || current.document === result.document) return;
+    let adopted = false;
+    try {
+      const update = updateLocalRuntime(current, result.document, { notify: false });
+      adopted = update.ok;
+      if (update.ok && update.changed) pendingNotify.current = true;
+    } catch { adopted = false; }
+    if (!adopted) {
+      const replacement = safeInit(result.document);
+      retiredRuntimes.current.push(current);
+      runtimeRef.current = replacement;
+      runtimeOptionsKey.current = replacement ? runtimeKey : null;
+      if (!replacement) failedInitResult.current = result;
+    }
+    setCommitVersion(v => v + 1);
+  }, [result, runtimeSelection, runtimeKey]);
+
   useEffect(() => {
-    const next = runtime?.services?.state.diagnostics() ?? [], prev = stateDiagnostics.current;
-    if (next.length === prev.length && next.every((item, i) => item === prev[i])) return;
-    stateDiagnostics.current = [...next];
-    flushRef.current();
-  });
+    const sync = () => {
+      const next = runtime?.services?.state.diagnostics() ?? [], prev = stateDiagnostics.current;
+      if (next.length === prev.length && next.every((item, i) => item === prev[i])) return;
+      stateDiagnostics.current = [...next];
+      flushRef.current();
+    };
+    sync();
+    const state = runtime?.services?.state;
+    if (!state) return;
+    return state.subscribe(sync);
+  }, [runtime, result, flush]);
   useEffect(() => { viewDiagnostics.current = []; }, [result]);
   useEffect(() => { flush(); }, [flush]);
   const handleViewDiagnostics = useCallback((diagnostics: Diagnostic[]) => { viewDiagnostics.current = diagnostics; flushRef.current(); }, []);
@@ -219,23 +243,45 @@ export function LocalReactiveDocumentCore({
       queueMicrotask(() => {
         if (mounted.current !== 0) return;
         const owned = runtimeRef.current;
-        runtimeRef.current = null;
-        safeDispose(owned);
+        runtimeRef.current = runtimeOptionsKey.current = null;
+        if (owned) { flushState(owned); safeDispose(owned); }
+        for (const retired of retiredRuntimes.current.splice(0)) { flushState(retired); safeDispose(retired); }
         safeDispose(compileSession.current);
         compileSession.current = sessionOptionsKey.current = null;
+        for (const retired of retiredSessions.current.splice(0)) safeDispose(retired);
       });
     };
   }, []);
 
   useEffect(() => {
-    const disposeRetired = (owned: LocalRuntime) => queueMicrotask(() => { if (runtimeRef.current !== owned) safeDispose(owned); });
+    if (compileSession.current !== compiled.session) {
+      if (compileSession.current) retiredSessions.current.push(compileSession.current);
+      compileSession.current = compiled.session;
+      sessionOptionsKey.current = compiled.optionsKey;
+    }
+    const disposeRetiredSession = (owned: SharedCompileSession) => queueMicrotask(() => {
+      if (compileSession.current !== owned) safeDispose(owned);
+    });
+    for (const owned of retiredSessions.current.splice(0)) disposeRetiredSession(owned);
+
+    if (!runtimeSelection.needsAdopt && runtimeRef.current !== runtimeSelection.runtime) {
+      if (runtimeRef.current) retiredRuntimes.current.push(runtimeRef.current);
+      runtimeRef.current = runtimeSelection.runtime;
+      runtimeOptionsKey.current = runtimeSelection.runtime ? runtimeKey : null;
+    }
+    const disposeRetired = (owned: LocalRuntime) => queueMicrotask(() => {
+      if (runtimeRef.current !== owned) { flushState(owned); safeDispose(owned); }
+    });
     for (const owned of retiredRuntimes.current.splice(0)) disposeRetired(owned);
     if ((!result.ok || !runtime) && runtimeRef.current) {
       const owned = runtimeRef.current;
       runtimeRef.current = runtimeOptionsKey.current = null;
       disposeRetired(owned);
     }
-    if (pendingNotify.current) { pendingNotify.current = false; if (runtimeRef.current) notifyLocalRuntime(runtimeRef.current); }
+    if (!runtimeSelection.needsAdopt && pendingNotify.current) {
+      pendingNotify.current = false;
+      if (runtimeRef.current) notifyLocalRuntime(runtimeRef.current);
+    }
   });
 
   useEffect(() => {
@@ -255,7 +301,7 @@ export function LocalReactiveDocumentCore({
     return () => { window.removeEventListener('pagehide', onFlush); document.removeEventListener('visibilitychange', onVisibility); };
   }, [runtime]);
 
-  if (!result.ok || !runtime) {
+  if (!result.ok || !runtime || !effectiveDocument) {
     if (tolerant && !result.diagnostics.some(d => d.severity === 'error' && d.code.startsWith('local.version.'))) {
       return (
         <article className="md-document local-document local-static" data-render-mode="static">
@@ -295,7 +341,7 @@ export function LocalReactiveDocumentCore({
   return (
     <LocalDocumentViewCore
       {...viewProps}
-      key={runtimeKey} document={result.document} runtime={runtime}
+      key={runtimeKey} document={effectiveDocument} runtime={runtime}
       trace={trace?.observer?.onTrace ? { ...trace, documentId: trace.documentId ?? documentId, sourcePhase: phase } : trace}
       capabilityGrants={grants} networkScope={documentId ?? DEFAULT_NETWORK_SCOPE}
       onDiagnostics={handleViewDiagnostics} locale={locale} colorScheme={colorScheme}

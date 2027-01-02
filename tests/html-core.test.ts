@@ -650,6 +650,25 @@ describe('author CSS parsing and scoping', () => {
       expect(scopeAuthorStyles(source, '#root')).toBe(scopeAuthorStyles(source, '#root'));
       expect(typeof globalThis.document).toBe('undefined');
     });
+
+    it('drops CSS-escaped root, html and body selectors', () => {
+      const source = `
+        \\68 tml { color: red; }
+        \\68\\74\\6d\\6c { background: red; }
+        :\\72 oot { color: red; }
+        \\3a root { color: red; }
+        b\\6f dy { padding: 0; }
+        div > \\68 tml { margin: 0; }
+        .card \\62 ody.foo { margin: 0; }
+        h2 { color: navy; }
+      `;
+      const scoped = scopeAuthorStyles(source, '#root');
+      expect(scoped).toContain('h2 {');
+      expect(scoped).toContain('color: navy;');
+      expect(scoped).not.toContain('red');
+      expect(scoped).not.toContain('padding');
+      expect(scoped).not.toContain('margin');
+    });
   });
 });
 
@@ -906,5 +925,46 @@ describe('isolated author JavaScript', () => {
     } finally {
       vm.dispose();
     }
+  });
+
+  it('ignores late-settling host requests after dispose without touching freed VM handles', async () => {
+    const reports: [number, string][] = [];
+    const resolvers: Array<(reply: { ok: true; value: number }) => void> = [];
+    const rejecters: Array<(reason: Error) => void> = [];
+    const vm = await createAuthorScriptVm(
+      [],
+      () => new Promise((resolve, reject) => {
+        resolvers.push(resolve);
+        rejecters.push(reject);
+      }),
+      () => {},
+      (index, text) => reports.push([index, text]),
+    );
+    const pendingInit = vm.initialize([
+      'await rmd.get("a");',
+    ]);
+    await Promise.resolve();
+    await Promise.resolve();
+    vm.dispose();
+    vm.dispose();
+    resolvers.forEach((resolve) => resolve({ ok: true, value: 42 }));
+    await pendingInit;
+    expect(reports).toEqual([]);
+
+    const vmReject = await createAuthorScriptVm(
+      [],
+      () => new Promise((_resolve, reject) => {
+        rejecters.push(reject);
+      }),
+      () => {},
+      (index, text) => reports.push([index, text]),
+    );
+    const pendingReject = vmReject.initialize(['await rmd.get("b");']);
+    await Promise.resolve();
+    await Promise.resolve();
+    vmReject.dispose();
+    rejecters.at(-1)?.(new Error('late host failure'));
+    await pendingReject;
+    expect(reports).toEqual([]);
   });
 });

@@ -7,6 +7,24 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
+    name: Check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --strict-peer-deps
+      - run: npm run check
+
+  compiler-and-browser:
+    name: Compiler V3 and browser checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -16,12 +34,37 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --strict-peer-deps
-      - run: npm run check
+      - run: npm run build
+      - name: Cache Rust/Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            compiler-v3/target/
+          key: cargo-${{ runner.os }}-${{ hashFiles('compiler-v3/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-
       - run: rustup target add wasm32-unknown-unknown
       - run: npm run test:compiler-v3
         env:
           RMD_VERIFY_DISPATCH: '1'
-      - run: npx playwright install --with-deps chromium
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-chromium-
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: npm run test:compiler-v3:browser
       - run: npm run test:offline-ir
       - run: npm run test:v2-hydration:browser

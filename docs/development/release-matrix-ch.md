@@ -1,18 +1,18 @@
-# 三仓候选包验收
+# 四仓候选包验收
 
 **中文** · [English](release-matrix-en.md)
 
 在可信的 Rhemlet 仓库中执行。需要 Node.js 22.12+、npm、Git、tar、带 `wasm32-unknown-unknown` 目标的 Rust 工具链，以及 Playwright Chromium、Firefox、WebKit 和 PDF 测试的浏览器。依赖均已缓存时可设置 `npm_config_offline=true`。
 
 ```sh
-node scripts/verify-release-matrix.mjs --prepare . ../Rhemlet-Editor ../Rhemlet-Demo
-node scripts/verify-release-matrix.mjs . ../Rhemlet-Editor ../Rhemlet-Demo
+node scripts/verify-release-matrix.mjs --prepare . ../Rhemlet-Editor ../Rhemlet-Demo ../Rhemlet-VSCode
+node scripts/verify-release-matrix.mjs . ../Rhemlet-Editor ../Rhemlet-Demo ../Rhemlet-VSCode
 ```
 
-两次运行之间须先移交候选文件。脚本锁定每个仓库的 HEAD 和 Git 树，只在输出的临时目录内构建，不含未提交文件，不发布或部署。
+两次运行之间须先移交候选文件。脚本支持三仓或四仓参数，省略 `../Rhemlet-VSCode` 时仅验收前三仓。脚本锁定每个仓库的 HEAD 和 Git 树，只在输出的临时目录内构建，不含未提交文件，不发布或部署。
 
-1. **准备。** 先更新三个仓库中的版本、协议及测试要求。`--prepare` 在快照中构建引擎，用其打包文件构建 Editor 与私有示例，再生成 Demo 的锁文件。对照 `pins.json` 审查、复制 Editor 和 Demo 的新 `vendor/` 文件、`package.json`、`package-lock.json`、更新的许可清单。更新 Demo 清单文档和引擎 `docs/compatibility/compatibility-manifest.json` 的版本与完整散列。该清单不进入 npm 包；其他打包内容变动后须重新准备。提交后再验收。`staged-only` 不代表发布通过。
-2. **验收。** 不带参数开关重跑。三仓均执行 `npm ci --strict-peer-deps` 和 `npm ls --all`，不得先重锁。重建的六个包应逐字节匹配已提交的候选，锁文件与安装树须一致。验收覆盖引擎、Editor、Demo 的检查与构建，Rust 和公开 API 差分，默认与显式 Worker、无 Worker、Wasm 不可用、预编译恢复、浏览器交互、SSR 接管、无脚本静态输出、CLI、PDF 及离线导出。浏览器测试不等于真机或原生 Safari 验证。
+1. **准备。** 先更新四个仓库中的版本、协议及测试要求。`--prepare` 在快照中构建引擎，用其打包文件构建 Editor、私有示例与 VS Code 扩展，再生成各自锁文件。对照 `pins.json` 审查、复制 Editor、Demo 和 VS Code 扩展的新 `vendor/` 文件、`package.json`、`package-lock.json`、更新的许可清单。更新 Demo 清单文档和引擎 `docs/compatibility/compatibility-manifest.json` 的版本与完整散列。该清单不进入 npm 包；其他打包内容变动后须重新准备。提交后再验收。`staged-only` 不代表发布通过。
+2. **验收。** 不带参数开关重跑。参与验收的仓库均执行 `npm ci --strict-peer-deps` 和 `npm ls --all`，不得先重锁。重建的六个包应逐字节匹配已提交的候选，锁文件与安装树须一致。验收覆盖引擎、Editor、Demo、VS Code 扩展的检查与构建，Rust 和公开 API 差分，默认与显式 Worker、无 Worker、Wasm 不可用、预编译恢复、浏览器交互、SSR 接管、无脚本静态输出、CLI、PDF 及离线导出。浏览器测试不等于真机或原生 Safari 验证。
 
 完整验收还会生成 `release-package/`，内含实测的引擎压缩包、`package-verification.json`（必需检查、提交、树与散列）和 `release-manifest.json`。仅将这三份文件附到对应版本的 GitHub Release。发布工作流从同一版本标签运行，检出参数指向相同提交。缺少检查项、归档字节变化或同名版本与注册表不一致时，工作流拒绝继续。发布时不再打包。
 

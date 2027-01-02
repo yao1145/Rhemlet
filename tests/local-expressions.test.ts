@@ -303,6 +303,24 @@ describe('expression parser and evaluator', () => {
     }
     expect(RESERVED_NAMES.has('people')).toBe(false);
   });
+
+  it('freezes cached expression dependencies and evicts least-recently-used entries', () => {
+    const expr = compileExpression('lru_a + lru_b');
+    expect(Object.isFrozen(expr)).toBe(true);
+    expect(Object.isFrozen(expr.dependencies)).toBe(true);
+    expect(() => { expr.dependencies.push('injected'); }).toThrow(TypeError);
+
+    const first = compileExpression('lru_0 + 1');
+    const second = compileExpression('lru_1 + 1');
+    for (let i = 2; i < 500; i += 1) {
+      compileExpression(`lru_${i} + 1`);
+    }
+    // Touch lru_0 so lru_1 becomes least-recently-used.
+    expect(compileExpression('lru_0 + 1')).toBe(first);
+    compileExpression('lru_new + 1');
+    expect(compileExpression('lru_0 + 1')).toBe(first);
+    expect(compileExpression('lru_1 + 1')).not.toBe(second);
+  });
 });
 
 describe('interpolation', () => {

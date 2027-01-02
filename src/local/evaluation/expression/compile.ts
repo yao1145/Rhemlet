@@ -39,11 +39,16 @@ export function compileWithFunctions(
     throw new LocalExpressionError('expression-budget', `Expression exceeds the ${MAX_EXPRESSION_LENGTH}-character limit.`, 0);
   }
   const cached = functions ? undefined : compilationCache.get(source);
-  if (cached) return cached;
+  if (cached) {
+    compilationCache.delete(source);
+    compilationCache.set(source, cached);
+    return cached;
+  }
 
   const parser = new Parser(source, undefined, functions);
   const ast = parser.parse();
   const dependencies = [...parser.dependencies];
+  Object.freeze(dependencies);
   const expression: LocalExpression = Object.freeze({
     source,
     dependencies,
@@ -52,10 +57,7 @@ export function compileWithFunctions(
   });
 
   dependencyOffsetTable.set(expression, parser.dependencyOffsets);
-  if (functions) {
-    Object.freeze(dependencies);
-    return expression;
-  }
+  if (functions) return expression;
   if (compilationCache.size >= CACHE_LIMIT) {
     const oldest = compilationCache.keys().next().value;
     if (oldest !== undefined) compilationCache.delete(oldest);

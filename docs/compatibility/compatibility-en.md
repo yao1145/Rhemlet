@@ -28,9 +28,10 @@ The manifest install command applies after publication.
 | Screen style entry | `@rhemlet/engine/screen.css` | Alias of `@rhemlet/engine/styles.css` |
 | Print style entry | `@rhemlet/engine/print.css` | Optional document print layout and page margins |
 | Editor style entry | `@rhemlet/editor/styles.css` | Independent editor styles, scoped to the editor root |
-| Machine-readable manifest | [compatibility-manifest.json](https://github.com/yao1145/Rhemlet/blob/main/docs/compatibility/compatibility-manifest.json) | Cross-package versions, protocols, Demo candidates, runtime versions and the recommended install set. See the [schema](compatibility-manifest.schema.json). Run `npm run compatibility:verify` to check the manifest. |
+| VS Code extension | `rhemlet-vscode` | Separate `0.2.0` package pinning the same engine candidate (`0.13.0`) |
+| Machine-readable manifest | [compatibility-manifest.json](https://github.com/yao1145/Rhemlet/blob/main/docs/compatibility/compatibility-manifest.json) | Cross-package versions, protocols, candidate digests, runtime versions and the recommended install set across all four repositories (engine, editor, Demo and VS Code extension). See the [schema](compatibility-manifest.schema.json). Run `npm run compatibility:verify` to check the manifest. |
 
-The manifest records the engine source version in `engine.checkoutVersion` when it differs from the engine version used by the editor and Demo in `engine.version`. The verifier checks the source against the engine constants and the pairing against the editor, Demo tarballs and lockfiles.
+The manifest records the engine source version in `engine.checkoutVersion` when it differs from the engine version used by the editor, Demo and VS Code extension in `engine.version`. The verifier checks the source against the engine constants and the pairing against the editor, Demo and VS Code extension tarballs and lockfiles.
 
 | Editor | Engine peer | Paired engine |
 | --- | --- | --- |

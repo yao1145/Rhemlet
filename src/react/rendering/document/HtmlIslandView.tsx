@@ -80,8 +80,19 @@ export const HtmlIslandView = memo(function HtmlIslandView({
   node, namespace, deferred, highlighter, mode, locale, includeSourceLocations = false,
 }: HtmlIslandViewProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const copyTimersRef = useRef(new Map<HTMLButtonElement, ReturnType<typeof setTimeout>>());
+  const mountedRef = useRef(true);
   const meta = node.islandMeta, hasNs = meta?.hasNamespaceTokens === true, hasCode = meta?.hasCodeBlocks === true;
   const headings = meta?.headings, rawHtml = node.value ?? '', isServer = typeof window === 'undefined';
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      for (const timer of copyTimersRef.current.values()) clearTimeout(timer);
+      copyTimersRef.current.clear();
+    };
+  }, []);
 
   const markup = useMemo(() => {
     let html = hasNs ? rawHtml.replaceAll(NS_SENTINEL, `${namespace}-`) : rawHtml;
@@ -144,13 +155,20 @@ export const HtmlIslandView = memo(function HtmlIslandView({
     const feedback = block?.querySelector<HTMLElement>('.md-code-block-feedback');
     const feedbackText = feedback?.querySelector<HTMLElement>('.md-code-block-feedback-text');
     void copyText(block?.querySelector('pre.md-code > code')?.textContent ?? '').then((ok) => {
+      if (!mountedRef.current || !button.isConnected) return;
       const set = (state: string, text: string) => {
         button.dataset.copyState = state;
         if (feedback) feedback.dataset.state = state;
         if (feedbackText) feedbackText.textContent = text;
       };
+      const timers = copyTimersRef.current;
+      const previous = timers.get(button);
+      if (previous !== undefined) clearTimeout(previous);
       set(ok ? 'success' : 'error', ok ? localize(locale, 'Copied', '已复制') : localize(locale, 'Copy failed', '复制失败'));
-      setTimeout(() => { if (button.isConnected) set('idle', ''); }, COPY_FEEDBACK_MS);
+      timers.set(button, setTimeout(() => {
+        timers.delete(button);
+        if (mountedRef.current && button.isConnected) set('idle', '');
+      }, COPY_FEEDBACK_MS));
     });
   }, [locale]);
 

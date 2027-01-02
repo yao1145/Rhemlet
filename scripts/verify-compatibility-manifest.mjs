@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Check the machine-readable compatibility manifest against its JSON Schema,
- * the engine constants, installed runtimes, the editor package and the Demo
- * vendor candidates.
+ * the engine constants, installed runtimes, the editor package, the Demo
+ * vendor candidates and the VS Code extension checkout.
  */
 
 const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -490,6 +490,69 @@ if (!existsSync(demoRoot)) {
   }
 }
 
+const vscodeRoot = resolveSiblingRepo(manifest.vscode.repository, siblingFallbacks(manifest.vscode.repository));
+if (!existsSync(vscodeRoot)) {
+  const message = `vscode checkout is missing at ${manifest.vscode.repository}.`;
+  if (requireWorkspace) fail(`${message} Run from the workspace or omit --require-workspace.`);
+  else skip(message);
+} else {
+  const vscodePackage = await readJsonAt(path.join(vscodeRoot, 'package.json'));
+  equal(vscodePackage.name, manifest.vscode.name, 'vscode package name');
+  equal(vscodePackage.version, manifest.vscode.version, 'vscode version');
+  for (const name of ['react', 'react-dom']) {
+    const declared = vscodePackage.devDependencies?.[name];
+    truth(
+      declared === manifest.runtimes[name].tested || satisfiesCaret(manifest.runtimes[name].tested, declared),
+      `vscode ${name} dev spec covers tested version`,
+      `${JSON.stringify(declared)} does not match ${manifest.runtimes[name].tested}.`,
+    );
+  }
+  equal(vscodePackage.devDependencies?.vite, manifest.runtimes.vite.tested, 'vscode Vite dev pin');
+  await checkInstalledRuntime(vscodeRoot, 'react', 'vscode');
+  await checkInstalledRuntime(vscodeRoot, 'react-dom', 'vscode');
+  await checkInstalledRuntime(vscodeRoot, 'vite', 'vscode');
+
+  const candidate = manifest.vscode.candidates.engine;
+  equal(candidate.package, manifest.engine.name, 'vscode engine candidate package');
+  equal(candidate.version, manifest.engine.version, 'vscode engine candidate version');
+  const spec = vscodePackage.devDependencies?.[candidate.package];
+  equal(spec, `file:${candidate.tarball}`, 'vscode engine candidate path');
+  const tarballPath = path.join(vscodeRoot, candidate.tarball);
+  if (!existsSync(tarballPath)) {
+    fail(`vscode engine candidate is missing: ${candidate.tarball}.`);
+  } else {
+    const bytes = await readFile(tarballPath);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    equal(digest, candidate.sha256, 'vscode engine candidate SHA256');
+    checkContentAddress(candidate.tarball, digest, 'vscode engine candidate');
+    equal(versionFromTarball(path.basename(candidate.tarball), candidate.package), candidate.version, 'vscode engine tarball version');
+    equal(digest, manifest.demo.candidates.engine.sha256, 'vscode engine candidate matches demo engine candidate SHA256');
+    if (editorEngineDigest !== null) {
+      equal(editorEngineDigest, digest, 'editor and vscode engine candidate bytes share SHA256');
+    }
+    const internal = await readTarballPackageJson(tarballPath).catch((error) => {
+      fail(`vscode engine tarball cannot be read: ${error.message}.`);
+      return null;
+    });
+    if (internal !== null) {
+      equal(internal.name, candidate.package, 'vscode engine tarball package name');
+      equal(internal.version, candidate.version, 'vscode engine tarball package version');
+    } else {
+      fail('vscode engine tarball does not contain package/package.json.');
+    }
+    const vscodeLock = await readJsonIfExistsAt(path.join(vscodeRoot, 'package-lock.json'));
+    if (vscodeLock === null) {
+      fail(`vscode package-lock.json is missing at ${manifest.vscode.repository}.`);
+    } else {
+      checkLockEntry(vscodeLock, candidate.package, {
+        version: internal?.version ?? candidate.version,
+        resolved: spec,
+        integrity: sha512Integrity(bytes),
+      }, 'vscode engine candidate');
+    }
+  }
+}
+
 const expectedCommand = `npm install ${Object.entries(manifest.install.packages)
   .map(([name, range]) => `${name}@${range}`)
   .join(' ')}`;
@@ -511,5 +574,5 @@ if (failures.length > 0) {
   process.exitCode = 1;
 } else {
   for (const message of checks) process.stdout.write(`ok: ${message}\n`);
-  process.stdout.write(`Compatibility manifest verified: ${manifest.engine.name} ${manifest.engine.version}, ${manifest.editor.name} ${manifest.editor.version}, Node ${manifest.verified.node}, React ${manifest.runtimes.react.tested}, React DOM ${manifest.runtimes['react-dom'].tested}, Vite ${manifest.runtimes.vite.tested}, SDK ${manifest.protocols.sdk}, syntax ${manifest.protocols.syntax}, component ${manifest.protocols.component}, theme ${manifest.protocols.theme}.\n`);
+  process.stdout.write(`Compatibility manifest verified: ${manifest.engine.name} ${manifest.engine.version}, ${manifest.editor.name} ${manifest.editor.version}, ${manifest.vscode.name} ${manifest.vscode.version}, Node ${manifest.verified.node}, React ${manifest.runtimes.react.tested}, React DOM ${manifest.runtimes['react-dom'].tested}, Vite ${manifest.runtimes.vite.tested}, SDK ${manifest.protocols.sdk}, syntax ${manifest.protocols.syntax}, component ${manifest.protocols.component}, theme ${manifest.protocols.theme}.\n`);
 }

@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 const args = process.argv.slice(2);
 const prepare = args[0] === '--prepare';
 if (prepare) args.shift();
-assert.equal(args.length, 3, 'Usage: node scripts/verify-release-matrix.mjs [--prepare] <engine> <editor> <demo>');
+assert.ok(args.length === 3 || args.length === 4, 'Usage: node scripts/verify-release-matrix.mjs [--prepare] <engine> <editor> <demo> [vscode]');
 const out = mkdtempSync(join(tmpdir(), 'rhm-release-'));
 console.log('Local evidence:', out);
 const env = { ...process.env, NO_COLOR: '1', npm_config_audit: 'false', npm_config_fund: 'false',
@@ -64,6 +64,7 @@ function snapshot(index, name) {
 const engine = snapshot(0, 'Rhemlet');
 const editor = snapshot(1, 'Rhemlet-Editor');
 const demo = snapshot(2, 'Rhemlet-Demo');
+const vscode = args.length === 4 ? snapshot(3, 'Rhemlet-VSCode') : null;
 if (!prepare) {
   const source = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
   assert.equal(source(new URL(import.meta.url)),
@@ -186,8 +187,14 @@ const fixtures = ['game-2048-package', 'tetris-package', 'sci-fi-theme', 'p4-dis
 });
 pins(demo, 'devDependencies', fixtures);
 install(demo, 'demo', { lock: prepare });
+if (vscode) {
+  pins(vscode, 'devDependencies', [enginePkg]);
+  install(vscode, 'vscode', { lock: prepare });
+  task(vscode, prepare ? 'build' : 'check');
+}
 verifyPayloads(editor, [enginePkg]);
 verifyPayloads(demo, [enginePkg, editorPkg, ...fixtures]);
+if (vscode) verifyPayloads(vscode, [enginePkg]);
 const gate = join(engine, 'scripts', 'verify-consumer-candidates.mjs');
 const report = JSON.parse(check(engine, process.execPath,
   [gate, enginePkg.file, editorPkg.file, editor, demo], 'consumer-gate'));

@@ -132,10 +132,12 @@ export function localLatexReferences(source: string): { name: string; range: Sou
   }
 }
 
+const CACHE_LIMIT = 512;
 const cache = new Map<string, LatexExpression>();
 
 function buildExpression(source: string, ast: Ast, dependencies: string[]): LatexExpression {
-  return {
+  Object.freeze(dependencies);
+  return Object.freeze({
     source,
     dependencies,
     evaluate(x: number, env: Record<string, LocalValue>, budget?: LatexEvaluationBudget): number {
@@ -145,7 +147,7 @@ function buildExpression(source: string, ast: Ast, dependencies: string[]): Late
       const state: Evaluation = { x, env: env ?? {}, steps: budget?.steps ?? 0, limit: budget?.limit ?? MAX_EVAL_STEPS, depth: 0 };
       try { return evaluateAst(ast, state); } finally { if (budget) budget.steps = state.steps; }
     },
-  };
+  });
 }
 
 function checkLatexSource(source: string): void {
@@ -156,10 +158,17 @@ function checkLatexSource(source: string): void {
 export function compileLatex(source: string): LatexExpression {
   checkLatexSource(source);
   const cached = cache.get(source);
-  if (cached) return cached;
+  if (cached) {
+    cache.delete(source);
+    cache.set(source, cached);
+    return cached;
+  }
   const ast = new LatexParser(source, lex(source)).parseDocument();
   const expression = buildExpression(source, ast, collectDependencies(ast, ['x']));
-  if (cache.size >= 512) cache.clear();
+  if (cache.size >= CACHE_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   cache.set(source, expression);
   return expression;
 }

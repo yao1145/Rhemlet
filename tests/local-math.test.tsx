@@ -985,4 +985,22 @@ describe('math display diagnostics contract and shared LRU cache', () => {
       spy.mockRestore();
     }
   });
+
+  it('freezes compiled LaTeX dependencies and evicts least-recently-used entries', () => {
+    const expr = compileLatex('y = a x + b');
+    expect(Object.isFrozen(expr)).toBe(true);
+    expect(Object.isFrozen(expr.dependencies)).toBe(true);
+    expect(() => { expr.dependencies.push('injected'); }).toThrow(TypeError);
+
+    const first = compileLatex('y = x + 10000');
+    const second = compileLatex('y = x + 10001');
+    for (let i = 2; i < 512; i += 1) {
+      compileLatex(`y = x + ${10000 + i}`);
+    }
+    // Touch first so second becomes least-recently-used.
+    expect(compileLatex('y = x + 10000')).toBe(first);
+    compileLatex('y = x + 20000');
+    expect(compileLatex('y = x + 10000')).toBe(first);
+    expect(compileLatex('y = x + 10001')).not.toBe(second);
+  });
 });

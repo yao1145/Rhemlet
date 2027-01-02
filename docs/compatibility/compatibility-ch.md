@@ -28,9 +28,10 @@ Rhemlet 目前是 0.x 预览版。本页说明包版本、语法版本、可持�
 | 屏幕样式入口 | `@rhemlet/engine/screen.css` | `@rhemlet/engine/styles.css` 的别名 |
 | 打印样式入口 | `@rhemlet/engine/print.css` | 可选的文档打印布局与页边距 |
 | 编辑器样式入口 | `@rhemlet/editor/styles.css` | 独立编辑器样式，作用域限定在编辑器根节点 |
-| 机器可读清单 | [compatibility-manifest.json](https://github.com/yao1145/Rhemlet/blob/main/docs/compatibility/compatibility-manifest.json) | 跨包版本、协议、Demo 候选包、运行时版本与推荐安装组合。格式见 [compatibility-manifest.schema.json](compatibility-manifest.schema.json)，可以用 `npm run compatibility:verify` 校验。 |
+| VS Code 扩展 | `rhemlet-vscode` | 独立 `0.2.0` 包，固定同一引擎候选包（`0.13.0`） |
+| 机器可读清单 | [compatibility-manifest.json](https://github.com/yao1145/Rhemlet/blob/main/docs/compatibility/compatibility-manifest.json) | 覆盖四仓（引擎、编辑器、Demo、VS Code 扩展）的跨包版本、协议、候选包散列、运行时版本与推荐安装组合。格式见 [compatibility-manifest.schema.json](compatibility-manifest.schema.json)，运行 `npm run compatibility:verify` 校验。 |
 
-当引擎源码版本与编辑器、Demo 使用的引擎版本不同时，清单用 `engine.checkoutVersion` 记录源码版本，用 `engine.version` 记录配对版本。校验脚本对照引擎常量检查源码版本，并对照编辑器、Demo 候选包和锁文件检查配对。
+当引擎源码版本与编辑器、Demo 和 VS Code 扩展使用的引擎版本不同时，清单用 `engine.checkoutVersion` 记录源码版本，用 `engine.version` 记录配对版本。校验脚本对照引擎常量检查源码版本，并对照编辑器、Demo 和 VS Code 扩展的候选包与锁文件检查配对。
 
 | 编辑器 | 引擎 peer | 配对引擎 |
 | --- | --- | --- |

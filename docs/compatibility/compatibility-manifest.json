@@ -28,8 +28,21 @@
       "editor": {
         "package": "@rhemlet/editor",
         "version": "0.6.0",
-        "tarball": "vendor/rhemlet-editor-0.6.0-6b7be2f04496.tgz",
-        "sha256": "6b7be2f04496c442200ab19372e3742e0cc12f265c226abed0a0bdfc1e623601"
+        "tarball": "vendor/rhemlet-editor-0.6.0-f6d6960f31ff.tgz",
+        "sha256": "f6d6960f31ff18262c2d189640634cda8077b9fad7c95bed8e0ee42abfba11c7"
+      }
+    }
+  },
+  "vscode": {
+    "name": "rhemlet-vscode",
+    "version": "0.2.0",
+    "repository": "Rhemlet-VSCode",
+    "candidates": {
+      "engine": {
+        "package": "@rhemlet/engine",
+        "version": "0.13.0",
+        "tarball": "vendor/rhemlet-engine-0.13.0-d2c02cd9cf35.tgz",
+        "sha256": "d2c02cd9cf35cb109b2db18726069e6b93582059e68e93ce3d32ec5d4db8c47a"
       }
     }
   },

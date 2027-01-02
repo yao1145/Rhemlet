@@ -89,20 +89,30 @@ export async function createAuthorScriptVm(
   let block = 0, requestCount = 0;
   let pending = new Set<Promise<void>>();
   let failure: Error | undefined;
+  let disposed = false;
+  const liveDeferreds = new Set<ReturnType<QuickJSContext['newPromise']>>();
+  const liveOutputs = new Set<QuickJSHandle>();
   const isArray = vm.unwrapResult(vm.evalCode('Array.isArray'));
 
   function bridge(value: AuthorBindingRequest): QuickJSHandle {
+    if (disposed) throw new Error('Author JavaScript runtime has been disposed.');
     if (++requestCount > MAX_REQUESTS) throw new Error('Author JavaScript exceeded the binding request budget.');
     const deferred = vm.newPromise();
+    liveDeferreds.add(deferred);
     const result = deferred.handle.dup();
     const requests = pending;
     const complete = request(value).then(reply => {
-      if (!deferred.alive) return;
+      if (disposed || !deferred.alive) return;
       if (reply.ok) { using h = guestValue(vm, reply.value); deferred.resolve(h); }
       else { using e = vm.newError(reply.message.slice(0, 300)); deferred.reject(e); }
     }).catch(error => {
+      if (disposed) return;
       failure = error instanceof Error ? error : new Error('Binding request failed.');
-    }).finally(() => { deferred.dispose(); requests.delete(complete); });
+    }).finally(() => {
+      liveDeferreds.delete(deferred);
+      if (!disposed && deferred.alive) deferred.dispose();
+      requests.delete(complete);
+    });
     requests.add(complete);
     return result;
   }
@@ -148,6 +158,7 @@ export async function createAuthorScriptVm(
   async function settle(output: QuickJSHandle): Promise<void> {
     let jobs = 0;
     for (;;) {
+      if (disposed) return;
       if (failure) throw failure;
       if (performance.now() > deadline || jobs >= MAX_JOBS) throw new Error('Author JavaScript exceeded its execution budget.');
       if (runtime.hasPendingJob()) jobs += unwrap(runtime.executePendingJobs(Math.min(64, MAX_JOBS - jobs)));
@@ -162,25 +173,36 @@ export async function createAuthorScriptVm(
       if (pending.size) {
         const waitingSince = performance.now();
         await Promise.race(pending);
+        if (disposed) return;
         deadline += performance.now() - waitingSince;
       }
     }
   }
 
   async function run(index: number, evaluate: () => ReturnType<QuickJSContext['evalCode']>): Promise<boolean> {
+    if (disposed) return false;
     deadline = performance.now() + STEP_MS;
     pending = new Set();
     failure = undefined;
     requestCount = 0;
+    let output: QuickJSHandle | undefined;
     try {
-      using output = unwrap(evaluate());
+      output = unwrap(evaluate());
+      liveOutputs.add(output);
       await settle(output);
-      return true;
+      return !disposed;
     } catch (error) {
+      if (disposed) return false;
       report(index, error instanceof Error ? error.message.slice(0, 300) : 'Author JavaScript failed.');
       await Promise.all(pending);
+      if (disposed) return false;
       if (runtime.hasPendingJob()) throw new Error('Author JavaScript left pending jobs after a failed step.');
       return false;
+    } finally {
+      if (output) {
+        liveOutputs.delete(output);
+        if (!disposed && output.alive) output.dispose();
+      }
     }
   }
 
@@ -188,27 +210,46 @@ export async function createAuthorScriptVm(
     async initialize(blocks: readonly string[]) {
       if (blocks.length > MAX_BLOCKS) throw new Error('Too many author JavaScript blocks.');
       for (block = 0; block < blocks.length; block++) {
+        if (disposed) return;
         staging = [];
         try {
           if (await run(block, () => vm.evalCode(`(async () => {\n"use strict";\n${blocks[block]}\n})()`, `document-block-${block + 1}.js`))) {
+            if (disposed) return;
             handlers.push(...staging);
             if (staging.length) register(staging.map(item => item.registration));
             staging = undefined;
           }
         } finally {
-          staging?.forEach(item => item.callback.dispose());
+          if (!disposed) staging?.forEach(item => item.callback.dispose());
           staging = undefined;
         }
       }
     },
     async dispatch(target: string, name: AuthorAction) {
+      if (disposed) return;
       const candidates = handlers
         .filter(({ registration: r }) => r.target === target && r.action === name)
         .sort((a, b) => Number(b.registration.takeover) - Number(a.registration.takeover));
-      for (const item of candidates) await run(item.block, () => vm.callFunction(item.callback, vm.undefined));
+      for (const item of candidates) {
+        if (disposed) return;
+        await run(item.block, () => vm.callFunction(item.callback, vm.undefined));
+      }
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const deferred of liveDeferreds) {
+        if (deferred.alive) deferred.dispose();
+      }
+      liveDeferreds.clear();
+      for (const output of liveOutputs) {
+        if (output.alive) output.dispose();
+      }
+      liveOutputs.clear();
+      staging?.forEach(item => item.callback.dispose());
+      staging = undefined;
       handlers.forEach(item => item.callback.dispose());
+      handlers.length = 0;
       isArray.dispose();
       vm.dispose();
       runtime.dispose();
